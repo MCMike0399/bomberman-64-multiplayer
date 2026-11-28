@@ -262,9 +262,10 @@ public partial class GameRoot : Node3D
         if(ScreenName=="Settings"){RestoreScreen(_settingsReturn);return;}
         if(ScreenName=="Pause"){ResumeGame();return;}
         if(_connecting){CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
+        if(_session is LocalSession&&ScreenName=="Results"){ContinueAfterResults();return;}
         if(_session!=null)
         {
-            string target=_session is LocalSession&&ScreenName=="Results"?"Setup":_trainingSession?"Tutorial":_session is NetworkSession&&ScreenName is "Lobby" or "Results"?"Online":"Modes";
+            string target=_trainingSession?"Tutorial":_session is NetworkSession&&ScreenName is "Lobby" or "Results"?"Online":"Modes";
             ReleaseSession();Navigate(target,restoreFocus:true);return;
         }
         Navigate(_menuHistory.TryPop(out var previous)?previous:"Modes",restoreFocus:true);

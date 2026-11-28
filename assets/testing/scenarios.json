@@ -141,6 +141,17 @@
       "manual": false
     },
     {
+      "id": "stage-entry-benchmark",
+      "method": "StageEntryBenchmark",
+      "domains": [
+        "rendering",
+        "performance"
+      ],
+      "headless": false,
+      "timeout": 180,
+      "manual": false
+    },
+    {
       "id": "advanced-settings",
       "method": "AdvancedSettingsTour",
       "domains": [

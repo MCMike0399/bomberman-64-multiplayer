@@ -291,3 +291,138 @@ resolution at the same world size, which removed the soft edges visible in
 native captures. Receipts: ignored `artifacts/exp2/L-*` in the profiling
 worktree.
 
+## Battle-stage loading and preloading (2026-11-27)
+
+Startup draws and retains the ten map-picker miniatures. They use the stage's
+authored cells with scenery disabled, a fitted camera composition and trimmed
+exteriors. The effects warmup also draws bombs, explosions and other combat
+variants in a 128×128 viewport. Changing the graphics preset repeats the
+render preparation with its current settings. [Menu miniature builder](../scripts/ui/menu/ArcadeBackdrop.cs) · [Warmup](../scripts/arena/effects/EffectWarmup.cs) · [Preset preparation](../scripts/app/GameRoot.Preferences.cs)
+
+Entering a different arena builds full battle terrain and scenery synchronously
+after the authority sends its stage. Going straight back into the same arena
+already retains the terrain view. Both routes receive fresh match snapshots.
+Shared primitive meshes, some procedural scenery meshes and constant shaders
+survive rebuilds. Each new terrain view still decodes the cells, creates scene
+nodes and material instances, and generates builder-specific meshes outside
+those caches. [Authority stage message](../src/Bomber.Game/Simulation/BlastSession/Snapshots/BlastSession.Snapshots.cs) · [Battle view](../scripts/arena/ArenaView.cs) · [Terrain builder](../scripts/arena/stages/TempleStageView.cs) · [Geometry helpers](../scripts/rendering/ArtGeometry.cs)
+
+- If revisiting another arena repeatedly spends time in terrain construction,
+  profile the procedural builders and cache only costly immutable mesh outputs
+  with stable inputs. Preserve the authority's received geometry and create
+  fresh mutable presentation state for a new arena view. A cache of whole
+  battle scenes would retain extra memory and need reset coverage for water,
+  weather, closure animation and lighting across matches. [Stage scenery](../scripts/arena/stages/TempleStageView.Scenery.cs) · [Rock Garden mesh builders](../scripts/arena/stages/TempleStageView.RockGarden.cs)
+- If first-entry spikes coincide with synchronous Mesh, Surface or Draw
+  compilation, try warming the specific production geometry and material
+  combination at the active graphics settings. Background Specialization has
+  its own counter. The engine's export-time shader baker targets initial shader
+  translation and leaves final pipelines to the player's driver. [Godot 4.7 pipeline monitors and shader baking](https://docs.godotengine.org/en/4.7/tutorials/performance/pipeline_compilations.html)
+- Godot's threaded loader takes a resource path. These arenas are constructed
+  in code, so loading a resource earlier would leave node and
+  mesh construction on the launch path. Keep scene-tree and rendering
+  operations on the main thread under the current renderer configuration.
+  [Godot 4.7 background loading](https://docs.godotengine.org/en/4.7/tutorials/io/background_loading.html) · [Godot 4.7 thread-safe APIs](https://docs.godotengine.org/en/4.7/tutorials/performance/thread_safe_apis.html)
+
+### Native stage-entry test
+
+`stage-entry-benchmark` launches real eight-player local matches through Setup.
+It records the interval from confirm release to the first drawn battle frame,
+synchronous terrain and scenery construction time, frame intervals in the next
+750 ms and pipeline counters. The same-process control immediately starts the
+same arena again. The revisit pass switches arenas before returning to each
+one. Each new process reruns the game's normal graphics preparation with OS
+shader caches intact. [Command and output](../tools/playtest/README.md#native-gpu-performance)
+
+On the M5 Pro with Godot 4.7.2 Metal Forward+, a 3024×1964 window, High,
+Midday, VSync and a 60 FPS cap, three source Debug baseline processes yielded
+30 first entries and 30 cross-stage revisits. First entry had a median of
+116 ms and ranged from 80 to 244 ms. Revisits had a median of 98 ms and ranged
+from 66 to 161 ms, with synchronous pipeline creation in only 3 of 30.
+Immediate Lost at Sea repeats took 18–27 ms with zero terrain build time.
+The baseline's slowest first entry was Sunken Temple at 232 ms median
+(232–244 ms), including 73–82 ms in terrain and scenery construction.
+
+Blizzard Battle reuses the procedural grotto and crown meshes from the
+startup miniature when the arena footprint matches. The
+cache retains one footprint. Scene nodes and the materials that carry light
+and quality uniforms are created per view. Three matched candidate processes
+covered the same first entries and revisits. The table shows medians with the
+minimum and maximum across those processes. [Grotto mesh reuse](../scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs)
+
+| Blizzard Battle measurement | Baseline | Cached |
+| --- | ---: | ---: |
+| First drawn frame, first entry | 165 ms (160–166) | 111 ms (108–112) |
+| First drawn frame, cross-stage revisit | 149 ms (144–161) | 86 ms (86–87) |
+| Terrain and scenery build, first entry | 104 ms (99–107) | 33 ms (32–37) |
+| Terrain and scenery build, cross-stage revisit | 89 ms (87–101) | 9 ms (8–10) |
+
+Managed allocations in the sampled first entry fell from a median of 24.7 MB
+to 1.8 MB. The synchronous pipeline counts held at four Surface compilations
+on first entry and zero on revisit. Blizzard's revisit p95 frame interval
+was about 18 ms in both builds. Seven rendered before/after PNGs, including
+three Midday presets and High Night, were byte-identical. The default
+startup preparation medians were 1.98 s and 2.00 s. That difference is smaller
+than the sample spread. Focus-interrupted processes were excluded.
+
+The cache result is specific to battle entry in the source build on this Mac.
+The largest remaining first entry was still Sunken Temple, with a median near
+231 ms. Its launch still includes CPU construction and synchronous Surface
+compilation. That remaining stall merits its own attribution before expanding
+startup work to other battle scenes.
+
+A separate High Night pass completed all 21 entries. It sampled the
+device-wide `AGXAccelerator` utilization roughly every quarter second
+alongside the benchmark. One of 113 samples hit 100%. This captures a brief
+device peak during the run. The counter has whole-device scope, and this
+short run cannot attribute the peak to an individual arena or establish
+sustained GPU saturation.
+
+### Camera fitting across all ten arenas (2026-11-28)
+
+The native stage-entry benchmark now times stage camera setup separately from
+terrain and scenery construction. The camera fit uses the same playable
+support points and screen limits. It removes exact duplicate points and
+reuses the projection matrix across the fit. Each pass captures the current
+camera transform after the previous pass adjusted its offsets. The Rock
+Garden projection keeps its existing portable arithmetic. [Camera fit](../scripts/arena/BattleCameraRig.cs) · [Projection code](../scripts/arena/BattleCameraRig.Projection.cs) · [Godot 4.7.2 native unprojection](https://github.com/godotengine/godot/blob/4.7.2-stable/scene/3d/camera_3d.cpp#L450-L470)
+
+Three complete before and after runs used native Metal on Macintosh's
+M5 Pro with source Debug builds, High Night, 3024×1964, 60 FPS and VSync.
+Each process launched eight-player local battles on all ten maps and then
+revisited them in the same order, with Sunken Temple as the first battle
+after startup. The results start at confirmation and stop after the first
+battle frame draws. The table gives medians in milliseconds and the
+minimum–maximum within each group.
+
+| Arena | First visit before → after | Revisit before → after |
+| --- | ---: | ---: |
+| Sunken Temple | 239 (238–241) → 195 (189–197) | 123 (109–125) → 81 (77–82) |
+| Rock Garden | 105 (104–110) → 81 (80–83) | 96 (85–97) → 67 (66–68) |
+| Up & Down | 103 (102–108) → 76 (69–79) | 77 (75–85) → 61 (56–61) |
+| Top Rules | 134 (132–137) → 105 (94–106) | 98 (94–103) → 75 (67–79) |
+| Blizzard Battle | 109 (96–110) → 70 (65–71) | 84 (83–89) → 54 (54–57) |
+| Greedy Trap | 94 (89–101) → 60 (54–70) | 87 (87–89) → 60 (54–62) |
+| Field of Grass | 113 (105–116) → 82 (81–87) | 103 (102–103) → 72 (70–73) |
+| In the Gutter | 97 (82–101) → 63 (63–65) | 88 (87–91) → 64 (62–64) |
+| Sea Sick | 120 (114–125) → 110 (102–111) | 107 (93–115) → 101 (91–101) |
+| Lost at Sea | 133 (113–135) → 100 (99–103) | 113 (110–120) → 83 (82–86) |
+
+The camera setup itself improved on every map. First-visit medians fell
+23–38 ms on nine maps and 13 ms on Sea Sick. Sea Sick's total entry difference
+is comparable to the run spread, especially on revisit. Sunken Temple
+still has the longest first entry, with about 77 ms spent building terrain
+and scenery and about 17 ms setting up the camera. Most frame times in the
+subsequent 750 ms were near a 60 Hz frame, with the largest candidate interval
+after the first draw at 39 ms. No run measured long-session GPU load.
+
+The native `framing` journey passed 89 checks per build. All ten battle arenas'
+projected bounds matched exactly at both 1280×720 and 1280×800. The headless
+`tutorial` journey also passed 112 checks, exercising the shared camera in
+Circuit Garden. Benchmark runs that failed focus or fixture checks were
+excluded.
+
+Eight before/after framing captures were byte-identical. The same twelve
+water-scene captures varied between two runs of the candidate as well. The
+Sea Sick deck and HUD framing matched in the visual comparison.
+

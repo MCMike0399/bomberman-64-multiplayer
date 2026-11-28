@@ -7,9 +7,10 @@ public partial class ArcadeRuleDial : Button
     public string Caption {get;set;}="";
     public Func<string>? ReadValue {get;set;}
     public Action<int>? ChangeValue {get;set;}
+    public Action? ConfirmValue {get;set;}
     private Label _caption=null!,_value=null!;
     private Control _left=null!,_right=null!;
-    private int _activationDirection=1;
+    private int? _pointerDirection;
     private float _nudge;
     private bool _wasSelected;
     public float ValueWidth {get;set;}=190;
@@ -24,13 +25,20 @@ public partial class ArcadeRuleDial : Button
         _value=ArcadeTheme.Text(row,"",22,null,true);_value.CustomMinimumSize=new(ValueWidth,0);_value.HorizontalAlignment=HorizontalAlignment.Center;_value.VerticalAlignment=VerticalAlignment.Center;
         _value.ClipText=true;_value.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         _right=new Control {CustomMinimumSize=new(ArrowWidth,0),MouseFilter=MouseFilterEnum.Ignore};row.AddChild(_right);
-        Pressed+=()=>{Change(_activationDirection);_activationDirection=1;};
+        Pressed+=()=>
+        {
+            int? direction=_pointerDirection;
+            _pointerDirection=null;
+            if(direction is null&&ConfirmValue is {} confirm)confirm();
+            else Change(direction??1);
+        };
         GuiInput+=input=>
         {
             if(Disabled)return;
             if(input.IsActionPressed("ui_left")){Change(-1);AcceptEvent();}
             else if(input.IsActionPressed("ui_right")){Change(1);AcceptEvent();}
-            else if(input is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left})_activationDirection=_left.GetGlobalRect().Grow(12).HasPoint(GetGlobalMousePosition())?-1:1;
+            else if(input is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left})_pointerDirection=_left.GetGlobalRect().Grow(12).HasPoint(GetGlobalMousePosition())?-1:1;
+            else if(input.IsActionPressed("ui_accept"))_pointerDirection=null;
         };
     }
     private void Change(int direction){ChangeValue?.Invoke(direction);_nudge=direction;}

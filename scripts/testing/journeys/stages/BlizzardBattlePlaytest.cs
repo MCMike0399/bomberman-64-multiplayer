@@ -61,7 +61,7 @@ public partial class PlaytestDriver
             var wind=State.GetProperty("blizzard");
             Check(pennant!.GetShaderParameter("accepted_wind").AsVector2()==new Vector2(wind.GetProperty("x").GetSingle(),wind.GetProperty("z").GetSingle()),"broad core pennant follows the accepted weather vector");
             await SelectLocalLighting(StageTime.Night);
-            var snow=terrain.GetNode<MeshInstance3D>("FrozenExterior").MaterialOverride as ShaderMaterial;
+            var snow=terrain.GetNode<MeshInstance3D>("SnowWallCap").MaterialOverride as ShaderMaterial;
             Check(Math.Abs(snow!.GetShaderParameter("snow_normal_strength").AsSingle()-.055f)<.0001f,"High Night powder relief is quieter than daytime snow");
             await SelectLocalLighting(StageTime.Midday);
             Check(Math.Abs(snow.GetShaderParameter("snow_normal_strength").AsSingle()-.22f)<.0001f,"daytime High snow retains original relief");

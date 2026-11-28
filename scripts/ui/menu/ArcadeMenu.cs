@@ -102,6 +102,7 @@ public partial class ArcadeMenu : Control
     public SessionSettings OnlineSettings=>BuildSettings((int)_bots.Value);
     private SessionSettings BuildSettings(int bots)=>new(StageIds[_stage.Selected],bots,(int)_wins.Value,(int)_rounds.Value,_sudden.ButtonPressed,_ghosts.ButtonPressed,new[]{"easy","normal","hard"}[_difficulty.Selected]){Advanced=_advanced,Hosting=new[]{"auto","server","peer"}[_hostingPreference]};
     private static readonly string[] StageIds=["sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle","greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"];
+    internal static IReadOnlyList<string> BattleStageIds=>StageIds;
     private static readonly Color Coral=new("f06a55"),Lagoon=new("2a8c92");
     public override void _Ready()
     {
@@ -149,6 +150,7 @@ public partial class ArcadeMenu : Control
         ((Button)_screens["Setup"].FindChild("SetupBack",true,false)).Text=screen=="RematchSetup"?"Leave room":"Back";
         _setupTitle.Text=screen=="RematchSetup"?"Choose the next arena":_practice?"Practice Setup":screen=="HostSetup"?"Private Room Settings":"Match Setup";
         _launch.Disabled=false;_stageDial.Disabled=false;
+        _stageDial.ConfirmValue=screen=="Setup"?()=>LocalRequested?.Invoke():null;
         ((Button)_screens["Setup"].FindChild("AdvancedSettings",true,false)).Disabled=false;
         _launch.Text=screen=="RematchSetup"?"Start Battle":screen=="HostSetup"?"Save Room Settings":_practice?"Start Practice":"Start Battle";
         foreach(var dial in _ruleDials)dial.Disabled=_practice;
@@ -171,6 +173,7 @@ public partial class ArcadeMenu : Control
         "Tutorial"=>_lessonButtons[_selectedLesson.Id],
         "Roster"=>_screens["Roster"].FindChild("Slot0Role",true,false) as Control,
         "Setup"=>_stageDial,
+        "Results"=>_replay,
         "Settings"=>_volume,
         "Online"=>_screens["Online"].FindChild("CancelConnect",true,false) is Control cancel&&CanFocus(cancel)?cancel:_onlineAppearanceButton,
         "Lobby"=>_startRoom.Visible&&!_startRoom.Disabled?_startRoom:!_copyCode.Disabled?_copyCode:_screens["Lobby"].FindChild("LobbySettings",true,false) as Control,

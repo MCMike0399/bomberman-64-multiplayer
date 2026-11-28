@@ -56,8 +56,9 @@ use this revision together. This PR does not deploy the shared server.
 
 ## Presentation
 
-The stage uses opaque blue ice with restrained subsurface-looking fractures,
-frosty violet facets, pale striated glacier walls and powder caps. World-space
+The court uses opaque blue ice with restrained subsurface-looking fractures,
+frosty violet cover, pale striated glacier walls and powder caps. The snowfield
+continues from the sculpted banks to the edges of the battle view. World-space
 shader patterns are the newly authored textures; there are no original-game
 textures or model archives in the repository. Opaque ice writes depth on all
 presets, so characters and aim markers retain the established depth treatment.

@@ -32,10 +32,13 @@ class PlaytestContracts(unittest.TestCase):
         from run import engine_timing_args, native_benchmark_error
         self.assertNotIn('--fixed-fps', engine_timing_args('graphics-benchmark'))
         self.assertEqual(['--max-fps', '0', '--disable-vsync'], engine_timing_args('graphics-benchmark'))
+        self.assertEqual(['--max-fps', '60'], engine_timing_args('stage-entry-benchmark'))
         self.assertIn('--fixed-fps', engine_timing_args('all'))
         self.assertIsNone(native_benchmark_error('graphics-benchmark', 'shared', False, False))
+        self.assertIsNone(native_benchmark_error('stage-entry-benchmark', 'shared', False, False))
         for desktop, headless, record in [('isolated', False, False), ('shared', True, False), ('shared', False, True)]:
             self.assertIsNotNone(native_benchmark_error('graphics-benchmark', desktop, headless, record))
+            self.assertIsNotNone(native_benchmark_error('stage-entry-benchmark', desktop, headless, record))
         self.assertIsNone(native_benchmark_error('all', 'isolated', False, False))
 
     def test_cold_effect_diagnostic_cannot_silently_disable_other_coverage(self):

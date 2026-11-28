@@ -101,6 +101,21 @@ Each run gets a unique artifact directory under `artifacts/playtest/` with `runt
 
 ### Native GPU performance
 
+To measure entering a local battle at High with the normal 60 FPS cap, run:
+
+```sh
+python3 tools/playtest/run.py --scenario stage-entry-benchmark --desktop shared --build --benchmark-resolution 3024x1964
+```
+
+The test launches each arena from Match Setup with one human and seven CPUs in
+a fresh process, immediately repeats the last arena, then revisits all ten.
+`stage-entry-benchmark.json` records time from confirmation to the first drawn
+battle frame, terrain and scenery build time, frame intervals for the next
+750 ms, and pipeline counters. The renderer reports frame completion via
+`FramePostDraw`. Run at least three fresh processes per build and keep the OS
+shader cache intact. Use `--benchmark-lighting night` for Night. The timing
+includes the Ready phase and any work that lands on its first rendered frames.
+
 Use the development Mac's physical Apple Silicon GPU for GPU measurements when
 needed; the isolated VM remains the default for ordinary correctness tests.
 `graphics-benchmark` explicitly uses the shared desktop, so announce the short

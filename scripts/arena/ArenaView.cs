@@ -85,6 +85,8 @@ public partial class ArenaView : Node3D
     public int CarriedBombs=>_entities.Values.OfType<BombModel>().Count(b=>b.CarrierId!=null);
     public int VisiblePowerups=>_entities.Values.Count(n=>n is PowerupModel);
     public string StageId=>_stage;
+    internal double TerrainBuildMilliseconds {get;private set;}
+    internal double StageCameraMilliseconds {get;private set;}
     public int VisiblePlayerCount=>_entities.Values.Count(n=>n is BomberModel);
     public BattleAudio Audio=>_audio;
     public object PresentationState=>new {sequence=_presentation.Sequence,audio=_audio.Counts,voicePlays=_audio.VoicePlayCount,droppedCues=_audio.DroppedCueCount,effects=_effectCounts,explosions=_explosions.Values.Where(GodotObject.IsInstanceValid).Select(v=>new {tier=v.Tier,radius=v.Radius,age=v.Age,phase=v.Phase,bodyAspect=v.BodyAspect,geometry=v.GeometryCount,flares=v.FlareCount,powerWave=v.PowerWaveVisible,hazard=v.HazardActive,extent=v.VisualExtent}).ToArray()};
@@ -168,6 +170,8 @@ public partial class ArenaView : Node3D
     }
     public void Stage(JsonElement data)
     {
+        TerrainBuildMilliseconds=0;
+        StageCameraMilliseconds=0;
         string id=data.GetProperty("id").GetString()!;
         if(_stage==id)return;
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
@@ -176,14 +180,19 @@ public partial class ArenaView : Node3D
         _environment.BackgroundColor=new Color("18162e");
         _environment.FogSkyAffect=id==BlastStages.TopRules?0:1;
         _playerMotion.Clear();_facings.Clear();_ghostHosts.Clear();_holders.Clear();_lastLooks.Clear();
-        _terrain?.QueueFree();_terrain=new TempleStageView(_art);_stageAssembly.AddChild(_terrain);_terrain.Build(data);
+        _terrain?.QueueFree();_terrain=new TempleStageView(_art);_stageAssembly.AddChild(_terrain);
+        long buildStart=System.Diagnostics.Stopwatch.GetTimestamp();
+        _terrain.Build(data);
+        TerrainBuildMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
         _terrain.SetLighting(StageLighting.For(TimeOfDay));
         _terrain.WeatherActive=_battleActive;
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
         _entities.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
+        long cameraStart=System.Diagnostics.Stopwatch.GetTimestamp();
         _cameraRig.SetStage(data);
         ApplyDepthCues();
+        StageCameraMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(cameraStart).TotalMilliseconds;
     }
     private void FitCamera(){_cameraRig.Fit();ApplyDepthCues();}
     /// <summary>Nearest/farthest playable view depth used to keep blur and haze off the arena.</summary>

@@ -397,6 +397,10 @@ emission found it. Close-up concentric banding on the helmet predates this work.
 
 ### Blizzard Battle frozen snowfield
 
+The surrounding snowfield and sculpted grotto banks share the same world-space
+snow material so the field reads as one surface to the frame edges. The
+playable court, interior wall bands and lee pond are ice.
+
 [Stage contract](../blizzard-battle.md), [reference research](../blizzard-battle-research.md). `TempleStageView.Blizzard` builds opaque cyan ice, original violet faceted cones and snow-capped glacier walls. `ArtMaterials.Blizzard` owns world-space frost/fracture/strata textures; `BlizzardWeather` animates a bounded MultiMesh from accepted wind. Preserve shared graphics/lighting, depth-writing ice, local pause and camera-safe near walls. The user rejected the initial small spires: their tops now reach 1.755 render units and their bases span .94. Stage `coverHeight` drives both meshes and projectile collision/landing, including the miniature and aim preview. The miniature crops its exterior independently. New artwork is procedural; reference archives never ship. Keep the foundation below the ice slab to prevent coplanar flicker. Godot 4.7 shaders use `CLEARCOAT_ROUGHNESS`; the former `CLEARCOAT_GLOSS` name is rejected by the live compiler.
 ### Stage scenery and ambient life (2026-10-26)
 
@@ -632,6 +636,13 @@ the new MSAA/environment policy and restoring the selected map. Only the
 selected miniature is visible and processing. Keep these resources alive so
 revisiting a map does not rebuild geometry or recreate its shader pipelines.
 Headless QA builds miniatures on demand without claiming render preparation.
+Blizzard Battle's miniature and battle terrain share the immutable grotto and
+crown meshes for their matching footprint. Each view owns its surface
+materials and lighting uniforms. The native `stage-entry-benchmark` measures
+full battle entry and cross-stage revisits separately from the preview journey.
+Battle camera fitting uses unique support points and reuses the projection
+matrix throughout a fit. A native `framing` comparison checked all ten maps at
+two aspects. [Load timings and framing evidence](../performance-research.md#camera-fitting-across-all-ten-arenas-2026-11-28)
 
 `map-preview-loading` cycles every map in both directions through Setup,
 Practice and room settings at every preset, checks actual scene reuse and

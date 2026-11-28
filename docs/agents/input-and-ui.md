@@ -312,7 +312,10 @@ movement: prior mouse hover can leave the last item selected. See the
 ## Post-match map selection (2026-10-27 source work)
 
 Local Results → Map Select opens Match Setup with the same roster, suits and
-rules, focused on the arena selector. The next Start Battle uses that selection.
+rules, focused on the arena selector. Space confirms Map Select from Results,
+and confirming the focused arena starts that battle. Left/right and the mouse
+arrows change the highlighted arena. Esc from local Results also opens the
+arena selector.
 Online results keep their standings interval, then open the same map/rule picker
 inside the existing room and code. Only the room owner can edit rules or start;
 guests see accepted settings and wait there. Ownership changes update these

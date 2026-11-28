@@ -1,5 +1,8 @@
 using Godot;
 using Bomber.Client.Sessions;
+using BlastCircuit.Arena;
+using BlastCircuit.InputDevices;
+using BlastCircuit.UI.Menu;
 using System.Diagnostics;
 using System.Text.Json;
 using BlastCircuit.Rendering;
@@ -7,6 +10,104 @@ namespace BlastCircuit.Testing;
 
 public partial class PlaytestDriver
 {
+    private async Task StageEntryBenchmark()
+    {
+        string gpu=RenderingServer.GetVideoAdapterName();
+        Check(!_headless&&_frameStallMs==0&&Engine.MaxFps==60&&!OS.GetCmdlineArgs().Contains("--fixed-fps")
+            &&!new[]{"paravirtual","llvmpipe","swiftshader","software"}.Any(name=>gpu.Contains(name,StringComparison.OrdinalIgnoreCase)),
+            "stage-entry timing uses a native graphical GPU and a real-time 60 FPS cap");
+        await ControllerFocusReady();
+        var size=OS.GetCmdlineUserArgs().First(a=>a.StartsWith("--benchmark-resolution=")).Split('=')[1].Split('x');
+        var resolution=new Vector2I(int.Parse(size[0]),int.Parse(size[1]));
+        if(resolution.Y>DisplayServer.ScreenGetUsableRect(GetWindow().CurrentScreen).Size.Y-80)
+            GetWindow().Borderless=true;
+        await ResizeWindow(resolution);
+        await SelectGraphics(GraphicsPreset.High);
+        if(OS.GetCmdlineUserArgs().Contains("--benchmark-lighting=night"))
+            await SelectLocalLighting(StageTime.Night);
+        var menu=AuditDescendants(_root).OfType<ArcadeMenu>().Single();
+        var arena=LightingArena;
+        var measurements=new List<object>();
+        var stages=ArcadeMenu.BattleStageIds;
+        var viewport=_root.GetViewport();
+        var rid=viewport.GetViewportRid();
+        RenderingServer.ViewportSetMeasureRenderTime(rid,true);
+        try
+        {
+            foreach(string visit in new[]{"first","same-stage","revisit"})
+            foreach(string stage in stages)
+            {
+                if(visit=="same-stage"&&stage!=stages[^1])continue;
+                menu.Configure(new SessionSettings(Stage:stage,Bots:7));
+                _root.Navigate("Setup");
+                await Frames(8);
+                var launch=NamedButton("LaunchMatch");
+                launch.GrabFocus();
+                await Frames(2);
+                if(!GetWindow().HasFocus()||!ControllerHub.Current.HasApplicationFocus)
+                    await ControllerFocusReady();
+                Check(launch.HasFocus()&&menu.Settings.Stage==stage&&_root.ActiveSession==null,
+                    "stage-entry fixture reaches idle local setup for "+stage);
+                var key=new InputEventKey {WindowId=GetWindow().GetWindowId(),Keycode=Key.Enter,PhysicalKeycode=Key.Enter,Pressed=true};
+                Godot.Input.ParseInputEvent(key);
+                await Frames(1);
+                var before=PipelineCounts();
+                long allocated=GC.GetTotalAllocatedBytes();
+                double previous=0;
+                double? firstDrawMs=null,firstRenderedFrameMs=null;
+                var frames=new List<object>();
+                var intervals=new List<double>();
+                int unfocusedFrames=0;
+                var clock=Stopwatch.StartNew();
+                void ObserveDraw()
+                {
+                    double now=clock.Elapsed.TotalMilliseconds;
+                    double interval=now-previous;
+                    previous=now;
+                    var counts=PipelineCounts();
+                    bool ready=arena.StageId==stage&&_root.LatestState is {} state&&state.GetProperty("players").GetArrayLength()==8;
+                    if(ready&&firstDrawMs is null){firstDrawMs=now;firstRenderedFrameMs=interval;}
+                    intervals.Add(interval);
+                    if(!GetWindow().HasFocus()||!ControllerHub.Current.HasApplicationFocus)unfocusedFrames++;
+                    frames.Add(new {elapsedMs=now,intervalMs=interval,ready,
+                        mesh=counts[0]-before[0],surface=counts[1]-before[1],draw=counts[2]-before[2],
+                        backgroundSpecialization=counts[3]-before[3],
+                        renderCpuMs=RenderingServer.ViewportGetMeasuredRenderTimeCpu(rid)});
+                }
+                RenderingServer.FramePostDraw+=ObserveDraw;
+                try
+                {
+                    Godot.Input.ParseInputEvent(new InputEventKey {WindowId=key.WindowId,Keycode=key.Keycode,PhysicalKeycode=key.PhysicalKeycode});
+                    while((firstDrawMs is null||clock.Elapsed.TotalMilliseconds<firstDrawMs+750)&&clock.Elapsed.TotalSeconds<10)
+                        await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+                }
+                finally {RenderingServer.FramePostDraw-=ObserveDraw;}
+                Check(unfocusedFrames==0,$"stage-entry retains foreground focus: {visit} {stage} ({unfocusedFrames} unfocused draws)");
+                Check(firstDrawMs.HasValue&&intervals.Count>=10
+                    &&_root.ActiveSession is LocalSession&&_root.LatestStage?.GetProperty("id").GetString()==stage
+                    &&arena.VisiblePlayerCount==8&&_root.ScreenName=="Match",
+                    $"stage-entry draws the selected eight-player battle: {visit} {stage} ({intervals.Count} draws)");
+                var sorted=intervals.Order().ToArray();
+                var result=new {stage,visit,firstDrawMs,firstRenderedFrameMs,terrainBuildMs=arena.TerrainBuildMilliseconds,
+                    stageCameraMs=arena.StageCameraMilliseconds,
+                    worstFrameMs=sorted[^1],p95FrameMs=sorted[(int)Math.Ceiling(sorted.Length*.95)-1],
+                    framesOver25Ms=intervals.Count(ms=>ms>25),allocatedBytes=GC.GetTotalAllocatedBytes()-allocated,frames};
+                measurements.Add(result);
+                Event("stage-entry",result);
+                if(visit=="revisit"&&stage==stages[^1])await Capture("stage-entry-"+stage);
+                _root.Back();
+                await Frames(3);
+            }
+        }
+        finally {RenderingServer.ViewportSetMeasureRenderTime(rid,false);}
+        var receipt=new {schemaVersion=1,cpu=OS.GetProcessorName(),gpu,api=RenderingServer.GetVideoAdapterApiVersion(),
+            width=GetWindow().Size.X,height=GetWindow().Size.Y,renderScale=viewport.Scaling3DScale,
+            preset="High",cap=Engine.MaxFps,vsync=DisplayServer.WindowGetVsyncMode().ToString(),
+            lighting=_root.Preferences.StageLighting.ToString(),seed=64,startupWarmupMs=_root.GraphicsWarmupMilliseconds,measurements};
+        File.WriteAllText(Path.Combine(_output,"stage-entry-benchmark.json"),
+            JsonSerializer.Serialize(receipt,new JsonSerializerOptions {WriteIndented=true,NewLine="\n"}));
+    }
+
     private async Task GraphicsBenchmark()
     {
         string gpu=RenderingServer.GetVideoAdapterName();
