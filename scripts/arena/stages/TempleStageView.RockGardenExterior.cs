@@ -1,4 +1,5 @@
 using Godot;
+using BlastCircuit.Rendering;
 using static BlastCircuit.Rendering.ArtGeometry;
 
 namespace BlastCircuit.Arena.Stages;
@@ -47,14 +48,14 @@ public partial class TempleStageView
         _orchardMillGlass=new StandardMaterial3D{AlbedoColor=new("6d735d"),Roughness=.65f,EmissionEnabled=true,Emission=new("efb76c")};
         mill.GetNode<MeshInstance3D>("WindmillWindow").MaterialOverride=_orchardMillGlass;
         BuildOrchardBranch();
-        RoundTree(scenery,new(-3.2f,ground,-1.4f),1.25f,new("5b9a4b"),.3f);
-        RoundTree(scenery,new(-4.4f,ground,6.2f),1.05f,new("6aa457"),1.9f);
-        RoundTree(scenery,new(-3.4f,ground,11.5f),1.2f,new("4f8f46"),3.3f);
-        RoundTree(scenery,new(Width+3.3f,ground,-1.8f),1.35f,new("4f8f46"),.9f);
-        RoundTree(scenery,new(Width+4.3f,ground,6.5f),1.1f,new("6aa457"),2.6f);
-        RoundTree(scenery,new(Width+3.6f,ground,13.8f),1.2f,new("5b9a4b"),4.1f);
-        RoundTree(scenery,new(Width*.32f,ground,-6.8f),1.4f,new("5b9a4b"),5.2f);
-        RoundTree(scenery,new(Width*.9f,ground,-7.6f),1.15f,new("6aa457"),.7f);
+        OrchardTree(scenery,new(-3.2f,ground,-1.4f),1.25f,new("5b9a4b"),.3f);
+        OrchardTree(scenery,new(-4.4f,ground,6.2f),1.05f,new("6aa457"),1.9f);
+        OrchardTree(scenery,new(-3.4f,ground,11.5f),1.2f,new("4f8f46"),3.3f);
+        OrchardTree(scenery,new(Width+3.3f,ground,-1.8f),1.35f,new("4f8f46"),.9f);
+        OrchardTree(scenery,new(Width+4.3f,ground,6.5f),1.1f,new("6aa457"),2.6f);
+        OrchardTree(scenery,new(Width+3.6f,ground,13.8f),1.2f,new("5b9a4b"),4.1f);
+        OrchardTree(scenery,new(Width*.32f,ground,-6.8f),1.4f,new("5b9a4b"),5.2f);
+        OrchardTree(scenery,new(Width*.9f,ground,-7.6f),1.15f,new("6aa457"),.7f);
 
         StoneLantern(scenery,new(-1.5f,ground,-1.4f),.4f);
         StoneLantern(scenery,new(Width+1.5f,ground,-1.3f),-.3f);
@@ -72,5 +73,57 @@ public partial class TempleStageView
         Hill(scenery,new(-16,-1.2f,-13),new(16,7,20),new("5d914f"));
         Hill(scenery,new(Width+16,-1.2f,-15),new(18,8,20),new("6a9a55"));
         Hill(scenery,new(Width*.2f,-1.6f,-31),new(30,12,12),new("7aa866"));
+    }
+
+    private void OrchardTree(Node3D parent, Vector3 position, float scale, Color leaves, float phase)
+    {
+        var root = Prop(parent, "OrchardTree", position, phase, scale);
+        var trunk = Taper(root, new(0, .45f, 0), .17f, .12f, .9f, _art.Color(new("76513c"), .9f), 10);
+        trunk.Basis = PresentationMath.Rotation(new(0, 0, .075f));
+
+        var crown = new MeshInstance3D
+        {
+            Name = "OrchardCrown",
+            Position = new(0, 1.34f, 0),
+            Mesh = OrchardCrownMesh(),
+            MaterialOverride = WindPaint(leaves)
+        };
+        root.AddChild(crown);
+        var proportions = new Vector3(1.76f, 1.35f, 1.61f);
+        _sceneryMotion.Add(t => crown.Basis = PresentationMath.Rotation(new(
+            PresentationMath.Sin(t * .9f + phase) * .035f,
+            0,
+            PresentationMath.Sin(t * 1.3f + phase) * .045f), proportions));
+        crown.Scale = proportions;
+    }
+
+    private static Mesh OrchardCrownMesh()
+    {
+        const string key = "orchard-crown";
+        if (SceneryMeshes.TryGetValue(key, out var mesh)) return mesh;
+
+        using var sphere = PrimitiveTemplates.Get("SphereMesh", ("radius", .5f), ("height", 1), ("radial_segments", 32), ("rings", 16));
+        using var arrays = sphere.SurfaceGetArrays(0);
+        var vertices = arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        var normals = arrays[(int)Mesh.ArrayType.Normal].AsVector3Array();
+        var shoulder = new Vector3(.76f, .47f, -.45f);
+        const float fullness = .24f;
+        for (int i = 0; i < vertices.Length; i++)
+        {
+            // A broad shoulder grows out of the dome, with smooth normals across the blend.
+            var direction = vertices[i].Normalized();
+            float towardShoulder = Math.Max(0, direction.Dot(shoulder));
+            float rise = fullness * towardShoulder * towardShoulder * towardShoulder;
+            var gradient = shoulder * (3 * fullness * towardShoulder * towardShoulder);
+            vertices[i] *= 1 + rise;
+            normals[i] = (direction * (1 + rise + direction.Dot(gradient)) - gradient).Normalized();
+        }
+        arrays[(int)Mesh.ArrayType.Vertex] = vertices;
+        arrays[(int)Mesh.ArrayType.Normal] = normals;
+        arrays[(int)Mesh.ArrayType.Tangent] = default;
+        var crown = new ArrayMesh();
+        crown.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        SceneryMeshes[key] = crown;
+        return crown;
     }
 }

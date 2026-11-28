@@ -13,7 +13,7 @@ public partial class PlaytestDriver
     private static readonly (string Stage,string[] Signature)[] SceneryStages=
     [
         (BlastStages.SunkenTemple,["LotusRuin","SunkenColonnade","SunkenGate","Sailboat","PalmTree","Gull"]),
-        (BlastStages.RockGarden,["Footbridge","StoneLantern","WindGrass","DriftingLeaves"]),
+        (BlastStages.RockGarden,["Footbridge","StoneLantern","OrchardTree","WindGrass","DriftingLeaves"]),
         (BlastStages.UpAndDown,["SeaStack","Buoy","Jetty","Sailboat","Gull"]),
         (BlastStages.TopRules,["WallBanner","FloatingIslet","HeroPlanet","CompanionPlanet","ToyMoon","OrreryStars","HeroOrreryArm"]),
         (BlastStages.BlizzardBattle,["PineTree","GlacierPeak","WinterTree","ExteriorSnowfall"]),

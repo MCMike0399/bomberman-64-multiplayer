@@ -596,8 +596,9 @@ Low skips fine shader noise/ripples and hides the `StageScenery` decorations
 while retaining the same arena geometry, lighting palettes, shoreline and
 gameplay. Low also keeps opaque water; Medium adds clear refracting shallows,
 and High alone adds caustic webs and sun glints (`WATER_SPARKLE`), diorama
-depth of field, contact-hardening sun shadows, half-resolution low-quality SSIL bounce,
-screen-space scene reflections in the water (`SCENE_REFLECTIONS` variant) and
+depth of field, contact-hardening sun shadows outside Rock Garden,
+half-resolution low-quality SSIL bounce, screen-space scene reflections in the
+water (`SCENE_REFLECTIONS` variant) and
 the `quality_premium` surface tier on every stage shader (layered ice, carved snow
 and glitter, lawn wind and lichen, joints with depth, mica flecks, glazed pool
 tiles; upload it with `GraphicsQuality.ApplyShaderDetail`). Opaque SSR stays
@@ -805,6 +806,13 @@ review, including Night and a labelled oblique view.
 uniform cover/bright coping with two stone profiles/palettes, carved moss
 shoulders and a core mill/fruit branch. The camera is retained after measured
 footer clearance; no bees, petals or new physics are introduced.
+
+2026-11-28. Rock Garden's exterior orchard trees each use one smooth crown
+with a broad asymmetric shoulder and a tapered trunk. Native shadow controls
+isolated fine bands on the turf, crowns and masonry to the High sun's
+contact-hardening pass. Rock Garden uses a wider directional shadow filter on
+High and retains its premium turf shader and animated meadow.
+The `rock-orchard` journey captures Afternoon to expose grazing-light artifacts.
 
 ## v0.28 reference fidelity
 

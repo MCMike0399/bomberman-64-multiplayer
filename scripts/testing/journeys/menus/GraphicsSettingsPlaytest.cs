@@ -1,6 +1,7 @@
 using Godot;
 using System.Text.Json;
 using Bomber.Client.Sessions;
+using Bomber.Game.Simulation.Stages;
 using BlastCircuit.App;
 using BlastCircuit.Arena;
 using BlastCircuit.Rendering;
@@ -337,7 +338,9 @@ public partial class PlaytestDriver
                     Check(environment.SsilEnabled==(preset==GraphicsPreset.High),"indirect bounce is High-only at "+preset);
                     Check(!environment.SsrEnabled,"opaque screen-space reflections stay off at "+preset+" on "+stage);
                     var sun=AuditDescendants(LightingArena).OfType<DirectionalLight3D>().Single(l=>l.ShadowEnabled);
-                    Check((sun.LightAngularDistance>0)==(preset==GraphicsPreset.High),"contact-hardening sun shadows are High-only at "+preset);
+                    bool contactHardening=preset==GraphicsPreset.High&&stage!=BlastStages.RockGarden;
+                    Check((sun.LightAngularDistance>0)==contactHardening,
+                        $"sun shadow filtering matches the stage and preset on {stage} at {preset}");
                     var depthCues=(CameraAttributesPractical)view.GetCamera3D()!.Attributes;
                     Check(depthCues.DofBlurFarEnabled==(preset==GraphicsPreset.High)&&depthCues.DofBlurNearEnabled==(preset==GraphicsPreset.High),"diorama depth of field is High-only at "+preset);
                     var playable=LightingArena.PlayableDepth;

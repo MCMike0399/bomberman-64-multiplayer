@@ -190,14 +190,7 @@ public partial class TempleStageView
         Sphere(canopy,Vector3.Zero,new(1.5f,1.35f,1.5f),WindPaint(leaves));
         Sphere(canopy,new(-.38f,.32f,.15f),new(.95f,.9f,.95f),WindPaint(leaves.Lightened(.14f)));
         Sphere(canopy,new(.4f,.12f,-.25f),new(.85f,.8f,.85f),WindPaint(leaves.Darkened(.1f)));
-        // A few leaf clusters break the balloon silhouette and flutter locally.
-        for(int i=0;i<(_garden?7:0);i++)
-        {
-            float a=i*Mathf.Tau/7;
-            Bead(canopy,new(Mathf.Cos(a)*.65f,.2f+(i%3)*.18f,Mathf.Sin(a)*.65f),new(.42f,.28f,.38f),WindPaint(leaves.Lightened(.08f)));
-        }
-        if(_garden)_sceneryMotion.Add(t=>canopy.Basis=PresentationMath.Rotation(new(PresentationMath.Sin(t*.9f+position.X*.63f+position.Z*.37f)*.055f,0,PresentationMath.Sin(t*1.3f+phase)*.065f)));
-        else _sceneryMotion.Add(t=>canopy.Rotation=new(Mathf.Sin(t*.7f+phase)*.03f,0,Mathf.Sin(t*.9f+phase)*.035f));
+        _sceneryMotion.Add(t=>canopy.Rotation=new(Mathf.Sin(t*.7f+phase)*.03f,0,Mathf.Sin(t*.9f+phase)*.035f));
         return root;
     }
 

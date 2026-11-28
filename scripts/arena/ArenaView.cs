@@ -98,9 +98,19 @@ public partial class ArenaView : Node3D
         // Smaller shadow texels need more depth bias to avoid speckled self-shadowing.
         float grazingSun=TimeOfDay is StageTime.Morning or StageTime.Afternoon?2:1;
         _keyLight.ShadowBias=grazingSun*(GraphicsQuality.Current switch {GraphicsPreset.Low=>.12f,GraphicsPreset.Medium=>.06f,_=>.025f});
-        // Contact-hardening sun shadows (blocker search per pixel) stay a High feature.
-        _keyLight.LightAngularDistance=GraphicsQuality.Current==GraphicsPreset.High?(TimeOfDay==StageTime.Afternoon?2.4f:1.8f):0;
+        ApplySunShadowFilter();
         _terrain?.SetSceneryVisible(GraphicsQuality.Current!=GraphicsPreset.Low);
+    }
+
+    private void ApplySunShadowFilter()
+    {
+        // Rock Garden uses filtered sun shadows to avoid blocker-search bands on its broad turf.
+        bool high = GraphicsQuality.Current == GraphicsPreset.High;
+        bool garden = _stage == BlastStages.RockGarden;
+        _keyLight.LightAngularDistance = high && !garden
+            ? (TimeOfDay == StageTime.Afternoon ? 2.4f : 1.8f)
+            : 0;
+        _keyLight.ShadowBlur = high && garden ? 3f : 1f;
     }
 
     public override void _Ready()
@@ -175,6 +185,7 @@ public partial class ArenaView : Node3D
         string id=data.GetProperty("id").GetString()!;
         if(_stage==id)return;
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
+        ApplySunShadowFilter();
         _softBlockEncoding=null;_softBlockBits=[];
         _environment.BackgroundMode=id==BlastStages.TopRules?Godot.Environment.BGMode.Color:Godot.Environment.BGMode.Sky;
         _environment.BackgroundColor=new Color("18162e");
