@@ -1,6 +1,7 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Tutorial;
 namespace BlastCircuit.UI.Menu;
 
 /// <summary>Mode select, local roster, match setup and advanced-rule screens.</summary>
@@ -9,38 +10,44 @@ public partial class ArcadeMenu
     private void BuildModes()
     {
         var screen=Screen("Modes");
-        // The wordmark tilts slightly, with a lit bomb hanging off "Blast" as its one moving part.
-        var wordmark=new Control {Position=new(104,78),Rotation=-.045f,MouseFilter=MouseFilterEnum.Ignore};screen.AddChild(wordmark);
-        var title=ArcadeTheme.Heading(wordmark,"Blast\nCircuit",100);title.AddThemeConstantOverride("line_spacing",-30);
+        // The wordmark is a tilted sticker, with a lit bomb hanging off "Blast" as its one moving part.
+        var wordmark=new Control {Position=new(98,70),Rotation=-.045f,MouseFilter=MouseFilterEnum.Ignore};screen.AddChild(wordmark);
+        var title=StudioTheme.Sticker(wordmark,"Blast\nCircuit",100);title.AddThemeConstantOverride("line_spacing",-30);
         float blastWidth=ArcadeTheme.Display.GetStringSize("Blast",HorizontalAlignment.Left,-1,100).X;
-        wordmark.AddChild(new LitBomb {Position=new(blastWidth+4,-14),Size=new(116,116)});
-        var menu=new VBoxContainer {Position=new(748,174),Size=new(560,620)};menu.AddThemeConstantOverride("separation",9);screen.AddChild(menu);
-        Mode(menu,"Local Battle",()=>Navigation?.Invoke("Roster"),Coral,ArcadeTheme.Gold);
-        Mode(menu,"Online Battle",()=>Navigation?.Invoke("Online"),Lagoon,ArcadeTheme.Cream);
-        Mode(menu,"Tutorial",()=>Navigation?.Invoke("Tutorial"),ArcadeTheme.Indigo,ArcadeTheme.Pink);
-        var practice=ArcadeTheme.Quiet(ArcadeTheme.Button(menu,"Practice",()=>Navigation?.Invoke("Practice")));practice.CustomMinimumSize=new(0,48);practice.SizeFlagsHorizontal=SizeFlags.ShrinkCenter;
-        var controls=ArcadeTheme.Quiet(ArcadeTheme.Button(menu,"Controls",()=>Navigation?.Invoke("Controls")));controls.Name="OpenControls";controls.CustomMinimumSize=new(0,48);
-        controls.SizeFlagsHorizontal=SizeFlags.ShrinkCenter;
-        var settings=ArcadeTheme.Quiet(ArcadeTheme.Button(menu,"Settings",()=>Navigation?.Invoke("Settings")));settings.Name="OpenSettings";settings.CustomMinimumSize=new(0,48);settings.SizeFlagsHorizontal=SizeFlags.ShrinkCenter;_settingsButton=settings;
-        RegisterNavigation("Modes",[],[],Choices(menu));
+        wordmark.AddChild(new LitBomb {Position=new(blastWidth+8,-12),Size=new(116,116)});
+        var menu=new VBoxContainer {Position=new(770,150),Size=new(580,560)};menu.AddThemeConstantOverride("separation",14);screen.AddChild(menu);
+        var local=Mode(menu,"Local Battle","Up to eight bombers, one screen",()=>Navigation?.Invoke("Roster"),StudioTheme.Clay,PlaqueEmblem.Bomb);
+        var online=Mode(menu,"Online Battle","Rooms, codes and quick play",()=>Navigation?.Invoke("Online"),StudioTheme.Teal,PlaqueEmblem.Globe);
+        var tutorial=Mode(menu,"Tutorial",$"{TutorialCourse.Lessons.Count} short lessons",()=>Navigation?.Invoke("Tutorial"),StudioTheme.Slate,PlaqueEmblem.Star);
+        // Secondary destinations share one row of small paper keys instead of a trailing list.
+        var extras=StudioTheme.Row(menu,14);extras.Alignment=BoxContainer.AlignmentMode.Center;
+        Button Extra(string text,string name,string page)
+        {
+            var button=StudioTheme.Button(extras,text,()=>Navigation?.Invoke(page));button.Name=name;
+            button.CustomMinimumSize=new(150,50);button.AddThemeFontSizeOverride("font_size",17);return button;
+        }
+        var practice=Extra("Practice","OpenPractice","Practice");
+        var controls=Extra("Controls","OpenControls","Controls");
+        _settingsButton=Extra("Settings","OpenSettings","Settings");
+        RegisterNavigation("Modes",[],[practice,controls,_settingsButton],[local,online,tutorial]);
     }
 
     private void BuildControls()
     {
-        var screen=Screen("Controls");var box=Card(screen,new(64,54),new(1312,746));
+        var screen=Screen("Controls");var box=Card(screen,new(64,48),new(1312,760));
         var panel=new ControllerPanel();box.AddChild(panel);panel.BackRequested+=()=>BackRequested?.Invoke();
         RegisterNavigation("Controls",[],[],Choices(panel));
     }
 
-    private static ArcadeModeButton Mode(Node parent,string title,Action action,Color face,Color accent)
+    private static ArcadeModeButton Mode(Node parent,string title,string subtitle,Action action,Color face,PlaqueEmblem emblem)
     {
-        var button=new ArcadeModeButton {Text=title,CustomMinimumSize=new(0,116),FaceColor=face,Accent=accent};
+        var button=new ArcadeModeButton {Text=title,Subtitle=subtitle,CustomMinimumSize=new(0,112),FaceColor=face,Emblem=emblem};
         button.Pressed+=action;parent.AddChild(button);return button;
     }
 
     private void BuildRoster()
     {
-        var screen=Screen("Roster");var panel=new PanelContainer {Position=new(64,54),Size=new(1312,746)};panel.AddThemeStyleboxOverride("panel",ArcadeTheme.Panel(new Color(0,0,0,0),ArcadeTheme.Ink,0,0,12));screen.AddChild(panel);
+        var screen=Screen("Roster");var panel=new PanelContainer {Position=new(64,54),Size=new(1312,746)};panel.AddThemeStyleboxOverride("panel",StudioTheme.Panel(new Color(0,0,0,0),StudioTheme.Ink,0,0,12));screen.AddChild(panel);
         _localPlayers=new RosterSelection();panel.AddChild(_localPlayers);_localPlayers.DifficultyChanged+=level=>_difficulty.Select(level-1);_localPlayers.LivePose=_background.Pose;_localPlayers.LineupChanged+=(slot)=>_background.ConfigureRoster(_localPlayers.Roster,slot);_localPlayers.ContinueRequested+=()=>Navigation?.Invoke("Setup");_localPlayers.BackRequested+=()=>BackRequested?.Invoke();
         RegisterNavigation("Roster",[(Control)screen.FindChild("RosterBack",true,false)],[(Control)screen.FindChild("RosterContinue",true,false)],_localPlayers.FocusColumns);
     }
@@ -50,8 +57,8 @@ public partial class ArcadeMenu
     private void BuildSetup()
     {
         var screen=Screen("Setup");
-        _setupTitle=ArcadeTheme.Heading(screen,"Match Setup",48);_setupTitle.Position=new(80,58);
-        var back=ArcadeTheme.Quiet(ArcadeTheme.Button(screen,"Back",()=>BackRequested?.Invoke()));back.Name="SetupBack";back.Position=new(1195,73);back.Size=new(140,48);
+        _setupTitle=StudioTheme.Heading(screen,"Match Setup",46);_setupTitle.Position=new(80,52);
+        var back=StudioTheme.Quiet(StudioTheme.Button(screen,"Back",()=>BackRequested?.Invoke()));back.Name="SetupBack";back.Position=new(1215,62);back.Size=new(140,48);
         // These native settings nodes remain the single source of truth for configure/API/harness callers.
         var state=new VBoxContainer {Name="SetupSettings",Visible=false};screen.AddChild(state);
         _stage=new OptionButton {Name="Stage"};foreach(var title in new[]{"Sunken Temple","Rock Garden","Up & Down","Top Rules","Blizzard Battle","Greedy Trap","Field of Grass","In the Gutter","Sea Sick","Lost at Sea"})_stage.AddItem(title);state.AddChild(_stage);
@@ -61,12 +68,15 @@ public partial class ArcadeMenu
         _difficulty=new OptionButton {Name="Difficulty"};foreach(var title in new[]{"Easy","Medium","Hard"})_difficulty.AddItem(title);_difficulty.Select(1);state.AddChild(_difficulty);
         _sudden=new CheckButton {Name="SuddenDeath",ButtonPressed=true};state.AddChild(_sudden);
         _ghosts=new CheckButton {Name="Ghosts",ButtonPressed=true};state.AddChild(_ghosts);
-        _stageDial=new ArcadeRuleDial {Name="StageSelector",Position=new(80,602),Size=new(640,76),Caption="Arena",ValueWidth=300,ReadValue=()=>_stage.GetItemText(_stage.Selected),ChangeValue=direction=>{_stage.Select((_stage.Selected+direction+StageIds.Length)%StageIds.Length);UpdateStageDescription();RoomSettingsChanged?.Invoke();}};
-        screen.AddChild(_stageDial);
-        _stageDescription=ArcadeTheme.Text(screen,"",18);_stageDescription.Position=new(104,694);_stageDescription.Size=new(620,70);
+        // The arena dial and its one-line pitch sit on a paper card under the turning miniature.
+        var arena=Card(screen,new(64,612),new(660,160));arena.AddThemeConstantOverride("separation",4);
+        _stageDial=new ArcadeRuleDial {Name="StageSelector",CustomMinimumSize=new(0,70),Caption="Arena",ValueWidth=300,ReadValue=()=>_stage.GetItemText(_stage.Selected),ChangeValue=direction=>{_stage.Select((_stage.Selected+direction+StageIds.Length)%StageIds.Length);UpdateStageDescription();RoomSettingsChanged?.Invoke();}};
+        arena.AddChild(_stageDial);
+        var pitch=Inset(arena,22);_stageDescription=StudioTheme.Text(pitch,"",16,StudioTheme.CreamSoft);
         _stage.ItemSelected+=_=>UpdateStageDescription();
-        _rosterSummary=ArcadeTheme.Text(screen,"",18,ArcadeTheme.Muted);_rosterSummary.Position=new(822,140);
-        var rail=new VBoxContainer {Position=new(800,184),Size=new(535,415)};rail.AddThemeConstantOverride("separation",3);screen.AddChild(rail);
+        var rules=Card(screen,new(786,124),new(570,566));rules.AddThemeConstantOverride("separation",8);
+        _rosterSummary=StudioTheme.Text(Inset(rules,22),"",16,StudioTheme.Muted);
+        var rail=StudioTheme.Column(rules,2);
         Dial(rail,"Wins to victory",()=>((int)_wins.Value).ToString(),direction=>_wins.Value=Cycle((int)_wins.Value,direction,1,5));
         var roundTime=Dial(rail,"Normal + sudden",()=>_sudden.ButtonPressed?$@"{TimeSpan.FromSeconds(_rounds.Value-60):m\:ss} + 1:00":TimeSpan.FromSeconds(_rounds.Value).ToString(@"m\:ss"),direction=>_rounds.Value=Cycle((int)_rounds.Value,direction*30,60,300));
         roundTime.Name="Roundtime";_sudden.Toggled+=enabled=>roundTime.Caption=enabled?"Normal + sudden":"Round time";
@@ -74,11 +84,12 @@ public partial class ArcadeMenu
         var bots=Dial(rail,"CPU rivals",()=>((int)_bots.Value).ToString(),direction=>_bots.Value=Cycle((int)_bots.Value,direction,0,7));_hostBotBox=bots;
         Dial(rail,"Sudden death",()=>_sudden.ButtonPressed?"On":"Off",_=>_sudden.ButtonPressed=!_sudden.ButtonPressed);
         Dial(rail,"Ghost comeback",()=>_ghosts.ButtonPressed?"On":"Off",_=>_ghosts.ButtonPressed=!_ghosts.ButtonPressed);
-        _editPlayers=ArcadeTheme.Quiet(ArcadeTheme.Button(rail,"Change players",()=>Navigation?.Invoke("Roster")));_editPlayers.Name="EditPlayers";_editPlayers.CustomMinimumSize=new(0,43);_editPlayers.AddThemeFontSizeOverride("font_size",16);
-        _editPlayers.SizeFlagsHorizontal=SizeFlags.ShrinkCenter;
-        var advanced=ArcadeTheme.Quiet(ArcadeTheme.Button(rail,"Advanced settings",()=>Navigation?.Invoke("Advanced")));advanced.Name="AdvancedSettings";advanced.CustomMinimumSize=new(0,43);advanced.AddThemeFontSizeOverride("font_size",16);
-        _notice=ArcadeTheme.Text(screen,"",16);_notice.Position=new(824,625);_notice.Size=new(490,58);_notice.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        _launch=new ArcadeModeButton {Name="LaunchMatch",Text="Start Battle",Position=new(797,699),Size=new(550,86),FaceColor=Coral,Accent=ArcadeTheme.Gold};screen.AddChild(_launch);_launch.Pressed+=()=>LocalRequested?.Invoke();
+        rail.AddChild(new Control {CustomMinimumSize=new(0,6)});
+        // Secondary pages read as links at the foot of the rules rather than floating labels.
+        _editPlayers=Link(rail,"Change players",()=>Navigation?.Invoke("Roster"));_editPlayers.Name="EditPlayers";
+        Link(rail,"Advanced settings",()=>Navigation?.Invoke("Advanced")).Name="AdvancedSettings";
+        _notice=StudioTheme.Hint(Inset(rules,22),"",15);_notice.SizeFlagsVertical=SizeFlags.ExpandFill;_notice.VerticalAlignment=VerticalAlignment.Bottom;
+        _launch=new ArcadeModeButton {Name="LaunchMatch",Text="Start Battle",Position=new(786,706),Size=new(570,90),FaceColor=StudioTheme.Clay};screen.AddChild(_launch);_launch.Pressed+=()=>LocalRequested?.Invoke();
         RegisterNavigation("Setup",[back],[_launch],[_stageDial],Choices(rail));
         UpdateStageDescription();
     }
@@ -100,11 +111,11 @@ public partial class ArcadeMenu
     private void BuildAdvanced()
     {
         var screen=Screen("Advanced");var box=Card(screen,new(64,42),new(1312,758));
-        ArcadeTheme.Heading(box,"Advanced match settings",38);
+        StudioTheme.Heading(box,"Advanced match settings",38);
         Copy(box,"Each destroyed block rolls independently. Uncollected items disappear after their lifetime.",18);
-        var columns=ArcadeTheme.Row(box,40);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
-        var rules=ArcadeTheme.Column(columns,4);rules.SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        var items=ArcadeTheme.Column(columns,10);items.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var columns=StudioTheme.Row(box,40);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
+        var rules=StudioTheme.Column(columns,4);rules.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var items=StudioTheme.Column(columns,10);items.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         void Rule(Node parent,string name,Func<string> read,Action<int> change)
         {parent.AddChild(new ArcadeRuleDial{Name=name.Replace(" ",""),Caption=name,ReadValue=read,ChangeValue=change,ValueWidth=125});}
         Rule(rules,"Item drop chance",()=>$"{_advanced.DropPercent}%",d=>_advanced=_advanced with{DropPercent=Cycle(_advanced.DropPercent,d*5,0,100)});
@@ -124,11 +135,11 @@ public partial class ArcadeMenu
             toggle.Toggled+=enabled=>{var disabled=AdvancedRules.ItemTypes.Where(t=>t==type?!enabled:!_advanced.Allows(t));_advanced=_advanced with{DisabledItems=string.Join(',',disabled)};};
         }
         Hint(Inset(items,0,4),"Disabled items cannot appear in blocks, training pickups or equipment drops. With every item off, blocks drop nothing.");
-        var actions=ArcadeTheme.Row(box,18);
-        var reset=ArcadeTheme.Quiet(ArcadeTheme.Button(actions,"Restore defaults",()=>{_advanced=new();foreach(string type in AdvancedRules.ItemTypes)((CheckButton)_screens["Advanced"].FindChild("Allow_"+type,true,false)).SetPressedNoSignal(true);}));
+        var actions=StudioTheme.Row(box,18);
+        var reset=StudioTheme.Quiet(StudioTheme.Button(actions,"Restore defaults",()=>{_advanced=new();foreach(string type in AdvancedRules.ItemTypes)((CheckButton)_screens["Advanced"].FindChild("Allow_"+type,true,false)).SetPressedNoSignal(true);}));
         reset.Name="ResetAdvanced";reset.CustomMinimumSize=new(240,52);
         actions.AddChild(new Control {SizeFlagsHorizontal=SizeFlags.ExpandFill});
-        var back=ArcadeTheme.Button(actions,"Back to match settings",()=>BackRequested?.Invoke());back.Name="AdvancedBack";back.CustomMinimumSize=new(420,52);
+        var back=StudioTheme.Button(actions,"Back to match settings",()=>BackRequested?.Invoke());back.Name="AdvancedBack";back.CustomMinimumSize=new(420,52);
         var itemChoices=Choices(grid);
         RegisterNavigation("Advanced",[],Choices(actions),Choices(rules),itemChoices.Where((_,i)=>i%2==0).ToArray(),itemChoices.Where((_,i)=>i%2==1).ToArray());
     }
@@ -146,6 +157,14 @@ public partial class ArcadeMenu
     private ArcadeRuleDial Dial(Node parent,string caption,Func<string> value,Action<int> change)
     {
         var dial=new ArcadeRuleDial {Name=caption.Replace(" ",""),Caption=caption,ReadValue=value,ChangeValue=direction=>{change(direction);RoomSettingsChanged?.Invoke();}};parent.AddChild(dial);_ruleDials.Add(dial);return dial;
+    }
+
+    /// <summary>A left-aligned text link for pages beyond the current one.</summary>
+    private static Button Link(Node parent,string text,Action action)
+    {
+        var link=StudioTheme.Quiet(StudioTheme.Button(parent,text,action));link.CustomMinimumSize=new(0,44);
+        link.AddThemeFontSizeOverride("font_size",16);link.Alignment=HorizontalAlignment.Left;link.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;
+        return link;
     }
 
     private static int Cycle(int value,int direction,int min,int max)=>value+direction>max?min:value+direction<min?max:value+direction;

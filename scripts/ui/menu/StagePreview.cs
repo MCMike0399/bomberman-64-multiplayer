@@ -8,7 +8,7 @@ public partial class StagePreview : Control
     public override void _Ready(){MouseFilter=MouseFilterEnum.Ignore;ClipContents=true;Resized+=QueueRedraw;}
     public override void _Draw()
     {
-        var ink=ArcadeTheme.Ink;var frame=ArcadeTheme.Panel(new Color("8fd9da"),ink,3,16);frame.ShadowColor=ink;frame.ShadowSize=1;frame.ShadowOffset=new(0,5);DrawStyleBox(frame,new Rect2(Vector2.Zero,Size));
+        var ink=StudioTheme.Ink;var frame=StudioTheme.Panel(new Color("8fd9da"),ink,3,16);frame.ShadowColor=ink;frame.ShadowSize=1;frame.ShadowOffset=new(0,5);DrawStyleBox(frame,new Rect2(Vector2.Zero,Size));
         // The isometric board is measured in tile units s: 13x11 tiles span x -11s..13s and y about -6.2s..5s
         // (tiers and pillars rise above the far corner). Fit that into the frame above the caption band.
         const float caption=34;
@@ -37,7 +37,7 @@ public partial class StagePreview : Control
         }
         string name=StageIndex==0?"Sunken Temple":StageIndex==1?"Rock Garden":StageIndex==2?"Up & Down":StageIndex==4?"Blizzard Battle":StageIndex==3?"Top Rules":StageIndex==6?"Field of Grass":StageIndex==8?"Sea Sick":StageIndex==7?"In the Gutter":StageIndex==9?"Lost at Sea":"Greedy Trap",detail=StageIndex==0?"4 levels":StageIndex==1?"Walled garden":StageIndex==2?"3 levels":StageIndex==4?"Wind & avalanches":StageIndex==3?"Castle bridges":StageIndex==6?"Hidden bombs":StageIndex==8?"Pirate deck":StageIndex==7?"Changing currents":StageIndex==9?"Slippery glass":"Reward pit";
         var at=new Vector2(20,Size.Y-14);
-        DrawStringOutline(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,6,ArcadeTheme.Cream);DrawString(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,ink);
+        DrawStringOutline(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,6,StudioTheme.Paper);DrawString(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,ink);
         float width=ArcadeTheme.Display.GetStringSize(name,HorizontalAlignment.Left,-1,18).X;
         DrawString(ArcadeTheme.Body,at+new Vector2(width+12,0),detail,HorizontalAlignment.Left,-1,15,new Color(ink,.75f));
     }

@@ -27,17 +27,17 @@ public partial class RosterSelection : VBoxContainer
     public override void _Ready()
     {
         AddThemeConstantOverride("separation",10);
-        var header=ArcadeTheme.Row(this,20);ArcadeTheme.Heading(header,"Player Select",40).SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        ArcadeTheme.Quiet(ArcadeTheme.Button(header,"Back",()=>BackRequested?.Invoke())).Name="RosterBack";
-        _summary=ArcadeTheme.Text(this,"",17,ArcadeTheme.Muted);
+        var header=StudioTheme.Row(this,20);StudioTheme.Heading(header,"Player Select",40).SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        StudioTheme.Quiet(StudioTheme.Button(header,"Back",()=>BackRequested?.Invoke())).Name="RosterBack";
+        _summary=StudioTheme.Text(this,"",17,StudioTheme.Muted);
         var grid=new GridContainer {Columns=8,SizeFlagsVertical=SizeFlags.ExpandFill};grid.AddThemeConstantOverride("h_separation",3);grid.AddThemeConstantOverride("v_separation",12);AddChild(grid);
         for(int i=0;i<8;i++)
         {
             int slot=i;var panel=new RosterSeatPanel {CustomMinimumSize=new(145,460),SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill};grid.AddChild(panel);
-            var column=ArcadeTheme.Column(panel,8);
-            var title=ArcadeTheme.Text(column,"",22,ArcadeTheme.Gold,true);title.HorizontalAlignment=HorizontalAlignment.Center;
+            var column=StudioTheme.Column(panel,8);
+            var title=StudioTheme.Text(column,"",22,StudioTheme.Clay,true);title.HorizontalAlignment=HorizontalAlignment.Center;
             var preview=new Control {MouseFilter=MouseFilterEnum.Ignore,CustomMinimumSize=new(130,270),SizeFlagsVertical=SizeFlags.ExpandFill,SizeFlagsHorizontal=SizeFlags.ExpandFill};column.AddChild(preview);
-            var row=ArcadeTheme.Column(column,4);
+            var row=StudioTheme.Column(column,4);
             var role=new OptionButton {Name=$"Slot{slot}Role",CustomMinimumSize=new(0,58),SizeFlagsHorizontal=SizeFlags.ExpandFill};role.AddItem("OFF");role.AddItem("MAN");role.AddItem("COM");role.AddThemeFontSizeOverride("font_size",26);role.Alignment=HorizontalAlignment.Center;
             role.AddThemeIconOverride("arrow",new ImageTexture());row.AddChild(role);
             // Opening after pointer/gamepad navigation must still establish a usable item focus.
@@ -49,22 +49,22 @@ public partial class RosterSelection : VBoxContainer
             popup.PopupHide+=()=>Callable.From(()=>ReleaseStaleRootConnections(popup)).CallDeferred();
             popup.AboutToPopup+=()=>popup.CallDeferred(PopupMenu.MethodName.SetFocusedItem,role.Selected);
             var appearance=new Button {Name=$"Slot{slot}Appearance",CustomMinimumSize=new(0,38),SizeFlagsHorizontal=SizeFlags.ExpandFill,Alignment=HorizontalAlignment.Center};
-            ArcadeTheme.Quiet(appearance);appearance.AddThemeFontOverride("font",ArcadeTheme.Body);appearance.AddThemeFontSizeOverride("font_size",15);appearance.AddThemeConstantOverride("outline_size",4);appearance.AddThemeConstantOverride("h_separation",7);row.AddChild(appearance);
+            StudioTheme.Quiet(appearance);appearance.AddThemeFontOverride("font",ArcadeTheme.Body);appearance.AddThemeFontSizeOverride("font_size",15);appearance.AddThemeConstantOverride("outline_size",4);appearance.AddThemeConstantOverride("h_separation",7);row.AddChild(appearance);
             appearance.TooltipText="Change suit colour";
             var pips=new DifficultyPips {Name=$"Slot{slot}Difficulty",CustomMinimumSize=new(0,44),TooltipText="Change CPU level for all bots"};column.AddChild(pips);_difficultyPips.Add(pips);
             pips.Pressed+=()=>{BotDifficulty=BotDifficulty%3+1;DifficultyChanged?.Invoke(BotDifficulty);Select(slot);Refresh();};
             pips.FocusEntered+=()=>Select(slot);
-            var binding=ArcadeTheme.Text(column,"",12,ArcadeTheme.Muted);binding.HorizontalAlignment=HorizontalAlignment.Center;
+            var binding=StudioTheme.Text(column,"",12,StudioTheme.Muted);binding.HorizontalAlignment=HorizontalAlignment.Center;
             _cards.Add((panel,role,appearance,title,binding,preview));
             role.ItemSelected+=value=>{if(!_updating){var current=Roster.Slots[slot];Roster.Set(slot,(RosterRole)value,current.Appearance);Select(slot);Refresh();}};
             appearance.Pressed+=()=>{var current=Roster.Slots[slot];Roster.Set(slot,current.Role,(current.Appearance+1)%8);Select(slot);Refresh();};
             role.FocusEntered+=()=>Select(slot);appearance.FocusEntered+=()=>Select(slot);panel.MouseEntered+=()=>Select(slot);
         }
-        var footer=ArcadeTheme.Row(this,20);_notice=ArcadeTheme.Text(footer,"",15,ArcadeTheme.Muted);_notice.SizeFlagsHorizontal=SizeFlags.ExpandFill;_notice.AutowrapMode=TextServer.AutowrapMode.WordSmart;_notice.CustomMinimumSize=new(760,40);
-        ArcadeTheme.Button(footer,"Continue to rules",()=>
+        var footer=StudioTheme.Row(this,20);_notice=StudioTheme.Text(footer,"",15,StudioTheme.Muted);_notice.SizeFlagsHorizontal=SizeFlags.ExpandFill;_notice.AutowrapMode=TextServer.AutowrapMode.WordSmart;_notice.CustomMinimumSize=new(760,40);
+        StudioTheme.Button(footer,"Continue to rules",()=>
         {
             var error=Roster.ValidationError(ControllerHub.Current.PlayableCount);
-            if(error!=null){_notice.Text=error;_notice.AddThemeColorOverride("font_color",ArcadeTheme.Gold);return;}
+            if(error!=null){_notice.Text=error;_notice.AddThemeColorOverride("font_color",StudioTheme.Clay);return;}
             ContinueRequested?.Invoke();
         },true).Name="RosterContinue";
         ControllerHub.Current.DevicesChanged+=Refresh;Refresh();Select(0);
@@ -83,10 +83,10 @@ public partial class RosterSelection : VBoxContainer
         {
             var card=_cards[i];((RosterSeatPanel)card.Panel).Selected=i==slot;card.Panel.QueueRedraw();
             // The chosen seat gets a gold frame; the others stay open so the 3D lineup shows through.
-            var style=ArcadeTheme.Panel(i==slot?new Color(ArcadeTheme.Cream,.12f):new Color(0,0,0,0),i==slot?ArcadeTheme.Gold:new Color(0,0,0,0),i==slot?3:0,18,6);
+            var style=StudioTheme.Panel(i==slot?new Color(StudioTheme.Night,.55f):new Color(0,0,0,0),i==slot?StudioTheme.Butter:new Color(0,0,0,0),i==slot?3:0,18,6);
             card.Panel.AddThemeStyleboxOverride("panel",style);
             bool off=Roster.Slots[i].Role==RosterRole.Off;
-            card.Title.AddThemeColorOverride("font_color",i==slot?ArcadeTheme.Gold:off?ArcadeTheme.Muted:ArcadeTheme.Cream);
+            card.Title.AddThemeColorOverride("font_color",i==slot?StudioTheme.Butter:off?StudioTheme.Muted:StudioTheme.Cream);
         }
     }
     public void Refresh()
@@ -107,26 +107,26 @@ public partial class RosterSelection : VBoxContainer
             card.Appearance.Modulate=slot.Role==RosterRole.Off?new Color(.65f,.65f,.65f):Colors.White;
         }
         _summary.Text=$"{Roster.Participants} bombers: {Roster.Humans} {(Roster.Humans==1?"human":"humans")}, {Roster.CpuPlayers} CPU. {pads} {(pads==1?"gamepad":"gamepads")} connected.";
-        _notice.Text="MAN is a human player, COM is the computer, OFF leaves the seat empty.";_notice.AddThemeColorOverride("font_color",ArcadeTheme.Muted);
+        _notice.Text="MAN is a human player, COM is the computer, OFF leaves the seat empty.";_notice.AddThemeColorOverride("font_color",StudioTheme.Muted);
         _updating=false;Select(_selected);
     }
     /// <summary>MAN is a coral key, COM an indigo key and OFF an empty outline, so seats read at a glance.</summary>
     private static void StyleRole(OptionButton role,RosterRole value)
     {
-        var face=value switch {RosterRole.Human=>new Color("d9534a"),RosterRole.Cpu=>ArcadeTheme.Indigo,_=>new Color(0,0,0,0)};
+        var face=value switch {RosterRole.Human=>new Color("d9534a"),RosterRole.Cpu=>StudioTheme.Slate,_=>new Color(0,0,0,0)};
         if(value==RosterRole.Off)
         {
-            var hollow=ArcadeTheme.Panel(new Color(ArcadeTheme.Cream,.05f),new Color(ArcadeTheme.Cream,.3f),2,12,6);
+            var hollow=StudioTheme.Panel(new Color(StudioTheme.Night,.45f),new Color(StudioTheme.Cream,.3f),2,12,6);
             foreach(var state in new[]{"normal","pressed","hover_pressed"})role.AddThemeStyleboxOverride(state,hollow);
-            role.AddThemeStyleboxOverride("hover",ArcadeTheme.Panel(new Color(ArcadeTheme.Cream,.14f),new Color(ArcadeTheme.Cream,.5f),2,12,6));
+            role.AddThemeStyleboxOverride("hover",StudioTheme.Panel(new Color(StudioTheme.Night,.7f),new Color(StudioTheme.Cream,.55f),2,12,6));
         }
         else
         {
-            role.AddThemeStyleboxOverride("normal",ArcadeTheme.Key(face,false,false,12,6));role.AddThemeStyleboxOverride("hover",ArcadeTheme.Key(face.Lightened(.15f),false,false,12,6));
-            role.AddThemeStyleboxOverride("pressed",ArcadeTheme.Key(face,true,false,12,6));role.AddThemeStyleboxOverride("hover_pressed",ArcadeTheme.Key(face,true,false,12,6));
+            role.AddThemeStyleboxOverride("normal",StudioTheme.Key(face,false,false,12,6));role.AddThemeStyleboxOverride("hover",StudioTheme.Key(face.Lightened(.15f),false,false,12,6));
+            role.AddThemeStyleboxOverride("pressed",StudioTheme.Key(face,true,false,12,6));role.AddThemeStyleboxOverride("hover_pressed",StudioTheme.Key(face,true,false,12,6));
         }
-        role.AddThemeStyleboxOverride("focus",ArcadeTheme.FocusRing());
-        var text=value==RosterRole.Off?ArcadeTheme.Muted:ArcadeTheme.Cream;
+        role.AddThemeStyleboxOverride("focus",StudioTheme.FocusRing());
+        var text=value==RosterRole.Off?StudioTheme.Muted:StudioTheme.Cream;
         foreach(var state in new[]{"font_color","font_hover_color","font_pressed_color","font_focus_color","font_hover_pressed_color"})role.AddThemeColorOverride(state,text);
         role.AddThemeConstantOverride("outline_size",value==RosterRole.Off?0:6);
     }

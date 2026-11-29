@@ -7,6 +7,8 @@ public partial class PromptBar : HBoxContainer
 {
     private string _source="";
     public int KeySize {get;set;}=14;
+    /// <summary>Menus draw plain prompts on a charcoal pill with paper keycaps; the battle HUD keeps outlined cream over the arena.</summary>
+    public bool Studio {get;set;}
     private static readonly Dictionary<string,string> Verbs=new()
     {
         ["PRIMARY"]="Main action",["PANEL"]="Column",["NEXT"]="Next control",["SELECT"]="Move",["CONFIRM"]="Confirm",["BACK"]="Back",["SCREEN"]="Fullscreen",["BOMB / KICK"]="Bomb / kick",["CARRY"]="Carry",["REMOTE"]="Detonate"
@@ -28,25 +30,31 @@ public partial class PromptBar : HBoxContainer
             var parts=keys.Split(" / ");
             for(int i=0;i<parts.Length;i++)
             {
-                if(i>0)ArcadeTheme.Text(cluster,"/",KeySize,ArcadeTheme.Muted).VerticalAlignment=VerticalAlignment.Center;
-                cluster.AddChild(Keycap(KeyName(parts[i]),KeySize));
+                if(i>0)Word(cluster,"/",KeySize,true);
+                cluster.AddChild(Keycap(KeyName(parts[i]),KeySize,Studio));
             }
-            var label=ArcadeTheme.Text(cluster,Verbs.TryGetValue(verb,out var plain)?plain:ArcadeTheme.Word(verb),KeySize+1);label.VerticalAlignment=VerticalAlignment.Center;
+            Word(cluster,Verbs.TryGetValue(verb,out var plain)?plain:ArcadeTheme.Word(verb),KeySize+1,false);
             cluster.AddChild(new Control {CustomMinimumSize=new(12,0),MouseFilter=MouseFilterEnum.Ignore});
         }
+    }
+    private void Word(Node parent,string text,int size,bool separator)
+    {
+        var label=Studio?StudioTheme.Text(parent,text,size,separator?StudioTheme.Muted:StudioTheme.CreamSoft):ArcadeTheme.Text(parent,text,size,separator?ArcadeTheme.Muted:null);
+        label.VerticalAlignment=VerticalAlignment.Center;
     }
     public static string KeyName(string key)=>Keys.TryGetValue(key,out var word)?word:key;
     /// <summary>"J / SPACE" as running text: "J or Space".</summary>
     public static string Spoken(string keys)=>string.Join(" or ",keys.Split(" / ").Select(KeyName));
-    public static PanelContainer Keycap(string text,int size=14)
+    public static PanelContainer Keycap(string text,int size=14,bool paper=false)
     {
         var cap=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore,SizeFlagsVertical=SizeFlags.ShrinkCenter};
-        var style=ArcadeTheme.Panel(ArcadeTheme.Cream,ArcadeTheme.Ink,2,6,0);
+        var ink=paper?StudioTheme.Ink:ArcadeTheme.Ink;
+        var style=paper?StudioTheme.Panel(Colors.White,ink,2,7,0):ArcadeTheme.Panel(ArcadeTheme.Cream,ink,2,6,0);
         style.ContentMarginLeft=style.ContentMarginRight=size*.5f;style.ContentMarginTop=1;style.ContentMarginBottom=2;
-        style.ShadowColor=ArcadeTheme.Ink;style.ShadowSize=1;style.ShadowOffset=new(0,3);
+        style.ShadowColor=ink;style.ShadowSize=1;style.ShadowOffset=new(0,3);
         cap.AddThemeStyleboxOverride("panel",style);
         var label=new Label {Text=text,HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=MouseFilterEnum.Ignore};
-        label.AddThemeFontSizeOverride("font_size",size);label.AddThemeColorOverride("font_color",ArcadeTheme.Ink);label.AddThemeConstantOverride("outline_size",0);
+        label.AddThemeFontSizeOverride("font_size",size);label.AddThemeColorOverride("font_color",ink);label.AddThemeConstantOverride("outline_size",0);
         cap.AddChild(label);return cap;
     }
 }

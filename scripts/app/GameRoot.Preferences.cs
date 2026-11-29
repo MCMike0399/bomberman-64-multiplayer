@@ -46,12 +46,13 @@ public partial class GameRoot
     private CanvasLayer PreparationOverlay(string message)
     {
         var layer=new CanvasLayer {Layer=100};AddChild(layer);
-        var backdrop=new ColorRect {Color=ArcadeTheme.Night,FocusMode=Control.FocusModeEnum.All};layer.AddChild(backdrop);
+        // The same warm charcoal and clay wordmark as the menus, so preparation never flashes the old navy.
+        var backdrop=new ColorRect {Color=StudioTheme.Night,FocusMode=Control.FocusModeEnum.All};layer.AddChild(backdrop);
         backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);backdrop.GrabFocus();
         var center=new CenterContainer();backdrop.AddChild(center);center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
-        var column=ArcadeTheme.Column(center,24);
-        ArcadeTheme.Heading(column,"Blast Circuit",54).HorizontalAlignment=HorizontalAlignment.Center;
-        ArcadeTheme.Text(column,message,24).HorizontalAlignment=HorizontalAlignment.Center;
+        var column=StudioTheme.Column(center,28);
+        StudioTheme.Sticker(column,"Blast Circuit",58).HorizontalAlignment=HorizontalAlignment.Center;
+        StudioTheme.Text(column,message,22,StudioTheme.CreamSoft).HorizontalAlignment=HorizontalAlignment.Center;
         return layer;
     }
 

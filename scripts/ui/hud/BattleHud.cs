@@ -37,7 +37,7 @@ public partial class BattleHud : Control
         _phaseDetail=new Label {Name="RoundAnnouncementDetail",AnchorLeft=.1f,AnchorRight=.9f,OffsetTop=236,OffsetBottom=272,HorizontalAlignment=HorizontalAlignment.Center,ClipText=true,TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis};
         _phaseDetail.AddThemeFontSizeOverride("font_size",24);_phaseDetail.AddThemeConstantOverride("outline_size",7);_phaseDetail.AddThemeColorOverride("font_outline_color",ArcadeTheme.Ink);AddChild(_phaseDetail);
         _hint=new PanelContainer {AnchorLeft=.5f,AnchorRight=.5f,AnchorTop=1,AnchorBottom=1,OffsetLeft=-560,OffsetRight=560,OffsetTop=-116,OffsetBottom=-76,GrowHorizontal=GrowDirection.Both,MouseFilter=MouseFilterEnum.Ignore};
-        var hintStyle=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,.86f),new Color("394a8f"),2,20,0);hintStyle.ContentMarginLeft=hintStyle.ContentMarginRight=20;hintStyle.ContentMarginTop=5;hintStyle.ContentMarginBottom=7;
+        var hintStyle=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,.86f),new Color("4a403c"),2,20,0);hintStyle.ContentMarginLeft=hintStyle.ContentMarginRight=20;hintStyle.ContentMarginTop=5;hintStyle.ContentMarginBottom=7;
         _hint.AddThemeStyleboxOverride("panel",new StyleBoxEmpty());AddChild(_hint);
         var hintCenter=new CenterContainer {MouseFilter=MouseFilterEnum.Ignore};_hint.AddChild(hintCenter);
         var hintPlate=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore};hintPlate.AddThemeStyleboxOverride("panel",hintStyle);hintCenter.AddChild(hintPlate);
