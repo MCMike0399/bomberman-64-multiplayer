@@ -115,7 +115,7 @@ public partial class TempleStageView
             float spread=(plant%3-1)*.67f;
             var frond=Bead(reef,new(spread+.60f,.15f+(plant%3)*.12f,(plant/3-1)*1.46f+spread*.4f),
                 new(.18f,1.07f+(plant%3)*.19f,.47f),kelp);
-            frond.Rotation=new(spread*.55f,plant*.8f,spread*.62f);
+            PresentationMath.Orient(frond,new(spread*.55f,plant*.8f,spread*.62f));
         }
         BuildSalvageMarineLife();
     }

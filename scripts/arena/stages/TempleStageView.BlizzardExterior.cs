@@ -89,8 +89,8 @@ public partial class TempleStageView
                 float a=i*Mathf.Tau/9+row*.32f;
                 var (s,c)=PresentationMath.SinCos(a);
                 if(row==0&&s>.6f)continue;
-                Box(shelter,new(c*radius,.38f+row*.37f,s*radius*.95f),new(.27f,.025f,.068f),ice,.008f)
-                    .Rotation=new(0,-a-Mathf.Pi/2,0);
+                PresentationMath.Orient(Box(shelter,new(c*radius,.38f+row*.37f,s*radius*.95f),new(.27f,.025f,.068f),ice,.008f),
+                    new(0,-a-Mathf.Pi/2,0));
             }
         }
 
@@ -102,13 +102,13 @@ public partial class TempleStageView
         Bead(ranger,new(0,2.00f,0),new(.49f,.39f,.47f),slate);
         Bead(ranger,new(0,1.38f,0),new(.71f,.16f,.68f),scarf);
         var tail=Box(ranger,new(.34f,1.16f,.30f),new(.17f,.49f,.09f),scarf,.035f);
-        tail.Rotation=new(0,0,.31f);
-        _sceneryMotion.Add(t=>tail.Rotation=new(0,0,.31f+.11f*_blizzardWind.X*PresentationMath.Sin(t*2.6f)));
+        PresentationMath.Orient(tail,new(0,0,.31f));
+        _sceneryMotion.Add(t=>PresentationMath.Orient(tail,new(0,0,.31f+.11f*_blizzardWind.X*PresentationMath.Sin(t*2.6f))));
         Bead(ranger,new(0,1.57f,.32f),new(.11f,.10f,.26f),_art.Color(new("c89b59"),.87f));
         foreach(int side in new[]{-1,1})
         {
             Bead(ranger,new(side*.13f,1.68f,.255f),Vector3.One*.074f,slate);
-            Box(ranger,new(side*.53f,1.14f,.01f),new(.46f,.065f,.055f),slate,.018f).Rotation=new(0,0,side*.38f);
+            PresentationMath.Orient(Box(ranger,new(side*.53f,1.14f,.01f),new(.46f,.065f,.055f),slate,.018f),new(0,0,side*.38f));
         }
         for(int step=0;step<7;step++)
             Bead(shelter,new(step*.08f+(step%2-.5f)*.32f,-.217f,2.68f+step*.32f),

@@ -162,9 +162,9 @@ public partial class TempleStageView
         Bead(pipe,new(0,.36f,0),Vector3.One*.38f,copper).Name="LockkeeperPipeElbow";
         var spout=ShipLathe(pipe,new(0,.36f,-.17f),
             [(-.69f,.18f),(.10f,.18f)],copper,"lockkeeper-pipe-outlet");
-        spout.Rotation=new(Mathf.Pi/2,0,0);
+        PresentationMath.Orient(spout,new(Mathf.Pi/2,0,0));
         var collar=ShipLathe(pipe,new(0,.36f,-.78f),[(-.08f,.201f),(.08f,.201f)],pale,"lockkeeper-collar");
-        collar.Rotation=new(Mathf.Pi/2,0,0);
+        PresentationMath.Orient(collar,new(Mathf.Pi/2,0,0));
         Bead(pipe,new(0,.36f,-.862f),new(.28f,.28f,.028f),_art.Color(new("304c45"),.9f)).Name="LockkeeperPipeMouth";
 
         var at=bank.Position+pipe.Position+new Vector3(0,.36f,-.85f);

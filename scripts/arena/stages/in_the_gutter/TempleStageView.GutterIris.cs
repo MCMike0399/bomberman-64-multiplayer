@@ -27,7 +27,7 @@ public partial class TempleStageView
         _gutterIris=Prop(post,"CopperLockIrisGimbal",new(0,top+.56f,0),scale:GutterIrisScale);
         Bead(_gutterIris,Vector3.Zero,new(.91f,.85f,.78f),brass).Name="CopperLockIrisHousing";
         var eye=Prop(_gutterIris,"CopperLockIrisEye",new(0,.075f,.16f));
-        eye.Rotation=new(-.38f,0,0);
+        PresentationMath.Orient(eye,new(-.38f,0,0));
         Bead(eye,Vector3.Zero,new(.74f,.62f,.55f),cream);
         Bead(eye,new(0,0,.19f),new(.40f,.38f,.21f),dark);
         _gutterIrisLens=new StandardMaterial3D{AlbedoColor=new("8dc1bd"),Roughness=.4f,

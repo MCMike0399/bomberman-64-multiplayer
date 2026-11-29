@@ -57,8 +57,8 @@ public partial class TempleStageView
             }
             else
             {
-                Box(tree,new(-.33f,1.53f,.08f),new(.21f,1.09f,.22f),bark,.077f).Rotation=new(.1f,0,.62f);
-                Box(tree,new(.31f,1.67f,-.13f),new(.18f,1.12f,.18f),bark,.064f).Rotation=new(-.32f,0,-.51f);
+                PresentationMath.Orient(Box(tree,new(-.33f,1.53f,.08f),new(.21f,1.09f,.22f),bark,.077f),new(.1f,0,.62f));
+                PresentationMath.Orient(Box(tree,new(.31f,1.67f,-.13f),new(.18f,1.12f,.18f),bark,.064f),new(-.32f,0,-.51f));
                 AddWoodlandCrown(tree,new(-.55f,2.04f,.26f),new(1.64f,1.13f,1.40f),leafShadow,.21f);
                 AddWoodlandCrown(tree,new(.59f,2.18f,-.29f),new(1.57f,1.26f,1.42f),leafShadow,2.1f);
                 AddWoodlandCrown(tree,new(.03f,2.55f,-.05f),new(1.96f,1.37f,1.77f),leafSun,1.27f);

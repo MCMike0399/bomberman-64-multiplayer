@@ -241,8 +241,8 @@ void fragment(){
         Box(quay,new(-.62f,.19f,0),new(.63f,.32f,.71f),brass,.052f);
         Box(quay,new(-.62f,1.62f,0),new(.23f,2.88f,.28f),timber,.04f);
         var boom=Box(quay,new(-1.26f,2.88f,0),new(1.88f,.22f,.27f),timber,.04f);
-        boom.Rotation=new(0,0,-.37f);
-        Box(quay,new(-.97f,2.19f,0),new(.14f,1.53f,.17f),timber,.018f).Rotation=new(0,0,-.55f);
+        PresentationMath.Orient(boom,new(0,0,-.37f));
+        PresentationMath.Orient(Box(quay,new(-.97f,2.19f,0),new(.14f,1.53f,.17f),timber,.018f),new(0,0,-.55f));
         Box(quay,new(-2.04f,2.68f,0),new(.19f,.35f,.32f),brass,.04f);
         _greedyHoistLine=Box(quay,new(-2.04f,1.87f,0),new(.035f,1.48f,.035f),timber);
         _greedyHoistLoad=Prop(quay,"TreasuryCraneCargo",new(-2.04f,.96f,0));

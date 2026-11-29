@@ -15,7 +15,7 @@ public partial class TempleStageView
         if(WeatherActive)_fieldClock+=delta;
         ProcessHollowBurrowPeek();
         if(_meadowWindwheel is not null)
-            _meadowWindwheel.Rotation=new(0,0,GraphicsQuality.Current==GraphicsPreset.Low?0:_fieldClock*.42f);
+            PresentationMath.Orient(_meadowWindwheel,new(0,0,GraphicsQuality.Current==GraphicsPreset.Low?0:_fieldClock*.42f));
         if(_graphicsRevision!=GraphicsQuality.Revision)ApplyHollowLanternLighting(_lighting);
         foreach(var material in _fieldMaterials)
         {

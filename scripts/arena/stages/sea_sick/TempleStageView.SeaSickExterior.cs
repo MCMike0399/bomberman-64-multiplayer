@@ -18,8 +18,8 @@ public partial class TempleStageView
         var slate=_art.Color(new("547b88"),.60f);
         Bead(drift,Vector3.Zero,new(.61f,.41f,1.62f),slate);
         Bead(drift,new(0,-.028f,.63f),new(.37f,.28f,.73f),slate);
-        Plate(drift,new(0,.22f,0),[new(-.05f,-.09f),new(.05f,.31f),new(.24f,-.09f)],.065f,slate)
-            .Rotation=new(0,Mathf.Pi/2,0);
+        PresentationMath.Orient(Plate(drift,new(0,.22f,0),[new(-.05f,-.09f),new(.05f,.31f),new(.24f,-.09f)],.065f,slate),
+            new(0,Mathf.Pi/2,0));
         Bead(drift,new(0,-.071f,-.72f),new(.71f,.17f,.45f),slate);
         _sceneryMotion.Add(t=>
         {

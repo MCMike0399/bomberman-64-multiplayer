@@ -24,10 +24,10 @@ public partial class TempleStageView
             (Width+2.8f,11.5f,1.05f),(Width+3.2f,14.0f,.93f),(Width+4.45f,16.6f,1.21f)})
         {
             var tree=Prop(this,"MeadowPollard",new(x,HollowLandscapeHeight(x,z),z),x*.38f,scale);
-            Box(tree,new(0,.53f,0),new(.34f,1.12f,.37f),bark,.081f).Rotation=new(0,0,-.13f);
+            PresentationMath.Orient(Box(tree,new(0,.53f,0),new(.34f,1.12f,.37f),bark,.081f),new(0,0,-.13f));
             foreach(float side in new[]{-1,1})
             {
-                Box(tree,new(side*.24f,.98f,side*.06f),new(.19f,.71f,.20f),bark,.047f).Rotation=new(0,0,side*-.57f);
+                PresentationMath.Orient(Box(tree,new(side*.24f,.98f,side*.06f),new(.19f,.71f,.20f),bark,.047f),new(0,0,side*-.57f));
                 Bead(tree,new(side*.47f,1.27f,side*.15f),foliage,leaves);
                 Bead(tree,new(side*.32f,1.64f,.13f),foliage*.80f,tips);
             }
@@ -40,8 +40,8 @@ public partial class TempleStageView
         Box(pump,new(0,.62f,.761f),new(.48f,.89f,.046f),bark,.03f);
         foreach(int side in new[]{-1,1})
         {
-            Box(pump,new(side*.44f,1.35f,0),new(1.11f,.17f,1.80f),roof,.031f).Rotation=new(0,0,-side*.44f);
-            Box(pump,new(side*.56f,1.84f,-.22f),new(.135f,1.26f,.15f),bark,.035f).Rotation=new(.14f,0,side*.29f);
+            PresentationMath.Orient(Box(pump,new(side*.44f,1.35f,0),new(1.11f,.17f,1.80f),roof,.031f),new(0,0,-side*.44f));
+            PresentationMath.Orient(Box(pump,new(side*.56f,1.84f,-.22f),new(.135f,1.26f,.15f),bark,.035f),new(.14f,0,side*.29f));
         }
         Box(pump,new(0,2.39f,-.22f),new(.76f,.24f,.67f),chalk,.05f);
         _meadowWindwheel=Prop(pump,"MeadowPumpWheel",new(0,2.42f,.14f));
@@ -49,7 +49,7 @@ public partial class TempleStageView
         for(int i=0;i<6;i++)
         {
             var blade=Prop(_meadowWindwheel,"PumpVane",Vector3.Zero);
-            blade.Rotation=new(0,0,i*Mathf.Tau/6);
+            PresentationMath.Orient(blade,new(0,0,i*Mathf.Tau/6));
             Box(blade,new(0,.72f,0),new(.10f,1.38f,.1f),bark);
             Box(blade,new(.095f,1.00f,.03f),new(.27f,.66f,.10f),chalk,.036f);
         }
@@ -72,14 +72,14 @@ public partial class TempleStageView
             float z=3.7f+step*.74f;
             float x=-2.75f+.29f*PresentationMath.Sin(z*.56f);
             var stone=Bead(track,new(x,HollowLandscapeHeight(x,z)+.015f,z),new(.56f,.11f,.44f),chalk);
-            stone.Rotation=new(0,step*2.4f,0);
+            PresentationMath.Orient(stone,new(0,step*2.4f,0));
         }
         var gate=Prop(this,"MeadowReserveGate",new(-2.85f,HollowLandscapeHeight(-2.85f,5.0f),5.0f),-.36f);
         foreach(float x in new[]{-.65f,.65f})
             Box(gate,new(x,.52f,0),new(.12f,1.04f,.14f),bark,.035f);
         foreach(float y in new[]{.29f,.58f,.86f})
             Box(gate,new(0,y,0),new(1.27f,.12f,.11f),umber,.023f);
-        Box(gate,new(0,.55f,.055f),new(1.25f,.10f,.075f),bark,.019f).Rotation=new(0,0,.44f);
+        PresentationMath.Orient(Box(gate,new(0,.55f,.055f),new(1.25f,.10f,.075f),bark,.019f),new(0,0,.44f));
     }
 
     private void BuildFieldOfGrassExterior()
