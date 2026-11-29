@@ -19,17 +19,20 @@ import contextlib
 from contracts import catalog, expanded, validate_summary, validate_benchmark, junit, runtime_errors_with_allowlist
 
 ROOT = Path(__file__).resolve().parents[2]
+NATIVE_BENCHMARKS = {'graphics-benchmark', 'stage-entry-benchmark'}
 
 
 def engine_timing_args(scenario):
     if scenario == 'graphics-benchmark':
         return ['--max-fps', '0', '--disable-vsync']
+    if scenario == 'stage-entry-benchmark':
+        return ['--max-fps', '60']
     return ['--max-fps', '30', '--fixed-fps', '30', '--disable-vsync']
 
 
 def native_benchmark_error(scenario, desktop, headless, record):
-    if scenario == 'graphics-benchmark' and (desktop != 'shared' or headless or record):
-        return 'graphics-benchmark requires --desktop shared, real graphics and no --record; VM/fixed-step footage cannot measure native GPU throughput'
+    if scenario in NATIVE_BENCHMARKS and (desktop != 'shared' or headless or record):
+        return f'{scenario} requires --desktop shared, real graphics and no --record; VM/fixed-step footage cannot measure native frame timing'
     return None
 
 
@@ -99,6 +102,7 @@ def main():
     parser.add_argument('--metal-hud', action='store_true', help='Collect Apple GPU timing logs for the native macOS graphics-benchmark')
     parser.add_argument('--gpu-profile', action='store_true', help='Print engine GPU pass timings during the native benchmark (requires working engine timestamps)')
     parser.add_argument('--benchmark-resolution', default='1920x1200', help='Native benchmark output pixels, WIDTHxHEIGHT')
+    parser.add_argument('--benchmark-lighting', choices=('midday', 'night'), default='midday', help='Local lighting for stage-entry-benchmark')
     parser.add_argument('--benchmark-stage', choices=('all', 'sunken-temple', 'rock-garden', 'up-and-down', 'top-rules', 'blizzard-battle', 'greedy-trap', 'field-of-grass','in-the-gutter','sea-sick','lost-at-sea'), default='sunken-temple')
     parser.add_argument('--benchmark-seconds', type=int, default=10, help='Measured battle duration per preset (10–120 seconds)')
     parser.add_argument('--benchmark-preset', choices=('all', 'low', 'medium', 'high'), default='all')
@@ -189,7 +193,7 @@ def main():
             run_isolated(args, folder, result, 'network' in scenarios[args.scenario]['domains'], windowed)
         else:
             result['desktop'] = {'mode': 'headless' if args.headless else 'shared'}
-            if args.scenario == 'graphics-benchmark' and platform.system() == 'Darwin':
+            if args.scenario in NATIVE_BENCHMARKS and platform.system() == 'Darwin':
                 from isolated import native_gpu_lease
                 result['desktop']['gpuIsolation'] = gpu_guard.enter_context(native_gpu_lease(args.vm))
             if not args.headless and os.name == 'posix':
@@ -236,7 +240,8 @@ def main():
             if args.rendering_driver:
                 command += ['--rendering-driver', args.rendering_driver]
             command += engine_timing_args(args.scenario)
-            result['timingMode'] = 'realtime-uncapped' if args.scenario == 'graphics-benchmark' else 'fixed-step-30'
+            result['timingMode'] = {'graphics-benchmark': 'realtime-uncapped',
+                                    'stage-entry-benchmark': 'realtime-60'}.get(args.scenario, 'fixed-step-30')
             if args.record:
                 command += ['--write-movie', str(folder / 'gameplay.avi')]
             if windowed:
@@ -264,8 +269,10 @@ def main():
                             '--benchmark-disable=' + args.benchmark_disable,
                             '--benchmark-tweak=' + args.benchmark_tweak,
                             '--benchmark-seconds=' + str(args.benchmark_seconds)]
+            if args.scenario == 'stage-entry-benchmark':
+                command += ['--benchmark-resolution=' + args.benchmark_resolution, '--benchmark-lighting=' + args.benchmark_lighting]
             result['command'] = command
-            if args.scenario == 'graphics-benchmark':
+            if args.scenario in NATIVE_BENCHMARKS:
                 result['powerBefore'] = native_power_evidence()
             with (folder / 'runtime.log').open('w') as log:
                 runtime_env = os.environ.copy()
@@ -285,7 +292,7 @@ def main():
                 parent_summary = json.loads((folder / 'summary.json').read_text())
                 restore_display(folder, command, parent_summary, runtime,
                                 cwd=folder if args.app or args.executable else ROOT, environment=runtime_env)
-            if args.scenario == 'graphics-benchmark':
+            if args.scenario in NATIVE_BENCHMARKS:
                 result['powerAfter'] = native_power_evidence()
         summary_path = folder / 'summary.json'
         if not summary_path.exists():

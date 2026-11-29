@@ -8,7 +8,7 @@ public sealed partial class ArtMaterials
     private readonly Dictionary<string, StandardMaterial3D> _cache = [];
     private static Shader? _greedyTrapShader;
     private static Shader? _gutterHighWaterShader,_gutterOceanHighWaterShader;
-    private static Shader? _stoneShader,_waterShader,_clearWaterShader,_reflectiveWaterShader,_gardenShader,_frozenShader;
+    private static Shader? _stoneShader,_courtCutawayShader,_waterShader,_clearWaterShader,_reflectiveWaterShader,_gardenShader,_frozenShader;
     /// <summary>
     /// Characters, bombs and pickups read as lacquered miniature figures: a thin glossy
     /// softened clear coat over the painted color, plus a soft light-driven rim at the silhouette.
@@ -29,12 +29,15 @@ public sealed partial class ArtMaterials
         if(color.A<1) {material.Transparency=BaseMaterial3D.TransparencyEnum.Alpha; material.DepthDrawMode=BaseMaterial3D.DepthDrawModeEnum.Disabled;}
         _cache[key]=material;return material;
     }
-    public ShaderMaterial Stone(bool cobble=false)=>StoneMaterial(cobble?1:0);
-    public ShaderMaterial Masonry()=>StoneMaterial(2);
+    public ShaderMaterial Stone(bool cobble=false,bool courtCutaway=false)=>StoneMaterial(cobble?1:0,courtCutaway);
+    public ShaderMaterial Masonry(bool courtCutaway=false)=>StoneMaterial(2,courtCutaway);
     public ShaderMaterial Bedrock()=>StoneMaterial(3);
-    private static ShaderMaterial StoneMaterial(int style)
+    private static ShaderMaterial StoneMaterial(int style,bool courtCutaway=false)
     {
-        var material=new ShaderMaterial {Shader=_stoneShader??=new Shader {Code=StoneShader}};
+        var shader=courtCutaway
+            ? _courtCutawayShader??=new Shader {Code=StoneShader.Replace("shader_type spatial;","shader_type spatial;\n#define COURT_CUTAWAY",StringComparison.Ordinal)}
+            : _stoneShader??=new Shader {Code=StoneShader};
+        var material=new ShaderMaterial {Shader=shader};
         material.SetShaderParameter("stone_style",style);
         material.SetShaderParameter("base_color",style==1?new Color("6e6653"):style==3?new Color("77745a"):new Color("c7ad79"));
         material.SetShaderParameter("mortar_color",style==1?new Color("302b21"):style==3?new Color("454b3d"):new Color("75613f"));
@@ -68,6 +71,11 @@ uniform float quality_detail=1.0;
 uniform float quality_premium=0.0;
 varying vec3 world;
 varying vec3 world_normal;
+#ifdef COURT_CUTAWAY
+uniform int court_cutaway_count = 0;
+uniform vec3 court_cutaway_eye;
+uniform vec4 court_cutaways[8];
+#endif
 """ + "\n" + IntegerNoiseHash + "\n" + """
 vec2 hash2(vec2 p){return vec2(hash(p),hash(p+vec2(43.7,17.2)));}
 float noise(vec2 p){
@@ -105,6 +113,21 @@ float course_edge(vec2 q){
   return min(min(f.x,1.0-f.x),min(f.y,1.0-f.y));
 }
 void fragment(){
+#ifdef COURT_CUTAWAY
+  // Keep the solid wall in shadow maps and open the foreground only from the live camera.
+  if(court_cutaway_count>0 && length(INV_VIEW_MATRIX[3].xyz-court_cutaway_eye)<.001){
+    float stone_coverage=1.0;
+    for(int i=0;i<court_cutaway_count;i++){
+      vec4 opening=court_cutaways[i];
+      float radius=length((SCREEN_UV-opening.xy)*opening.zw);
+      stone_coverage=min(stone_coverage,smoothstep(.76,1.0,radius));
+    }
+    vec2 p=floor(FRAGCOORD.xy);
+    float threshold=fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));
+    if(stone_coverage<=threshold){discard;}
+  }
+#endif
+
   // World coordinates keep courses continuous across the authority's individual cells.
   bool top=abs(world_normal.y)>.6;
   vec2 p=top?world.xz:vec2(abs(world_normal.x)>.6?world.z:world.x,world.y);

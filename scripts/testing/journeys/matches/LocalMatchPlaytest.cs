@@ -188,21 +188,34 @@ public partial class PlaytestDriver
         Check(preview.Appearance==winner.GetProperty("appearance").GetInt32()&&preview.Celebrating,"results celebrate the actual winner's selected suit");
         await Frames(12);
         var mapButton=VisibleButton("Map Select");var modeButton=VisibleButton("Mode Select");
-        mapButton.GrabFocus();await KeyPress(Key.D);Check(modeButton.HasFocus(),"D moves across Results actions");
+        Check(mapButton.HasFocus(),"local Results defaults to Map Select");
+        await KeyPress(Key.D);Check(modeButton.HasFocus(),"D moves across Results actions");
         await KeyPress(Key.A);Check(mapButton.HasFocus(),"A returns to the Results map selection action");
         await Capture("results-cpu-victory");
-        await Click("MAP SELECT");await Frames(4);
+        await KeyPress(Key.Space);await Frames(4);
         Check(_root.ScreenName=="Setup"&&_root.ActiveSession==null,"results returns to map selection and releases the finished session");
         Check(NamedButton("StageSelector").HasFocus(),"post-match setup focuses the arena selector");
         Check(menu.Settings==settings&&menu.PlayerAppearances.SequenceEqual(new[]{4,6}),"post-match setup preserves rules, roster and suits");
         await Capture("results-map-selection");await KeyPress(Key.Right);
         Check(menu.Settings.Stage=="rock-garden","post-match selector changes arena");
-        await ActivateNamed("LaunchMatch");
+        await KeyPress(Key.Space);
+        Check(_root.ScreenName=="Match"&&menu.Settings.Stage=="rock-garden",
+            "Space starts the highlighted arena without cycling: "+_root.ScreenName+" / "+menu.Settings.Stage);
         await WaitState(_=>_root.LatestStage?.GetProperty("id").GetString()=="rock-garden","next match uses the selected arena",150);
         Check(State.GetProperty("players").EnumerateArray().Select(p=>p.GetProperty("appearance").GetInt32()).SequenceEqual(new[]{4,6}),"next match keeps the selected suits");
         Check(State.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("bombs").GetInt32()==2&&p.GetProperty("fire").GetInt32()==1),"new battle starts with base bombs and fire");
         Check(_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.Hud.PlayerToken>().All(t=>t.Bombs==0&&t.Fire==0),"HUD starts both upgrade counters at zero");
         _root.Back();await Frames(3);
         Check(_root.ScreenName=="Modes" && _root.ActiveSession==null,"leaving the next match returns to mode selector");
+
+        _root.Navigate("Setup");await Frames(3);await ActivateNamed("LaunchMatch");
+        await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"second duel reaches fight",150);
+        Input(0,new PlayerInput(0,0,A:true));await Frames(4);Input(0,default);
+        for(var i=0;i<600&&_root.ScreenName!="Results";i++)await Frames(1);
+        Check(_root.ScreenName=="Results","second duel finishes on the Results screen");
+        await KeyPress(Key.Escape);
+        Check(_root.ScreenName=="Setup"&&_root.ActiveSession==null&&NamedButton("StageSelector").HasFocus()
+            &&menu.Settings.Stage=="rock-garden","Esc from local Results returns to the current arena picker");
+        _root.Navigate("Modes");await Frames(3);
     }
 }

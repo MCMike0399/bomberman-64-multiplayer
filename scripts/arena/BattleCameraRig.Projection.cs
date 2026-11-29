@@ -4,6 +4,24 @@ namespace BlastCircuit.Arena;
 
 public sealed partial class BattleCameraRig
 {
+    private Func<Vector3,Vector2> BatchProjection(Vector2 viewport,Projection projection)
+    {
+        // UnprojectPosition recomputes the same camera transform for every point.
+        // The fit updates its offsets between passes, so capture the current pose here.
+        var transform=camera.GetCameraTransform();
+        var right=transform.Basis.X;
+        var up=transform.Basis.Y;
+        var back=transform.Basis.Z;
+        return point=>
+        {
+            var relative=point-transform.Origin;
+            var clip=projection*new Vector4(right.Dot(relative),up.Dot(relative),back.Dot(relative),1);
+            if(clip.W==0)return camera.UnprojectPosition(point);
+            float x=clip.X/clip.W,y=clip.Y/clip.W;
+            return new((float)((x*.5+.5)*viewport.X),(float)((-y*.5+.5)*viewport.Y));
+        };
+    }
+
     // Rock Garden's measured fit crossed one binary-search step through native
     // projection arithmetic. Evaluate this fit in a single managed operation order.
     private Func<Vector3,(double X,double Y,double Z)> PortableView()

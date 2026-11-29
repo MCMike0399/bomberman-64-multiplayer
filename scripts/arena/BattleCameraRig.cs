@@ -47,27 +47,32 @@ public sealed partial class BattleCameraRig(Camera3D camera)
                 _bounds.Add(new(x,y,depth*.5f));
             _bounds.Add(new(width*.5f,-1.35f,depth+.5f));
         }
+        if(stage.GetProperty("id").GetString()=="top-rules")
+        {
+            _bounds.Add(new(width*.5f,-5.8f,depth*.5f));
+            _bounds.Add(new(-1.9f,-.94f,depth+1.7f));
+            _bounds.Add(new(width+1.9f,-.94f,depth+1.7f));
+        }
+
+        // Adjacent cells share corners. The fit and depth cues use extrema,
+        // so each position only needs to be projected once per camera pose.
+        var uniqueBounds=new HashSet<Vector3>();
+        _bounds.RemoveAll(point=>!uniqueBounds.Add(point));
         if(_ship)
         {
             _compositionBounds.AddRange([new(-1.65f,3.3f,1.2f),new(-1.65f,3.3f,17.8f),new(-1.9f,-2.1f,9.5f),new(25.5f,5.1f,9.5f),new(9.5f,-2.1f,19.10f)]);
             // Fit the whole slow motion envelope once. Fitting only the level
             // deck let a real roll cross the HUD band after a 16:9 resize.
             // The camera remains fixed while the parent subsequently rocks.
-            var pivot=new Vector3(width*.5f,0,depth*.5f);var supports=_bounds.Distinct().ToArray();
-            _shipFitBounds.AddRange(supports);_shipCompositionBounds.AddRange(_compositionBounds);
+            var pivot=new Vector3(width*.5f,0,depth*.5f);
+            _shipFitBounds.AddRange(_bounds);_shipCompositionBounds.AddRange(_compositionBounds);
             foreach(float roll in new[]{-ArenaView.ShipRollAmplitude,ArenaView.ShipRollAmplitude})
             foreach(float pitch in new[]{-ArenaView.ShipPitchAmplitude,ArenaView.ShipPitchAmplitude})
             {
                 var basis=PresentationMath.Rotation(new(roll,0,pitch));var pose=new Transform3D(basis,pivot-basis*pivot);
-                _shipFitBounds.AddRange(supports.Select(p=>pose*p));
+                _shipFitBounds.AddRange(_bounds.Select(p=>pose*p));
                 _shipCompositionBounds.AddRange(_compositionBounds.Select(p=>pose*p));
             }
-        }
-        if(stage.GetProperty("id").GetString()=="top-rules")
-        {
-            _bounds.Add(new(width*.5f,-5.8f,depth*.5f));
-            _bounds.Add(new(-1.9f,-.94f,depth+1.7f));
-            _bounds.Add(new(width+1.9f,-.94f,depth+1.7f));
         }
         Fit();
         void AddCell(JsonElement cell,int x,int z)
@@ -97,6 +102,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         // A 30-degree elevation lets the same HUD-safe fit bring its terraces closer.
         var direction=_castle||_blizzard?new Vector3(0,.72f,.694f):
             _pyramid?new Vector3(0,.5f,Mathf.Sqrt(.75f)):new Vector3(0,.60f,.80f);
+        var projection=_garden?default:camera.GetCameraProjection();
         // Centered frontal view keeps the broad stepped silhouette and visible vertical risers.
         bool Place(float distance)
         {
@@ -106,7 +112,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
             camera.HOffset=0;camera.VOffset=0;
             for(int pass=0;pass<5;pass++)
             {
-                Func<Vector3,Vector2> project=_garden?PortableProjection(viewport):camera.UnprojectPosition;
+                var project=_garden?PortableProjection(viewport):BatchProjection(viewport,projection);
                 Vector2 min=new(float.MaxValue,float.MaxValue),max=new(float.MinValue,float.MinValue);
                 foreach(var point in _ship?_shipFitBounds:_bounds){var screen=project(point)/viewport;min=min.Min(screen);max=max.Max(screen);}
                 // Keep the full playable silhouette inside the HUD-safe band while using more

@@ -9,17 +9,30 @@ public partial class TempleStageView
     private ShaderMaterial? _glacierPennantPaint;
     private OmniLight3D? _glacierWarmLight;
     private Node3D? _glacierLeeExtras;
+    private static (int Width,int Depth,ArrayMesh Body,ArrayMesh Crown,float CrownY)? _grottoGeometry;
 
-    private void BuildGlacierBowl()
+    private void BuildGlacierBowl(ShaderMaterial snowfield)
     {
-        var paint=new ShaderMaterial{Shader=StageShader(GlacierBowlShader)};
+        float crownZ=(GrottoBack+GrottoFront)/2;
+        // Startup primes the battle geometry while the miniature uses its cropped snow rim.
+        if(_grottoGeometry is not {} geometry||geometry.Width!=Width||geometry.Depth!=Depth)
+        {
+            var mesh=GlacierGrottoMesh(Width,Depth);
+            float crownY=CapturedGrottoRoof(mesh,GrottoCenterX,crownZ);
+            geometry=(Width,Depth,mesh,GrottoCrystalMesh(mesh,crownZ,crownY),crownY);
+            _grottoGeometry=geometry;
+        }
+        if(!IncludeScenery)return;
+
         var ice=new ShaderMaterial{Shader=StageShader(GrottoIceShader)};_frozenMaterials.Add(ice);
         GraphicsQuality.ApplyShaderDetail(ice);
-        var body=GlacierGrottoMesh(Width,Depth,paint,ice);
-        AddChild(new MeshInstance3D{Name="GlacierBowlBody",Mesh=body});
-        float crownZ=(GrottoBack+GrottoFront)/2,crown=CapturedGrottoRoof(body,GrottoCenterX,crownZ);
-        AddChild(new MeshInstance3D{Name="GlacierGrottoCrown",Mesh=GrottoCrystalMesh(body,Width,Depth),
-            Position=new(GrottoCenterX,crown,crownZ),MaterialOverride=_crystalMaterial});
+        var body=new MeshInstance3D{Name="GlacierBowlBody",Mesh=geometry.Body};
+        body.SetSurfaceOverrideMaterial(0,snowfield);
+        body.SetSurfaceOverrideMaterial(1,ice);
+        body.SetSurfaceOverrideMaterial(2,ice);
+        AddChild(body);
+        AddChild(new MeshInstance3D{Name="GlacierGrottoCrown",Mesh=geometry.Crown,
+            Position=new(GrottoCenterX,geometry.CrownY,crownZ),MaterialOverride=_crystalMaterial});
 
         // The pond and penguins now share the lee of the same carved shelter.
         var lee=Prop(this,"GlacierLeePond",new(-4.2f,-.26f,11),0,.8f);
@@ -64,10 +77,10 @@ render_mode diffuse_burley;
 varying vec3 world;
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 void fragment(){
-    float powder=smoothstep(-.20,.29,world.y);
+    float powder=smoothstep(-.25,.29,world.y);
     float broad=.5+.5*sin(world.x*.24+world.z*.18);
-    vec3 blue=mix(vec3(.43,.57,.65),vec3(.53,.70,.77),smoothstep(-.3,.15,world.y));
-    ALBEDO=mix(blue,mix(vec3(.70,.82,.86),vec3(.88,.93,.94),broad),powder);
+    vec3 field=mix(vec3(.52,.56,.59),vec3(.65,.68,.71),broad);
+    ALBEDO=mix(field,vec3(.86,.89,.92),powder*.80);
     ROUGHNESS=.88;SPECULAR=.19;
 }
 """;

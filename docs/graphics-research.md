@@ -97,7 +97,7 @@ inputs, model proportions and camera framing remain identical across presets.
 | Gameplay 3D scale | 0.75 (spatial FSR) | 1.0 | 1.0 |
 | Menu texture density | Output pixels | Output pixels | Output pixels |
 | Directional shadow atlas | 1024 | 2048 | 4096 |
-| Shadow filtering | Soft very low; no sun PCSS | Soft low; no sun PCSS | Soft medium with contact hardening |
+| Shadow filtering | Soft very low; no sun PCSS | Soft low; no sun PCSS | Soft medium with contact hardening outside Rock Garden |
 | Arena SSAO | Off | Half-resolution, low quality | Half-resolution, medium quality |
 | Menu theatre SSAO | Off | Off | Restrained contact shading |
 | Glow | Off | Restrained intensity, small soft bloom | Restrained intensity, small soft bloom |
@@ -111,7 +111,7 @@ inputs, model proportions and camera framing remain identical across presets.
 
 Medium is the default and sits between the other two on every row. High adds
 scene reflections in water, caustics and glints, the premium surface tier on
-every stage, bounce light, diorama blur and contact-hardening sun shadows,
+every stage, bounce light, diorama blur and contact-hardening sun shadows outside Rock Garden,
 without globally increasing saturation or contrast; Low renders 75% of the selected 3D pixels, hides every decoration
 outside the arena and keeps the Greedy reservoir town because floating play
 reads against it. See [preset identity](#preset-identity-2026-10-27) and

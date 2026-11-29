@@ -38,6 +38,7 @@ public partial class ArenaView : Node3D
     public float ShipRollSine=>-_stageAssembly.Basis.Z.Y;
     public float ShipMotionClock=>_shipClock;
     private readonly Dictionary<string,Node3D> _entities=[];
+    private readonly List<BomberModel> _livingBombers=[];
     private readonly HashSet<string> _seenEntities=new(StringComparer.Ordinal);
     private readonly List<string> _staleEntities=[];
     private readonly Dictionary<string,Vector3> _targets=[];
@@ -85,6 +86,8 @@ public partial class ArenaView : Node3D
     public int CarriedBombs=>_entities.Values.OfType<BombModel>().Count(b=>b.CarrierId!=null);
     public int VisiblePowerups=>_entities.Values.Count(n=>n is PowerupModel);
     public string StageId=>_stage;
+    internal double TerrainBuildMilliseconds {get;private set;}
+    internal double StageCameraMilliseconds {get;private set;}
     public int VisiblePlayerCount=>_entities.Values.Count(n=>n is BomberModel);
     public BattleAudio Audio=>_audio;
     public object PresentationState=>new {sequence=_presentation.Sequence,audio=_audio.Counts,voicePlays=_audio.VoicePlayCount,droppedCues=_audio.DroppedCueCount,effects=_effectCounts,explosions=_explosions.Values.Where(GodotObject.IsInstanceValid).Select(v=>new {tier=v.Tier,radius=v.Radius,age=v.Age,phase=v.Phase,bodyAspect=v.BodyAspect,geometry=v.GeometryCount,flares=v.FlareCount,powerWave=v.PowerWaveVisible,hazard=v.HazardActive,extent=v.VisualExtent}).ToArray()};
@@ -96,9 +99,19 @@ public partial class ArenaView : Node3D
         // Smaller shadow texels need more depth bias to avoid speckled self-shadowing.
         float grazingSun=TimeOfDay is StageTime.Morning or StageTime.Afternoon?2:1;
         _keyLight.ShadowBias=grazingSun*(GraphicsQuality.Current switch {GraphicsPreset.Low=>.12f,GraphicsPreset.Medium=>.06f,_=>.025f});
-        // Contact-hardening sun shadows (blocker search per pixel) stay a High feature.
-        _keyLight.LightAngularDistance=GraphicsQuality.Current==GraphicsPreset.High?(TimeOfDay==StageTime.Afternoon?2.4f:1.8f):0;
+        ApplySunShadowFilter();
         _terrain?.SetSceneryVisible(GraphicsQuality.Current!=GraphicsPreset.Low);
+    }
+
+    private void ApplySunShadowFilter()
+    {
+        // Rock Garden uses filtered sun shadows to avoid blocker-search bands on its broad turf.
+        bool high = GraphicsQuality.Current == GraphicsPreset.High;
+        bool garden = _stage == BlastStages.RockGarden;
+        _keyLight.LightAngularDistance = high && !garden
+            ? (TimeOfDay == StageTime.Afternoon ? 2.4f : 1.8f)
+            : 0;
+        _keyLight.ShadowBlur = high && garden ? 3f : 1f;
     }
 
     public override void _Ready()
@@ -164,26 +177,34 @@ public partial class ArenaView : Node3D
         _audio.StopAll();
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
-        _entities.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
+        _entities.Clear();_livingBombers.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
     }
     public void Stage(JsonElement data)
     {
+        TerrainBuildMilliseconds=0;
+        StageCameraMilliseconds=0;
         string id=data.GetProperty("id").GetString()!;
         if(_stage==id)return;
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
+        ApplySunShadowFilter();
         _softBlockEncoding=null;_softBlockBits=[];
         _environment.BackgroundMode=id==BlastStages.TopRules?Godot.Environment.BGMode.Color:Godot.Environment.BGMode.Sky;
         _environment.BackgroundColor=new Color("18162e");
         _environment.FogSkyAffect=id==BlastStages.TopRules?0:1;
         _playerMotion.Clear();_facings.Clear();_ghostHosts.Clear();_holders.Clear();_lastLooks.Clear();
-        _terrain?.QueueFree();_terrain=new TempleStageView(_art);_stageAssembly.AddChild(_terrain);_terrain.Build(data);
+        _terrain?.QueueFree();_terrain=new TempleStageView(_art);_stageAssembly.AddChild(_terrain);
+        long buildStart=System.Diagnostics.Stopwatch.GetTimestamp();
+        _terrain.Build(data);
+        TerrainBuildMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
         _terrain.SetLighting(StageLighting.For(TimeOfDay));
         _terrain.WeatherActive=_battleActive;
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
-        _entities.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
+        _entities.Clear();_livingBombers.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
+        long cameraStart=System.Diagnostics.Stopwatch.GetTimestamp();
         _cameraRig.SetStage(data);
         ApplyDepthCues();
+        StageCameraMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(cameraStart).TotalMilliseconds;
     }
     private void FitCamera(){_cameraRig.Fit();ApplyDepthCues();}
     /// <summary>Nearest/farthest playable view depth used to keep blur and haze off the arena.</summary>
@@ -234,6 +255,8 @@ public partial class ArenaView : Node3D
         _expiredExplosions.Clear();
         AdvanceClosure(dt);
         _shake=Mathf.MoveToward(_shake,0,dt*.6f);_cameraRig.Shake((float)_clock,_shake);
+        if (_stage == BlastStages.TopRules)
+            _terrain?.UpdateTopRulesCutaways(_camera, _livingBombers);
         foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }
     public override void _ExitTree(){if(_cameraRig!=null)GetViewport().SizeChanged-=FitCamera;VisibilityChanged-=UpdateProcessing;}

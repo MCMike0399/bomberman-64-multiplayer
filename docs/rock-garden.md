@@ -112,8 +112,8 @@ margin rather than changing that camera. Primitive AABB corners overestimate
 round/conical landmarks, so the hero probe consumes their actual captured
 vertices. Final landmark minimum Y is .157324/.151539 for the two aspects.
 
-`rock-orchard` captures High/Medium/Low Midday, High Night combat and an oblique
-inspection. It checks actual carved-stone/branch winding, original cover and
+`rock-orchard` captures High/Medium/Low Midday, High Afternoon and Night combat,
+and an oblique inspection. It checks actual carved-stone/branch winding, original cover and
 column bounds, full front-wall framing, core landmark visibility and Low
 rotation/pause. The ordinary `rock-garden` traversal/combat/meteor journey and
 `stage-scenery` placement checks remain. Source build is clean; focused

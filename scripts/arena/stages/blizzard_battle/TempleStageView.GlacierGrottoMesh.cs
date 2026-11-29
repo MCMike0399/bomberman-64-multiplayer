@@ -65,7 +65,7 @@ public partial class TempleStageView
         var p=a.Lerp(b,blend);p.Z+=(end==1?1:-1)*PresentationMath.Sin(blend*Mathf.Pi)*.22f;return p;
     }
 
-    private static ArrayMesh GlacierGrottoMesh(int width,int depth,Material snow,Material ice)
+    private static ArrayMesh GlacierGrottoMesh(int width,int depth)
     {
         var powder=new SurfaceTool();powder.Begin(Mesh.PrimitiveType.Triangles);
         var frozen=new SurfaceTool();frozen.Begin(Mesh.PrimitiveType.Triangles);
@@ -175,7 +175,7 @@ public partial class TempleStageView
             }
         }
         powder.Index();frozen.Index();icicles.Index();var mesh=powder.Commit();frozen.Commit(mesh);icicles.Commit(mesh);
-        mesh.SurfaceSetMaterial(0,snow);mesh.SurfaceSetMaterial(1,ice);mesh.SurfaceSetMaterial(2,ice);return mesh;
+        return mesh;
     }
 
     private static float CapturedGrottoRoof(ArrayMesh body,float x,float z)
@@ -193,10 +193,9 @@ public partial class TempleStageView
         if(!float.IsFinite(highest))throw new InvalidDataException("Crown has no captured snow support");return highest;
     }
 
-    private static ArrayMesh GrottoCrystalMesh(ArrayMesh body,int width,int depth)
+    private static ArrayMesh GrottoCrystalMesh(ArrayMesh body,float centerZ,float crown)
     {
         const int sides=7;var surface=new SurfaceTool();surface.Begin(Mesh.PrimitiveType.Triangles);
-        float centerZ=(GrottoBack+GrottoFront)/2,crown=CapturedGrottoRoof(body,GrottoCenterX,centerZ);
         Vector3 At(int ring,int side)
         {
             float[] radius=[.40f,.55f,.34f];float[] height=[0,.15f,.75f];

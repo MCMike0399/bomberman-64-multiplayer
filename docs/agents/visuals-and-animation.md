@@ -397,6 +397,10 @@ emission found it. Close-up concentric banding on the helmet predates this work.
 
 ### Blizzard Battle frozen snowfield
 
+The surrounding snowfield and sculpted grotto banks share the same world-space
+snow material so the field reads as one surface to the frame edges. The
+playable court, interior wall bands and lee pond are ice.
+
 [Stage contract](../blizzard-battle.md), [reference research](../blizzard-battle-research.md). `TempleStageView.Blizzard` builds opaque cyan ice, original violet faceted cones and snow-capped glacier walls. `ArtMaterials.Blizzard` owns world-space frost/fracture/strata textures; `BlizzardWeather` animates a bounded MultiMesh from accepted wind. Preserve shared graphics/lighting, depth-writing ice, local pause and camera-safe near walls. The user rejected the initial small spires: their tops now reach 1.755 render units and their bases span .94. Stage `coverHeight` drives both meshes and projectile collision/landing, including the miniature and aim preview. The miniature crops its exterior independently. New artwork is procedural; reference archives never ship. Keep the foundation below the ice slab to prevent coplanar flicker. Godot 4.7 shaders use `CLEARCOAT_ROUGHNESS`; the former `CLEARCOAT_GLOSS` name is rejected by the live compiler.
 ### Stage scenery and ambient life (2026-10-26)
 
@@ -447,13 +451,18 @@ HUD-safe. Low hides exterior life and miniatures omit it.
 
 [TempleStageView.TopRules](../../scripts/arena/stages/TempleStageView.TopRules.cs)
 builds original gray masonry, brass-framed slate bridges, pale junctions,
-green stair treads and a patterned crimson court from the authority layout.
-Bridge undersides are thin, with visible space below. Keep the red court above
+teal stair treads and a patterned wine-red court from the authority layout.
+Bridge undersides are thin, with visible space below. Roofs, stairs and window
+sills follow the received upper-deck height so guest clients can draw either
+revision of the castle. Keep the red court above
 the foundation and deck paving above its structural slab; coplanar tops caused
 large gray patches on Low even when the High capture looked correct. Keep decorative banners,
 columns and warm edging outside the actual passage volume. No original textures
 or models ship. The castle has its own steeper battle-camera fit and a low near
-wall so the lower court stays visible; retain HUD-safe framing at 16:9 and 16:10.
+wall. A camera-space cutaway reveals lower-court players through the near wall
+and the raised walkway in front of them. The opening follows each living
+player's rendered position, and the masonry still casts shadows and uses the
+authority's supported height. Retain HUD-safe framing at 16:9 and 16:10.
 Local lighting and graphics presets continue to apply. The `top-rules` journey
 captures the real menu miniature, four-player opening, lower traversal/aiming,
 upper crosswalk, four stairs, night, eight-player combat, real dropped loot below
@@ -465,6 +474,23 @@ this castle and playable geometry. Soft painted planetary bands and broad opaque
 annuli replace the bright regular stripes and thin luminous rings; a smaller
 blue world and restrained nebula keep attention on the court. Inspect ordinary
 battle captures as well as the full ring in an establishing view.
+
+The 2026-11-28 observatory pass mounts a brass-and-enamel crescent and engraved
+moon phases below the near coping, with round supports meeting the existing
+meridian. Three arched windows across the rear wall include a leaded star
+chart. Teal stair treads, warm bridges and the wine-red court distinguish
+the two stories. The crescent and windows belong to the core castle and appear
+in the menu miniature. A domed telescope station on the west island stays
+visible on Low. Its tracking and the moth in the east sky use pausable scene motion. Inspect
+`orrery-keep` and `top-rules` for the rail joins, the composed battle view,
+and Midday/Night contrast at both stories.
+
+Reference cues were the mechanical setting in [Bomberman 64's Black Fortress](https://www.gamesdatabase.org/Media/SYSTEM/Nintendo_N64/Manual/formated/Bomberman_64_-_1997_-_Nintendo.pdf),
+the dense but legible battle grids in [Konami's Super Bomberman 2 gallery](https://www.konami.com/games/bomberman/collection/us/en/),
+the single-theme arenas in [Super Bomberman R](https://www.konami.com/games/bomberman/r/asia/en/about/),
+and the use of perimeter architecture in [Super Bomberman R 2's Castle mode](https://www.konami.com/games/bomberman/r2/us/en/castle/).
+The setting as a place with a specific purpose draws on [Bomberman '94's Kura Kura Castle](https://dds.konami.com/games/manual/pcemini/jp_Bomber94.pdf)
+and [Saturn Bomberman's MeanieLand amusement park](https://manualzz.com/doc/23194932/sega-saturn-bomberman-video-game-instruction-manual).
 
 ### Up & Down suspended arena (2026-10-24)
 
@@ -592,8 +618,9 @@ Low skips fine shader noise/ripples and hides the `StageScenery` decorations
 while retaining the same arena geometry, lighting palettes, shoreline and
 gameplay. Low also keeps opaque water; Medium adds clear refracting shallows,
 and High alone adds caustic webs and sun glints (`WATER_SPARKLE`), diorama
-depth of field, contact-hardening sun shadows, half-resolution low-quality SSIL bounce,
-screen-space scene reflections in the water (`SCENE_REFLECTIONS` variant) and
+depth of field, contact-hardening sun shadows outside Rock Garden,
+half-resolution low-quality SSIL bounce, screen-space scene reflections in the
+water (`SCENE_REFLECTIONS` variant) and
 the `quality_premium` surface tier on every stage shader (layered ice, carved snow
 and glitter, lawn wind and lichen, joints with depth, mica flecks, glazed pool
 tiles; upload it with `GraphicsQuality.ApplyShaderDetail`). Opaque SSR stays
@@ -632,6 +659,13 @@ the new MSAA/environment policy and restoring the selected map. Only the
 selected miniature is visible and processing. Keep these resources alive so
 revisiting a map does not rebuild geometry or recreate its shader pipelines.
 Headless QA builds miniatures on demand without claiming render preparation.
+Blizzard Battle's miniature primes the immutable battle grotto and crown mesh
+cache. The menu renders the court, cones, and cropped snow rim on the stand.
+The native `stage-entry-benchmark` measures
+full battle entry and cross-stage revisits separately from the preview journey.
+Battle camera fitting uses unique support points and reuses the projection
+matrix throughout a fit. A native `framing` comparison checked all ten maps at
+two aspects. [Load timings and framing evidence](../performance-research.md#camera-fitting-across-all-ten-arenas-2026-11-28)
 
 `map-preview-loading` cycles every map in both directions through Setup,
 Practice and room settings at every preset, checks actual scene reuse and
@@ -794,6 +828,13 @@ review, including Night and a labelled oblique view.
 uniform cover/bright coping with two stone profiles/palettes, carved moss
 shoulders and a core mill/fruit branch. The camera is retained after measured
 footer clearance; no bees, petals or new physics are introduced.
+
+2026-11-28. Rock Garden's exterior orchard trees each use one smooth crown
+with a broad asymmetric shoulder and a tapered trunk. Native shadow controls
+isolated fine bands on the turf, crowns and masonry to the High sun's
+contact-hardening pass. Rock Garden uses a wider directional shadow filter on
+High and retains its premium turf shader and animated meadow.
+The `rock-orchard` journey captures Afternoon to expose grazing-light artifacts.
 
 ## v0.28 reference fidelity
 
