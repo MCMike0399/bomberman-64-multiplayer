@@ -451,13 +451,18 @@ HUD-safe. Low hides exterior life and miniatures omit it.
 
 [TempleStageView.TopRules](../../scripts/arena/stages/TempleStageView.TopRules.cs)
 builds original gray masonry, brass-framed slate bridges, pale junctions,
-green stair treads and a patterned crimson court from the authority layout.
-Bridge undersides are thin, with visible space below. Keep the red court above
+teal stair treads and a patterned wine-red court from the authority layout.
+Bridge undersides are thin, with visible space below. Roofs, stairs and window
+sills follow the received upper-deck height so guest clients can draw either
+revision of the castle. Keep the red court above
 the foundation and deck paving above its structural slab; coplanar tops caused
 large gray patches on Low even when the High capture looked correct. Keep decorative banners,
 columns and warm edging outside the actual passage volume. No original textures
 or models ship. The castle has its own steeper battle-camera fit and a low near
-wall so the lower court stays visible; retain HUD-safe framing at 16:9 and 16:10.
+wall. A camera-space cutaway reveals lower-court players through the near wall
+and the raised walkway in front of them. The opening follows each living
+player's rendered position, and the masonry still casts shadows and uses the
+authority's supported height. Retain HUD-safe framing at 16:9 and 16:10.
 Local lighting and graphics presets continue to apply. The `top-rules` journey
 captures the real menu miniature, four-player opening, lower traversal/aiming,
 upper crosswalk, four stairs, night, eight-player combat, real dropped loot below
@@ -469,6 +474,23 @@ this castle and playable geometry. Soft painted planetary bands and broad opaque
 annuli replace the bright regular stripes and thin luminous rings; a smaller
 blue world and restrained nebula keep attention on the court. Inspect ordinary
 battle captures as well as the full ring in an establishing view.
+
+The 2026-11-28 observatory pass mounts a brass-and-enamel crescent and engraved
+moon phases below the near coping, with round supports meeting the existing
+meridian. Three arched windows across the rear wall include a leaded star
+chart. Teal stair treads, warm bridges and the wine-red court distinguish
+the two stories. The crescent and windows belong to the core castle and appear
+in the menu miniature. A domed telescope station on the west island stays
+visible on Low. Its tracking and the moth in the east sky use pausable scene motion. Inspect
+`orrery-keep` and `top-rules` for the rail joins, the composed battle view,
+and Midday/Night contrast at both stories.
+
+Reference cues were the mechanical setting in [Bomberman 64's Black Fortress](https://www.gamesdatabase.org/Media/SYSTEM/Nintendo_N64/Manual/formated/Bomberman_64_-_1997_-_Nintendo.pdf),
+the dense but legible battle grids in [Konami's Super Bomberman 2 gallery](https://www.konami.com/games/bomberman/collection/us/en/),
+the single-theme arenas in [Super Bomberman R](https://www.konami.com/games/bomberman/r/asia/en/about/),
+and the use of perimeter architecture in [Super Bomberman R 2's Castle mode](https://www.konami.com/games/bomberman/r2/us/en/castle/).
+The setting as a place with a specific purpose draws on [Bomberman '94's Kura Kura Castle](https://dds.konami.com/games/manual/pcemini/jp_Bomber94.pdf)
+and [Saturn Bomberman's MeanieLand amusement park](https://manualzz.com/doc/23194932/sega-saturn-bomberman-video-game-instruction-manual).
 
 ### Up & Down suspended arena (2026-10-24)
 

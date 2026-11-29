@@ -8,6 +8,12 @@ public static class BlastGeometry
 {
     public const float PlayerHeight = 1.2f;
 
+    /// <summary>Top Rules' raised deck sits above the reach of a ground blast, with clearance for bomb hops.</summary>
+    public static float VerticalRadius(StageLayout stage, float horizontalRadius) =>
+        stage.Id == BlastStages.TopRules && stage.At(stage.Width / 2, stage.Height - 2).Tier >= BlastStages.TopRulesUpperTier
+            ? Math.Min(horizontalRadius, BlastStages.TopRulesUpperTier - .35f)
+            : horizontalRadius;
+
     /// <summary>Test the player's occupied height, keeping the existing horizontal blast reach.
     /// An overhead sphere can intersect the body even when the feet lie outside it.</summary>
     public static bool HitsPlayer(StageLayout stage, SoftBlockGrid soft, float bx, float by, float bz, float radius,
@@ -18,6 +24,9 @@ public static class BlastGeometry
         float x, float y, float z, bool piercing = false)
     {
         var dx = x - bx; var dy = y - by; var dz = z - bz;
+        float verticalRadius = VerticalRadius(stage, radius);
+        if (verticalRadius < radius)
+            dy *= radius / verticalRadius;
         return dx * dx + dy * dy + dz * dz <= radius * radius &&
             !Occluded(stage, soft, bx, by + .35f, bz, x, y + .35f, z, piercing);
     }

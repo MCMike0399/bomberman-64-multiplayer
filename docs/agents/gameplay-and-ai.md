@@ -426,7 +426,7 @@ retain the authority, transport and projection witnesses.
 `top-rules` adds the two-story castle researched in [the original manual and footage](../top-rules-research.md).
 Three one-cell raised lanes intersect a central crosswalk; four corner stairs
 join the red court and raised perimeter. Their four-cell flights use fractional
-ramps (half a tier per cell), with continuous authority and rendered treads. `StageLayout.Underpasses` marks thin
+ramps at three quarters of a tier per cell, with continuous support and rendered treads. `StageLayout.Underpasses` marks thin
 upper slabs with a second tier-zero floor beneath. `SurfaceAt`/`CanCross`/`CanWalk`
 accept a support ceiling; use the actor's preceding accepted height for movement
 and flight. The default remains the topmost support for map authoring/spawns.
@@ -444,7 +444,7 @@ lower horizontal travel remains open. The CPU graph has separate lower nodes
 only on maps with underpasses. Use its `X`/`Z` helpers and height-aware `Cell`
 lookup; dividing a layered node by arena width invents an out-of-bounds Z.
 
-The 19×17 footprint, tier-two decks, extra four starts and 48 seeded lower
+The 19×17 footprint, tier-three decks, extra four starts and 48 seeded lower
 court blocks are Blast Circuit tuning, not recovered original constants. The
 first four starts follow the reference's outer lane ends; upper lanes, stairs
 and lower crossing routes stay clear. Optional sudden death uses shared column
@@ -699,7 +699,12 @@ five threatening bombs in 30 seconds, an eight-second maximum gap and zero death
 
 `CellDef.Below` is the single lower-surface representation for Top Rules and Up & Down; `Underpasses` is derived metadata, not independent terrain. Preserve height-aware support, fractional stairs, authored wall crowns, full held-body clearance and swept projectile ceilings. Meteor warning times seed bomb-chain prediction before propagation. See [review findings and regressions](../stage-integration-review.md).
 
-Top Rules thin decks pass blasts as demonstrated by the original official guide; solid masonry still shields and physical bodies/throws still collide with decks. Up & Down's corresponding blast penetration remains unverified, so it retains its authored shielding. [Evidence](../stage-fidelity-research.md#newly-recovered-top-rules-mechanics-evidence).
+Top Rules caps blast height below the tier-three deck for a lower-court bomb at
+ground level. The 3D blast volume retains its horizontal radius. Elevated bombs
+can reach the upper walkway, and bombs above the court can hit players below.
+The same volume drives bomb chains, damage and CPU danger. Solid masonry
+shields, and actors and throws still collide with the thin decks. Up & Down uses
+slab shielding. [Original guide evidence](../stage-fidelity-research.md#newly-recovered-top-rules-mechanics-evidence).
 
 Protocol 2 introduced the stage contract; protocol 3 added adaptive rooms and protocol 4 removed Fast bomb semantics. Greedy Trap advances admission to protocol 6 at HTTP, the actual WebSocket worker and matching peer hello so loadout-compatible older clients cannot receive an unsupported arena. A coordinated client/server release is required; this map PR does not deploy it. Preserve readiness/operator/leave/cancel paths and test protocol-3/4/5 update feedback before accepting game state. Lower cells and authored wall crowns must pass bounded schema validation before rendering. [Online protocol](../peer-hosting.md#online-stage-protocol-2-v028).
 

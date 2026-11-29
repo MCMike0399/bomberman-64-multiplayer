@@ -41,6 +41,7 @@ public partial class ArenaView
             }
         }
         var seen=_seenEntities;seen.Clear();
+        _livingBombers.Clear();
         foreach(var p in data.GetProperty("players").EnumerateArray())
         {
             string id="p:"+p.GetProperty("id").GetString();bool ghost=p.GetProperty("ghost").GetBoolean();
@@ -52,6 +53,7 @@ public partial class ArenaView
             {
                 node=new BomberModel(_art,color,Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),slot));_dynamic.AddChild(node);_entities[id]=node;node.Position=PositionOf(p);
             }
+            if (!ghost) _livingBombers.Add((BomberModel)node);
             ((BomberModel)node).SetSuitColor(color);
             ((BomberModel)node).StatusScale=p.TryGetProperty("statusScale",out var statusScale)?statusScale.GetSingle():1;
             ((BomberModel)node).KickWindup(F(p,"kickWindup"));
@@ -107,6 +109,9 @@ public partial class ArenaView
             float radius=F(h,"r"),age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
             bool red=h.TryGetProperty("red",out var redValue)&&redValue.GetBoolean();
             var blast=new ExplosionView(_art,radius,red,age,_explosions.Count>=16){Position=new(F(h,"x"),y+.3f,F(h,"z"))};
+            float verticalRadius = BlastGeometry.VerticalRadius(_terrain.Layout, radius);
+            if (verticalRadius < radius)
+                blast.Scale = new(1, verticalRadius / radius, 1);
             _effects.AddChild(blast);_explosions[id]=blast;
             CountEffect("blast-"+blast.Tier);_shake=Mathf.Max(_shake,Mathf.Clamp(radius*.024f,.04f,.15f));
             if(!eventsAvailable)_audio.Blast(radius);

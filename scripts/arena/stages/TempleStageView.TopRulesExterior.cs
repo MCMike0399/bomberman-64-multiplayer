@@ -1,3 +1,4 @@
+using BlastCircuit.Rendering;
 using Godot;
 using static BlastCircuit.Rendering.ArtGeometry;
 
@@ -12,47 +13,172 @@ public partial class TempleStageView
     private void BuildTopRulesExterior()
     {
         var scenery=_scenery!;
-        var stone=_castleWallMaterial;
-        var cap=_art.Color(new("bdc4c5"),.8f);var slate=_art.Toy(new("3d4f7a"),.5f);
-        var gold=_art.Color(new("c79a3d"),.4f);var crimson=_art.Color(new("8c2233"),.8f);
-        var iron=_art.Color(new("2c2f36"),.5f);
-
-        var rock=_art.Color(new("5b5860"),.95f);
-
-        // Banners on the rear wall's inner face, between the recessed columns and well
-        // above the upper deck's standing space.
-        foreach(float x in new[]{5.5f,9.5f,13.5f})
-        {
-            var banner=Prop(scenery,"WallBanner",new(x,4.75f,1.012f));
-            Box(banner,new(0,.08f,0),new(1.02f,.08f,.06f),gold,.01f);
-            Plate(banner,new(0,0,.012f),[new(-.42f,0),new(.42f,0),new(.42f,-1.45f),new(0,-1.72f),new(-.42f,-1.45f)],.02f,crimson);
-            Plate(banner,new(0,0,.026f),[new(-.36f,-.06f),new(.36f,-.06f),new(.36f,-1.38f),new(0,-1.6f),new(-.36f,-1.38f)],.01f,gold);
-            Plate(banner,new(0,0,.034f),[new(-.31f,-.1f),new(.31f,-.1f),new(.31f,-1.34f),new(0,-1.53f),new(-.31f,-1.34f)],.01f,crimson);
-            // An original bomb emblem: round body, cap and a lit fuse.
-            // Kept shallow: the banner may project only a few centimetres from the wall face.
-            Sphere(banner,new(0,-.86f,.045f),new(.42f,.42f,.03f),iron);
-            Box(banner,new(0,-.6f,.045f),new(.14f,.08f,.03f),gold);
-            Box(banner,new(.06f,-.5f,.045f),new(.03f,.14f,.02f),_art.Color(new("e2d6b4"))).Rotation=new(0,0,-.5f);
-            Sphere(banner,new(.11f,-.42f,.05f),new(.08f,.08f,.03f),Glow(new("ffcf5a"),2));
-        }
-
-        // Floating islets with tiny watchtowers bob slowly around the fortress.
-        foreach(var (at,scale,phase) in new[]{(new Vector3(-6.4f,1.5f,-2.5f),1f,0f)})
-        {
-            var islet=Prop(scenery,"FloatingIslet",at,phase,scale);
-            Cone(islet,new(0,-1.2f,0),1.3f,2.4f,rock,7).Rotation=new(Mathf.Pi,0,0);
-            Cylinder(islet,new(0,.02f,0),1.3f,.18f,_art.Color(new("5d8a55"),.9f));
-            Cylinder(islet,new(.2f,.75f,0),.38f,1.3f,stone);
-            Cone(islet,new(.2f,1.65f,0),.5f,.6f,slate,12);
-            Flame(islet,new(-.65f,.12f,.4f),.55f,phase);
-            float y=at.Y;
-            _sceneryMotion.Add(t=>islet.Position=new(at.X,y+Mathf.Sin(t*.45f+phase)*.25f,at.Z));
-        }
-
+        var crest = OrreryStarMesh();
+        float upperRise = _castleDeckHeight - 2 * HeightScale;
+        BuildTopRulesBanner(scenery, -1, crest, upperRise);
+        BuildTopRulesBanner(scenery, 1, crest, upperRise);
+        BuildTopRulesMoth(scenery);
         BuildOrbitalBackdrop();
     }
 
-    private void BuildTopRulesCoreTurrets()
+    private void BuildTopRulesBanner(Node3D parent, int side, Mesh crest, float upperRise)
+    {
+        // Shallow relief keeps the upper walk clear in front of the rear wall.
+        var banner = Prop(parent, "WallBanner", new(Width / 2f + side * 4, 4.75f + upperRise, 1.012f));
+        var cloth = _art.Color(new("712742"), .86f);
+        var gold = _art.Color(new("b68952"), .58f);
+        Box(banner,new(0,.08f,0),new(1.02f,.08f,.06f),gold,.01f);
+        Plate(banner,new(0,0,.012f),[new(-.42f,0),new(.42f,0),new(.42f,-1.45f),new(0,-1.72f),new(-.42f,-1.45f)],.02f,cloth);
+        Plate(banner,new(0,0,.026f),[new(-.36f,-.06f),new(.36f,-.06f),new(.36f,-1.38f),new(0,-1.6f),new(-.36f,-1.38f)],.01f,gold);
+        Plate(banner,new(0,0,.034f),[new(-.31f,-.1f),new(.31f,-.1f),new(.31f,-1.34f),new(0,-1.53f),new(-.31f,-1.34f)],.01f,cloth);
+        banner.AddChild(new MeshInstance3D
+        {
+            Mesh = crest,
+            MaterialOverride = gold,
+            Position = new(0, -.79f, .052f),
+            Scale = new(.41f, .41f, .08f),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+    }
+
+    private void BuildTopRulesObservatoryWindows(float upperRise)
+    {
+        var shader = StageShader(ObservatoryWindowShader);
+        var rose = new ShaderMaterial { Shader = shader };
+        rose.SetShaderParameter("rose_window", true);
+        var flank = new ShaderMaterial { Shader = shader };
+        var unitPane = PrimitiveTemplates.Get("QuadMesh", ("size", Vector2.One));
+        var sill = _art.Color(new("777387"), .73f);
+        foreach (int bay in new[] { -1, 0, 1 })
+        {
+            float x = Width / 2f + bay * 6.1f;
+            float width = bay == 0 ? 4.06f : 2.48f;
+            float height = bay == 0 ? 2.18f : 1.85f;
+            float bottom = 3.19f + upperRise;
+            AddChild(new MeshInstance3D
+            {
+                Name = bay == 0 ? "ObservatoryRose" : $"ObservatoryArch{bay + 1}",
+                Mesh = unitPane,
+                MaterialOverride = bay == 0 ? rose : flank,
+                Position = new(x, bottom + height / 2, 1.004f),
+                Scale = new(width, height, 1),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+            Box(this, new(x, bottom, 1.019f), new(width, .12f, .106f), sill, .035f);
+        }
+    }
+
+    private const string ObservatoryWindowShader = """
+shader_type spatial;
+uniform bool rose_window = false;
+void fragment(){
+    vec2 p=vec2(UV.x*2.0-1.0,1.0-UV.y);
+    float arch=length(vec2(p.x,max(0.0,p.y-.51)*2.0));
+    float frame=max(arch,1.0-p.y*14.0);
+    if(frame>1.0){discard;}
+
+    vec2 chart=vec2(p.x*1.35,(p.y-.52)*1.87);
+    float r=length(chart);
+    float angle=atan(chart.y,chart.x+.00001);
+    float spoke=abs(sin(angle*4.0))*r;
+    float orbits=min(abs(r-.31),abs(r-.60));
+    float rings=1.0-smoothstep(.018,.037,orbits);
+    float radial=(1.0-smoothstep(.012,.032,spoke))*(1.0-smoothstep(.57,.64,r));
+    float lattice=1.0-smoothstep(.018,.035,min(abs(p.x),abs(p.y-.50)));
+    float leading=rose_window ? max(rings,radial*.68) : lattice;
+    float panes=rose_window ? smoothstep(-.70,.65,sin(angle*3.0)) : smoothstep(-.72,.82,p.x+p.y-.5);
+    vec3 glass=mix(vec3(.023,.060,.103),vec3(.094,.055,.153),panes);
+    glass+=vec3(.014,.046,.050)*(1.0-min(1.0,r));
+    vec2 point=abs(chart);
+    float star=1.0-smoothstep(.82,1.0,sqrt(point.x/.19)+sqrt(point.y/.24));
+    if(!rose_window){star*=.63;}
+
+    vec3 paint=mix(glass,vec3(.30,.19,.105),leading*.76);
+    paint=mix(paint,vec3(.66,.46,.23),star);
+    paint=mix(paint,vec3(.31,.22,.13),smoothstep(.82,.86,frame));
+    paint=mix(paint,vec3(.052,.059,.082),smoothstep(.93,.97,frame));
+    ALBEDO=paint;
+    EMISSION=paint*.30;
+    ROUGHNESS=.62;
+    SPECULAR=.22;
+}
+""";
+
+    private void BuildTopRulesObservatory()
+    {
+        var at = new Vector3(-6.45f, 1.23f, -2.3f);
+        var islet = Prop(this, "FloatingIslet", at);
+        var rock = _art.Color(new("465667"), .92f);
+        var navy = _art.Toy(new("315468"), .54f);
+        var brass = _art.Toy(new("c29c64"), .50f);
+        var bronze = _art.Color(new("80604b"), .69f);
+        var glass = _art.Toy(new("487687"), .33f, true);
+        Cone(islet, new(0, -1.2f, 0), 1.3f, 2.4f, rock, 7).Basis =
+            new Basis(Vector3.Right * 1.25f, Vector3.Down, Vector3.Forward * 1.25f);
+        var quay = Cylinder(islet, new(0, .02f, 0), 1.3f, .18f, navy);
+        quay.Scale = new(1.25f, 1.3f, 1.25f);
+        Box(islet, new(0, .24f, 0), new(1.56f, .36f, 1.56f), brass, .13f);
+        var rotunda = Cylinder(islet, new(0, .56f, 0), 1.3f, .18f, _castleWallMaterial);
+        rotunda.Scale = new(.58f, 2.45f, .58f);
+        Sphere(islet, new(0, .76f, 0), new(1.51f, .95f, 1.51f), navy);
+        Box(islet, new(0, .60f, .733f), new(.42f, .37f, .13f), bronze, .08f);
+        Box(islet, new(0, 1.18f, 0), new(.56f, .51f, .36f), brass, .09f);
+
+        var telescope = Prop(islet, "ObservatoryTelescope", new(0, 1.50f, 0));
+        FaceDisc(telescope, new(0, 0, -.57f), .16f, .35f, bronze);
+        FaceDisc(telescope, new(0, 0, .05f), .30f, 1.18f, navy);
+        FaceDisc(telescope, new(0, 0, -.39f), .32f, .13f, brass);
+        FaceDisc(telescope, new(0, 0, .51f), .37f, .36f, bronze);
+        FaceDisc(telescope, new(0, 0, .72f), .43f, .16f, brass);
+        FaceDisc(telescope, new(0, 0, .81f), .34f, .045f, glass);
+        telescope.Basis = PresentationMath.Rotation(new(-.78f, -1.14f, 0));
+        _sceneryMotion.Add(t =>
+        {
+            islet.Position = at + Vector3.Up * (.20f * PresentationMath.Sin(t * .45f));
+            telescope.Basis = PresentationMath.Rotation(new(-.78f, -1.14f + .17f * PresentationMath.Sin(t * .33f), 0));
+        });
+    }
+
+    private void BuildTopRulesMoth(Node3D scenery)
+    {
+        var copper = _art.Color(new("b88c68"), .68f);
+        var teal = _art.Color(new("547d89"), .78f);
+        var darkTeal = _art.Color(new("4a6479"), .78f);
+        var silk = _art.Color(new("bcab98"), .84f);
+        var at = new Vector3(Width + 5.7f, 1.25f, -.95f);
+        var moth = Prop(scenery, "OrreryMoth", at);
+        Sphere(moth, new(0, -.10f, 0), new(.16f, .52f, .15f), copper);
+        Sphere(moth, new(0, .18f, .015f), Vector3.One * .19f, copper);
+        var wings = new Node3D[2];
+        for (int wing = 0; wing < wings.Length; wing++)
+        {
+            float side = wing == 0 ? -1 : 1;
+            Box(moth, new(side * .107f, .316f, .015f), new(.028f, .27f, .027f), copper)
+                .Basis = PresentationMath.Rotation(new(0, 0, -side * .48f));
+            var hinge = Prop(moth, "Wing" + wing, new(side * .069f, 0, 0));
+            wings[wing] = hinge;
+            Plate(hinge, new(0, 0, -.024f),
+                [new(0,.05f),new(side*.52f,.05f),new(side*.70f,-.24f),new(side*.43f,-.45f),new(side*.19f,-.38f),new(0,-.22f)],
+                .034f, darkTeal);
+            Plate(hinge, Vector3.Zero,
+                [new(0,.16f),new(side*.97f,.61f),new(side*.94f,.29f),new(side*.68f,.05f),new(side*.22f,-.08f),new(0,-.09f)],
+                .035f, teal);
+            Plate(hinge, new(side*.54f,.22f,.023f),
+                [new(-side*.23f,-.13f),new(side*.06f,.10f),new(side*.24f,.17f),new(side*.16f,-.02f)],
+                .015f, silk);
+        }
+        moth.Basis = PresentationMath.Rotation(new(-.34f, -.20f, .35f));
+        _sceneryMotion.Add(t =>
+        {
+            float hover = t * .73f;
+            moth.Position = at + new Vector3(PresentationMath.Sin(hover) * .34f, PresentationMath.Sin(hover * 1.3f) * .20f, 0);
+            float flap = .28f + .48f * PresentationMath.Sin(t * 1.61f);
+            wings[0].Basis = PresentationMath.Rotation(new(0, flap, 0));
+            wings[1].Basis = PresentationMath.Rotation(new(0, -flap, 0));
+        });
+    }
+
+    private void BuildTopRulesCoreTurrets(float upperRise)
     {
         var stone=_castleWallMaterial;
         var cap=_art.Color(new("bdc4c5"),.8f);var slate=_art.Toy(new("3d4f7a"),.5f);
@@ -61,9 +187,10 @@ public partial class TempleStageView
         // so the near wall stays low and the lower court remains visible.
         foreach(var (x,z,rear) in new[]{(-.45f,-.45f,true),(Width+.45f,-.45f,true),(-.45f,Depth+.45f,false),(Width+.45f,Depth+.45f,false)})
         {
-            float height=rear?6.9f:3.15f,radius=rear?.92f:.7f;
+            float baseHeight=rear?6.9f:3.15f,radius=rear?.92f:.7f;
+            float height = baseHeight + upperRise;
             var turret=Prop(this,"Turret"+(rear?"Rear":"Front")+(x<0?"West":"East"),new(x,-.94f,z));
-            Cylinder(turret,new(0,height/2,0),radius,height,stone);
+            Cylinder(turret,new(0,height/2,0),radius,baseHeight,stone).Scale = new(1, height / baseHeight, 1);
             Cylinder(turret,new(0,height-.05f,0),radius+.12f,.14f,cap);
             Sphere(turret,new(0,height*.62f,radius*.94f),new(.5f,.66f,.10f),gold);
             Sphere(turret,new(0,height*.62f,radius+ .015f),new(.34f,.47f,.08f),Glow(new("ffc793"),1.2f));

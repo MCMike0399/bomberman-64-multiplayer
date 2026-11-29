@@ -77,14 +77,36 @@ public partial class PlaytestDriver
         await MoveTo(16.5f, 6.5f, 180);
         Check(Player.GetProperty("y").GetSingle() == 0, "continuous red floor crosses beneath all three lanes");
         await MoveTo(16.5f, 1.5f, 80);
-        Check(Player.GetProperty("y").GetSingle() == 2, "rear-right stairs regain the upper perimeter");
+        Check(Player.GetProperty("y").GetSingle() == BlastStages.TopRulesUpperTier, "rear-right stairs regain the upper perimeter");
         await MoveTo(13.5f, 1.5f, 80); await MoveTo(13.5f, 8.5f, 100); await MoveTo(5.5f, 8.5f, 120);
-        Check(Player.GetProperty("y").GetSingle() == 2, "three pale junctions form a continuous raised crosswalk");
+        Check(Player.GetProperty("y").GetSingle() == BlastStages.TopRulesUpperTier, "three pale junctions form a continuous raised crosswalk");
         await Capture("top-rules-upper-crosswalk");
         await MoveTo(5.5f, 15.5f, 100); await MoveTo(2.5f, 15.5f, 80); await MoveTo(2.5f, 10.5f, 80);
         Check(Player.GetProperty("y").GetSingle() == 0, "front-left staircase reaches the court");
+        if (!_headless)
+        {
+            await MoveTo(4.5f, 10.5f, 80);
+            await MoveTo(4.5f, 14.25f, 100);
+            Input(0, new PlayerInput(0, 1));
+            await Frames(14);
+            Input(0, default);
+            await Frames(6);
+            Check(Player.GetProperty("y").GetSingle() == 0 && Player.GetProperty("z").GetSingle() > 14.5f,
+                "a live bomber walks against the near lower-court rim");
+            await TopRulesNearWallVisibility("top-rules-near-wall-1280x800");
+            await ResizeWindow(new(1280,720));
+            await TopRulesNearWallVisibility("top-rules-near-wall-1280x720");
+            var courtLighting = _root.Preferences.StageLighting;
+            await SelectGraphics(GraphicsPreset.Low);
+            await SelectLocalLighting(StageTime.Night);
+            await TopRulesNearWallVisibility("top-rules-near-wall-low-night");
+            await SelectLocalLighting(courtLighting);
+            await SelectGraphics(originalQuality);
+            await ResizeWindow(new(1280,800));
+            await MoveTo(4.5f, 10.5f, 120);
+        }
         await MoveTo(16.5f, 10.5f, 180); await MoveTo(16.5f, 15.5f, 80);
-        Check(Player.GetProperty("y").GetSingle() == 2, "front-right staircase completes all four connections");
+        Check(Player.GetProperty("y").GetSingle() == BlastStages.TopRulesUpperTier, "front-right staircase completes all four connections");
         await Capture("top-rules-front-stairs");
         var lighting = _root.Preferences.StageLighting;
         await SelectLocalLighting(StageTime.Night); await Capture("top-rules-night");
@@ -105,6 +127,29 @@ public partial class PlaytestDriver
         _root.Back(); await Frames(3);
         menu.Configure(new SessionSettings(), 1);
     }
+    private async Task TopRulesNearWallVisibility(string capture)
+    {
+        var bomber = TraversalModel(0);
+        var camera = GetViewport().GetCamera3D()!;
+        await Capture(capture, 8);
+        using var image = Image.LoadFromFile(Path.Combine(_output, capture + ".png"));
+        var center = bomber.GlobalPosition;
+        var pixelScale = (Vector2)image.GetSize() / camera.GetViewport().GetVisibleRect().Size;
+        var upperLeft = camera.UnprojectPosition(center + new Vector3(-.50f, 1.48f, .25f)) * pixelScale;
+        var lowerRight = camera.UnprojectPosition(center + new Vector3(.50f, .40f, .25f)) * pixelScale;
+        int pinkPixels = 0;
+        for (int y = (int)upperLeft.Y; y < (int)lowerRight.Y; y++)
+        for (int x = (int)upperLeft.X; x < (int)lowerRight.X; x++)
+        {
+            var pixel = image.GetPixel(x, y);
+            if (pixel.R > .24f && pixel.B > .22f && pixel.R > pixel.G + .12f
+                && pixel.B > pixel.G + .085f && pixel.R > pixel.B + .025f)
+                pinkPixels++;
+        }
+        Event("top-rules-near-wall-visibility", new { capture, actor = center.ToString(), pinkPixels });
+        Check(pinkPixels >= 20, "normal battle camera shows the lower bomber's pink gloves beside the near wall");
+    }
+
     private async Task TopRulesDroppedLoot()
     {
         var rules=new AdvancedRules{DropPercent=100,ItemSeconds=60,DisabledItems=string.Join(',',AdvancedRules.ItemTypes.Where(t=>t!="red"))};

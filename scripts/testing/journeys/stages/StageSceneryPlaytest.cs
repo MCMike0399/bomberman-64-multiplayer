@@ -15,7 +15,7 @@ public partial class PlaytestDriver
         (BlastStages.SunkenTemple,["LotusRuin","SunkenColonnade","SunkenGate","Sailboat","PalmTree","Gull"]),
         (BlastStages.RockGarden,["Footbridge","StoneLantern","OrchardTree","WindGrass","DriftingLeaves"]),
         (BlastStages.UpAndDown,["SeaStack","Buoy","Jetty","Sailboat","Gull"]),
-        (BlastStages.TopRules,["WallBanner","FloatingIslet","HeroPlanet","CompanionPlanet","ToyMoon","OrreryStars","HeroOrreryArm"]),
+        (BlastStages.TopRules,["WallBanner","OrreryMoth","HeroPlanet","CompanionPlanet","ToyMoon","OrreryStars","HeroOrreryArm"]),
         (BlastStages.BlizzardBattle,["PineTree","GlacierPeak","WinterTree","ExteriorSnowfall"]),
         (BlastStages.GreedyTrap,["GreedyWestRowboat","GreedyEastRowboat","Sailboat","Gull"]),
         (BlastStages.FieldOfGrass,["HayRick"]),

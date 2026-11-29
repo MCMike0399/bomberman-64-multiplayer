@@ -5,6 +5,7 @@ namespace Bomber.Game.Simulation.Stages;
 public static partial class BlastStages
 {
     public const string TopRules = "top-rules";
+    public const int TopRulesUpperTier = 3;
 
     // A two-story castle: three longitudinal bridges and one transverse bridge.
     // Bridge cells have a separate walkable floor below, rather than solid risers.
@@ -13,6 +14,7 @@ public static partial class BlastStages
     {
         const int width = 19, height = 17;
         var cells = Fill(width, height, CellDef.Floor0);
+        var upper = new CellDef { Kind = CellKind.Floor, Tier = TopRulesUpperTier };
         var underpasses = new HashSet<(int X, int Z)>();
         for (var x = 0; x < width; x++)
             cells[x, 0] = cells[x, height - 1] = CellDef.Pillar;
@@ -21,23 +23,24 @@ public static partial class BlastStages
         for (var z = 0; z < height; z++) for (var x = 0; x < width; x++)
             if (cells[x,z].Kind == CellKind.Pillar)
                 cells[x,z] = new CellDef { Kind = CellKind.Pillar,
-                    ObstacleHeight = z == 0 ? 4.4f : z == height - 1 ? 2 : 4.1f - .4f * z / (height - 1) };
+                    ObstacleHeight = z == 0 ? 5.4f : z == height - 1 ? TopRulesUpperTier : 5.1f - .4f * z / (height - 1) };
         // Upper perimeter joins all six bridge ends and the four stair heads.
         for (var x = 1; x < width - 1; x++)
-            cells[x, 1] = cells[x, height - 2] = CellDef.Floor2;
+            cells[x, 1] = cells[x, height - 2] = upper;
         for (var z = 1; z < height - 1; z++)
-            cells[1, z] = cells[width - 2, z] = CellDef.Floor2;
+            cells[1, z] = cells[width - 2, z] = upper;
         for (var z = 2; z <= 14; z++)
             foreach (var x in new[] { 5, 9, 13 })
-            { cells[x, z] = CellDef.Floor2; underpasses.Add((x, z)); }
+            { cells[x, z] = upper; underpasses.Add((x, z)); }
         for (var x = 2; x <= 16; x++)
-        { cells[x, 8] = CellDef.Floor2; underpasses.Add((x, 8)); }
+        { cells[x, 8] = upper; underpasses.Add((x, 8)); }
         foreach (var x in new[] { 2, 16 })
         {
             for (int step = 0; step < 4; step++)
             {
-                cells[x, 2 + step] = CellDef.Ramp(1.5f - step * .5f, 2 - step * .5f, 0, -1);
-                cells[x, 11 + step] = CellDef.Ramp(step * .5f, .5f + step * .5f, 0, 1);
+                const float rise = TopRulesUpperTier / 4f;
+                cells[x, 2 + step] = CellDef.Ramp((3 - step) * rise, (4 - step) * rise, 0, -1);
+                cells[x, 11 + step] = CellDef.Ramp(step * rise, (step + 1) * rise, 0, 1);
             }
         }
         foreach(var (x,z) in underpasses)cells[x,z]=new CellDef {Kind=CellKind.Floor,Tier=cells[x,z].Tier,Below=CellDef.Floor0};
