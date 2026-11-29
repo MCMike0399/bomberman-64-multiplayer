@@ -9,9 +9,10 @@ REPOSITORY = 'example/game'
 SHA = 'a' * 40
 
 
-def run(identity, workflow, **changes):
+def run(identity, workflow, tested=1, **changes):
+    title = f'GPU qualification of Verification {tested}' if workflow.endswith('gpu-qualification.yml') else 'Verification'
     return {'id': identity, 'head_sha': SHA, 'path': workflow, 'event': 'push', 'created_at': f'2026-11-29T0{identity}:00:00Z',
-            'head_repository': {'full_name': REPOSITORY}, **changes}
+            'head_repository': {'full_name': REPOSITORY}, 'display_title': title, **changes}
 
 
 class Pairing(unittest.TestCase):
@@ -49,6 +50,15 @@ class Pairing(unittest.TestCase):
     def test_a_qualification_that_selected_no_lanes_promotes_nothing(self):
         with self.github(verification=[run(1, automatic_release.VERIFICATION)]):
             self.assertEqual(automatic_release.pair(REPOSITORY, run(7, automatic_release.QUALIFICATION))[0], '')
+
+    def test_only_the_verification_a_qualification_tested_pairs_with_it(self):
+        verification = [run(2, automatic_release.VERIFICATION), run(1, automatic_release.VERIFICATION)]
+        with self.github(verification=verification, artifacts={7: self.gates}):
+            self.assertEqual(automatic_release.pair(REPOSITORY, run(7, automatic_release.QUALIFICATION, tested=1))[:2], ('1', '7'))
+        with self.github(verification=[run(2, automatic_release.VERIFICATION)], artifacts={7: self.gates}):
+            self.assertEqual(automatic_release.pair(REPOSITORY, run(7, automatic_release.QUALIFICATION, tested=1))[0], '')
+        with self.github(qualification=[run(7, automatic_release.QUALIFICATION, tested=1)], artifacts={7: self.gates}):
+            self.assertEqual(automatic_release.pair(REPOSITORY, run(2, automatic_release.VERIFICATION))[:2], ('2', ''))
 
     def test_runs_of_another_source_or_fork_never_pair(self):
         foreign = [run(1, automatic_release.VERIFICATION, head_sha='b' * 40),

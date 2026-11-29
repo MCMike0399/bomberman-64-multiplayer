@@ -467,8 +467,10 @@ jobs:
   gpu-start:
     name: Start workstation GPU qualification
     needs: [managed, desktop-download]
-    # Safe to rerun: it never dispatches while a qualification of this source is running or has passed.
+    # Safe to rerun: it never dispatches while a qualification of this run is running or has passed.
+    # Not a gate itself: without a qualification, promotion of a major/minor fails closed.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
+    continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

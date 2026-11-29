@@ -70,7 +70,8 @@ It is ARM64 and cannot replace the Linux x64 Vulkan lane.
 
 Since 2026-11-29 trusted main Verification starts `gpu-qualification.yml` itself
 (job `Start workstation GPU qualification`, `early=true`) as soon as both desktop
-packages, both player downloads and the server exist, about 12 minutes in, when
+packages, both player downloads and the server exist (about 20 minutes in, after
+the managed lane publishes the tested server), when
 the release policy requires real GPUs (major/minor versions). Both lanes then run
 beside the hosted lanes instead of after them. `finalize` binds receipts only
 after that same Verification run has succeeded; it waits up to 90 minutes, so a
@@ -84,13 +85,18 @@ gh workflow run gpu-qualification.yml -f verification-run-id=<Verification run>
 `select` runs `tools/ci/gpu_select.py` once for both lanes: current main only,
 the exact Verification (still running is allowed only for an early start, which
 needs just the GPU inputs), the major/minor policy for early starts, and dedupe.
-Each selected run keeps a `gpu-qualification-key` artifact (version, render
-fingerprint, source). Only attempts on the same source count, because promotion
-needs exact-source receipts: a passing attempt is not requalified, a running one
-blocks another, and a failed or cancelled attempt is never retried automatically.
-After diagnosis, dispatch again with `-f diagnosed-failure-run=<that run>`. A newer
-qualification cancels an older one (one workstation; an older main can no longer
-be promoted).
+Each run is titled `GPU qualification of Verification <run>` and keeps a
+`gpu-qualification-key` artifact (version, render fingerprint, source, Verification
+run). Only attempts on the same source count, because promotion needs exact-source
+receipts: a passing attempt is not requalified, a running one blocks another, and a
+failed attempt is never retried automatically. A cancelled attempt tied to another
+Verification run (superseded, or replaced by a rerun) does not block. After
+diagnosis, dispatch again with `-f diagnosed-failure-run=<that run>`. An early run
+cancels an in-progress qualification (one workstation; an older main can no longer
+be promoted); a manual dispatch queues instead. `gpu-start` never dispatches twice
+for one Verification run and does not fail Verification if dispatch fails;
+promotion of a major/minor then fails closed until a qualification passes.
+Finalization stops waiting if main moves past the source.
 
 Both lanes then run in parallel on their own GPU, each from the exact
 Verification artifacts, with `EXPECTED_ADAPTER=RTX 2080 SUPER` (never llvmpipe,

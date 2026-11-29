@@ -12,6 +12,7 @@ from pathlib import Path
 
 import desktop_packages
 import gpu_release_gates
+from gpu_select import title_run
 from promote_release import gh
 
 VERIFICATION = '.github/workflows/ci.yml'
@@ -34,19 +35,23 @@ def successful(repository, workflow, revision):
 
 
 def pair(repository, trigger):
-    """Return (verification_run_id, gpu_run_id or '', reason). An empty verification ID means wait."""
+    """Return (verification_run_id, gpu_run_id or '', reason). An empty verification ID means wait.
+    A qualification's receipts bind the bytes of the Verification run named in its title, so only that
+    exact pair promotes."""
     revision = trigger['head_sha']
     if trigger.get('path') == QUALIFICATION:
         if not qualified(repository, trigger['id']):
             return '', '', 'This qualification run selected no lanes; nothing to promote'
-        runs = successful(repository, VERIFICATION, revision)
+        tested = title_run(trigger.get('display_title'))
+        runs = [run for run in successful(repository, VERIFICATION, revision) if str(run['id']) == tested]
         if not runs:
-            return '', '', 'Verification of this source has not succeeded yet; its completion promotes'
-        return str(runs[0]['id']), str(trigger['id']), 'Verification and GPU qualification both passed'
+            return '', '', f'Verification {tested} of this source has not succeeded yet; its completion promotes'
+        return tested, str(trigger['id']), 'Verification and GPU qualification both passed'
     if trigger.get('path') != VERIFICATION:
         raise ValueError('Unexpected triggering workflow: ' + str(trigger.get('path')))
-    gpu = next((str(run['id']) for run in successful(repository, QUALIFICATION, revision) if qualified(repository, run['id'])), '')
-    return str(trigger['id']), gpu, 'Verification passed' + (' with a GPU qualification of this source' if gpu else '')
+    gpu = next((str(run['id']) for run in successful(repository, QUALIFICATION, revision)
+                if title_run(run.get('display_title')) == str(trigger['id']) and qualified(repository, run['id'])), '')
+    return str(trigger['id']), gpu, 'Verification passed' + (' with its GPU qualification' if gpu else '')
 
 
 def main():

@@ -70,8 +70,8 @@ engine errors, missing captures and incorrect applied settings still fail.
    workflow when Verification or the [GPU qualification](workstation-ci.md#gpu-qualification)
    completes on main. A patch promotes after its Verification. A major/minor
    promotes when the second of its two runs succeeds: `tools/ci/automatic_release.py`
-   pairs the successful Verification and the qualification of the same source that
-   produced both receipts. Existing versions are skipped before requesting the
+   pairs the qualification with the exact Verification run named in its title,
+   whose bytes its receipts bind. Existing versions are skipped before requesting the
    deployment runner. Promotion requires both `release-gate-gpu-windows-x64` and
    `release-gate-gpu-linux-x64` from that one run, each target receipt bound to the
    shared workstation host receipt (`Blast-Circuit-gpu-host.json`) that names both
@@ -135,15 +135,16 @@ CPU work, and tour-07/tour-21 hit hang guards smaller than the work they chain.
 
 | Change | Effect |
 | --- | --- |
-| Verification starts the GPU lanes once their inputs exist (~12 min) | GPU no longer waits for every hosted lane; finalization still requires that Verification to pass |
+| Verification starts the GPU lanes once their inputs exist (~20 min) | GPU no longer waits for every hosted lane; finalization still requires that Verification to pass |
 | Linux remaining phase runs as parallel claim-queue workers | Same cases, fresh process each, same receipts; per-worker fps stayed at 17-28 in a 3-worker workstation trial |
 | Tour timeouts cover the children they chain (contract test) | Removes the v0.47.0 hang-guard failures; game time and assertions unchanged |
 | Publish verified update fires on either run | No manual promotion wait for majors/minors |
 | A newer qualification cancels an older one | The single workstation never spends an hour on a superseded candidate |
 
-Expected wall clock for a minor release: about 12 min to the GPU start, then the
-longer of the Windows lane (about 70 min) and the rest of Verification, then
-finalization and promotion (about 10 min). Compare the next run against these
+Expected wall clock for a minor release: about 20 min to the GPU start (the
+managed lane publishes the tested server), then the longer of the Windows lane
+(about 70 min) and the rest of Verification, then finalization and promotion
+(about 10 min): roughly 95-100 min, against 3.5 h for v0.47.0 without failures. Compare the next run against these
 numbers with `python3 tools/ci/release.py status --sha FULL_SHA` before claiming
 the speedup.
 

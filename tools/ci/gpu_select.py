@@ -73,16 +73,29 @@ def select(event, run, source, checkout, artifacts, policy=None, early=False):
     return True, 'Explicit workstation qualification'
 
 
-def key(version, fingerprint, source):
+def key(version, fingerprint, source, verification_run=None):
     if not version or len(fingerprint or '') != 64 or not re.fullmatch('[0-9a-f]{40}', source or ''):
         raise ValueError('Qualification key requires a release version, render fingerprint and source SHA')
-    return {'schemaVersion': 1, 'version': version, 'renderFingerprint': fingerprint, 'source': source}
+    row = {'schemaVersion': 1, 'version': version, 'renderFingerprint': fingerprint, 'source': source}
+    if verification_run:
+        row['verificationRun'] = str(verification_run)
+    return row
+
+
+def title_run(title):
+    """The Verification run a qualification is tied to, from its run-name."""
+    match = re.fullmatch(r'GPU qualification of Verification ([1-9][0-9]*)', title or '')
+    return match.group(1) if match else None
 
 
 def dedupe(attempts, wanted, automatic, diagnosed=''):
     """attempts: newest-first [{'id','status','conclusion','key'}] of earlier selected runs. None means allowed."""
     fields = ('version', 'renderFingerprint', 'source')
     same = [run for run in attempts if {k: run['key'].get(k) for k in fields} == {k: wanted[k] for k in fields}]
+    # A cancelled attempt tied to another Verification run (superseded, or replaced by a rerun) proves
+    # nothing about this one and must not block its qualification.
+    same = [run for run in same if not (run['status'] == 'completed' and run.get('conclusion') == 'cancelled' and
+                                        run['key'].get('verificationRun') != wanted.get('verificationRun'))]
     if any(run['status'] == 'completed' and run.get('conclusion') == 'success' for run in same):
         return 'A passing qualification already exists for this version and render fingerprint'
     if any(run['status'] != 'completed' for run in same):
@@ -127,24 +140,28 @@ def verify_inputs(run_id, payload, fetch, early=False):
     return True
 
 
-def active_or_passed(runs, source, qualified):
-    """A qualification of this source that is still queued/running or passed with both receipts.
-    Dispatching again would cancel it (one workstation concurrency group) or repeat a pass."""
+def active_or_passed(runs, source, verification_run, qualified):
+    """A qualification of this Verification run that is still queued/running or passed with both receipts.
+    Dispatching again would cancel it (early runs cancel in-progress ones) or repeat a pass. Runs tied to
+    another Verification of the same source do not count: their receipts bind that run's bytes."""
     for run in runs:
-        if run.get('head_sha') != source or run.get('path') != '.github/workflows/gpu-qualification.yml':
+        if (run.get('head_sha') != source or run.get('path') != '.github/workflows/gpu-qualification.yml' or
+                title_run(run.get('display_title')) != str(verification_run)):
             continue
         if run.get('status') in RUNNING or run.get('status') == 'completed' and run.get('conclusion') == 'success' and qualified(run['id']):
             return run['id']
     return None
 
 
-def await_verification(run_id, payload, fetch, deadline, sleep=time.sleep, clock=time.monotonic):
+def await_verification(run_id, payload, fetch, deadline, sleep=time.sleep, clock=time.monotonic, main_sha=None):
     """Finalization: an early qualification binds receipts only after its Verification run succeeds.
     A failed attempt is not final while an operator may rerun its failed jobs, so wait to the deadline."""
     while True:
         run = fetch(f'repos/{REPOSITORY}/actions/runs/{run_id}')
         if not eligible(dict(run, status='completed', conclusion='success'), payload):
             raise SystemExit('Verification run is not this exact trusted main payload')
+        if main_sha is not None and main_sha() != payload:
+            raise SystemExit('Main moved past this source; its qualification can no longer be promoted')
         if eligible(run, payload):
             return run
         if clock() >= deadline:
@@ -178,11 +195,19 @@ def main(argv=None):
         return
     if options.await_verification is not None:
         await_verification(os.environ.get('VERIFICATION_RUN', ''), os.environ.get('PAYLOAD', ''), rest,
-                           time.monotonic() + 60 * options.await_verification)
+                           time.monotonic() + 60 * options.await_verification,
+                           main_sha=lambda: rest(f'repos/{REPOSITORY}/git/ref/heads/main')['object']['sha'])
         print('Verification run succeeded for the exact payload')
         return
     def gh(*args):
-        return subprocess.check_output(['gh', *args], text=True, timeout=120)
+        # Transient read failures are retried; a dispatch is never repeated (a second run would cancel the first).
+        for attempt in range(1 if args[:1] == ('workflow',) else 3):
+            try:
+                return subprocess.check_output(['gh', *args], text=True, timeout=120)
+            except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+                if attempt == 2:
+                    raise
+                time.sleep(10 * (attempt + 1))
     def pages(path):
         return json.loads(gh('api', path, '--paginate', '--slurp'))
     event = os.environ.get('GITHUB_EVENT_NAME', '')
@@ -205,7 +230,7 @@ def main(argv=None):
         existing = None
         if checkout == source:
             runs = json.loads(gh('api', f'repos/{REPOSITORY}/actions/workflows/gpu-qualification.yml/runs?head_sha={source}&per_page=50'))
-            existing = active_or_passed(runs.get('workflow_runs', []), source, qualified)
+            existing = active_or_passed(runs.get('workflow_runs', []), source, run_id, qualified)
         if checkout != source:
             reason = 'Superseded checkout; the newer main Verification starts its own qualification'
         elif existing:
@@ -224,7 +249,7 @@ def main(argv=None):
     artifacts = [item for page in pages(f'repos/{REPOSITORY}/actions/runs/{run_id}/artifacts?per_page=100') for item in page['artifacts']]
     approved, reason = select(event, run, source, checkout, artifacts, policy() if early else None, early)
     if approved:
-        wanted = key(release_identity.check_exports()['version'], render_fingerprint.calculate()['sha256'], source)
+        wanted = key(release_identity.check_exports()['version'], render_fingerprint.calculate()['sha256'], source, run_id)
         refusal = dedupe(attempts(os.environ.get('GITHUB_RUN_ID', ''), pages, _download), wanted,
                          early, os.environ.get('DIAGNOSED_FAILURE_RUN', ''))
         if refusal:

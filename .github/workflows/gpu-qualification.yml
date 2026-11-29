@@ -1,4 +1,6 @@
 name: Release GPU qualification
+# The title ties each run to the Verification it qualifies; early dispatch and release pairing match on it.
+run-name: GPU qualification of Verification ${{ inputs.verification-run-id }}
 
 # Real-GPU release qualification on the owned workstation only (owner decision 2026-11-29; the paid
 # AWS builder is retired). One run qualifies both targets on single-use JIT runners, guarded to this
@@ -28,11 +30,11 @@ permissions:
   contents: read
   actions: read
 
-# One workstation, one qualification: a newer main supersedes an older candidate, which could no longer
-# be promoted (initial deployment requires the current main tip).
+# One workstation, one qualification. An early run (a newer main's Verification) supersedes an older
+# candidate, which could no longer be promoted; a manual dispatch queues instead of cancelling.
 concurrency:
   group: gpu-qualification
-  cancel-in-progress: true
+  cancel-in-progress: ${{ inputs.early }}
 
 jobs:
   select:

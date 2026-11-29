@@ -202,6 +202,15 @@ class QualificationDedupe(unittest.TestCase):
         self.assertIsNone(gpu_select.dedupe([self.attempt(6, 'cancelled', source='b' * 40)], self.key(), True))
         self.assertIn('passing', gpu_select.dedupe([self.attempt(5, 'success')], self.key(), False))
 
+    def test_a_cancelled_attempt_of_another_verification_does_not_block(self):
+        wanted = gpu_select.key('0.47.0', 'f' * 64, SHA, '11')
+        superseded = {'id': 3, 'status': 'completed', 'conclusion': 'cancelled', 'key': gpu_select.key('0.47.0', 'f' * 64, SHA, '10')}
+        self.assertIsNone(gpu_select.dedupe([superseded], wanted, True))
+        own = dict(superseded, key=gpu_select.key('0.47.0', 'f' * 64, SHA, '11'))
+        self.assertIn('diagnosis', gpu_select.dedupe([own], wanted, True))
+        failed = dict(superseded, conclusion='failure')
+        self.assertIn('diagnosis', gpu_select.dedupe([failed], wanted, True))
+
     def test_key_requires_version_fingerprint_and_sha(self):
         for arguments in (('', 'f' * 64, SHA), ('0.47.0', 'short', SHA), ('0.47.0', 'f' * 64, 'main')):
             with self.subTest(arguments=arguments), self.assertRaises(ValueError):
@@ -233,6 +242,12 @@ class VerificationWait(unittest.TestCase):
                   verification(status='in_progress', conclusion=None), verification()]
         self.assertEqual(self.wait(states)['conclusion'], 'success')
 
+    def test_stops_waiting_once_main_moves_past_the_source(self):
+        runs = iter([verification(status='in_progress', conclusion=None)] * 3)
+        with self.assertRaises(SystemExit):
+            gpu_select.await_verification('5', SHA, lambda path: next(runs), deadline=3600, sleep=lambda s: None,
+                                          clock=lambda: 0, main_sha=lambda: 'b' * 40)
+
     def test_never_passes_without_success_and_refuses_another_payload(self):
         with self.assertRaises(SystemExit):
             self.wait([verification(conclusion='failure')] * 10, minutes=2)
@@ -244,13 +259,19 @@ class EarlyDispatch(unittest.TestCase):
     """Verification never starts a second qualification of a source: with one cancelling
     concurrency group that would cancel the running one, which dedupe then refuses to redo."""
 
-    def run_(self, identity, status='completed', conclusion='success', sha=SHA):
-        return {'id': identity, 'head_sha': sha, 'path': '.github/workflows/gpu-qualification.yml', 'status': status, 'conclusion': conclusion}
+    def run_(self, identity, status='completed', conclusion='success', sha=SHA, tested=11):
+        return {'id': identity, 'head_sha': sha, 'path': '.github/workflows/gpu-qualification.yml', 'status': status,
+                'conclusion': conclusion, 'display_title': f'GPU qualification of Verification {tested}'}
 
-    def test_running_or_qualified_runs_of_this_source_block_a_new_dispatch(self):
-        self.assertEqual(gpu_select.active_or_passed([self.run_(3, 'in_progress', None)], SHA, lambda i: False), 3)
-        self.assertEqual(gpu_select.active_or_passed([self.run_(4)], SHA, lambda i: True), 4)
+    def test_running_or_qualified_runs_of_this_verification_block_a_new_dispatch(self):
+        self.assertEqual(gpu_select.active_or_passed([self.run_(3, 'in_progress', None)], SHA, 11, lambda i: False), 3)
+        self.assertEqual(gpu_select.active_or_passed([self.run_(4)], SHA, 11, lambda i: True), 4)
 
-    def test_failed_lane_less_or_other_source_runs_do_not_block(self):
-        runs = [self.run_(5, conclusion='failure'), self.run_(6), self.run_(7, 'in_progress', None, sha='b' * 40)]
-        self.assertIsNone(gpu_select.active_or_passed(runs, SHA, lambda i: False))
+    def test_failed_lane_less_other_source_or_other_verification_runs_do_not_block(self):
+        runs = [self.run_(5, conclusion='failure'), self.run_(6), self.run_(7, 'in_progress', None, sha='b' * 40),
+                self.run_(8, 'in_progress', None, tested=10)]
+        self.assertIsNone(gpu_select.active_or_passed(runs, SHA, 11, lambda i: False))
+
+    def test_title_names_the_tested_verification(self):
+        self.assertEqual(gpu_select.title_run('GPU qualification of Verification 46282710052'), '46282710052')
+        self.assertIsNone(gpu_select.title_run('Release GPU qualification'))
