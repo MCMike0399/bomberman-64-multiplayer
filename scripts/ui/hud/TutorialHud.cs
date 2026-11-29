@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Client.Controls;
 using System.Text.Json;
 using Bomber.Game.Tutorial;
 using BlastCircuit.InputDevices;
@@ -79,12 +80,15 @@ public partial class TutorialHud : Control
     {
         var f=ControllerHub.Current.ActiveFamily;
         bool keys=f==ControllerFamily.Keyboard;
-        return text.Replace("{move}",keys?"WASD":"the stick / D-pad")
-            .Replace("{bomb}",keys?"J":ControllerProfile.BombName(f))
-            .Replace("{carry}",keys?"K":ControllerProfile.ButtonName(f,JoyButton.LeftShoulder))
-            .Replace("{aim}",keys?"L":ControllerProfile.AimName(f))
+        // Lessons are solo play on the first keyboard seat.
+        var scheme=ControlPrompts.Scheme(f);
+        string Name(BindingAction action,int max=1)=>ControlPrompts.Names(scheme,action,max);
+        return text.Replace("{move}",ControlPrompts.Move(scheme))
+            .Replace("{bomb}",Name(BindingAction.Bomb,keys?1:2))
+            .Replace("{carry}",Name(BindingAction.Carry))
+            .Replace("{aim}",Name(BindingAction.Aim))
             .Replace("{point}",keys?"point with the mouse":"tilt the right stick")
-            .Replace("{remote}",keys?"I":ControllerProfile.ButtonName(f,ControllerProfile.RemoteButton(f)))
-            .Replace("{stop}",keys?"O":ControllerProfile.ButtonName(f,JoyButton.RightShoulder));
+            .Replace("{remote}",Name(BindingAction.Remote))
+            .Replace("{stop}",Name(BindingAction.Stop));
     }
 }

@@ -36,8 +36,20 @@ public partial class ArcadeMenu
     {
         var screen=Screen("Controls");var box=Card(screen,new(64,48),new(1312,760));
         var panel=new ControllerPanel();box.AddChild(panel);panel.BackRequested+=()=>BackRequested?.Invoke();
-        RegisterNavigation("Controls",[],[],Choices(panel));
+        panel.BindingsRequested+=()=>Navigation?.Invoke("Bindings");
+        RegisterNavigation("Controls",Choices(panel),[]);
     }
+
+    private void BuildBindings()
+    {
+        var screen=Screen("Bindings");var box=Card(screen,new(150,50),new(1140,770));
+        _bindings=new BindingsPanel {SizeFlagsVertical=SizeFlags.ExpandFill};box.AddChild(_bindings);
+        _bindings.BackRequested+=()=>BackRequested?.Invoke();
+        _bindings.BindingsChanged+=()=>{SettingsChanged?.Invoke();UpdateInputFooter();};
+        _bindings.SlotsChanged+=()=>{if(_screen=="Bindings")RefreshNavigation();};
+        RegisterNavigation("Bindings",[_bindings.Profile],[_bindings.Reset,_bindings.Back],_bindings.SlotColumns);
+    }
+    internal BindingsPanel BindingsPage=>_bindings;
 
     private static ArcadeModeButton Mode(Node parent,string title,string subtitle,Action action,Color face,PlaqueEmblem emblem)
     {

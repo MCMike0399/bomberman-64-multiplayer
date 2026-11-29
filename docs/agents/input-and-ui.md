@@ -74,11 +74,48 @@ writes. Focus loss and engine exit restore the saved flags. Already enabled
 Sticky/Filter/Toggle Keys and unrelated flags/timings are preserved.
 F3 toggles the device-local performance bar and saves the same choice as
 Settings → Performance metrics. Repeated key-down events do not toggle it again.
-Keep both held-state sampling and short-press detection consistent when changing
-bindings: [PlayerControls](../../scripts/input_devices/PlayerControls.cs) owns keyboard states,
-`BombKey` and `RemoteKey`; [ControllerProfile](../../scripts/input_devices/ControllerProfile.cs)
-owns family semantics and prompt labels. Update the README, controller panel,
-HUD hints and native tests together.
+The table above is the default mapping; players can change it (next section).
+Held-state sampling and short-press detection both read the same
+[ControlBindings](../../src/Bomber.Client/Controls/ControlBindings.cs) table:
+[PlayerControls](../../scripts/input_devices/PlayerControls.cs) samples keyboard
+seats and `ControllerHub` samples pads and records tap edges. Defaults and reserved
+inputs live in [ControlDefaults](../../scripts/input_devices/ControlDefaults.cs);
+[ControllerProfile](../../scripts/input_devices/ControllerProfile.cs) keeps family
+semantics, menu confirm/back and button names. Prompts must come from
+[ControlPrompts](../../scripts/input_devices/ControlPrompts.cs), never fixed key
+text, so the HUD, tutorial, roster labels and Controls cards follow a remap.
+When changing a default, update the table above, the README and native tests together.
+
+## Button mapping (2026-11-29 source work)
+
+Controls → **Change bindings**, or Settings → **Button mapping** (also from the
+in-game menu), opens a page in the dusk menu style. A dial picks the profile:
+Keyboard 1, Keyboard 2, Xbox, Switch, PlayStation or Other gamepad. Each action
+has three slots; confirming a slot captures the next input. The page opens on
+Keyboard 1 after keyboard use and on the active pad family after pad use.
+
+- Keyboards remap movement and all five actions; Keyboard 1 also accepts mouse
+  buttons (pointing stays mouse-only). Pads remap the five actions to buttons or
+  triggers; the left stick and D-pad always move and the right stick always points.
+- Both keyboard seats share one keyboard, so taking a key moves it from whichever
+  action held it, on either seat. Each pad family is its own group. The status line
+  names what moved, including an action left with no input.
+- Esc/Start cancels a capture, Delete/pad Back clears the slot, and six seconds
+  without input cancels. Reserved inputs are refused: Esc, F3, F11, Delete, Cmd/Win,
+  pad Start/Back/Guide and the D-pad. Menu navigation (WASD/arrows, Enter, Esc and
+  the per-family confirm/back buttons) and pause never change, so no mapping can
+  lock a player out of this page.
+- Changes apply immediately, including in a running match, and save to the
+  `[controls]` section of `user://preferences.cfg`. Only actions that differ from
+  the defaults are written; an empty value records a deliberately unbound action.
+  Unknown, reserved or wrong-device tokens are dropped on load. Reset restores one
+  profile and takes its default keys back from the other keyboard seat.
+
+Checks: `ControlBindingChecks` (assignment, conflicts, reserved inputs, storage) and
+the native `button-mapping` journey (keyboard key, pad button and
+trigger capture, Esc/Start/Delete/Back, persistence, prompts, the in-game route and
+remapped keys and buttons planting bombs in a running match). Synthetic events are
+not physical-device certification.
 
 Movement axes sample the current physical-key state. A movement tap whose
 press and release both occur between render polls can disappear during a long
