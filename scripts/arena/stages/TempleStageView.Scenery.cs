@@ -66,7 +66,7 @@ public partial class TempleStageView
 
     private Node3D Prop(Node3D parent,string name,Vector3 position,float yaw=0,float scale=1)
     {
-        var node=new Node3D{Name=name,Position=position,Basis=PresentationMath.Rotation(new(0,yaw,0),Vector3.One*scale)};
+        var node=new Node3D{Name=name,Position=position,Rotation=new(0,yaw,0),Scale=Vector3.One*scale};
         parent.AddChild(node);return node;
     }
 

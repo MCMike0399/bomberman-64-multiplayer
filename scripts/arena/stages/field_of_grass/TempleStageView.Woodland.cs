@@ -37,8 +37,8 @@ public partial class TempleStageView
         int index=0;
         foreach(var (x,z,scale,fir) in trees)
         {
-            var tree=Prop(woodland,fir?"WoodlandSpire":"WoodlandBroadleaf",
-                new(x,HollowLandscapeHeight(x,z)-.09f,z),index++*2.39996f,scale);
+            var tree=PresentationMath.Orient(Prop(woodland,fir?"WoodlandSpire":"WoodlandBroadleaf",
+                new(x,HollowLandscapeHeight(x,z)-.09f,z),scale:scale),new(0,index++*2.39996f,0));
             var trunk=ShipLathe(tree,Vector3.Zero,
                 [(-.16f,.35f),(.25f,.28f),(.75f,.19f),(1.91f,.11f),(2.41f,.10f)],
                 bark,"meadow-woodland-trunk");
@@ -73,7 +73,7 @@ public partial class TempleStageView
         foreach(var (x,z,spread) in new[]{(-3.9f,10.7f,.97f),(-3.3f,14.6f,1.20f),(-3.45f,17.2f,1.10f),
             (Width+3.5f,9.8f,1.07f),(Width+3.2f,12.7f,1.08f),(Width+3.2f,17.4f,1.14f)})
         {
-            var shrub=Prop(woodland,"WoodlandUnderstory",new(x,HollowLandscapeHeight(x,z),z),z*.65f,spread);
+            var shrub=PresentationMath.Orient(Prop(woodland,"WoodlandUnderstory",new(x,HollowLandscapeHeight(x,z),z),scale:spread),new(0,z*.65f,0));
             Bead(shrub,new(0,.28f,0),new(1.57f,.78f,1.32f),understory).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
             Bead(shrub,new(-.42f,.23f,-.14f),new(.97f,.51f,.89f),fernPaint).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
             Bead(shrub,new(.36f,.32f,.28f),new(1.01f,.61f,1.06f),leafShadow).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
@@ -81,7 +81,7 @@ public partial class TempleStageView
         foreach(var (x,z) in new[]{(-4.1f,7.65f),(-4.0f,11.4f),(-3.95f,15.3f),
             (Width+3.85f,9.4f),(Width+4.03f,13.0f),(Width+3.6f,16.8f),(5.7f,-2.1f),(Width-6.7f,-1.9f)})
         {
-            var fern=Prop(woodland,"WoodlandFern",new(x,HollowLandscapeHeight(x,z),z),x*.7f);
+            var fern=PresentationMath.Orient(Prop(woodland,"WoodlandFern",new(x,HollowLandscapeHeight(x,z),z)),new(0,x*.7f,0));
             for(int leaf=0;leaf<4;leaf++)
             {
                 var (sin,cos)=PresentationMath.SinCos(leaf*Mathf.Tau/4+.28f);
