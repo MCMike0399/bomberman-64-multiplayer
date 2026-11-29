@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Client.Navigation;
 using Bomber.Client.Startup;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
@@ -40,8 +41,12 @@ public partial class GameRoot : Node3D
     private string _lastName="Player",_lastCode="";
     private JsonElement? _lobby;
     private JsonElement? _result;
-    private string _screenName="Modes", _settingsReturn="Modes", _pauseReturn="Match", _menuRoute="Modes";
-    private readonly Stack<string> _menuHistory=[];
+    private string _screenName="Modes";
+    // One trail owns every Back, Leave and Quit destination: pages, then a session, then overlays.
+    private readonly MenuRouter _router=new("Modes","Quit");
+    internal MenuRouter Router=>_router;
+    /// <summary>Playtest-only: observes a confirmed quit instead of ending the QA process.</summary>
+    internal Func<bool>? QuitInterceptForPlaytest;
     private int _partyMatch=-1;
     private bool _postMatchSetup;
     private SessionSettings? _startAfterSettings;
@@ -108,6 +113,7 @@ public partial class GameRoot : Node3D
         _performanceBar=new PerformanceBar {Name="PerformanceBar",Visible=false};metricsLayer.AddChild(_performanceBar);
         _menu.AppearanceChanged+=index=>{if(_session is NetworkSession network)network.SetAppearance(index);};
         _menu.Navigation+=Navigate;_menu.BackRequested+=Back;_menu.ReplayRequested+=ContinueAfterResults;
+        _menu.LeaveRequested+=LeaveSession;_menu.QuitRequested+=()=>{if(QuitInterceptForPlaytest?.Invoke()!=true)RequestQuit();};
         _menu.RoomSettingsChanged+=()=>
         {
             if(_postMatchSetup&&_session is NetworkSession {IsLeader:true,Party.Phase:"lobby"} room&&!room.Party.PublicRoom)room.SetRoomSettings(_menu.OnlineSettings);
@@ -215,37 +221,39 @@ public partial class GameRoot : Node3D
 
     public void Navigate(string screen)=>Navigate(screen,restoreFocus:false);
 
+    private static bool SessionScreen(string screen)=>screen is "Lobby" or "Match" or "Results";
+
+    /// <summary>Forward navigation: records the move in the router, then presents it.</summary>
     private void Navigate(string screen,bool restoreFocus)
     {
-        if(screen=="Advanced" && ScreenName=="Setup"){ScreenName="Advanced";_menu.ShowAdvanced();return;}
-        if(screen=="HostSetup"&&_session is NetworkSession room)
+        switch(screen)
         {
-            if(!room.IsLeader||room.Party?.Phase!="lobby"){_menu.Notice("Only the room leader can change waiting-room rules.");return;}
-            _editingRoom=true;_setupForHost=true;
-            if(room.Party.Settings is {} rules)_menu.Configure(SessionSettings.FromWire(rules));
-            ScreenName="Setup";_arena.Visible=false;_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen("HostSetup");return;
+            case "Advanced":
+                if(ScreenName!="Setup")return;
+                _router.ShowOverlay("Advanced");ScreenName="Advanced";_menu.ShowAdvanced();return;
+            case "HostSetup" when _session is NetworkSession room:
+                if(!room.IsLeader||room.Party?.Phase!="lobby"){_menu.Notice("Only the room leader can change waiting-room rules.");return;}
+                _router.ShowOverlay("HostSetup");ShowRoomEditor(restoreFocus);return;
+            case "Settings":_router.ShowOverlay("Settings");ShowOverlay("Settings",restoreFocus);return;
+            case "Quit":_uiAudio.MenuConfirm();_router.ShowOverlay("Quit");ShowOverlay("Quit",restoreFocus);return;
         }
-        if(screen=="Settings")
-        {
-            _settingsReturn=ScreenName=="Setup"?_menuRoute:ScreenName;ScreenName="Settings";_menu.SetOverlay(_session!=null&&LatestState!=null);_menu.Visible=true;_hud.Visible=false;_menu.ShowScreen("Settings");return;
-        }
+        if(screen is not ("Modes" or "Tutorial" or "Controls" or "Roster" or "Setup" or "Practice" or "HostSetup" or "Online" or "Lobby" or "Match" or "Results"))throw new ArgumentException("Unknown screen.",nameof(screen));
+        // Session screens shown without a session (QA page audits) are ordinary pages.
+        if(SessionScreen(screen)&&_session!=null)_router.EnterSession(screen);else _router.Open(screen);
+        ShowPage(screen,restoreFocus,back:false);
+    }
+
+    /// <summary>Presents a menu page. Pages other than lobby/match/results end any session first.</summary>
+    private void ShowPage(string screen,bool restoreFocus,bool back)
+    {
         _editingRoom=false;
         _menu.SetOverlay(false);
-        if(screen is not ("Modes" or "Tutorial" or "Controls" or "Roster" or "Setup" or "Practice" or "HostSetup" or "Online" or "Lobby" or "Match" or "Results"))throw new ArgumentException("Unknown screen.",nameof(screen));
-        if(screen is "Modes" or "Tutorial" or "Controls" or "Roster" or "Online" or "Setup" or "Practice" or "HostSetup")
+        if(!SessionScreen(screen))
         {
             CancelConnection();
             if(_session!=null)ReleaseSession();
         }
-        if(screen!=ScreenName){if(screen=="Modes"||(screen=="Roster"&&ScreenName=="Setup"))_uiAudio.MenuBack();else _uiAudio.MenuConfirm();}
-        if(screen=="Modes")_menuHistory.Clear();
-        else if(!restoreFocus&&screen!=_menuRoute&&screen is "Tutorial" or "Controls" or "Roster" or "Setup" or "Practice" or "HostSetup" or "Online")
-        {
-            // Returning through Continue/Save should not build a loop between the same two pages.
-            if(_menuHistory.Contains(screen)){while(_menuHistory.Pop()!=screen){}}
-            else _menuHistory.Push(_menuRoute);
-        }
-        if(screen is "Modes" or "Tutorial" or "Controls" or "Roster" or "Setup" or "Practice" or "HostSetup" or "Online")_menuRoute=screen;
+        if(screen!=ScreenName){if(back||screen=="Modes")_uiAudio.MenuBack();else _uiAudio.MenuConfirm();}
         _setupForHost=screen=="HostSetup";
         ControllerHub.Current.TesterActive=screen=="Controls";
         ScreenName=screen=="Practice"||screen=="HostSetup"?"Setup":screen;
@@ -254,21 +262,62 @@ public partial class GameRoot : Node3D
         _menu.Visible=ScreenName!="Match";
         if(_menu.Visible)_menu.ShowScreen(screen,restoreFocus);
     }
+
+    /// <summary>Settings and the quit prompt float over the arena while a session has drawn a frame.</summary>
+    private void ShowOverlay(string screen,bool restoreFocus)
+    {
+        ScreenName=screen;_hud.Visible=false;_menu.SetOverlay(_session!=null&&LatestState!=null);_menu.Visible=true;
+        if(screen=="Quit")_menu.ShowQuit(_session!=null,restoreFocus);else _menu.ShowScreen(screen,restoreFocus);
+    }
+
+    private void ShowRoomEditor(bool restoreFocus)
+    {
+        _editingRoom=true;_setupForHost=true;
+        if(!restoreFocus&&_session is NetworkSession {Party.Settings:{} rules})_menu.Configure(SessionSettings.FromWire(rules));
+        ScreenName="Setup";_arena.Visible=false;_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen("HostSetup",restoreFocus);
+    }
+
+    /// <summary>One Back press: closes the top overlay, leaves a session for its origin, or steps back a page.</summary>
     public void Back()
     {
-        if(ScreenName=="Advanced"){ScreenName="Setup";_menu.CloseAdvanced();if(_postMatchSetup)RefreshMapSelection();return;}
-        if(_postMatchSetup&&ScreenName=="Setup"){ReleaseSession();Navigate("Online",restoreFocus:true);return;}
-        if(_editingRoom&&ScreenName=="Setup"){_editingRoom=false;ShowPartyLobby(restoreFocus:true);return;}
-        if(ScreenName=="Settings"){RestoreScreen(_settingsReturn);return;}
-        if(ScreenName=="Pause"){ResumeGame();return;}
-        if(_connecting){CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
-        if(_session is LocalSession&&ScreenName=="Results"){ContinueAfterResults();return;}
-        if(_session!=null)
+        if(_connecting&&_router.Top.Layer!=RouteLayer.Overlay)
+        {CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
+        if(_session is LocalSession&&_router.Top==new MenuRoute("Results",RouteLayer.Session)){ContinueAfterResults();return;}
+        var step=_router.Back();
+        if(step.From.Screen=="Advanced"){ScreenName="Setup";_menu.CloseAdvanced();if(_postMatchSetup)RefreshMapSelection();return;}
+        if(step.From.Screen=="Pause")_session?.ReleaseInputs();
+        if(step.To.Screen=="Quit"){_uiAudio.MenuConfirm();ShowOverlay("Quit",restoreFocus:false);return;}
+        Present(step.To,back:true);
+    }
+
+    /// <summary>Pause → Leave: ends the session and returns to the page that started it.</summary>
+    private void LeaveSession()
+    {
+        if(!_router.InSession){Back();return;}
+        ShowPage(_router.LeaveSession().Screen,restoreFocus:true,back:true);
+    }
+
+    /// <summary>Shows a frame the router revealed, restoring the focus it had.</summary>
+    private void Present(MenuRoute route,bool back=false)
+    {
+        switch(route.Layer)
         {
-            string target=_trainingSession?"Tutorial":_session is NetworkSession&&ScreenName is "Lobby" or "Results"?"Online":"Modes";
-            ReleaseSession();Navigate(target,restoreFocus:true);return;
+            case RouteLayer.Overlay when route.Screen=="Pause":ShowPauseMenu(restoreFocus:true);return;
+            case RouteLayer.Overlay when route.Screen=="HostSetup":ShowRoomEditor(restoreFocus:true);return;
+            case RouteLayer.Overlay when route.Screen=="Advanced":ScreenName="Advanced";_menu.ShowAdvanced();return;
+            // The quit prompt always opens on Keep playing, never on a remembered Quit to desktop.
+            case RouteLayer.Overlay:ShowOverlay(route.Screen,restoreFocus:route.Screen!="Quit");return;
+            case RouteLayer.Session when _session==null:ShowPage(_router.LeaveSession().Screen,restoreFocus:true,back);return;
+            case RouteLayer.Session:
+                switch(route.Screen)
+                {
+                    case "Match":ControllerHub.Current.RearmControls();EnterMatch();return;
+                    case "Lobby":ShowPartyLobby(restoreFocus:true);return;
+                    case "RematchSetup":_editingRoom=true;_setupForHost=true;ScreenName="Setup";_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen("RematchSetup",restoreFocus:true);RefreshMapSelection();return;
+                    default:ScreenName=route.Screen;_hud.Visible=false;_arena.Visible=true;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen(route.Screen,restoreFocus:true);return;
+                }
+            default:ShowPage(route.Screen,restoreFocus:true,back);return;
         }
-        Navigate(_menuHistory.TryPop(out var previous)?previous:"Modes",restoreFocus:true);
     }
     public override void _Input(InputEvent @event)
     {
@@ -345,21 +394,19 @@ public partial class GameRoot : Node3D
     private void OpenGameMenu()
     {
         if(_session==null)return;
-        _pauseReturn=ScreenName;_session.ReleaseInputs();_injected.Clear();ControllerHub.Current.RearmControls();ControllerHub.Current.StopVibration();
-        ScreenName="Pause";_hud.Visible=false;_menu.SetOverlay(LatestState!=null);_menu.Visible=true;_menu.ShowPause(_session is NetworkSession,_trainingSession,_tutorialLessonId);
+        _session.ReleaseInputs();_injected.Clear();ControllerHub.Current.RearmControls();ControllerHub.Current.StopVibration();
+        _router.ShowOverlay("Pause");ShowPauseMenu(restoreFocus:false);
     }
-    private void ResumeGame(){_session?.ReleaseInputs();ControllerHub.Current.RearmControls();RestoreScreen(_pauseReturn);}
-    private void RestoreScreen(string screen)
+    private void ShowPauseMenu(bool restoreFocus)
     {
-        if(screen=="Pause"){ScreenName="Pause";_menu.Visible=true;_menu.SetOverlay(LatestState!=null);_menu.ShowPause(_session is NetworkSession,_trainingSession,_tutorialLessonId,restoreFocus:true);return;}
-        if(screen=="Match"&&_session!=null){EnterMatch();return;}
-        if(screen=="Setup"&&_postMatchSetup){ScreenName="Setup";_menu.ShowScreen("RematchSetup",restoreFocus:true);RefreshMapSelection();return;}
-        if(screen=="Lobby"&&_session!=null){ShowPartyLobby(restoreFocus:true);return;}
-        Navigate(screen,restoreFocus:true);
+        ScreenName="Pause";_hud.Visible=false;_menu.SetOverlay(LatestState!=null);_menu.Visible=true;
+        _menu.ShowPause(_session is NetworkSession,_trainingSession,_tutorialLessonId,restoreFocus);
     }
+    private void ResumeGame(){_session?.ReleaseInputs();ControllerHub.Current.RearmControls();Present(_router.Dismiss("Pause"));}
     private void ShowPartyLobby(bool restoreFocus=false)
     {
         if(_partyMatch>=0&&_session is NetworkSession {Party.Phase:"lobby"}){ShowMapSelection();return;}
+        _router.EnterSession("Lobby");_editingRoom=false;
         _session?.ReleaseInputs();ControllerHub.Current.StopVibration();ControllerHub.Current.RearmControls();
         ScreenName="Lobby";_arena.Visible=false;_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen("Lobby",restoreFocus);
     }
@@ -467,13 +514,13 @@ public partial class GameRoot : Node3D
                     }
                     else if(party.Phase=="lobby"&&ScreenName is "Match" or "Results")ShowMapSelection();
                     else if(_postMatchSetup)RefreshMapSelection();
-                    else if(party.Phase=="lobby"&&ScreenName is "Pause" or "Settings")_pauseReturn="Lobby";
+                    else if(party.Phase=="lobby"&&_router.Top.Layer==RouteLayer.Overlay&&_router.Session=="Match")_router.RetargetSession("Lobby");
                     if(_startAfterSettings is {} pending&&party.Phase=="lobby"&&party.Settings is {} accepted&&SessionSettings.FromWire(accepted)==pending)
                     {_startAfterSettings=null;(session as NetworkSession)?.RequestStart();}
                     break;
                 case "party.error":_startAfterSettings=null;_menu.Notice(data.GetProperty("message").GetString()??"Room settings rejected.");break;
                 case "party.result":
-                    _result=data.Clone();session.ReleaseInputs();ControllerHub.Current.StopVibration();ScreenName="Results";_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowResults(LatestState,_result,true);break;
+                    _result=data.Clone();session.ReleaseInputs();ControllerHub.Current.StopVibration();_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowResults(LatestState,_result,true);break;
                 case "appearance":
                     if(data.TryGetProperty("playerId",out var owner)&&data.TryGetProperty("index",out var suit))_menu.SetLobbyAppearance(owner.GetString()!,suit.GetInt32());
                     break;
@@ -483,9 +530,9 @@ public partial class GameRoot : Node3D
                     break;
                 case "sys.lobby":_lobby=data.Clone();_menu.ShowLobby(_lobby,session.JoinCode,session.Status);break;
                 case "sys.ended":
-                    _result=data.Clone();ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,_result);break;
+                    _result=data.Clone();_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,_result);break;
                 case "sys.closed":
-                    if(ScreenName!="Results"){ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,data);}break;
+                    if(ScreenName!="Results"){_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,data);}break;
                 case "sys.error":
                     if(data.TryGetProperty("message",out var message))_menu.Notice(message.GetString()??"Connection error.");break;
             }
@@ -494,7 +541,7 @@ public partial class GameRoot : Node3D
         if(session is NetworkSession networkHealth&&networkHealth.ConnectionNotice is {} notice)connection=notice;
         _hud.Connection(connection,session.JoinCode,_practice);_menu.UpdateConnection(session.Status);
         if(session.IsEnded&&session.Status.StartsWith("Error",StringComparison.Ordinal)&&ScreenName!="Results")
-        {ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,JsonSerializer.SerializeToElement(new {reason=session.Status}));}
+        {_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,JsonSerializer.SerializeToElement(new {reason=session.Status}));}
     }
     public void RequestQuit(int exitCode=0)=>ApplicationShutdown.Current.RequestQuit(exitCode);
     public override void _ExitTree(){DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}
