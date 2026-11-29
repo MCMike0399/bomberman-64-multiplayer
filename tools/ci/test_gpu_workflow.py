@@ -62,7 +62,8 @@ class WorkstationWorkflow(unittest.TestCase):
         self.assertIn('EXPECTED_ADAPTER: RTX 2080 SUPER', windows)
         self.assertIn('BLAST_GPU_HOST: workstation', windows)
         self.assertIn("if: needs.select.outputs.run == 'true'", windows)
-        ordered = ['tools/ci/gpu_select.py --verify-inputs', 'name: Blast-Circuit-windows-x64\n', 'name: Blast-Circuit-windows-x64-download\n',
+        self.assertIn('github.run_attempt == 1', windows)
+        ordered = ['Start from a clean player profile', 'tools/ci/gpu_select.py --verify-inputs', 'name: Blast-Circuit-windows-x64\n', 'name: Blast-Circuit-windows-x64-download\n',
                    'name: Blast-Circuit-server-dotnet10\n', 'tools/ci/gpu_windows_desktop.py',
                    './tools/packaging/windows-test-desktop.ps1 -VerifyOnly', 'tools/ci/install_godot.py --destination artifacts/gpu-engine',
                    '--phase core --skip-bisection', 'tools/ci/startup_guard.py --expected-revision',
@@ -71,7 +72,7 @@ class WorkstationWorkflow(unittest.TestCase):
         positions = [windows.index(text) for text in ordered]
         self.assertEqual(positions, sorted(positions))
         self.assertEqual(windows.count('run-id: ${{ needs.select.outputs.verification-run-id }}'), 3)
-        for word in ('linux-desktop.py', 'BlastQa', 'OwnedSsm', 'ssm', 's3', 'gh run download'):
+        for word in ('linux-desktop.py', 'OwnedSsm', 'ssm', 's3', 'gh run download'):
             self.assertNotIn(word, windows)
 
     def test_only_the_two_workstation_jobs_use_self_hosted_runners(self):

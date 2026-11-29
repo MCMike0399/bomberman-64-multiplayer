@@ -37,7 +37,8 @@ for those checks; hosted Mac provides the measured Mac-to-Mac baseline.
 
 Each lane checks the actual initialized adapter, driver and API before any
 qualifying capture, and refuses software, paravirtual or basic-display devices.
-Windows must run in the VM's interactive Administrator desktop on WDDM, never a
+Windows must run in the VM's interactive standard-user `BlastQa` desktop on WDDM
+(never elevated, as the AWS lane required), never a
 service session (session 0) or WARP; every Windows display adapter is recorded
 and the emulated VNC adapter, which has no Vulkan driver, is not a failure. Linux
 selects the NVIDIA Vulkan ICD. The core phase then runs original2x depth and

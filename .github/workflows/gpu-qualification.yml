@@ -65,7 +65,8 @@ jobs:
   native:
     name: Workstation GPU linux-x64
     needs: select
-    if: needs.select.outputs.run == 'true'
+    # A failed lane is never re-run in place: a retry is a new run that names diagnosed-failure-run.
+    if: needs.select.outputs.run == 'true' && github.run_attempt == 1
     runs-on: [self-hosted, blast-gpu, Linux, X64]
     timeout-minutes: 330
     env:
@@ -169,8 +170,9 @@ jobs:
   native-windows:
     name: Workstation GPU windows-x64
     needs: select
-    if: needs.select.outputs.run == 'true'
-    # Single-use JIT runner in the VM's Administrator autologon desktop (not a service).
+    # A failed lane is never re-run in place: a retry is a new run that names diagnosed-failure-run.
+    if: needs.select.outputs.run == 'true' && github.run_attempt == 1
+    # Single-use JIT runner in the VM's standard BlastQa autologon desktop (not a service, not elevated).
     runs-on: [self-hosted, blast-gpu, Windows, X64]
     timeout-minutes: 330
     defaults:
@@ -196,6 +198,19 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           dotnet-version: 10.0.400
+      - name: Start from a clean player profile (the VM persists between runs)
+        timeout-minutes: 3
+        run: |
+          # The AWS lane was a fresh instance per campaign; this VM is not. Stale launcher state
+          # (startup/boot-*.json, renderer.json) or a per-user install would change what first launch tests.
+          $removed = @()
+          Get-Process -Name 'BlastCircuit*', 'BlastUpdater' -ErrorAction SilentlyContinue | ForEach-Object { $removed += "process:$($_.Name)"; Stop-Process -Id $_.Id -Force }
+          foreach ($path in @((Join-Path $env:APPDATA 'Godot\app_userdata\Blast Circuit'), (Join-Path $env:LOCALAPPDATA 'Programs\Blast Circuit'))) {
+            if (Test-Path $path) { Remove-Item -Recurse -Force $path; $removed += $path }
+          }
+          New-Item -ItemType Directory -Force artifacts/windows-gpu-desktop | Out-Null
+          @{ removed = $removed; user = $env:USERNAME } | ConvertTo-Json | Set-Content artifacts/windows-gpu-desktop/profile-reset.json
+          "Removed: $($removed -join ', ')"
       - name: Recheck the exact trusted main Verification run
         env:
           GH_TOKEN: ${{ github.token }}
@@ -254,7 +269,7 @@ jobs:
           & (Join-Path $PWD 'artifacts/gpu-venv/Scripts/python.exe') tools/ci/startup_guard.py --expected-revision $env:PAYLOAD --output artifacts/gpu-installed-startup-guard
           if ($LASTEXITCODE -ne 0) { throw 'Installed-launcher startup guard failed' }
       - name: Complete real-GPU tours and stage exact-source receipts
-        timeout-minutes: 135
+        timeout-minutes: 150
         run: |
           $python = Join-Path $PWD 'artifacts/gpu-venv/Scripts/python.exe'
           & $python tools/ci/gpu_campaign.py --target $env:TARGET --expected-revision $env:PAYLOAD --phase remaining --skip-bisection --expiry $env:GPU_EXPIRY --godot $env:GODOT

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Workstation Windows VM preflight: interactive desktop session, WDDM GPU and recorded adapters.
 
-The VM `blast-wingpu` runs its single-use runner in the Administrator autologon desktop (not a
+The VM `blast-wingpu` runs its single-use runner in the standard BlastQa autologon desktop (not a
 service), with GPU1 passed through and an emulated display adapter kept for VNC. That emulated
 adapter has no Vulkan driver, so it is recorded but never a failure. The game checks that follow
 (depth probe, game health, High captures) still require every used device to be the expected
@@ -25,6 +25,7 @@ FIREWALL_QUERY = ("$ErrorActionPreference='Stop'; @{profiles=@(Get-NetFirewallPr
                   "enabled=[string]$_.Enabled;defaultInbound=[string]$_.DefaultInboundAction;defaultOutbound=[string]$_.DefaultOutboundAction}});"
                   "categories=@(Get-NetConnectionProfile | ForEach-Object {[string]$_.NetworkCategory});"
                   "enabledInboundBlockRules=@(Get-NetFirewallRule -Direction Inbound -Action Block -Enabled True).Count} | ConvertTo-Json -Depth 4")
+STANDARD_USER = 'BlastQa'
 SOFTWARE = ('llvmpipe', 'lavapipe', 'swiftshader', 'warp', 'basic render')
 
 
@@ -56,6 +57,11 @@ def evaluate(report, expected):
     expected = expected.casefold()
     if report['session'].get('sessionId') in (None, 0):
         errors.append('Runner is not in an interactive desktop session (session 0 is a service)')
+    # Players run as standard users: an elevated runner could qualify a build that only works elevated.
+    if report['session'].get('administrator') is not False:
+        errors.append('Runner is not a standard (non-administrator) user')
+    if str(report['session'].get('user', '')).casefold() != STANDARD_USER.casefold():
+        errors.append('Runner is not the provisioned standard QA user ' + STANDARD_USER)
     gpus = [row for row in report['nvidia'] if expected in row['name'].casefold()]
     if not gpus:
         errors.append('nvidia-smi does not report the expected adapter')

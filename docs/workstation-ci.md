@@ -49,8 +49,9 @@ It is ARM64 and cannot replace the Linux x64 Vulkan lane.
 - Windows jobs execute in the VM `blast-wingpu`. GPU1 is bound to `vfio-pci`
   from boot and belongs to the VM; the host never uses it. The guest also has an
   emulated display adapter (no Vulkan) for VNC, so Vulkan sees only the NVIDIA
-  GPU. The runner runs in the Administrator autologon desktop, not as a service,
-  so graphical tests get a real interactive session.
+  GPU. The runner runs in the standard (non-administrator) `BlastQa` autologon
+  desktop, not as a service and not elevated, so graphical tests get a real
+  interactive session with a player's privileges.
 - Both service accounts reach only the public internet. LAN, tailnet, Twingate
   and link-local destinations are dropped by host firewall rules.
 - Every runner is single use (GitHub JIT configuration or `--ephemeral`). The host

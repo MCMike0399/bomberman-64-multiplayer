@@ -7,7 +7,7 @@ EXPECTED = 'RTX 2080 SUPER'
 
 
 def report(**changes):
-    data = {'session': {'sessionId': 1, 'user': 'Administrator', 'administrator': True},
+    data = {'session': {'sessionId': 1, 'user': 'BlastQa', 'administrator': False},
             'nvidia': [{'name': 'NVIDIA GeForce RTX 2080 SUPER', 'driverModel': 'WDDM', 'driverVersion': '581.57'}],
             'adapters': [{'name': 'NVIDIA GeForce RTX 2080 SUPER'}, {'name': 'Microsoft Basic Display Adapter'}],
             'vulkanDevices': None}
@@ -24,7 +24,9 @@ class WindowsVmPreflight(unittest.TestCase):
 
     def test_service_session_tcc_or_missing_gpu_is_refused(self):
         cases = {
-            'session 0': report(session={'sessionId': 0}),
+            'session 0': report(session={'sessionId': 0, 'user': 'BlastQa', 'administrator': False}),
+            'standard (non-administrator)': report(session={'sessionId': 1, 'user': 'BlastQa', 'administrator': True}),
+            'standard QA user': report(session={'sessionId': 1, 'user': 'Administrator', 'administrator': False}),
             'WDDM': report(nvidia=[{'name': 'NVIDIA GeForce RTX 2080 SUPER', 'driverModel': 'TCC', 'driverVersion': 'x'}]),
             'nvidia-smi': report(nvidia=[]),
             'display adapters': report(adapters=[{'name': 'Microsoft Basic Display Adapter'}]),
