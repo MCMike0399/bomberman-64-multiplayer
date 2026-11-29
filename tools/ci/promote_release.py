@@ -295,7 +295,7 @@ def stage_draft(repository, run_id, version, revision, directory, existing_draft
     with notes.open('a') as stream:
         stream.write('\nGraphics qualification policy: '+policy['kind']+'. '+
                      ('Exact-source physical-GPU High and graphical gates passed on the recorded configurations.'
-                      if policy['requiresGpu']else'Free functional/package gates required; no new paid GPU campaign required for this patch.')+'\n')
+                      if policy['requiresGpu']else'Free functional/package gates required; no new real-GPU qualification required for this patch.')+'\n')
         if policy['warning']:stream.write('\n'+policy['warning']+'\n')
         for target, settings in desktop_packages.TARGETS.items():
             stream.write(f'\n{target}: self-contained client using {settings["driver"]}; native-OS gameplay, multiplayer, startup and actual updater gates passed. '

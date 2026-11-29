@@ -9,9 +9,11 @@ class QualificationBudgets(unittest.TestCase):
         self.assertEqual(gpu_campaign.LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS, 7200)
 
 
-    def test_windows_remaining_lane_suite_budget_covers_the_measured_full_suite(self):
-        # 2026-11-17: Windows runs the complete suite on its own parallel lane (Linux measured ~4,000 s).
-        self.assertEqual(gpu_campaign.WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS, 4800)
+    def test_windows_suite_budget_matches_the_same_workstation_gpu(self):
+        # 2026-11-29: Windows runs the complete suite on the workstation VM's RTX 2080 SUPER, the GPU
+        # model whose Linux runs needed the 7200 s budget; the former 4800 s paid-window bound is gone.
+        self.assertEqual(gpu_campaign.WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS, 7200)
+        self.assertEqual(gpu_campaign.WORKSTATION_ADAPTER, 'RTX 2080 SUPER')
         import inspect
         self.assertIn('else WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS', inspect.getsource(gpu_campaign.run))
         self.assertNotIn('else 1800', inspect.getsource(gpu_campaign.run))

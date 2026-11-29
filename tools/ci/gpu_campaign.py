@@ -16,12 +16,12 @@ LINUX_REPEATS=(('roster-popup-stress',3,600),('tour-09',9,1800))
 # Run 44199687411: 25 tours took ~3240 s on the RTX 2080 SUPER and menu-preview was
 # still progressing when the 3600 s bound expired; water-surface had not started.
 LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS=7200
-# Windows runs the complete graphical suite on its own remaining-lane instance since 2026-11-17
-# (two parallel Sancus lanes). Linux measured ~4,000 s (25 tours ~3,240 s plus menu-preview and
-# water-surface); the former 1,800 s Windows bound could never complete it. The step headroom
-# check below needs E-now >= 20 min + 4,800 s before the suite starts (E-100 min); the guest
-# wrapper (builder_guest.REMAINING_STEP_SECONDS) adds replay and inspection on top.
-WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS=4800
+# Since 2026-11-29 Windows runs the same complete suite on the same GPU model (the workstation VM's
+# passed-through RTX 2080 SUPER), with no paid campaign window, so it gets the Linux budget. The
+# step headroom check below still needs E-now >= 20 min + this budget before the suite starts.
+WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS=LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS
+# Default physical adapter fragment; both workstation lanes also set EXPECTED_ADAPTER explicitly.
+WORKSTATION_ADAPTER='RTX 2080 SUPER'
 
 OTHER_STAGES=('sunken-temple','rock-garden','top-rules','blizzard-battle','greedy-trap','field-of-grass','in-the-gutter','sea-sick','lost-at-sea','circuit-garden')
 
@@ -36,7 +36,7 @@ def record_high_verdict(target,driver,high,technical,diagnostics):
     elif target=='windows-x64'and driver=='d3d12':diagnostics.append({'driver':driver,'scope':'diagnostic-only','passed':high['passed'],'errors':high.get('errors',[])})
     else:raise RuntimeError('Unexpected GPU target/driver classification: '+target+'/'+driver)
 
-def collect_stage_captures(directory,output,target,revision,provenance,expiry,driver='vulkan',expected_adapter='T4',processes=2):
+def collect_stage_captures(directory,output,target,revision,provenance,expiry,driver='vulkan',expected_adapter=WORKSTATION_ADAPTER,processes=2):
     """Retain the other six original-High scenes; core owns Up & Down's effect controls."""
     output.mkdir(exist_ok=False)
     if processes not in (1,2):raise ValueError('Stage collection supports one or two explicitly recorded processes')
@@ -128,8 +128,8 @@ def run(args):
                     if driver=='vulkan':command+=['--default-driver']
                     step('game-health-'+driver,command,240)
                     health.append(json.loads((destination/'gpu-health.json').read_text()))
-                # D3D12 and Vulkan both name the adapter (AWS: 'NVIDIA Tesla T4'/'Tesla T4'; workstation:
-                # 'NVIDIA GeForce RTX 2080 SUPER'). Both game receipts are bound to this one-GPU guest and executable.
+                # D3D12 and Vulkan both name the adapter ('NVIDIA GeForce RTX 2080 SUPER'). Both game receipts
+                # are bound to this VM's one passed-through GPU and executable.
                 if any(args.expected_adapter.casefold()not in row['health']['adapter'].casefold()for row in health):raise ValueError('Windows API control did not use the selected '+args.expected_adapter)
                 report['actualGameHealth']=health
             technical=[];report['diagnosticControls']=[]
@@ -184,6 +184,6 @@ if __name__=='__main__':
     parser.add_argument('--expected-revision',required=True);parser.add_argument('--expiry',required=True);parser.add_argument('--godot',type=Path,required=True)
     parser.add_argument('--phase',choices=('core','remaining'),required=True)
     parser.add_argument('--skip-bisection',action='store_true')
-    parser.add_argument('--expected-adapter',default=os.environ.get('EXPECTED_ADAPTER')or'T4',
+    parser.add_argument('--expected-adapter',default=os.environ.get('EXPECTED_ADAPTER')or WORKSTATION_ADAPTER,
                         help='Physical adapter name fragment every device check must match (workstation: RTX 2080 SUPER)')
     raise SystemExit(run(parser.parse_args()))

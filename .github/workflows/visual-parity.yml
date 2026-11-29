@@ -129,7 +129,7 @@ jobs:
           if-no-files-found: error
 
   trusted-macos-reference:
-    name: Free trusted-main Mac reference (Windows/Linux use the paid GPU campaign)
+    name: Free trusted-main Mac reference (Windows/Linux use the workstation GPU qualification)
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: macos-15
     timeout-minutes: 45

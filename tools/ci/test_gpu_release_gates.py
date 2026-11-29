@@ -1,6 +1,7 @@
 import copy
 import hashlib
 import json
+import os
 from pathlib import Path
 import tempfile
 import unittest
@@ -9,27 +10,35 @@ from unittest.mock import patch
 import gpu_release_gates as gates
 
 SHA='a'*40
-RUN='sancus-builder-20261030-09e454b-1234abcd'
-
-
-def cleanup():
-    return {'schemaVersion':1,'source':SHA,'runId':RUN,'account':'524329886851','region':'us-east-1',
-            'passed':True,'leftovers':[],'errors':[],'protectedInventoryVerified':True,
-            'ephemeralRunnersRemoved':True,'gpuVariablesDisarmed':True,
-            'checked':{key:{'state':'absent'}for key in gates.CLEANUP_TYPES}}
+ADAPTER='NVIDIA GeForce RTX 2080 SUPER'
+LEGACY_RUN='historical-aws-campaign-1234abcd'
 
 
 def receipt(target='windows-x64'):
-    device={'adapter':'NVIDIA Tesla T4','deviceType':'DiscreteGpu','driver':'vulkan'}
+    """A bound workstation receipt (hash-checked against the host receipt only by inspect())."""
+    device={'adapter':ADAPTER,'deviceType':'DiscreteGpu','driver':'vulkan'}
     comparisons=[{'name':f'run-{i}/{name}',**({'passed':True}if name.startswith('control-')else{'exitCode':0})}
                  for i in (0,1)for name in ('same-draw','fresh-target','control-dof','control-mirror')]
     comparisons.append({'name':'fresh-process','exitCode':0})
     return {'schemaVersion':1,'target':target,'source':SHA,'archiveSha256':'a','downloadSha256':'b','serverSha256':'c',
             'renderFingerprint':'fp','passed':True,'primaryDriver':'vulkan','effectiveSamples':2,'devices':[device],
-            'cleanupAudited':True,'cleanupSha256':'0'*64,'campaignRunId':RUN,'diagnosticRepeats':{'failures':[],'cases':{}},
+            'qualificationHost':'workstation','hostVerified':True,'hostReceiptSha256':'0'*64,'qualificationRunId':'777',
+            'diagnosticRepeats':{'failures':[],'cases':{}},
             'primaryHigh':{'passed':True,'revision':SHA,'archiveSha256':'a','downloadSha256':'b',
                            'runs':[{'exitCode':0,'runtimeErrors':[],'validationErrors':[],'meshInputsValidated':True,'device':device}for _ in (0,1)],
                            'comparisons':comparisons}}
+
+
+def legacy_cleanup():
+    return {'schemaVersion':1,'source':SHA,'runId':LEGACY_RUN,'passed':True,'leftovers':[],'errors':[]}
+
+
+def legacy_receipt(target):
+    """A historical (v0.45-v0.46) receipt bound to the retired AWS builder's cleanup audit."""
+    data=receipt(target)
+    for key in ('qualificationHost','hostVerified','hostReceiptSha256','qualificationRunId'):data.pop(key)
+    data.update(cleanupAudited=True,cleanupSha256='0'*64,campaignRunId=LEGACY_RUN)
+    return data
 
 
 class GpuPromotionBoundary(unittest.TestCase):
@@ -44,9 +53,11 @@ class GpuPromotionBoundary(unittest.TestCase):
     def test_exact_hardware_evidence_is_accepted(self):
         self.assertTrue(self.inspect(receipt())['passed'])
 
-    def test_preliminary_or_missing_cleanup_cannot_qualify(self):
-        data=receipt();data['cleanupAudited']=False
-        with self.assertRaisesRegex(RuntimeError,'cleanup audit'):self.inspect(data)
+    def test_preliminary_or_unbound_receipt_cannot_qualify(self):
+        data=receipt();data['hostVerified']=False
+        with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):self.inspect(data)
+        # The retired AWS cleanup binding never satisfies promotion; only verify-published of history.
+        with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):self.inspect(legacy_receipt('windows-x64'))
 
     def test_different_main_sha_or_any_payload_hash_fails(self):
         for field in ['source','archiveSha256','downloadSha256','serverSha256','renderFingerprint']:
@@ -70,12 +81,9 @@ class GpuPromotionBoundary(unittest.TestCase):
 
     def test_graphical_receipt_is_bound_by_its_own_hash(self):
         with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);data=receipt();data['graphicalSha256']=hashlib.sha256(b'original').hexdigest()
-            raw=json.dumps(cleanup()).encode();data['cleanupSha256']=hashlib.sha256(raw).hexdigest()
-            (root/gates.CLEANUP_RECEIPT).write_bytes(raw)
-            (root/gates.receipt_name('windows-x64')).write_text(json.dumps(data))
-            (root/'Blast-Circuit-windows-x64-graphical.json').write_bytes(b'tampered')
-            with self.assertRaisesRegex(RuntimeError,'differs'):gates.inspect(root,'windows-x64',SHA,'a','b','c','fp')
+            root=Path(temporary);output=bound_pair(root)
+            (output/'Blast-Circuit-windows-x64-graphical.json').write_bytes(b'tampered')
+            with self.assertRaisesRegex(RuntimeError,'differs'):gates.inspect(output,'windows-x64',SHA,'a','b','c','fp')
 
     def test_successful_gpu_workflow_for_other_main_sha_is_rejected(self):
         run={'head_repository':{'full_name':'o/r'},'head_sha':'b'*40,'path':'.github/workflows/gpu-qualification.yml',
@@ -91,12 +99,12 @@ class GpuPromotionBoundary(unittest.TestCase):
             with self.subTest(changed=changed),self.assertRaises(RuntimeError):gates.inspect_run({**run,**changed},'o/r',SHA)
 
     def test_download_merges_real_two_artifact_shape_in_either_order(self):
-        self.download_shared_cleanup(mismatch=False)
+        self.download_shared_host(mismatch=False)
 
-    def test_download_rejects_different_shared_cleanup_in_either_order(self):
-        self.download_shared_cleanup(mismatch=True)
+    def test_download_rejects_different_shared_host_receipt_in_either_order(self):
+        self.download_shared_host(mismatch=True)
 
-    def download_shared_cleanup(self,mismatch):
+    def download_shared_host(self,mismatch):
         for order in (('windows-x64','linux-x64'),('linux-x64','windows-x64')):
             with self.subTest(order=order),tempfile.TemporaryDirectory() as temporary:
                 root=Path(temporary);destinations=[]
@@ -109,7 +117,7 @@ class GpuPromotionBoundary(unittest.TestCase):
                     target=order[len(destinations)-1]
                     files={gates.receipt_name(target):target.encode(),
                            'Blast-Circuit-'+target+'-graphical.json':b'graphical',
-                           gates.CLEANUP_RECEIPT:(target.encode() if mismatch else b'identical cleanup')}
+                           gates.HOST_RECEIPT:(target.encode() if mismatch else b'identical host')}
                     for name,data in files.items():
                         path=destination/name
                         # gh's actual extractor refuses existing names, even for identical bytes.
@@ -119,172 +127,203 @@ class GpuPromotionBoundary(unittest.TestCase):
                     if mismatch:
                         with self.assertRaisesRegex(RuntimeError,'conflicting GPU artifact file'):
                             gates.download('o/r','123',SHA,root,gh)
-                        self.assertEqual((root/gates.CLEANUP_RECEIPT).read_bytes(),order[0].encode())
+                        self.assertEqual((root/gates.HOST_RECEIPT).read_bytes(),order[0].encode())
                     else:
                         gates.download('o/r','123',SHA,root,gh)
-                        self.assertEqual((root/gates.CLEANUP_RECEIPT).read_bytes(),b'identical cleanup')
+                        self.assertEqual((root/gates.HOST_RECEIPT).read_bytes(),b'identical host')
                         for target in order:self.assertEqual((root/gates.receipt_name(target)).read_bytes(),target.encode())
                 self.assertEqual(len(set(destinations)),2)
 
 
 
 def workstation_receipt(target):
+    """A staged (preliminary) receipt exactly as stage() writes it in a workstation job."""
     data=receipt(target)
-    for key in ('cleanupAudited','cleanupSha256','campaignRunId'):data.pop(key)
-    data['devices'][0]['adapter']='NVIDIA GeForce RTX 2080 SUPER'
-    for row in data['primaryHigh']['runs']:row['device']['adapter']='NVIDIA GeForce RTX 2080 SUPER'
-    data.update(qualificationHost='workstation',hostVerified=False,qualificationRunId='777',
-                graphicalSha256=hashlib.sha256(b'graphical-'+target.encode()).hexdigest())
+    data.update(hostVerified=False,graphicalSha256=hashlib.sha256(b'graphical-'+target.encode()).hexdigest())
+    data.pop('hostReceiptSha256')
     return data
 
 
 def jobs(**override):
-    rows=[{'target':'linux-x64','jobId':2,'runnerName':'blast-gpu-linux-2','labels':['self-hosted','blast-gpu','Linux','X64'],
+    rows=[{'target':'windows-x64','jobId':1,'runnerName':'blast-gpu-windows-1764400000-ab12','labels':['self-hosted','blast-gpu','Windows','X64'],
+           'conclusion':'success'},
+          {'target':'linux-x64','jobId':2,'runnerName':'blast-gpu-linux-1764400000-cd34','labels':['self-hosted','blast-gpu','Linux','X64'],
            'conclusion':'success'}]
     for row in rows:row.update(override.get(row['target'],{}))
     return rows
 
 
-def aws_windows(root):
-    """The Windows half of a hybrid run: the Sancus AWS receipt bound to its cleanup audit."""
-    raw=json.dumps(cleanup()).encode();graphical=b'graphical-windows-x64'
-    data=receipt('windows-x64');data.update(cleanupSha256=hashlib.sha256(raw).hexdigest(),graphicalSha256=hashlib.sha256(graphical).hexdigest())
-    files={gates.CLEANUP_RECEIPT:raw,gates.receipt_name('windows-x64'):json.dumps(data).encode(),
+def stage_both(root):
+    """Both staged workstation receipts, as the two native jobs upload them for finalization."""
+    for target in gates.WORKSTATION_TARGETS:
+        folder=root/('gpu-release-'+target);folder.mkdir()
+        (folder/gates.receipt_name(target)).write_text(json.dumps(workstation_receipt(target)))
+        (folder/('Blast-Circuit-'+target+'-graphical.json')).write_bytes(b'graphical-'+target.encode())
+
+
+def bound_pair(root):
+    stage_both(root)
+    return gates.bind_host(root,root/'qualified',SHA,'777',jobs())
+
+
+def legacy_windows(root):
+    """Historical v0.46.0 shape, Windows half: bound to the retired AWS cleanup receipt."""
+    raw=json.dumps(legacy_cleanup()).encode();graphical=b'graphical-windows-x64'
+    data=legacy_receipt('windows-x64');data.update(cleanupSha256=hashlib.sha256(raw).hexdigest(),graphicalSha256=hashlib.sha256(graphical).hexdigest())
+    files={gates.LEGACY_CLEANUP_RECEIPT:raw,gates.receipt_name('windows-x64'):json.dumps(data).encode(),
            'Blast-Circuit-windows-x64-graphical.json':graphical}
     for name,content in files.items():(Path(root)/name).write_bytes(content)
     return files
 
 
-def stage_linux(root):
-    """The staged workstation Linux receipt, as the native job uploads it for finalization."""
-    folder=root/'gpu-release-linux-x64';folder.mkdir()
-    (folder/gates.receipt_name('linux-x64')).write_text(json.dumps(workstation_receipt('linux-x64')))
-    (folder/'Blast-Circuit-linux-x64-graphical.json').write_bytes(b'graphical-linux-x64')
+def legacy_linux_host(root):
+    """Historical v0.46.0 shape, Linux half: a host receipt naming only the Linux job."""
+    host={'schemaVersion':1,'source':SHA,'host':gates.WORKSTATION_HOST,'runId':'777','runnerMode':'jit-single-use',
+          'jobs':[{k:v for k,v in jobs()[1].items()}],'devices':[ADAPTER],'passed':True,'errors':[]}
+    raw=json.dumps(host).encode();graphical=b'graphical-linux-x64'
+    data=receipt('linux-x64');data.update(hostReceiptSha256=hashlib.sha256(raw).hexdigest(),graphicalSha256=hashlib.sha256(graphical).hexdigest())
+    files={gates.HOST_RECEIPT:raw,gates.receipt_name('linux-x64'):json.dumps(data).encode(),'Blast-Circuit-linux-x64-graphical.json':graphical}
+    for name,content in files.items():(Path(root)/name).write_bytes(content)
+    return files
 
 
 class WorkstationHostBinding(unittest.TestCase):
-    def staged(self,root):stage_linux(root)
-
     def test_preliminary_workstation_receipt_cannot_promote(self):
-        with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):
-            gates.inspect_receipt(workstation_receipt('linux-x64'),'linux-x64',SHA,'a','b','c','fp')
+        for target in gates.WORKSTATION_TARGETS:
+            with self.subTest(target=target),self.assertRaisesRegex(RuntimeError,'workstation host receipt'):
+                gates.inspect_receipt(workstation_receipt(target),target,SHA,'a','b','c','fp')
 
-    def test_bound_linux_receipt_passes_promotion_inspection(self):
+    def test_both_bound_receipts_pass_promotion_inspection(self):
+        self.assertEqual(gates.WORKSTATION_TARGETS,('windows-x64','linux-x64'))
         with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);self.staged(root)
-            output=gates.bind_host(root,root/'qualified',SHA,'777',jobs())
+            root=Path(temporary);output=bound_pair(root)
             self.assertEqual(gates.bound_receipts(output),[gates.HOST_RECEIPT])
             self.assertEqual(sorted(path.name for path in output.iterdir()),
-                             sorted([gates.HOST_RECEIPT,'Blast-Circuit-linux-x64-gpu.json','Blast-Circuit-linux-x64-graphical.json']))
-            data=gates.inspect(output,'linux-x64',SHA,'a','b','c','fp')
-            self.assertIs(data['hostVerified'],True)
+                             sorted([gates.HOST_RECEIPT,*(name for target in gates.WORKSTATION_TARGETS for name in
+                                     (gates.receipt_name(target),'Blast-Circuit-'+target+'-graphical.json'))]))
+            for target in gates.WORKSTATION_TARGETS:
+                self.assertIs(gates.inspect(output,target,SHA,'a','b','c','fp')['hostVerified'],True)
             host=json.loads((output/gates.HOST_RECEIPT).read_text())
-            self.assertEqual([row['target']for row in host['jobs']],['linux-x64'])
-            self.assertEqual(host['devices'],['NVIDIA GeForce RTX 2080 SUPER'])
+            self.assertEqual([row['target']for row in host['jobs']],['windows-x64','linux-x64'])
+            self.assertEqual(host['devices'],[ADAPTER])
             self.assertEqual(host['runnerMode'],'jit-single-use')
             with self.assertRaises(FileExistsError):gates.bind_host(root,output,SHA,'777',jobs())
 
-    def test_the_abandoned_workstation_windows_vm_can_never_qualify(self):
-        # 2026-11-13: GPU passthrough hung the host kernel; Windows qualifies only on the Sancus builder.
-        self.assertEqual(gates.WORKSTATION_TARGETS,('linux-x64',))
+    def test_a_host_receipt_missing_either_job_never_qualifies(self):
+        # The historical Linux-only host receipt shape is refused outside verify-published.
         with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);self.staged(root);output=gates.bind_host(root,root/'q',SHA,'777',jobs())
-            data=workstation_receipt('windows-x64');data.update(hostVerified=True,
-                hostReceiptSha256=hashlib.sha256((output/gates.HOST_RECEIPT).read_bytes()).hexdigest())
-            (output/gates.receipt_name('windows-x64')).write_text(json.dumps(data))
-            (output/'Blast-Circuit-windows-x64-graphical.json').write_bytes(b'graphical-windows-x64')
-            with self.assertRaisesRegex(RuntimeError,'host receipt'):gates.inspect(output,'windows-x64',SHA,'a','b','c','fp')
-            # A host receipt claiming a Windows job too (the retired two-job shape) proves nothing.
-            path=output/gates.HOST_RECEIPT;host=json.loads(path.read_text())
-            host['jobs'].append({**host['jobs'][0],'target':'windows-x64','runnerName':'blast-gpu-windows-1'});path.write_text(json.dumps(host))
-            linux=json.loads((output/gates.receipt_name('linux-x64')).read_text())
-            linux['hostReceiptSha256']=hashlib.sha256(path.read_bytes()).hexdigest()
-            (output/gates.receipt_name('linux-x64')).write_text(json.dumps(linux))
-            with self.assertRaisesRegex(RuntimeError,'host receipt'):gates.inspect(output,'linux-x64',SHA,'a','b','c','fp')
+            root=Path(temporary);legacy_linux_host(root)
+            with self.assertRaisesRegex(RuntimeError,'host receipt'):gates.inspect(root,'linux-x64',SHA,'a','b','c','fp')
+            self.assertIs(gates.inspect(root,'linux-x64',SHA,'a','b','c','fp',legacy=True)['hostVerified'],True)
+
+    def test_both_staged_receipts_are_required(self):
+        with tempfile.TemporaryDirectory()as temporary:
+            root=Path(temporary);stage_both(root)
+            for path in (root/'gpu-release-windows-x64').iterdir():path.unlink()
+            with self.assertRaises(FileNotFoundError):gates.bind_host(root,root/'q',SHA,'777',jobs())
 
     def test_foreign_failed_or_other_run_jobs_are_never_bound(self):
-        for changed in ({'linux-x64':{'runnerName':'sancus-builder-x'}},{'linux-x64':{'runnerName':'blast-gpu-windows-9'}},
-                        {'linux-x64':{'conclusion':'failure'}}):
+        for changed in ({'linux-x64':{'runnerName':'hosted-x'}},{'linux-x64':{'runnerName':'blast-gpu-windows-9'}},
+                        {'windows-x64':{'runnerName':'blast-gpu-linux-9'}},{'windows-x64':{'runnerName':'GitHub Actions 3'}},
+                        {'linux-x64':{'conclusion':'failure'}},{'windows-x64':{'conclusion':'cancelled'}}):
             with self.subTest(changed=changed),tempfile.TemporaryDirectory()as temporary:
-                root=Path(temporary);self.staged(root)
+                root=Path(temporary);stage_both(root)
                 with self.assertRaisesRegex(RuntimeError,'workstation runner'):gates.bind_host(root,root/'q',SHA,'777',jobs(**changed))
         with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);self.staged(root)
+            root=Path(temporary);stage_both(root)
             with self.assertRaisesRegex(RuntimeError,'workstation runner'):gates.bind_host(root,root/'q',SHA,'777',[])
+            with self.assertRaisesRegex(RuntimeError,'workstation runner'):gates.bind_host(root,root/'q',SHA,'777',jobs()[1:])
             with self.assertRaisesRegex(RuntimeError,'not from this workstation run'):gates.bind_host(root,root/'q',SHA,'778',jobs())
 
     def test_tampered_or_mismatched_host_receipt_fails(self):
         with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);self.staged(root);output=gates.bind_host(root,root/'q',SHA,'777',jobs())
+            root=Path(temporary);output=bound_pair(root)
             path=output/gates.HOST_RECEIPT;host=json.loads(path.read_text())
             path.write_text(json.dumps({**host,'runId':'778'}))
-            with self.assertRaisesRegex(RuntimeError,'host receipt'):gates.inspect(output,'linux-x64',SHA,'a','b','c','fp')
+            for target in gates.WORKSTATION_TARGETS:
+                with self.subTest(target=target),self.assertRaisesRegex(RuntimeError,'host receipt'):
+                    gates.inspect(output,target,SHA,'a','b','c','fp')
             path.unlink()
-            with self.assertRaisesRegex(RuntimeError,'host receipt'):gates.inspect(output,'linux-x64',SHA,'a','b','c','fp')
+            with self.assertRaisesRegex(RuntimeError,'host receipt'):gates.inspect(output,'windows-x64',SHA,'a','b','c','fp')
 
-    def test_run_jobs_reads_only_the_named_workstation_linux_job(self):
+    def test_a_rebound_host_receipt_without_the_windows_job_fails(self):
+        with tempfile.TemporaryDirectory()as temporary:
+            root=Path(temporary);output=bound_pair(root)
+            path=output/gates.HOST_RECEIPT;host=json.loads(path.read_text())
+            host['jobs']=[row for row in host['jobs']if row['target']!='windows-x64'];path.write_text(json.dumps(host))
+            for target in gates.WORKSTATION_TARGETS:
+                data=json.loads((output/gates.receipt_name(target)).read_text())
+                data['hostReceiptSha256']=hashlib.sha256(path.read_bytes()).hexdigest()
+                (output/gates.receipt_name(target)).write_text(json.dumps(data))
+                with self.subTest(target=target),self.assertRaisesRegex(RuntimeError,'host receipt'):
+                    gates.inspect(output,target,SHA,'a','b','c','fp')
+
+    def test_run_jobs_reads_only_the_named_workstation_jobs(self):
         page={'jobs':[{'id':1,'name':'Workstation GPU linux-x64','runner_name':'blast-gpu-linux-1','labels':['blast-gpu'],
                        'conclusion':'success','started_at':'s','completed_at':'c'},
-                      {'id':3,'name':'Sancus builder windows-x64 / PAID up to $3.67 - source x','runner_name':'GitHub Actions 2',
-                       'labels':['ubuntu-24.04'],'conclusion':'success'},
+                      {'id':3,'name':'Some other windows-x64 job','runner_name':'GitHub Actions 2',
+                       'labels':['windows-2025'],'conclusion':'success'},
                       {'id':4,'name':'Workstation GPU windows-x64','runner_name':'blast-gpu-windows-1','labels':['blast-gpu'],'conclusion':'success'},
                       {'id':2,'name':'select','runner_name':'GitHub Actions 1','labels':['ubuntu-24.04'],'conclusion':'success'}]}
         rows=gates.run_jobs('o/r','5',lambda *args:json.dumps([page]))
-        self.assertEqual([(row['target'],row['runnerName'])for row in rows],[('linux-x64','blast-gpu-linux-1')])
+        self.assertEqual([(row['target'],row['runnerName'])for row in rows],
+                         [('linux-x64','blast-gpu-linux-1'),('windows-x64','blast-gpu-windows-1')])
+
+
+class StagingHost(unittest.TestCase):
+    def test_receipts_are_staged_only_inside_a_workstation_job(self):
+        for environment in ({},{'BLAST_GPU_HOST':'workstation'},{'GITHUB_RUN_ID':'777'},{'BLAST_GPU_HOST':'aws','GITHUB_RUN_ID':'777'}):
+            with self.subTest(environment=environment),patch.dict(os.environ,environment,clear=True):
+                with self.assertRaisesRegex(RuntimeError,'workstation GPU qualification job'):
+                    gates.stage(Path('unused'),'windows-x64',SHA,'1')
 
 
 class BoundReceiptShapes(unittest.TestCase):
     """Promotion/verification name exactly the bound receipts the target receipts reference."""
 
-    def hybrid(self,root):
-        staged=root/'staged';staged.mkdir()
-        stage_linux(staged)
-        output=gates.bind_host(staged,root/'linux',SHA,'777',jobs())
-        merged=root/'merged';merged.mkdir()
-        for path in output.iterdir():(merged/path.name).write_bytes(path.read_bytes())
-        windows=aws_windows(merged)
-        return merged,set(windows),{path.name for path in output.iterdir()}
-
-    def test_hybrid_binds_windows_to_cleanup_and_linux_to_the_host_receipt(self):
+    def test_both_targets_share_the_one_host_receipt(self):
         with tempfile.TemporaryDirectory()as temporary:
-            merged,windows,linux=self.hybrid(Path(temporary))
-            self.assertFalse(windows&linux,'the two promotion artifacts must never share a file name')
-            self.assertEqual(gates.bound_receipts(merged),sorted([gates.CLEANUP_RECEIPT,gates.HOST_RECEIPT]))
-            self.assertEqual(gates.bound_receipts(merged,['windows-x64']),[gates.CLEANUP_RECEIPT])
-            self.assertEqual(gates.bound_receipts(merged,['linux-x64']),[gates.HOST_RECEIPT])
-            self.assertIs(gates.inspect(merged,'windows-x64',SHA,'a','b','c','fp')['cleanupAudited'],True)
-            self.assertIs(gates.inspect(merged,'linux-x64',SHA,'a','b','c','fp')['hostVerified'],True)
+            output=bound_pair(Path(temporary))
+            for targets in (None,['windows-x64'],['linux-x64']):
+                self.assertEqual(gates.bound_receipts(output,targets),[gates.HOST_RECEIPT])
 
-    def test_hybrid_missing_either_bound_receipt_fails(self):
-        for missing in (gates.CLEANUP_RECEIPT,gates.HOST_RECEIPT):
-            with self.subTest(missing=missing),tempfile.TemporaryDirectory()as temporary:
-                merged,_,_=self.hybrid(Path(temporary));(merged/missing).unlink()
-                with self.assertRaisesRegex(RuntimeError,'missing its bound'):gates.bound_receipts(merged)
-
-    def test_legacy_aws_release_binds_both_targets_to_the_one_cleanup_receipt(self):
+    def test_missing_host_receipt_fails(self):
         with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);aws_windows(root)
-            data=receipt('linux-x64');data['cleanupSha256']=hashlib.sha256((root/gates.CLEANUP_RECEIPT).read_bytes()).hexdigest()
-            data['graphicalSha256']=hashlib.sha256(b'graphical-linux').hexdigest()
-            (root/gates.receipt_name('linux-x64')).write_text(json.dumps(data))
-            (root/'Blast-Circuit-linux-x64-graphical.json').write_bytes(b'graphical-linux')
-            self.assertEqual(gates.bound_receipts(root),[gates.CLEANUP_RECEIPT])
-            for target in ('windows-x64','linux-x64'):
-                self.assertIs(gates.inspect(root,target,SHA,'a','b','c','fp')['cleanupAudited'],True)
+            output=bound_pair(Path(temporary));(output/gates.HOST_RECEIPT).unlink()
+            with self.assertRaisesRegex(RuntimeError,'missing its bound'):gates.bound_receipts(output)
 
-    def test_no_receipt_or_an_unreferenced_bound_receipt_is_refused(self):
+    def test_no_receipt_or_an_unreferenced_or_legacy_receipt_is_refused(self):
         with tempfile.TemporaryDirectory()as temporary:
             root=Path(temporary)
             with self.assertRaisesRegex(RuntimeError,'no target receipt'):gates.bound_receipts(root)
-            aws_windows(root);self.assertEqual(gates.bound_receipts(root),[gates.CLEANUP_RECEIPT])
+            legacy_windows(root)
+            with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):gates.bound_receipts(root)
+            self.assertEqual(gates.bound_receipts(root,legacy=True),[gates.LEGACY_CLEANUP_RECEIPT])
             (root/gates.HOST_RECEIPT).write_text('{}')
-            with self.assertRaisesRegex(RuntimeError,'unreferenced'):gates.bound_receipts(root)
+            with self.assertRaisesRegex(RuntimeError,'unreferenced'):gates.bound_receipts(root,legacy=True)
 
-    def test_download_merges_the_hybrid_artifacts_without_conflict_in_either_order(self):
+    def test_historical_v046_shape_verifies_only_in_legacy_mode(self):
         with tempfile.TemporaryDirectory()as temporary:
-            merged,windows,linux=self.hybrid(Path(temporary))
-            contents={'windows-x64':{name:(merged/name).read_bytes()for name in windows},
-                      'linux-x64':{name:(merged/name).read_bytes()for name in linux}}
+            root=Path(temporary);legacy_windows(root);legacy_linux_host(root)
+            self.assertEqual(gates.bound_receipts(root,legacy=True),sorted([gates.LEGACY_CLEANUP_RECEIPT,gates.HOST_RECEIPT]))
+            self.assertIs(gates.inspect(root,'windows-x64',SHA,'a','b','c','fp',legacy=True)['cleanupAudited'],True)
+            self.assertIs(gates.inspect(root,'linux-x64',SHA,'a','b','c','fp',legacy=True)['hostVerified'],True)
+            with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):gates.inspect(root,'windows-x64',SHA,'a','b','c','fp')
+            with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):gates.bound_receipts(root)
+            cleanup=json.loads((root/gates.LEGACY_CLEANUP_RECEIPT).read_text())
+            (root/gates.LEGACY_CLEANUP_RECEIPT).write_text(json.dumps({**cleanup,'leftovers':['x']}))
+            with self.assertRaisesRegex(RuntimeError,'differs'):gates.inspect(root,'windows-x64',SHA,'a','b','c','fp',legacy=True)
+
+    def test_legacy_mode_is_only_for_versions_before_workstation_only_qualification(self):
+        for version,expected in (('0.45.0',True),('0.46.0',True),('0.46.3',True),('0.47.0',False),('1.0.0',False)):
+            with self.subTest(version=version):self.assertIs(gates.legacy_release(version),expected)
+
+    def test_download_merges_both_artifacts_without_conflict_in_either_order(self):
+        with tempfile.TemporaryDirectory()as temporary:
+            output=bound_pair(Path(temporary))
+            def files(target):
+                return {name:(output/name).read_bytes()for name in (gates.receipt_name(target),'Blast-Circuit-'+target+'-graphical.json',gates.HOST_RECEIPT)}
+            contents={target:files(target)for target in gates.WORKSTATION_TARGETS}
             run={'head_repository':{'full_name':'o/r'},'head_sha':SHA,'path':'.github/workflows/gpu-qualification.yml',
                  'head_branch':'main','event':'workflow_dispatch','status':'completed','conclusion':'success'}
             for order in (('windows-x64','linux-x64'),('linux-x64','windows-x64')):
@@ -299,8 +338,10 @@ class BoundReceiptShapes(unittest.TestCase):
                         return ''
                     with patch.object(gates,'artifact_name',side_effect=[gates.artifact_name(t)for t in order]):
                         gates.download('o/r','123',SHA,destination_root,gh)
-                    self.assertEqual({path.name for path in destination_root.iterdir()},windows|linux)
-                    self.assertEqual(gates.bound_receipts(destination_root),sorted([gates.CLEANUP_RECEIPT,gates.HOST_RECEIPT]))
+                    self.assertEqual({path.name for path in destination_root.iterdir()},{path.name for path in output.iterdir()})
+                    self.assertEqual(gates.bound_receipts(destination_root),[gates.HOST_RECEIPT])
+                    for target in gates.WORKSTATION_TARGETS:
+                        self.assertIs(gates.inspect(destination_root,target,SHA,'a','b','c','fp')['hostVerified'],True)
 
 
 def run(index,crashed=False):
@@ -369,7 +410,7 @@ class DiagnosticRepeatGate(unittest.TestCase):
             if verdict is None:data.pop('diagnosticRepeats')
             else:data['diagnosticRepeats']=verdict
             with self.assertRaisesRegex(RuntimeError,'diagnostic-repeat verdict'):
-                gates.inspect_receipt(data,'linux-x64',SHA,'a','b','c','fp',require_cleanup=False)
+                gates.inspect_receipt(data,'linux-x64',SHA,'a','b','c','fp',require_host=False)
 
 
 if __name__=='__main__':

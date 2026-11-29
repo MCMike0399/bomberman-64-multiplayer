@@ -1,18 +1,15 @@
 # Disposable runner setup only. The game retains its ordinary WASAPI backend.
-param([switch]$OwnedSsm,[switch]$VerifyOnly,[string]$ExpectedRevision)
+# Hosted Windows runners install the virtual audio fixture on demand. The owned workstation
+# Windows VM (blast-wingpu) is provisioned once and runs -VerifyOnly: nothing is installed,
+# and both audio services Automatic/Running plus the pinned endpoint as default are required.
+param([switch]$VerifyOnly)
 $ErrorActionPreference = 'Stop'
-if (-not $IsWindows -or ($env:GITHUB_ACTIONS -ne 'true' -and -not $OwnedSsm)) {
+if (-not $IsWindows -or $env:GITHUB_ACTIONS -ne 'true') {
     throw 'Audio fixture setup requires the disposable Windows CI desktop'
 }
 $output = Join-Path $PSScriptRoot '../../artifacts/windows-audio'
 New-Item -ItemType Directory -Force -Path $output | Out-Null
-if($OwnedSsm){
-    if(-not $VerifyOnly -or -not $ExpectedRevision){throw 'Owned standard-user setup requires verification-only mode and frozen source'}
-    $context=& python (Join-Path $PSScriptRoot '../ci/native_execution.py') --revision $ExpectedRevision --target windows-x64 --require-ssm
-    if($LASTEXITCODE -ne 0){throw 'Actual owned SSM context validation failed'}
-    $context | Set-Content -Encoding utf8 (Join-Path $output 'native-context.json')
-}
-# The same virtual-audio gate the builder's SYSTEM bootstrap requires before readiness.
+# The shared virtual-audio gate (Assert-BlastAudio) used by -VerifyOnly.
 . (Join-Path $PSScriptRoot 'windows-audio.ps1')
 Add-Type -TypeDefinition @'
 using System;
@@ -165,8 +162,8 @@ do {
 $audioGate = $null
 $audioGateError = $null
 if ($VerifyOnly) {
-    # Owned builders install VB-CABLE as SYSTEM; the standard user must observe
-    # Automatic+Running services and that exact endpoint as the default device.
+    # The provisioned workstation VM must already show Automatic+Running services
+    # and the pinned VB-CABLE endpoint as the default device.
     try { $audioGate = Assert-BlastAudio -Seconds 20 } catch { $audioGateError = [string]$_; $audioGate = Get-BlastAudioState }
 }
 $report = @{

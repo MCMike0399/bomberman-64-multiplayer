@@ -7,20 +7,27 @@ import shutil
 import tempfile
 import re
 import os
-import builder_namespace
 
 SOFTWARE=('warp','basic render','llvmpipe','lavapipe','swiftshader','paravirtual','software')
-# Sancus AWS campaigns bind an ownership-safe cleanup audit. Historical releases (v0.45.x) bound
-# both targets to it; since 2026-11-13 the Windows-only AWS builder binds the Windows receipt to it.
-CLEANUP_RECEIPT='Sancus-builder-cleanup.json'
-# Workstation qualification (2026-11-13) binds the single-use runner/job identity instead. The
-# workstation's Windows VM was abandoned, so its host receipt covers exactly the Linux job.
+# Since 2026-11-29 both targets qualify on the owned workstation in one run: Windows in the VM
+# `blast-wingpu` (GPU1 passed through) and Linux in a container on the host GPU. Finalization binds
+# both staged receipts to this run's single-use runner jobs in one host receipt.
 HOST_RECEIPT='Blast-Circuit-gpu-host.json'
-BOUND_RECEIPTS=(HOST_RECEIPT,CLEANUP_RECEIPT)
 WORKSTATION_HOST='blast-workstation'
-WORKSTATION_TARGETS=('linux-x64',)
-RUNNER_PREFIX={'linux-x64':'blast-gpu-linux-'}
-CLEANUP_TYPES={'CFN','EC2','EBS','ENI','SG','EIP','IAM','Scheduler','Logs','S3','SSM','AMI','Snapshots','KeyPairs'}
+WORKSTATION_TARGETS=('windows-x64','linux-x64')
+RUNNER_PREFIX={'windows-x64':'blast-gpu-windows-','linux-x64':'blast-gpu-linux-'}
+JOB_NAME='Workstation GPU '
+# History (2026-11-29): v0.45.0-v0.46.0 were published with Windows (v0.45.x: both targets) bound to
+# the retired paid AWS builder's cleanup audit, and v0.46.0's host receipt names only the Linux job.
+# Only verify-published accepts those signed historical assets; promotion and signing never do.
+LEGACY_CLEANUP_RECEIPT='Sancus-builder-cleanup.json'
+LEGACY_BEFORE=(0,47,0)
+
+
+def legacy_release(version):
+    """True only for already-published versions that predate workstation-only qualification."""
+    import release_gpu_policy
+    return release_gpu_policy.version(version)<LEGACY_BEFORE
 
 
 def receipt_name(target):return 'Blast-Circuit-'+target+'-gpu.json'
@@ -29,27 +36,27 @@ def receipt_name(target):return 'Blast-Circuit-'+target+'-gpu.json'
 def workstation(data):return data.get('qualificationHost')=='workstation'
 
 
-def bound_name(data):
-    """The host or cleanup receipt one target's GPU receipt is bound to."""
-    return HOST_RECEIPT if workstation(data) else CLEANUP_RECEIPT
+def bound_name(data,legacy=False):
+    """The host receipt one target's GPU receipt is bound to."""
+    if workstation(data):return HOST_RECEIPT
+    if legacy:return LEGACY_CLEANUP_RECEIPT
+    raise RuntimeError('GPU receipt is not bound to the workstation host receipt')
 
 
-def bound_receipts(directory,targets=None):
-    """Bound host/cleanup receipt names the present targets' GPU receipts reference, sorted.
+def bound_receipts(directory,targets=None,*,legacy=False):
+    """Bound host receipt names the present targets' GPU receipts reference, sorted.
 
-    A legacy AWS release binds both targets to the cleanup receipt; a hybrid qualification binds
-    Windows to the AWS cleanup receipt and Linux to the workstation host receipt. Every referenced
-    file must exist. For the whole set (no explicit targets) an unreferenced bound receipt is refused
-    rather than published.
-    """
+    Every referenced file must exist. For the whole set (no explicit targets) an unreferenced bound
+    receipt is refused rather than published."""
     import desktop_packages
     directory=Path(directory)
     receipts=[directory/receipt_name(target)for target in (desktop_packages.TARGETS if targets is None else targets)]
     receipts=[path for path in receipts if path.is_file()]
     if not receipts:raise RuntimeError('GPU qualification has no target receipt to bind')
-    names=sorted({bound_name(json.loads(path.read_text()))for path in receipts})
-    present={name for name in BOUND_RECEIPTS if (directory/name).is_file()}
-    if not set(names)<=present:raise RuntimeError('GPU qualification is missing its bound host or cleanup receipt')
+    names=sorted({bound_name(json.loads(path.read_text()),legacy)for path in receipts})
+    known=(HOST_RECEIPT,LEGACY_CLEANUP_RECEIPT)if legacy else(HOST_RECEIPT,)
+    present={name for name in known if (directory/name).is_file()}
+    if not set(names)<=present:raise RuntimeError('GPU qualification is missing its bound host receipt')
     if targets is None and present-set(names):raise RuntimeError('GPU qualification carries an unreferenced bound receipt: '+', '.join(sorted(present-set(names))))
     return names
 
@@ -62,16 +69,18 @@ def physical(device):
             not any(word in device['adapter'].casefold()for word in SOFTWARE))
 
 
-def inspect_receipt(data,target,revision,archive,download,server,fingerprint,*,require_cleanup=True):
+def inspect_receipt(data,target,revision,archive,download,server,fingerprint,*,require_host=True,legacy=False):
     expected={'schemaVersion':1,'target':target,'source':revision,'archiveSha256':archive,
               'downloadSha256':download,'serverSha256':server,'renderFingerprint':fingerprint}
     if any(data.get(key)!=value for key,value in expected.items()):
         raise RuntimeError('GPU receipt source/archive/download/server/fingerprint mismatch')
-    if require_cleanup and workstation(data):
+    if require_host and workstation(data):
         if data.get('hostVerified')is not True or not re.fullmatch(r'[0-9a-f]{64}',data.get('hostReceiptSha256','')):
             raise RuntimeError('GPU qualification requires its bound workstation host receipt')
-    elif require_cleanup and(data.get('cleanupAudited')is not True or not re.fullmatch(r'[0-9a-f]{64}',data.get('cleanupSha256',''))):
-        raise RuntimeError('GPU qualification requires its completed ownership-safe cleanup audit')
+    elif require_host and not legacy:
+        raise RuntimeError('GPU qualification requires its bound workstation host receipt')
+    elif require_host and(data.get('cleanupAudited')is not True or not re.fullmatch(r'[0-9a-f]{64}',data.get('cleanupSha256',''))):
+        raise RuntimeError('Historical GPU receipt lacks its bound cleanup audit')
     if data.get('passed')is not True or data.get('primaryDriver')!='vulkan' or data.get('effectiveSamples')!=2:
         raise RuntimeError('GPU original High qualification is incomplete')
     # Receipts made before diagnostic repeats were gated (e.g. run 41304300722) carry no verdict for them.
@@ -95,26 +104,22 @@ def inspect_receipt(data,target,revision,archive,download,server,fingerprint,*,r
     return data
 
 
-def inspect(directory,target,revision,archive,download,server,fingerprint):
+def inspect(directory,target,revision,archive,download,server,fingerprint,*,legacy=False):
     path=directory/receipt_name(target)
     if not path.is_file():raise RuntimeError('Missing mandatory GPU qualification receipt: '+target)
-    data=inspect_receipt(json.loads(path.read_text()),target,revision,archive,download,server,fingerprint)
+    data=inspect_receipt(json.loads(path.read_text()),target,revision,archive,download,server,fingerprint,legacy=legacy)
     if workstation(data):
-        inspect_host(directory,data,target,revision)
+        inspect_host(directory,data,target,revision,legacy=legacy)
         return inspect_bound_graphical(directory,target,data)
-    cleanup_path=directory/CLEANUP_RECEIPT
+    # Historical signed release only (see LEGACY_CLEANUP_RECEIPT); never reached for promotion.
+    cleanup_path=directory/LEGACY_CLEANUP_RECEIPT
     if not cleanup_path.is_file()or hashlib.sha256(cleanup_path.read_bytes()).hexdigest()!=data['cleanupSha256']:
-        raise RuntimeError('GPU cleanup receipt is missing or differs from its bound hash')
+        raise RuntimeError('Historical GPU cleanup receipt is missing or differs from its bound hash')
     cleanup=json.loads(cleanup_path.read_text())
-    checks=cleanup.get('checked',{})
     if (cleanup.get('schemaVersion')!=1 or cleanup.get('source')!=revision or cleanup.get('passed')is not True or
-            cleanup.get('account')!=builder_namespace.ACCOUNT or cleanup.get('region')!=builder_namespace.REGION or
-            not re.fullmatch(builder_namespace.RUN_PATTERN,cleanup.get('runId',''))or
-            cleanup.get('runId')!=data.get('campaignRunId')or
-            cleanup.get('leftovers')!=[]or cleanup.get('errors')!=[]or
-            any(cleanup.get(key)is not True for key in ('protectedInventoryVerified','ephemeralRunnersRemoved','gpuVariablesDisarmed'))or
-            not CLEANUP_TYPES<=set(checks)or any(checks[key].get('state')!='absent'for key in CLEANUP_TYPES)):
-        raise RuntimeError('GPU cleanup is incomplete, mismatched, or retains owned resources')
+            not cleanup.get('runId')or cleanup.get('runId')!=data.get('campaignRunId')or
+            cleanup.get('leftovers')!=[]or cleanup.get('errors')!=[]):
+        raise RuntimeError('Historical GPU cleanup receipt is incomplete or mismatched')
     return inspect_bound_graphical(directory,target,data)
 
 
@@ -125,8 +130,8 @@ def inspect_bound_graphical(directory,target,data):
     return data
 
 
-def inspect_host(directory,data,target,revision):
-    """Workstation evidence: the exact trusted run, single-use runners and the physical adapters used."""
+def inspect_host(directory,data,target,revision,*,legacy=False):
+    """Workstation evidence: the exact trusted run, both single-use runner jobs and the physical adapters used."""
     path=directory/HOST_RECEIPT
     if not path.is_file()or hashlib.sha256(path.read_bytes()).hexdigest()!=data.get('hostReceiptSha256'):
         raise RuntimeError('GPU host receipt is missing or differs from its bound hash')
@@ -136,16 +141,15 @@ def inspect_host(directory,data,target,revision):
     if (host.get('schemaVersion')!=1 or host.get('source')!=revision or host.get('passed')is not True or
             host.get('host')!=WORKSTATION_HOST or host.get('runnerMode')!='jit-single-use'or
             not str(host.get('runId','')).isdigit()or str(host.get('runId'))!=str(data.get('qualificationRunId'))or
-            host.get('errors')!=[]or set(jobs)!=set(WORKSTATION_TARGETS)or target not in WORKSTATION_TARGETS or job.get('conclusion')!='success'or
+            host.get('errors')!=[]or not(set(jobs)==set(WORKSTATION_TARGETS)or legacy and set(jobs)=={'linux-x64'})or
+            target not in jobs or job.get('conclusion')!='success'or
             not str(job.get('runnerName','')).startswith(RUNNER_PREFIX[target])or 'blast-gpu'not in job.get('labels',[])):
         raise RuntimeError('GPU host receipt does not prove this trusted workstation run')
     return host
 
 
 def bind_host(directory,output,revision,run_id,jobs):
-    """Bind the staged Linux receipt of one trusted workflow run to its workstation job identity.
-
-    Windows is qualified in the same run by the Sancus AWS builder and bound to its cleanup receipt."""
+    """Bind both staged receipts of one trusted workflow run to its workstation job identities in one host receipt."""
     directory=Path(directory);output=Path(output)
     if output.exists():raise FileExistsError('Never overwrite a bound qualification artifact')
     rows=[]
@@ -158,7 +162,7 @@ def bind_host(directory,output,revision,run_id,jobs):
     devices=sorted({row['adapter']for data in staged.values()for row in data.get('devices',[])})
     host={'schemaVersion':1,'source':revision,'host':WORKSTATION_HOST,'runId':str(run_id),'runnerMode':'jit-single-use',
           'jobs':rows,'devices':devices,'passed':True,'errors':[],
-          'scope':'Workstation GPU runner: Linux container on the host GPU; one job per runner. Windows qualifies on the Sancus AWS builder.'}
+          'scope':'Workstation GPU runners, one job per single-use runner: Windows in the VM on passed-through GPU1, Linux in a container on the host GPU.'}
     output.mkdir(parents=True)
     path=output/HOST_RECEIPT;path.write_text(json.dumps(host,indent=2)+'\n')
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
@@ -184,14 +188,14 @@ def inspect_run(run,repository,revision):
     return revision
 
 
-def inspect_all(directory,revision,*,fingerprint=None,targets=None):
+def inspect_all(directory,revision,*,fingerprint=None,targets=None,legacy=False):
     import desktop_packages,download_formats,render_fingerprint
     fingerprint=fingerprint or render_fingerprint.calculate()['sha256']
     for target in (desktop_packages.TARGETS if targets is None else targets):
         item=desktop_packages.names(target)
         inspect(directory,target,revision,desktop_packages.digest(directory/item['archive']),
                 desktop_packages.digest(directory/download_formats.FILES[target]),
-                desktop_packages.digest(directory/'Blast-Circuit-server-dotnet10.zip'),fingerprint)
+                desktop_packages.digest(directory/'Blast-Circuit-server-dotnet10.zip'),fingerprint,legacy=legacy)
 
 
 def inspect_graphical(graph,target,revision,release,archive,download,server):
@@ -239,6 +243,8 @@ def block_failed_repeats(directory,target,data,graphical,output):
 
 def stage(directory,target,revision,verification_run):
     import desktop_packages,download_formats,render_fingerprint,release_identity,desktop_validation
+    if os.environ.get('BLAST_GPU_HOST')!='workstation'or not str(os.environ.get('GITHUB_RUN_ID','')).isdigit():
+        raise RuntimeError('GPU receipts are staged only by a workstation GPU qualification job')
     core=directory/('gpu-campaign-'+target+'-core')
     report=json.loads((core/'campaign-result.json').read_text())
     high=json.loads((core/'high-vulkan/visual-parity-native.json').read_text())
@@ -259,14 +265,10 @@ def stage(directory,target,revision,verification_run):
           'primaryDriver':'vulkan','effectiveSamples':2,'devices':[row['device']for row in high['runs']],
           'primaryHigh':high,'graphicalSha256':desktop_packages.digest(graphical),
           'scope':'Exact-source physical-GPU graphics evidence; visual user approval is separate'}
-    if os.environ.get('BLAST_GPU_HOST')=='workstation':
-        data.update(qualificationHost='workstation',hostVerified=False,qualificationRunId=os.environ.get('GITHUB_RUN_ID',''))
-        data['scope']='Preliminary exact-source game graphics evidence; promotion rejects it until finalization binds the workstation host receipt.'
-    else:
-        data.update(cleanupAudited=False,campaignRunId=os.environ.get('BLAST_GPU_RUN_ID',''))
-        data['scope']='Preliminary exact-source game graphics evidence; promotion rejects it until the controller binds successful cleanup.'
+    data.update(qualificationHost='workstation',hostVerified=False,qualificationRunId=os.environ.get('GITHUB_RUN_ID',''))
+    data['scope']='Preliminary exact-source game graphics evidence; promotion rejects it until finalization binds the workstation host receipt.'
     block_failed_repeats(directory,target,data,graphical,output)
-    inspect_receipt(data,target,revision,data['archiveSha256'],data['downloadSha256'],data['serverSha256'],fingerprint['sha256'],require_cleanup=False)
+    inspect_receipt(data,target,revision,data['archiveSha256'],data['downloadSha256'],data['serverSha256'],fingerprint['sha256'],require_host=False)
     shutil.copy2(graphical,output/graphical.name)
     (output/receipt_name(target)).write_text(json.dumps(data,indent=2)+'\n')
     return output
@@ -297,8 +299,8 @@ def run_jobs(repository,run_id,gh):
     rows=[]
     for page in pages:
         for job in page['jobs']:
-            match=re.search(r'\b(linux-x64)\b',job.get('name',''))
-            if match and job.get('name','').startswith('Workstation GPU'):
+            match=re.search(r'\b(windows-x64|linux-x64)\b',job.get('name',''))
+            if match and job.get('name','').startswith(JOB_NAME):
                 rows.append({'target':match.group(1),'jobId':job['id'],'runnerName':job.get('runner_name')or'',
                              'labels':job.get('labels',[]),'conclusion':job.get('conclusion'),
                              'startedAt':job.get('started_at'),'completedAt':job.get('completed_at')})
@@ -309,7 +311,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--directory',type=Path,default=Path('artifacts'))
     parser.add_argument('--target',choices=('windows-x64','linux-x64'))
     parser.add_argument('--revision',required=True);parser.add_argument('--verification-run')
-    parser.add_argument('--bind-host',type=Path,metavar='OUTPUT',help='Finalize: bind the staged Linux receipt to this run\'s workstation job')
+    parser.add_argument('--bind-host',type=Path,metavar='OUTPUT',help='Finalize: bind both staged receipts to this run\'s workstation jobs')
     args=parser.parse_args()
     if args.bind_host:
         import subprocess

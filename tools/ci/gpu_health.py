@@ -11,8 +11,8 @@ import desktop_packages as desktop
 
 
 def expected_adapter():
-    """Physical adapter fragment for this qualification host (AWS T4 or the workstation RTX 2080 SUPER)."""
-    return os.environ.get('EXPECTED_ADAPTER') or 'T4'
+    """Physical adapter fragment for this qualification host (the workstation RTX 2080 SUPER)."""
+    return os.environ.get('EXPECTED_ADAPTER') or 'RTX 2080 SUPER'
 
 def run(directory, output, revision, driver, default_driver=False):
     output.mkdir(parents=True,exist_ok=False)

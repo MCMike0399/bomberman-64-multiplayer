@@ -102,8 +102,8 @@ def run(target, directory, output, expected, inputs_only=False, expected_adapter
     actual_driver = driver_override or crossplay_runtime.SYSTEMS[target][2]
     native_ci = os.environ.get('GITHUB_ACTIONS') == 'true'
     local_scope = local_mac and target == 'macos-arm64' and platform.system() == 'Darwin' and platform.machine().lower() == 'arm64'
-    if not(local_scope or native_ci or os.environ.get('SANCUS_BUILDER_TASK')):
-        raise RuntimeError('Use the disposable native CI OS, owned SSM host or explicitly selected local Apple Silicon Mac')
+    if not(local_scope or native_ci):
+        raise RuntimeError('Use the disposable native CI OS or explicitly selected local Apple Silicon Mac')
     execution={'kind':'local-mac'}if local_scope else native_execution.context(expected,target,ROOT)
     if platform.system() != crossplay_runtime.SYSTEMS[target][0]:
         raise RuntimeError('Use the disposable native CI OS or explicitly selected local Apple Silicon Mac')

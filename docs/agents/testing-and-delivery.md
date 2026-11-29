@@ -881,14 +881,16 @@ physical/GPU evidence. See [desktop clients](../desktop-clients.md).
 Current three-platform strategy (user decision 2026-10-29): hosted Windows WARP
 and Linux llvmpipe are functional/headless, installer/updater, startup/exit and
 network test surfaces only. Graphics and complete graphical tours use real
-GPUs, since 2026-11-13 hybrid: Linux on the [workstation](../workstation-ci.md) runner, Windows on the [Sancus builder](../sancus-builder-ci.md). Preserve production quality and use the measured Mac-to-Mac residual
+GPUs on the owned [workstation](../workstation-ci.md) (since 2026-11-29 for both
+targets): Windows in the VM `blast-wingpu` on the passed-through GPU1, Linux in a
+container on GPU0. Preserve production quality and use the measured Mac-to-Mac residual
 envelope and user visual sign-off in [GPU qualification](../gpu-qualification.md).
-Since 2026-11-17 (user decision) the Sancus Windows campaign runs two parallel
-g4dn.xlarge lanes, `windows-x64-core` and `windows-x64-remaining`, bound by a
-hash-checked core handoff ([two parallel Windows lanes](../sancus-builder-ci.md#user-decision-2026-11-17-two-parallel-windows-lanes)).
-Lane slots are not targets: keep `windows-x64` as the only qualified target and
-the promotion receipts unchanged. Builder changes run
-`python3 -m unittest discover -s tools/ci -p 'test_builder*.py'`.
+The Windows job runs core, the installed-launcher guard, then the remaining phase
+in one runner; both receipts bind to one host receipt. GPU1 is reserved for the VM
+from boot through `vfio-pci`: never rebind, reset or hot-pass a GPU at runtime, and
+get the owner's approval before any host reboot. GPU CI changes run
+`python3 -m unittest test_gpu_workflow test_gpu_release_gates test_gpu_campaign test_gpu_windows_desktop test_promotion_gpu test_published_release`
+from `tools/ci` plus `actionlint .github/workflows/*.yml`.
 
 The historical software-runner split is retained as an ordering/partition
 contract; it is not graphics qualification. `all` is 21 contiguous `tour-NN`
@@ -1035,10 +1037,9 @@ for about 30 minutes while production workloads loaded the shared workstation CP
 21 hit their catalog deadlines. Catalog deadlines are unchanged; a run that coincides with heavy
 production load can fail and is rerun, never relaxed.
 
-The paid Windows guest adds one inbound UDP allow rule limited to the local subnet before the
-standard-user logon (user decision 2026-11-18). In that run, `peer-ice-order`'s same-host native
-pair gathered and exchanged private host candidates but never connected on the AWS guest, while
-hosted Windows passed. The test and its predicates are unchanged. Each lane writes
+History (2026-11-18): on the retired AWS Windows guest, `peer-ice-order`'s same-host native pair
+gathered and exchanged private host candidates but never connected, while hosted Windows passed.
+The test and its predicates are unchanged. The workstation Windows job still writes
 `windows-gpu-desktop/network-diagnostics.json` with firewall profile facts and a self-UDP probe
 (loopback, host address, wildcard bind). It records no raw addresses and is never a verdict.
 
@@ -1071,9 +1072,10 @@ configured repeat is missing, incomplete, failed or crashed. `inspect_receipt` r
 receipt without a clean repeat verdict. Run 41304300722 had shown the gap: a crashed tour-09
 repeat sat inside an otherwise "finished" phase, and its receipt said passed.
 
-The campaign window is 180 minutes, the 3 h rule, with a 215-minute job; the final grant is
-5700 s. Size repeats so the final phase keeps 10 minutes and the paid job 15 minutes before
-the fixed expiry. A repeat set cut short by time is a failure.
+Both workstation jobs share a fixed six-hour campaign expiry from selection and a 330-minute
+job limit; every collector step still needs 20 minutes of headroom beyond its own limit. Windows
+uses the same 7200-second complete-suite budget as Linux on the same GPU model. Size repeats to
+keep that headroom. A repeat set cut short by time is a failure.
 
 The `linux-popup-crash-loop` PR label repeats the PR head's own Verification packages on
 hosted llvmpipe (with systemd-coredump), plus a tour-02 control on cdee141's packages. This is free

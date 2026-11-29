@@ -49,13 +49,14 @@ update the current guide rather than silently reviving old behavior.
 
 ## Current decisions that supersede earlier experiments
 
-- 2026-11-13: one owned workstation runs the production game node, the
-  deployment runner and Linux real-GPU qualification. Windows real-GPU
-  qualification stays on the paid [Sancus builder](../sancus-builder-ci.md),
-  Windows only (one instance named `sancus-builder`); the workstation Windows VM
-  was abandoned after GPU passthrough hung the host kernel. One
-  `gpu-qualification.yml` run produces both promotion artifacts. The Pi/DiveMac
-  game nodes are retired (kept for rollback). [Hosting, isolation and procedures](../workstation-ci.md).
+- 2026-11-29: all real-GPU release qualification runs on the owned workstation;
+  the paid AWS builder is deleted and nothing in the repository uses AWS. One
+  `gpu-qualification.yml` run qualifies Windows in the VM `blast-wingpu` (GPU1
+  reserved via `vfio-pci` from boot) and Linux in a container on GPU0, and binds
+  both receipts in one host receipt. Never rebind a GPU at runtime; host reboots
+  need the owner's approval. Since 2026-11-13 the workstation also runs the
+  production game node and the deployment runner; the Pi/DiveMac game nodes are
+  retired (kept for rollback). [Hosting, isolation and procedures](../workstation-ci.md).
 
 - v0.45.1 delivers Connecting retry and interruption resilience, including the
   common movement-silence guard and terminal native peers. Packaged three-OS

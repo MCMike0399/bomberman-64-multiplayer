@@ -96,7 +96,8 @@ def verify_assets(directory, version):
     expected = {ARCHIVE, SERVER_ARCHIVE, 'build-metadata.json', 'server-build-metadata.json', 'Blast-Circuit-update.json'}
     policy=release_gpu_policy.read(directory)
     if policy:expected.add(release_gpu_policy.RECEIPT)
-    if policy and policy['requiresGpu']:expected.update(gpu_release_gates.bound_receipts(directory))
+    legacy=gpu_release_gates.legacy_release(version)
+    if policy and policy['requiresGpu']:expected.update(gpu_release_gates.bound_receipts(directory,legacy=legacy))
     if desktop_packages.present(directory):
         expected |= {name for target in desktop_packages.present_targets(directory) for name in release_gpu_policy.asset_names(target,policy)}
         expected |= {'Blast-Circuit-' + target + '-update.json' for target in desktop_packages.present_targets(directory)}
@@ -117,7 +118,7 @@ def verify_assets(directory, version):
         desktop_packages.inspect(directory, revision, release, targets=desktop_packages.present_targets(directory),
                                  include_graphics=policy is None or policy['requiresGpu'], expected_project_notice=notice)
         if policy and policy['requiresGpu']:
-            gpu_release_gates.inspect_all(directory,revision,fingerprint=policy['renderFingerprint'],targets=desktop_packages.present_targets(directory))
+            gpu_release_gates.inspect_all(directory,revision,fingerprint=policy['renderFingerprint'],targets=desktop_packages.present_targets(directory),legacy=legacy)
         for target in desktop_packages.present_targets(directory):
             download_formats.inspect(directory, target, revision, release)
             platform_manifest = directory / ('Blast-Circuit-' + target + '-update.json')
@@ -163,7 +164,7 @@ def compare_run_artifacts(repository, run_id, revision, directory):
             if str(policy['verificationRunId'])!=str(run_id):raise RuntimeError('Published graphics policy names another Verification run')
             if policy['requiresGpu']:
                 gpu_release_gates.download(repository,policy['gpuRunId'],revision,Path(temporary),gh)
-                names+=tuple(gpu_release_gates.bound_receipts(Path(temporary)))
+                names+=tuple(gpu_release_gates.bound_receipts(Path(temporary),legacy=gpu_release_gates.legacy_release(json.loads((directory/'build-metadata.json').read_text())['version'])))
         if 'macos-arm64' in download_formats.present(directory):
             names += download_formats.names('macos-arm64')
         if (directory / crossplay.RECEIPT).exists(): names += (crossplay.RECEIPT, desktop_validation.MAC_RECEIPT)
@@ -183,7 +184,8 @@ def verify(repository, version, token=None, run_id=None, superseded=False, lates
     expected_assets = set(ASSETS)
     has_policy=release_gpu_policy.RECEIPT in published
     if has_policy:expected_assets.add(release_gpu_policy.RECEIPT)
-    if has_policy:expected_assets.update(name for name in gpu_release_gates.BOUND_RECEIPTS if name in published)
+    bound=(gpu_release_gates.HOST_RECEIPT,gpu_release_gates.LEGACY_CLEANUP_RECEIPT)if gpu_release_gates.legacy_release(version)else(gpu_release_gates.HOST_RECEIPT,)
+    if has_policy:expected_assets.update(name for name in bound if name in published)
     for target in desktop_packages.TARGETS:
         group = set(desktop_packages.asset_names(target,include_graphics=not has_policy)) | {'Blast-Circuit-' + target + '-update.json', 'Blast-Circuit-' + target + '-update.json.sig'}
         # This is only the download allowlist. The signed, version-derived policy

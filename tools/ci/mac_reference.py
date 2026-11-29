@@ -1,11 +1,11 @@
 """Prepare a Mac-only reference payload from exact successful current-main artifacts."""
 import argparse,hashlib,json,os,re,subprocess
 from pathlib import Path
-import builder_trigger
+import gpu_select
 import download_formats
 
 ROOT=Path(__file__).resolve().parents[2]
-REPOSITORY=builder_trigger.REPOSITORY
+REPOSITORY=gpu_select.REPOSITORY
 ARTIFACT='Blast-Circuit-macos-arm64-ad-hoc'
 
 
@@ -14,7 +14,7 @@ def dispatch_allowed(event,ref,repository):
 
 
 def validate_run(run,checkout,current_main):
-    if checkout!=current_main or not builder_trigger.eligible(run,checkout):
+    if checkout!=current_main or not gpu_select.eligible(run,checkout):
         raise ValueError('Mac reference requires successful exact current-main Verification')
 
 
@@ -49,7 +49,7 @@ def prepare(run_id,directory,checkout,*,event,ref,repository,gh):
     gh('run','download',str(run_id),'--repo',REPOSITORY,'--name',ARTIFACT,'--dir',str(directory))
     report=validate_payload(directory,checkout)
     report.update(verificationRunId=str(run_id),artifactId=artifacts[0]['id'],
-                  scope='Prepared exact-source Mac reference only; no capture, GPU or release qualification. Windows/Linux references come from the paid GPU campaign.')
+                  scope='Prepared exact-source Mac reference only; no capture, GPU or release qualification. Windows/Linux references come from the workstation GPU campaign.')
     (directory/'mac-reference-prepared.json').write_text(json.dumps(report,indent=2)+'\n')
     return report
 

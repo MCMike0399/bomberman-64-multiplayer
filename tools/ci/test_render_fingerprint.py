@@ -10,7 +10,7 @@ class RenderingFingerprint(unittest.TestCase):
                      'src/Bomber.DesktopLauncher/RendererLaunchGuard.cs','project.godot','export_presets.cfg',
                      'tools/ci/install_godot.py','Bomberman64Multiplayer.csproj'):
             with self.subTest(path=path):self.assertTrue(fingerprint.selected(path))
-        for path in ('docs/releases.md','assets/testing/scenarios.json','tools/ci/builder_audit.py'):
+        for path in ('docs/releases.md','assets/testing/scenarios.json','tools/ci/gpu_campaign.py'):
             with self.subTest(path=path):self.assertFalse(fingerprint.selected(path))
 
     def test_only_release_identity_is_normalized_not_renderer_or_quality(self):
