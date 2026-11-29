@@ -73,7 +73,9 @@ public partial class PlaytestDriver
             Check(!sails.Basis.IsEqualApprox(before),"Low retains real slow mill rotation");
             await KeyPress(Key.Escape);var paused=sails.Basis;var pausedBranch=branch.Basis;await Frames(12);
             Check(sails.Basis.IsEqualApprox(paused)&&branch.Basis.IsEqualApprox(pausedBranch),"one core breeze clock freezes mill and branch on local pause");await ActivateNamed("ResumeGame");
-            await SelectGraphics(GraphicsPreset.High);await SelectLocalLighting(StageTime.Night);await Frames(90);await Capture("orchard-high-night-combat");
+            await SelectGraphics(GraphicsPreset.High);
+            await SelectLocalLighting(StageTime.Afternoon);await Capture("orchard-high-afternoon");
+            await SelectLocalLighting(StageTime.Night);await Frames(90);await Capture("orchard-high-night-combat");
             await SelectLocalLighting(StageTime.Midday);
             var cameraActual=_root.GetViewport().GetCamera3D()!;var pose=cameraActual.Transform;
             try{cameraActual.Position=new(26,19,30);cameraActual.LookAt(new(9.5f,.5f,9.5f));await Capture("orchard-oblique-inspection");}

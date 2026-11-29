@@ -653,6 +653,11 @@ layered support, falling, kick/throw/slab and CPU path witnesses. The standard
 60-case AI soak includes the new arena. `PartyNetworkChecks` edits a real room
 to Top Rules and observes a host's lower-story traversal from its peer.
 
+The graphical `top-rules` journey also parks a live player beside the near rim
+on the lower court. It checks that the rendered gloves appear at both aspect
+ratios and on Low at Night. The ordinary camera and movement input are used
+throughout this witness.
+
 For focused castle changes, `--scenario top-rules-regression` runs the eight
 affected graphical journeys: first-use rendering, graphics settings, lighting,
 setup, the castle journey, framing, precision aiming and real online play. It

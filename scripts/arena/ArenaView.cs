@@ -38,6 +38,7 @@ public partial class ArenaView : Node3D
     public float ShipRollSine=>-_stageAssembly.Basis.Z.Y;
     public float ShipMotionClock=>_shipClock;
     private readonly Dictionary<string,Node3D> _entities=[];
+    private readonly List<BomberModel> _livingBombers=[];
     private readonly HashSet<string> _seenEntities=new(StringComparer.Ordinal);
     private readonly List<string> _staleEntities=[];
     private readonly Dictionary<string,Vector3> _targets=[];
@@ -98,9 +99,19 @@ public partial class ArenaView : Node3D
         // Smaller shadow texels need more depth bias to avoid speckled self-shadowing.
         float grazingSun=TimeOfDay is StageTime.Morning or StageTime.Afternoon?2:1;
         _keyLight.ShadowBias=grazingSun*(GraphicsQuality.Current switch {GraphicsPreset.Low=>.12f,GraphicsPreset.Medium=>.06f,_=>.025f});
-        // Contact-hardening sun shadows (blocker search per pixel) stay a High feature.
-        _keyLight.LightAngularDistance=GraphicsQuality.Current==GraphicsPreset.High?(TimeOfDay==StageTime.Afternoon?2.4f:1.8f):0;
+        ApplySunShadowFilter();
         _terrain?.SetSceneryVisible(GraphicsQuality.Current!=GraphicsPreset.Low);
+    }
+
+    private void ApplySunShadowFilter()
+    {
+        // Rock Garden uses filtered sun shadows to avoid blocker-search bands on its broad turf.
+        bool high = GraphicsQuality.Current == GraphicsPreset.High;
+        bool garden = _stage == BlastStages.RockGarden;
+        _keyLight.LightAngularDistance = high && !garden
+            ? (TimeOfDay == StageTime.Afternoon ? 2.4f : 1.8f)
+            : 0;
+        _keyLight.ShadowBlur = high && garden ? 3f : 1f;
     }
 
     public override void _Ready()
@@ -166,7 +177,7 @@ public partial class ArenaView : Node3D
         _audio.StopAll();
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
-        _entities.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
+        _entities.Clear();_livingBombers.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
     }
     public void Stage(JsonElement data)
     {
@@ -175,6 +186,7 @@ public partial class ArenaView : Node3D
         string id=data.GetProperty("id").GetString()!;
         if(_stage==id)return;
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
+        ApplySunShadowFilter();
         _softBlockEncoding=null;_softBlockBits=[];
         _environment.BackgroundMode=id==BlastStages.TopRules?Godot.Environment.BGMode.Color:Godot.Environment.BGMode.Sky;
         _environment.BackgroundColor=new Color("18162e");
@@ -188,7 +200,7 @@ public partial class ArenaView : Node3D
         _terrain.WeatherActive=_battleActive;
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
-        _entities.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
+        _entities.Clear();_livingBombers.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
         long cameraStart=System.Diagnostics.Stopwatch.GetTimestamp();
         _cameraRig.SetStage(data);
         ApplyDepthCues();
@@ -243,6 +255,8 @@ public partial class ArenaView : Node3D
         _expiredExplosions.Clear();
         AdvanceClosure(dt);
         _shake=Mathf.MoveToward(_shake,0,dt*.6f);_cameraRig.Shake((float)_clock,_shake);
+        if (_stage == BlastStages.TopRules)
+            _terrain?.UpdateTopRulesCutaways(_camera, _livingBombers);
         foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }
     public override void _ExitTree(){if(_cameraRig!=null)GetViewport().SizeChanged-=FitCamera;VisibilityChanged-=UpdateProcessing;}

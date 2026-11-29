@@ -33,11 +33,11 @@ public partial class TempleStageView
         foreach(var light in _orreryWarmLights)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
     }
 
-    private void BuildOrreryWallLamps()
+    private void BuildOrreryWallLamps(float upperRise)
     {
         foreach(float x in new[]{5.5f,13.5f})
         {
-            var lamp=Prop(this,"OrreryInnerWallLantern",new(x,3.35f,1.96f));
+            var lamp=Prop(this,"OrreryInnerWallLantern",new(x,3.35f+upperRise,1.96f));
             Box(lamp,Vector3.Zero,new(.7f,.95f,.16f),_art.Color(new("b09255")),.08f);
             Box(lamp,new(0,0,.09f),new(.51f,.72f,.045f),Glow(new("ffc484"),1.35f),.045f);
             Box(lamp,new(0,0,.12f),new(.045f,.73f,.035f),_art.Color(new("796440")));
@@ -46,6 +46,116 @@ public partial class TempleStageView
                 Visible=GraphicsQuality.Current!=GraphicsPreset.Low};lamp.AddChild(light);_orreryWarmLights.Add(light);
         }
     }
+
+    private void BuildOrreryFacade(Material coping)
+    {
+        // The case sits on the outside of the low wall, below its playable crown.
+        var casework = Prop(this, "OrreryClockworkFacade", new(Width / 2f, .96f, Depth));
+        var iron = _art.Color(new("263348"), .75f);
+        var brass = _art.Toy(new("bc8e50"), .5f);
+        var bronze = _art.Color(new("715036"), .64f);
+        var railBrass = _art.Toy(new("bfa566"), .48f);
+        var unitFace = PrimitiveTemplates.Get("QuadMesh", ("size", Vector2.One));
+        Box(casework, new(0, 0, .085f), new(11.8f, 1.12f, .24f), iron, .10f);
+        foreach (float y in new[] { -.48f, .48f })
+            Box(casework, new(0, y, .215f), new(11.55f, .075f, .05f), bronze, .018f);
+        foreach (int side in new[] { -1, 1 })
+        {
+            var bracket = Prop(casework, side < 0 ? "WestBearing" : "EastBearing", new(side * 5.85f, 0, 0));
+            Box(bracket, new(0, 0, .08f), new(.44f, 1.9f, .42f), coping, .07f);
+            Box(bracket, new(0, .9f, .10f), new(.68f, .2f, .52f), bronze, .04f);
+            Box(bracket, new(0, -.9f, .10f), new(.68f, .2f, .52f), railBrass, .04f);
+            if (IncludeScenery)
+            {
+                Vector3 wallBearing = bracket.Position + new Vector3(0, -.90f, .22f);
+                Vector3 railSeat = OrrerySeat(side < 0 ? Mathf.Pi * 2 / 3 : Mathf.Pi / 3) - casework.Position;
+                Vector3 link = railSeat - wallBearing;
+                var strut = Cylinder(casework, wallBearing + link / 2, 1.3f, .18f, railBrass);
+                var direction = link.Normalized();
+                var right = Vector3.Back.Cross(direction).Normalized();
+                const float braceRadius = .21f;
+                strut.Basis = new Basis(right * (braceRadius / 1.3f), direction * ((link.Length() + .16f) / .18f),
+                    right.Cross(direction) * (braceRadius / 1.3f));
+            }
+            FaceDisc(casework, new(side * 4.7f, 0, .23f), .26f, .11f, bronze);
+            FaceDisc(casework, new(side * 4.7f, 0, .30f), .13f, .045f, brass);
+            var phasePaint = new ShaderMaterial { Shader = StageShader(OrreryPhaseShader) };
+            phasePaint.SetShaderParameter("waning", side > 0);
+            casework.AddChild(new MeshInstance3D
+            {
+                Name = side < 0 ? "WaxingMoons" : "WaningMoons",
+                Mesh = unitFace, MaterialOverride = phasePaint,
+                Position = new(side * 3.08f, 0, .208f), Scale = new(2.8f, .70f, 1),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+            });
+        }
+
+        var dial = Prop(casework, "LunarDial", new(0, 0, .18f));
+        FaceDisc(dial, new(0, 0, -.03f), 1.54f, .32f, iron);
+        FaceDisc(dial, new(0, 0, .15f), 1.45f, .24f, bronze);
+        FaceDisc(dial, new(0, 0, .26f), 1.42f, .15f, brass);
+        FaceDisc(dial, new(0, 0, .35f), 1.24f, .13f, iron);
+        dial.AddChild(new MeshInstance3D
+        {
+            Name = "EnamelLunarFace",
+            Mesh = unitFace,
+            MaterialOverride = new ShaderMaterial { Shader = StageShader(OrreryDialShader) },
+            Position = new(0, 0, .42f),
+            Scale = new(2.46f, 2.46f, 1),
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
+    }
+
+    private static void FaceDisc(Node3D parent, Vector3 position, float radius, float depth, Material material)
+    {
+        // Scale the same portable cylinder that forms the watchtower islet's deck.
+        var disc = Cylinder(parent, position, 1.3f, .18f, material);
+        disc.Basis = new Basis(Vector3.Right * (radius / 1.3f), Vector3.Back * (depth / .18f),
+            Vector3.Down * (radius / 1.3f));
+    }
+
+    private const string OrreryDialShader = """
+shader_type spatial;
+void fragment(){
+    vec2 p=vec2(UV.x-.5,.5-UV.y)*2.0;
+    float radius=length(p);
+    if(radius>1.0){discard;}
+    float circle=1.0-smoothstep(.015,.037,abs(radius-.78));
+    float crescent=(1.0-smoothstep(.52,.545,length(p-vec2(-.05,-.04))))*
+        smoothstep(.48,.505,length(p-vec2(.17,.14)));
+    vec2 point=abs(p-vec2(.33,.29));
+    float star=1.0-smoothstep(.77,1.0,sqrt(point.x/.16)+sqrt(point.y/.20));
+    vec3 enamel=mix(vec3(.022,.053,.102),vec3(.059,.116,.172),1.0-radius);
+    vec3 paint=mix(enamel,vec3(.41,.25,.103),circle*.64);
+    paint=mix(paint,vec3(.61,.47,.26),max(crescent,star*.75));
+    ALBEDO=paint;
+    EMISSION=paint*.32;
+    ROUGHNESS=.57;
+    SPECULAR=.28;
+}
+""";
+
+    private const string OrreryPhaseShader = """
+shader_type spatial;
+uniform bool waning = false;
+void fragment(){
+    float u=waning ? 1.0-UV.x : UV.x;
+    float slot=clamp(floor(u*3.0),0.0,2.0);
+    vec2 p=vec2((fract(u*3.0)-.5)*2.7,(UV.y-.5)*2.0);
+    float r=length(p);
+    float body=1.0-smoothstep(.58,.61,r);
+    float stroke=1.0-smoothstep(.015,.044,abs(r-.67));
+    float edge=sqrt(max(0.0,.36-p.y*p.y));
+    float lit=smoothstep(.63-slot*.76-.035,.63-slot*.76+.035,p.x/max(.08,edge));
+    if(body<=0.0 && stroke<=0.0){discard;}
+    vec3 bronze=vec3(.30,.19,.11);
+    vec3 phases=mix(vec3(.063,.085,.115),vec3(.38,.26,.143),lit);
+    vec3 paint=mix(phases,bronze,stroke);
+    ALBEDO=paint;
+    EMISSION=paint*.18;
+    ROUGHNESS=.70;
+}
+""";
 
     private void BuildOrreryCore()
     {
@@ -83,7 +193,8 @@ public partial class TempleStageView
         var scenery=_scenery!;
         var brass=_art.Color(new("bfa566"),.48f);
         var hero=new Vector3(-6.6f,-2.6f,7.1f);
-        var companion=new Vector3(Width+3.8f,-3.1f,10.6f);
+        float companionClearance = .8f * (_castleDeckHeight - 2 * HeightScale);
+        var companion=new Vector3(Width+3.8f+companionClearance,-3.1f,10.6f);
         var moon=new Vector3(Width+5.2f,-1.9f,4.2f);
         Planet("HeroPlanet",hero,2.6f,new("d4c7b1"),2);
         Planet("CompanionPlanet",companion,1.65f,new("526f85"),1);
