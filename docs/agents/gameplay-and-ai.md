@@ -342,6 +342,14 @@ and the input guide; older iteration tables are historical.
 - Stop is a separate edge-triggered intent. Only the last kicker can stop a rolling shot;
   its original owner keeps remote/fuse ownership. Stopping a falling kick removes horizontal
   velocity while retaining gravity; it never pauses a fuse or stops an ordinary carried throw.
+- A shallow scrape can round the edge of a solid terrain cell when grounded
+  movement mostly along one axis runs into a corner. The sideways correction spends
+  part of the movement budget and requires clear footing at the current height.
+  Face-on contact still blocks, including when another obstacle closes the
+  space beside the corner. Forced movement and slippery glass keep their
+  existing collision response. Resting bombs use their normal contact and kick
+  rules. The Up & Down and player traversal checks exercise held cardinal
+  input against real cover and light analog input against pillars.
 - [BodyContacts](../../src/Bomber.Game/Simulation/BlastSession/Players/BlastSession.BodyContacts.cs) resolves
   height-aware player circles with terrain-aware shared corrections. Preserve tangent
   travel and bounded yielding; ghosts/carried players are not solid blocking bodies.
