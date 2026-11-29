@@ -137,7 +137,8 @@ def check_promotion_gpu(repository, version, revision, gpu_run_id, *, automatic=
     requires_gpu = release_gpu_policy.decide(previous, version, override=release_gpu_policy.configured_override())['requiresGpu']
     if not requires_gpu:
         return True
-    if automatic:
+    # Automatic promotion of a major/minor waits until a successful qualification of this source exists.
+    if automatic and not gpu_run_id:
         return False
     if not re.fullmatch(r'[1-9][0-9]*', gpu_run_id):
         raise RuntimeError('Promotion requires an explicit GPU qualification run ID')

@@ -21,6 +21,15 @@ class PlaytestContracts(unittest.TestCase):
         self.assertEqual(child['timeout'], 900)
         self.assertEqual(tour['timeout'], child['timeout'])
 
+    def test_every_tour_budget_covers_the_children_it_chains(self):
+        # A tour runs its children in one process, so a smaller budget is a hang guard that fires
+        # on healthy runs (v0.47.0: tour-21 and tour-07 cut off on the workstation while rendering).
+        scenarios = catalog()
+        for tour in scenarios['all']['steps']:
+            with self.subTest(tour=tour):
+                children = sum(scenarios[step]['timeout'] for step in scenarios[tour]['steps'])
+                self.assertGreaterEqual(scenarios[tour]['timeout'], children)
+
     def test_shutdown_failure_markers_are_errors_without_an_engine_prefix(self):
         from contracts import runtime_error_lines
         for marker in ('BLAST_SHUTDOWN_FINALIZERS_FAILED','BLAST_SHUTDOWN_DRAIN_FAILED',

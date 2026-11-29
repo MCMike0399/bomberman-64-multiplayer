@@ -115,6 +115,19 @@ class PromotionPreflight(unittest.TestCase):
             self.assertTrue(promotion.check_promotion_gpu('example/game', '0.46.1', SHA, '', automatic=True))
             self.assertTrue(all('/releases?' in call.args[1] for call in github.call_args_list))
 
+    def test_automatic_major_promotes_only_with_a_successful_exact_main_gpu_run(self):
+        stable = json.dumps([[{'tag_name': 'v0.46.0'}]])
+        gpu_run = {'head_repository': {'full_name': 'example/game'}, 'head_sha': SHA, 'head_branch': 'main',
+                   'path': '.github/workflows/gpu-qualification.yml', 'event': 'workflow_dispatch',
+                   'status': 'completed', 'conclusion': 'success'}
+        qualified = [{'name': gpu.artifact_name(target)} for target in desktop_packages.TARGETS]
+        with patch.dict(os.environ, {'BLAST_RELEASE_KIND_OVERRIDE': ''}):
+            with patch.object(promotion, 'gh', side_effect=[stable, json.dumps(gpu_run), json.dumps([{'artifacts': qualified}])]):
+                self.assertTrue(promotion.check_promotion_gpu('example/game', '0.47.0', SHA, '34', automatic=True))
+            with patch.object(promotion, 'gh', side_effect=[stable, json.dumps({**gpu_run, 'conclusion': 'failure'})]):
+                with self.assertRaisesRegex(RuntimeError, 'exact trusted main SHA'):
+                    promotion.check_promotion_gpu('example/game', '0.47.0', SHA, '34', automatic=True)
+
     def test_manual_major_requires_successful_exact_main_gpu_run(self):
         stable = json.dumps([[{'tag_name': 'v0.46.0'}]])
         gpu_run = {'head_repository': {'full_name': 'example/game'}, 'head_sha': SHA, 'head_branch': 'main',

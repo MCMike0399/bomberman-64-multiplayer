@@ -136,12 +136,24 @@ class WorkstationSelection(unittest.TestCase):
     def test_manual_dispatch_qualifies_any_complete_current_main_run(self):
         self.assertEqual(gpu_select.select('workflow_dispatch', verification(), SHA, SHA, artifacts())[0], True)
 
-    def test_automatic_runs_follow_the_major_minor_policy(self):
-        self.assertTrue(gpu_select.select('workflow_run', verification(), SHA, SHA, artifacts(), {'requiresGpu': True})[0])
-        approved, reason = gpu_select.select('workflow_run', verification(), SHA, SHA, artifacts(), {'requiresGpu': False})
+    def test_early_runs_follow_the_major_minor_policy(self):
+        running = verification(status='in_progress', conclusion=None)
+        inputs = [{'name': name, 'expired': False} for name in gpu_select.GPU_INPUTS]
+        self.assertTrue(gpu_select.select('workflow_dispatch', running, SHA, SHA, inputs, {'requiresGpu': True}, early=True)[0])
+        approved, reason = gpu_select.select('workflow_dispatch', running, SHA, SHA, inputs, {'requiresGpu': False}, early=True)
         self.assertFalse(approved)
         self.assertIn('Patch', reason)
-        self.assertFalse(gpu_select.select('workflow_run', verification(), SHA, SHA, artifacts(), None)[0])
+        self.assertFalse(gpu_select.select('workflow_dispatch', running, SHA, SHA, inputs, None, early=True)[0])
+
+    def test_early_start_needs_only_the_gpu_inputs_but_never_a_failed_run(self):
+        running = verification(status='in_progress', conclusion=None)
+        inputs = [{'name': name, 'expired': False} for name in gpu_select.GPU_INPUTS]
+        policy = {'requiresGpu': True}
+        self.assertFalse(gpu_select.select('workflow_dispatch', running, SHA, SHA, inputs[1:], policy, early=True)[0])
+        self.assertFalse(gpu_select.select('workflow_dispatch', verification(conclusion='failure'), SHA, SHA, inputs, policy, early=True)[0])
+        # Without early, an unfinished Verification cannot be qualified by hand.
+        self.assertFalse(gpu_select.select('workflow_dispatch', running, SHA, SHA, artifacts())[0])
+        self.assertFalse(gpu_select.select('workflow_run', verification(), SHA, SHA, artifacts(), policy)[0])
 
     def test_superseded_untrusted_or_incomplete_runs_never_qualify(self):
         cases = [
@@ -183,9 +195,11 @@ class QualificationDedupe(unittest.TestCase):
 
     def test_running_or_passing_attempt_blocks_and_manual_may_requalify_another_source(self):
         self.assertIn('still running', gpu_select.dedupe([self.attempt(3, None, 'in_progress')], self.key(), False))
+        # Promotion needs receipts for the exact source, so another source never blocks requalification.
         passed = [self.attempt(4, 'success', source='b' * 40)]
-        self.assertIn('passing', gpu_select.dedupe(passed, self.key(), True))
+        self.assertIsNone(gpu_select.dedupe(passed, self.key(), True))
         self.assertIsNone(gpu_select.dedupe(passed, self.key(), False))
+        self.assertIsNone(gpu_select.dedupe([self.attempt(6, 'cancelled', source='b' * 40)], self.key(), True))
         self.assertIn('passing', gpu_select.dedupe([self.attempt(5, 'success')], self.key(), False))
 
     def test_key_requires_version_fingerprint_and_sha(self):
@@ -203,3 +217,24 @@ class QualificationDedupe(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class VerificationWait(unittest.TestCase):
+    """Finalization binds receipts only once the same Verification run has passed."""
+
+    def wait(self, states, minutes=60):
+        runs = iter(states)
+        clock = iter(range(0, 10 ** 6, 30))
+        return gpu_select.await_verification('5', SHA, lambda path: next(runs), deadline=minutes * 60,
+                                             sleep=lambda seconds: None, clock=lambda: next(clock))
+
+    def test_waits_through_a_failed_attempt_that_is_rerun_to_success(self):
+        states = [verification(status='in_progress', conclusion=None), verification(conclusion='failure'),
+                  verification(status='in_progress', conclusion=None), verification()]
+        self.assertEqual(self.wait(states)['conclusion'], 'success')
+
+    def test_never_passes_without_success_and_refuses_another_payload(self):
+        with self.assertRaises(SystemExit):
+            self.wait([verification(conclusion='failure')] * 10, minutes=2)
+        with self.assertRaises(SystemExit):
+            self.wait([verification(head_sha='b' * 40)])

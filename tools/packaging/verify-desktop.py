@@ -91,6 +91,16 @@ def repeat(output, scenario, count, scenario_command, receipt_path, revision):
         raise RuntimeError('Diagnostic repeat did not pass every run: ' + scenario)
 
 
+def claim(directory, scenario):
+    """Atomically take one case for this worker; every case is claimed by exactly one part."""
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        os.close(os.open(directory / scenario, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+        return True
+    except FileExistsError:
+        return False
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--target', choices=desktop.TARGETS, required=True)
@@ -100,6 +110,7 @@ def main():
     parser.add_argument('--software-renderer', action='store_true', help='Allow bounded multi-hour tours on a verified CPU or Windows WARP renderer; provides no native GPU performance evidence')
     parser.add_argument('--cases', help='Comma-separated graphical cases this runner owns; writes a part receipt for --merge')
     parser.add_argument('--part', help='Unique label for this runner\'s part receipt')
+    parser.add_argument('--claim-dir', type=Path, help='Shared queue: parallel workers on one host claim each graphical case once (longest budget first); needs --part')
     parser.add_argument('--merge', action='store_true', help='Combine every part receipt into the complete graphical receipt without running the game')
     parser.add_argument('--default-renderer', action='store_true', help='Exercise the Windows launcher default; actual Vulkan remains required by the graphical receipt')
     parser.add_argument('--repeat', metavar='CASE:COUNT', help='Diagnostic only: run one graphical case COUNT times in fresh processes and write a pass/crash receipt; writes no regression receipt and fails if any run does not pass')
@@ -110,7 +121,9 @@ def main():
         parser.error('--software-renderer requires --graphical')
     if (args.cases or args.part or args.merge) and not args.graphical:
         parser.error('--cases/--part/--merge require --graphical')
-    if bool(args.cases) != bool(args.part) or args.merge and args.cases:
+    if args.claim_dir and (not args.graphical or not args.part or args.cases or args.merge or args.repeat):
+        parser.error('--claim-dir needs --graphical and --part, without --cases, --merge or --repeat')
+    if bool(args.cases) != bool(args.part) and not args.claim_dir or args.merge and args.cases:
         parser.error('--cases and --part go together; --merge runs no cases')
     repeat_case, repeat_count = None, 0
     if args.repeat:
@@ -147,7 +160,9 @@ def main():
         print('PASS merged ' + str(len(parts)) + ' graphical parts for ' + args.target)
         return
     output = directory / (item['root'] + '-regression-details')
-    output.mkdir(exist_ok=True)
+    # New-report detection diffs this folder, so concurrent claim-queue workers each need their own.
+    if args.claim_dir: output = output / args.part
+    output.mkdir(parents=True, exist_ok=True)
     # Reuse the canonical owned Kestrel port/readiness/cleanup lifecycle, without building source.
     spec = importlib.util.spec_from_file_location('desktop_qa', ROOT / 'tools/qa/run.py')
     qa = importlib.util.module_from_spec(spec)
@@ -202,7 +217,13 @@ def main():
                 repeat(directory / (item['root'] + '-repeat-' + repeat_case), repeat_case, repeat_count, scenario_command,
                        directory / (item['root'] + '-repeat-' + repeat_case + '.json'), revision)
                 return
-            for scenario in [case for case in validation.SHARDED_GRAPHICAL if case in owned] if args.graphical else validation.HEADLESS:
+            scenarios = [case for case in validation.SHARDED_GRAPHICAL if case in owned] if args.graphical else validation.HEADLESS
+            if args.claim_dir:
+                budgets = validation.catalog()
+                scenarios = sorted(scenarios, key=lambda case: -budgets[case]['timeout'])
+            for scenario in scenarios:
+                if args.claim_dir and not claim(args.claim_dir, scenario):
+                    continue
                 # Keep running this runner's remaining cases after a failure so one
                 # native run reports every failing case; the receipt still fails.
                 try:
