@@ -14,20 +14,39 @@ internal sealed class TimedDangerField
     public float[] Begins {get;}
     public float[] Ends {get;}
     public string?[] BombOwners {get;}
+    // Commandable remotes form a separate layer: only their owner decides when they
+    // fire, so the owner does not flee its own waiting remote. Chained, meteor-struck
+    // and forced remotes are ordinary timed threats in the main layer.
+    private readonly float[] _remoteEnds;
+    private readonly string?[] _remoteOwners;
+    private const string SharedRemote="\0shared";
     private float[] _times=new float[64];
     /// <summary>Visible weather forecast: wind displacement speed after the given number of seconds.</summary>
     public Func<float,Vector2>? Wind {get;set;}
     public TimedDangerField(NavigationGraph graph,StageLayout stage)
-    { _graph=graph;_stage=stage;Begins=new float[graph.Count];Ends=new float[graph.Count];BombOwners=new string?[graph.Count];Clear(); }
-    private void Clear(){Array.Fill(Begins,float.PositiveInfinity);Array.Fill(Ends,float.NegativeInfinity);Array.Clear(BombOwners);}
-    public bool Safe(int cell,float enter,float leave) => leave<Begins[cell] || enter>Ends[cell];
+    { _graph=graph;_stage=stage;Begins=new float[graph.Count];Ends=new float[graph.Count];BombOwners=new string?[graph.Count];_remoteEnds=new float[graph.Count];_remoteOwners=new string?[graph.Count];Clear(); }
+    private void Clear(){Array.Fill(Begins,float.PositiveInfinity);Array.Fill(Ends,float.NegativeInfinity);Array.Clear(BombOwners);Array.Fill(_remoteEnds,float.NegativeInfinity);Array.Clear(_remoteOwners);}
+    /// <summary>Safety for any observer: every visible threat, including all waiting remotes.</summary>
+    public bool Safe(int cell,float enter,float leave) => Safe(cell,enter,leave,null);
+    /// <summary>Safety for <paramref name="viewer"/>, who controls its own waiting remotes.</summary>
+    public bool Safe(int cell,float enter,float leave,string? viewer)
+    {
+        if(!(leave<Begins[cell]||enter>Ends[cell]))return false;
+        return !RemoteApplies(cell,viewer)||leave<RemoteBegin||enter>_remoteEnds[cell];
+    }
+    private const float RemoteBegin=.65f;
+    /// <summary>Earliest visible threat to <paramref name="viewer"/> in a cell.</summary>
+    public float Begin(int cell,string? viewer) => RemoteApplies(cell,viewer)?Math.Min(Begins[cell],RemoteBegin):Begins[cell];
+    /// <summary>Latest visible threat to <paramref name="viewer"/> in a cell.</summary>
+    public float End(int cell,string? viewer) => RemoteApplies(cell,viewer)?Math.Max(Ends[cell],_remoteEnds[cell]):Ends[cell];
+    private bool RemoteApplies(int cell,string? viewer) => _remoteOwners[cell] is {} owner&&(viewer is null||owner!=viewer);
     public void Build(SoftBlockGrid soft,IReadOnlyList<BlastBomb> bombs,IReadOnlyList<BlastHazard> hazards,IReadOnlyList<BlastMeteor>? meteors=null,BlastBomb? detonate=null)
     {
         Clear();
         if(_times.Length<bombs.Count)Array.Resize(ref _times,Math.Max(bombs.Count,_times.Length*2));
         for(int i=0;i<bombs.Count;i++)
         {
-            var b=bombs[i];_times[i]=b.Exploded||b.State==BombState.Carried?float.PositiveInfinity:b.IsRemote?.65f:Math.Max(0,b.FuseTimer);
+            var b=bombs[i];_times[i]=b.Exploded||b.State==BombState.Carried?float.PositiveInfinity:b.IsRemote?RemoteBegin:Math.Max(0,b.FuseTimer);
             if(ReferenceEquals(b,detonate)&&!b.Exploded&&b.State!=BombState.Carried)_times[i]=0;
             int cell=_graph.Cell(b.X,b.Z,Height(b));
             if(!b.Exploded&&b.State==BombState.Resting&&cell>=0)BombOwners[cell]=b.OwnerId??"unknown";
@@ -61,10 +80,18 @@ internal sealed class TimedDangerField
             // and lingering hazards. Its time-zero forecast cannot rely on that
             // cover as a shield; permanent terrain still blocks every sphere.
             bool ignoreSoftCover=b.IsRed||detonate is not null;
-            AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius+.45f,ignoreSoftCover,time,b.IsRemote?4:time+.55f);
+            if(b.IsRemote&&time>=RemoteBegin&&b.State==BombState.Resting)
+            {
+                _remoteOwner=b.OwnerId??"unknown";
+                AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius+.45f,ignoreSoftCover,time,4,remote:true);
+                _remoteOwner=null;
+            }
+            else AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius+.45f,ignoreSoftCover,time,b.IsRemote?4:time+.55f);
             // Gusts push resting bombs across the snow. Cover the forecast drift
             // path until detonation; players or bombs can stop it anywhere along it.
             if(Wind is not null&&b.State is BombState.Resting or BombState.Rolling)AddDrift(soft,b,time);
+            // A thrown bomb's arc is visible: forecast its touchdown over static scenery.
+            if(b.State==BombState.Flying&&!b.IsBouncy)AddLanding(soft,b,time);
             // Moving bombs are uncertain. Cover both their visible position and short velocity projection.
             if(b.State is BombState.Rolling or BombState.Flying)
             {
@@ -90,6 +117,41 @@ internal sealed class TimedDangerField
         if(meteors is not null)foreach(var m in meteors)AddSphere(soft,m.X,_stage.SurfaceAt(m.X,m.Z),m.Z,BlastStages.MeteorBlastRadius+.45f,false,Math.Max(0,m.Remaining-.15f),m.Remaining+.55f);
         foreach(var h in hazards)AddSphere(soft,h.X,h.Y,h.Z,h.Radius+.45f,h.IsRed,0,h.LifeTimer+.1f);
     }
+    /// <summary>Lobbed bombs land on heads (a two-second knockdown) and burst where they land.
+    /// Depending on the release's carried-fuse rules a late throw may wait until shortly
+    /// after touchdown, so cover both the fuse and touchdown-plus-.4-second readings.</summary>
+    private void AddLanding(SoftBlockGrid soft,BlastBomb b,float time)
+    {
+        // Delegates are created once and read the flight height and cover from fields.
+        _flightSoft=soft;
+        _flightSurface??=(x,z)=>_stage.SurfaceAt(x,z,_flightY);
+        _flightKind??=(x,z)=>_stage.AtHeight(x,z,_flightY).Kind;
+        _flightCover??=(x,z)=>_flightSoft!.IsAlive(x,z);
+        _flightObstacle??=(x,z)=>_stage.At(x,z).ObstacleHeight??BombThrowRules.PillarHeight;
+        var position=new Vector3(b.X,b.FlyY,b.Z);var velocity=new Vector3(b.FlyVX,b.FlyVY,b.FlyVZ);
+        for(int tick=1;tick<150;tick++)
+        {
+            float t=tick*BombThrowRules.SimulationStep;
+            var wind=_stage.Id==BlastStages.BlizzardBattle&&Wind is not null?Wind(t):Vector2.Zero;
+            _flightY=position.Y;
+            var flight=BlizzardRules.AdvanceFlight(position,velocity,BombThrowRules.SimulationStep,wind,_flightSurface,_flightKind,_flightCover,false,b.GravityScale,_stage);
+            position=flight.Position;velocity=flight.Velocity;
+            float floor=BombThrowRules.LandingHeight(position.X,position.Z,_flightSurface,_flightKind,_flightCover,_flightObstacle,_stage.SoftBlockHeight);
+            if(position.Y>floor)continue;
+            if(position.X<0||position.Z<0||position.X>=_stage.Width||position.Z>=_stage.Height)return;
+            AddSphere(soft,position.X,floor,position.Z,.95f,true,Math.Max(0,t-.25f),t+.15f);
+            float burst=t+ThrownLandingFuse;
+            AddSphere(soft,position.X,floor,position.Z,b.BlastRadius+.45f,b.IsRed,Math.Max(0,Math.Min(time,burst)-.15f),Math.Max(time,burst)+.55f);
+            return;
+        }
+    }
+    private float _flightY;
+    private SoftBlockGrid? _flightSoft;
+    private Func<float,float,float>? _flightSurface;
+    private Func<int,int,CellKind>? _flightKind;
+    private Func<int,int,bool>? _flightCover;
+    private Func<int,int,float>? _flightObstacle;
+    private const float ThrownLandingFuse=.4f;
     /// <summary>Impact knocks a body down for over a second. A kick covers more than two
     /// cells in a fifth of a second, so sample its path at sub-cell spacing from now.</summary>
     private void AddRollImpact(SoftBlockGrid soft,BlastBomb b)
@@ -139,7 +201,8 @@ internal sealed class TimedDangerField
         AddSphere(soft,x,y,z,b.BlastRadius+.45f,b.IsRed,Math.Max(0,time-.15f),b.IsRemote?4:time+.55f);
     }
     private float Height(BlastBomb b)=>b.State==BombState.Flying?b.FlyY:b.State==BombState.Resting?b.LandingY??_stage.SurfaceAt(b.X,b.Z,b.Tier):_stage.SurfaceAt(b.X,b.Z,b.Tier);
-    private void AddSphere(SoftBlockGrid soft,float x,float y,float z,float radius,bool red,float begin,float end)
+    private string? _remoteOwner;
+    private void AddSphere(SoftBlockGrid soft,float x,float y,float z,float radius,bool red,float begin,float end,bool remote=false)
     {
         int minX=Math.Max(0,(int)MathF.Floor(x-radius)),maxX=Math.Min(_stage.Width-1,(int)MathF.Ceiling(x+radius));
         int minZ=Math.Max(0,(int)MathF.Floor(z-radius)),maxZ=Math.Min(_stage.Height-1,(int)MathF.Ceiling(z+radius));
@@ -148,7 +211,14 @@ internal sealed class TimedDangerField
             for(int cell=cz*_graph.Width+cx;cell<_graph.Count;cell+=_stage.Width*_stage.Height)
             {
                 if(_graph.Walkable[cell]&&BlastGeometry.HitsPlayer(_stage,soft,x,y,z,radius,cx+.5f,_graph.Height[cell],cz+.5f,red||begin>0))
-                {Begins[cell]=Math.Min(Begins[cell],begin);Ends[cell]=Math.Max(Ends[cell],end);}
+                {
+                    if(remote)
+                    {
+                        _remoteOwners[cell]=_remoteOwners[cell] is null||_remoteOwners[cell]==_remoteOwner?_remoteOwner:SharedRemote;
+                        _remoteEnds[cell]=Math.Max(_remoteEnds[cell],end);
+                    }
+                    else {Begins[cell]=Math.Min(Begins[cell],begin);Ends[cell]=Math.Max(Ends[cell],end);}
+                }
             }
         }
     }

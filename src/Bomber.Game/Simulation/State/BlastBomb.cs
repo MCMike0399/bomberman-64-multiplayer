@@ -43,6 +43,8 @@ public sealed class BlastBomb
 
     public float FuseTimer { get; set; } = FuseSeconds;
     public bool Exploded { get; set; }
+    /// <summary>The player this flight already knocked down; one flight, one head hit each.</summary>
+    public string? HeadImpactPlayerId { get; set; }
 
     public const float FuseSeconds = 2.5f;
     public const float RollSpeed = 12f;   // cells/sec while rolling

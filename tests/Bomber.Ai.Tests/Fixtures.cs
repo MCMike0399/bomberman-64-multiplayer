@@ -17,9 +17,9 @@ sealed class Fixture : ISessionContext
     public TimeSpan Elapsed=>TimeSpan.FromSeconds(Tick/30d);
     public bool IsConnected(string id)=>true;
     public long? LastSequence(string id)=>null;
-    public Fixture(StageLayout stage,int bots=8,int seed=64,string difficulty="normal",bool suddenDeath=false,int? startingBombs=null)
+    public Fixture(StageLayout stage,int bots=8,int seed=64,string difficulty="normal",bool suddenDeath=false,int? startingBombs=null,int roundSeconds=300)
     {
-        Settings=new Dictionary<string,string> { ["stage"]=stage.Id,["bots"]="0",["wins"]="5",["round-seconds"]="300",["sudden-death"]=suddenDeath?"on":"off",["ghosts"]="off",["bot-difficulty"]=difficulty };
+        Settings=new Dictionary<string,string> { ["stage"]=stage.Id,["bots"]="0",["wins"]="5",["round-seconds"]=roundSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),["sudden-death"]=suddenDeath?"on":"off",["ghosts"]="off",["bot-difficulty"]=difficulty };
         Random=new Random(seed);
         Session=new BlastSession(new GameSessionOptions(LobbyId,GameId,Settings,seed),stage);
         for(int i=0;i<bots;i++)Session.AiTestAddBot("cpu-"+i,i);
@@ -38,4 +38,12 @@ sealed class Fixture : ISessionContext
         var cells=new CellDef[width,height];for(int x=0;x<width;x++)for(int z=0;z<height;z++)cells[x,z]=(x==0||z==0||x==width-1||z==height-1)?CellDef.Pillar:CellDef.Floor0;
         return new StageLayout {Id="ai-flat",Width=width,Height=height,Cells=cells,Spawns=spawns??[(3,3),(9,9),(3,9),(9,3),(6,2),(2,6),(10,6),(6,10)],SoftBlockDensity=0};
     }
+}
+
+static class PressureBombs
+{
+    /// <summary>A bot's bomb becomes a visible threat the first tick it rests on the
+    /// ground: at once when placed, on touchdown when thrown. Each bomb counts once.</summary>
+    public static bool NewlyGrounded(Bomber.Game.Simulation.State.BlastBomb bomb,string owner,HashSet<string> known) =>
+        bomb.OwnerId==owner&&!bomb.Exploded&&bomb.State==Bomber.Game.Simulation.State.BombState.Resting&&known.Add(bomb.Id);
 }

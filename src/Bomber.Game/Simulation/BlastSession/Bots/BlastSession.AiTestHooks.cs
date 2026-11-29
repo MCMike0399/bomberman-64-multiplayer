@@ -19,4 +19,6 @@ public sealed partial class BlastSession
     internal bool AiTestRemoteOpportunity(string id) {BotRefreshField();return BotRemoteOpportunity(_players[id]);}
     internal void AiTestThink(string id,float dt=.2f) { var bot=_players[id];bot.BotThinkTimer=0;BotThink(bot,dt); }
     internal void AiTestSetSoft(int x,int z,bool alive) => _softBlocks.Set(x,z,alive);
+    /// <summary>Gives one CPU its own difficulty, for the mixed-level tournament only.</summary>
+    internal void AiTestSetDifficulty(string id,string level) => _aiBotProfiles[id]=Ai.BotDifficultyProfile.For(level);
 }

@@ -79,7 +79,7 @@ static class AgencyDiagnostics
                 if(cell==beforeCell){pingPongs++;streak++;if(streak>longestStreak){longestStreak=streak;streakEnd=tick;}}else streak=0;
                 beforeCell=previousCell;previousCell=cell;
             }
-            foreach(var bomb in f.Session.AiTestBombs)if(bomb.OwnerId==bot.Id&&known.Add(bomb.Id))
+            foreach(var bomb in f.Session.AiTestBombs)if(PressureBombs.NewlyGrounded(bomb,bot.Id,known))
             {
                 bombs++;streak=0;
                 if(wind!=Vector2.Zero)gustBombs++;
@@ -127,7 +127,7 @@ static class AgencyDiagnostics
                 human.Input=moving?new(leg==0?.35f:leg==2?-.35f:0,leg==1?.35f:leg==3?-.35f:0,false,false,false):default;
                 f.Step();
                 if(alive&&!bot.Alive){deaths++;alive=false;}
-                foreach(var bomb in f.Session.AiTestBombs)if(bomb.OwnerId==bot.Id&&known.Add(bomb.Id)&&
+                foreach(var bomb in f.Session.AiTestBombs)if(PressureBombs.NewlyGrounded(bomb,bot.Id,known)&&
                     BlastGeometry.Contains(arena,soft,bomb.X,bomb.Tier,bomb.Z,bomb.BlastRadius,human.X,human.Y,human.Z,bomb.IsRed))
                 {pressure++;gap=Math.Max(gap,tick-last);last=tick;}
                 if(only is not null&&tick%10==0)Console.WriteLine($"t={tick} bot=({bot.X:F2},{bot.Z:F2}) stun={bot.StunTimer:F1} human=({human.X:F2},{human.Z:F2}) hits={pressure}");

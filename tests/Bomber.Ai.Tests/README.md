@@ -6,7 +6,7 @@ Run the behavioral checks without Godot or a network server:
 dotnet run -c Release --project tests/Bomber.Ai.Tests
 ```
 
-The default run executes 123 checks, including the 2026-10-26 agency regressions and 24 current-roster traversal/engagement cases below. The original 76 checks cover cached legal terrain edges, timed chain reactions, expired hazards, deliberate power-up pursuit, fuse escape, climbing before flooding, fair difficulty response rates, eight-bot deterministic replay on all three maps, repeated bomb pressure against opponents, and reuse of search memory. Existing game integration checks separately exercise safe own-bomb placement, trapped-bot refusal and actual stair movement.
+The default run executes 134 checks, including the 2026-11-29 decisive-play regressions, the 2026-10-26 agency regressions and 24 current-roster traversal/engagement cases below. The original 76 checks cover cached legal terrain edges, timed chain reactions, expired hazards, deliberate power-up pursuit, fuse escape, climbing before flooding, fair difficulty response rates, eight-bot deterministic replay on all three maps, repeated bomb pressure against opponents, and reuse of search memory. Existing game integration checks separately exercise safe own-bomb placement, trapped-bot refusal and actual stair movement.
 
 The planner sees current entities, visible bomb fuses and the known flood schedule. It never consumes future item randomness or changes movement speed, damage, blast radius or inventory. The menu offers **Easy, Medium, Hard**; `medium` and legacy `normal` select the same profile, with `normal` retained as the default wire value for saved clients.
 
@@ -230,3 +230,91 @@ die during observation (including one Gutter Hard case after 109 ticks and one
 pressure bomb); these rows remain included. The full default suite passes 123
 checks. These are deterministic simulation observations, not native or network
 qualification.
+
+## Decisive play (2026-11-29)
+
+The user reported CPUs that "move back and forward a lot", worst when CPUs fight
+each other, and CPUs that never grab, charge and throw a bomb. The earlier agency
+metric followed one bot; this work measures every CPU in all-CPU matches.
+
+```sh
+dotnet run -c Release --project tests/Bomber.Ai.Tests -- --play-quality-checks
+dotnet run -c Release --project tests/Bomber.Ai.Tests -- --play-quality --seeds=64,9876,123,7,2024,31337 --output=new.json --compare=old.json
+dotnet run -c Release --project tests/Bomber.Ai.Tests -- --play-quality --deep-trace=stage,level,seed,bots|idle,cpu-N,fromTick,toTick[,x:z...]
+dotnet run -c Release --project tests/Bomber.Ai.Tests -- --tournament --seeds=64,9876,123,7,2024,31337,555,4242 --per-level=2
+```
+
+`--play-quality` runs ten arenas × three levels × the given seeds × 4/8 CPUs for 90
+seconds each, in parallel and deterministically. A *dither* is a reversal along the
+same axis after a leg shorter than 1.5 cells, excluding 1.5 seconds after the bot's own
+placement (the intended placement retreat). It also reports busy-but-nowhere two-second
+windows, commanded input reversals, rival-threatening bombs (placed, or thrown and
+landed), rounds, kills by rivals, and self-kills split into knocked-down, chained-early,
+own-throw and plain. `--deep-trace` prints one bot's waypoint, goal, avoidance, recovery,
+bombs and danger intervals per tick. `--tournament` puts one or two CPUs of each level in
+the same match with sudden death and 120-second rounds, rotating seats; the per-bot
+level exists only through the `AiTestSetDifficulty` hook.
+
+Mechanisms found by tracing the worst runs, each removed in the owning layer:
+
+1. Three safety horizons disagreed: goals needed .45 s, the danger check 4.05 s and
+   escapes about 3.25 s. A bot reached a goal or transit cell, found it threatened, fled
+   to the nearest safe cell (usually behind it), and planned forward again.
+2. Steering demanded the whole horizon for the planner's timed transit, so it sidestepped,
+   re-centred and sidestepped beside every lingering threat.
+3. A remote whose target left was never fired: it held a bomb slot and kept a large area
+   looking imminently dangerous. Owners also fled their own waiting remotes, and with that
+   removed, an owner could stand in its own remote's range forever.
+4. A doomed bot's best step was vetoed by the steering probe, so it jittered in place.
+5. Throws (new) were first released through a blast about to cross the launch path, and
+   re-aimed at rivals who had walked close.
+
+Matched six-seed measurements, 360 runs each (main a96bfd13 → this change, local Apple M5 Pro):
+
+| Scope | Dithers / bot-min | Input reversals / bot-min | Longest dither streak | Rival kills / match-min | Self-kills / match-min | Rounds / match-min | Rival-threat bombs / bot-min |
+|---|---|---|---|---|---|---|---|
+| All | 38.0 → 19.9 | 76.8 → 41.7 | 492 → 83 | 1.13 → 1.83 | 1.12 → 0.80 | .16 → .24 | 14.5 → 13.0 |
+| Easy | 22.2 → 15.9 | 36.3 → 27.9 | 231 → 27 | 1.11 → 1.49 | 0.98 → 0.86 | .17 → .18 | 11.4 → 10.1 |
+| Medium | 50.6 → 18.8 | 99.9 → 42.6 | 317 → 51 | 1.24 → 2.05 | 1.30 → 0.83 | .20 → .29 | 15.4 → 14.7 |
+| Hard | 42.2 → 24.8 | 96.6 → 54.9 | 492 → 83 | 1.06 → 1.96 | 1.07 → 0.69 | .11 → .24 | 16.9 → 14.2 |
+
+Self-kills fell from 50% to 30% of CPU deaths. Rival-threatening bombs fell 11%: bots no
+longer cross live blast lines and wait for them instead. Rival kills still rose 62%.
+
+Mixed-level tournament, eight seeds, 240 matches each; share of decided rounds won:
+
+| Policy | CPUs per level | Easy | Medium | Hard |
+|---|---|---|---|---|
+| main | 1 | 39.1% | 30.5% | 30.4% |
+| main | 2 | 44.0% | 24.5% | 31.5% |
+| this change | 1 | 26.1% | 32.6% | 41.3% |
+| this change | 2 | 18.8% | 31.6% | 49.6% |
+
+On main, Easy's cautious spacing outlasted the other levels, so the difficulty order was
+inverted. Hard now also has the fewest deaths and self-inflicted deaths.
+
+Throws: per 90-second run on three seeds, Easy/Medium/Hard threw about 2.2/3.5/4.8 times per
+bot-minute (counts include rare knockback flights). Seven of 412 self-kills came from a
+bot's own thrown bomb. Head hits fell after the head-impact fix (see the gameplay guide):
+one flight now knocks a head down once, and a downed CPU can struggle out of the single
+knockdown. That fix lowered rival kills from 2.37 to 1.83 per minute against the juggle it removed.
+
+Regression checks (`PlayQualityChecks`, part of the default run): the three-seed matrix
+stays at most 26 dithers per bot-minute (main 35.1), at most 150 in a row (main 314),
+self-kills at most 45% of deaths (main 55%) and at least 1.2 rival kills per match-minute
+(main .99); Hard > Medium > Easy round wins on four seeds; a stale remote is fired; and a
+Hard CPU lobs over a wall to land within 1.6 cells of its rival. These checks fail on main.
+Pressure fixtures now count a thrown bomb when it touches down (`PressureBombs`); the wall
+detour fixture keeps a rival beyond throw reach so the reverse-pursuit route stays covered.
+
+Release benchmark: p95 active-tick times stayed 0.12–0.73 ms (main 0.13–0.81 ms), single
+local samples. Allocation per active tick rose from about 8 KB to 13–19 KB, from existing
+authority flight and pointer-aim paths that throws now exercise; warmed CPU decisions
+still allocate 0 bytes.
+
+Limits: seeded simulation against CPUs and scripted players, not human-rated fun. Lead
+positions are computed once per tick from the first deciding bot's profile, so mixed-level
+tournaments share that lead. One In the Gutter run kept a CPU wedged on its own remote
+after the current pushed the bomb under its body (a contact edge case left unchanged).
+Throws assume the release's carried-fuse rule by observation; with PR #152 they cook the
+fuse, without it they throw once charged.
