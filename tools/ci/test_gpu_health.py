@@ -44,7 +44,7 @@ class GameHealthContractTests(unittest.TestCase):
                 self.assertTrue(stage.is_dir())
                 if write_health:
                     (stage / 'health.json').write_text(json.dumps({
-                        'driver': driver, 'adapter': 'NVIDIA Tesla T4',
+                        'driver': driver, 'adapter': 'NVIDIA GeForce RTX 2080 SUPER',
                         'method': 'forward_plus', 'graphics': 'high'}))
                 (output / 'shutdown.json').write_text(json.dumps({
                     'sourceRevision': 'frozen-source', 'savedStateFlushed': True,

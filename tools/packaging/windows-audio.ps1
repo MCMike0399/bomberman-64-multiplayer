@@ -1,7 +1,7 @@
 # Shared disposable-QA virtual audio setup and gate. Never part of a player installer.
-# Dot-sourced by the builder SYSTEM bootstrap (Windows PowerShell 5.1), its
-# standard-user worker and windows-test-desktop.ps1 -VerifyOnly (PowerShell 7),
-# and the free hosted pre-flight. Keep it compatible with both PowerShell versions.
+# Dot-sourced by windows-test-desktop.ps1 -VerifyOnly (PowerShell 7) and, once, by
+# whoever provisions the workstation Windows VM as Administrator (Install-BlastAudio).
+# Keep it compatible with Windows PowerShell 5.1 and PowerShell 7.
 # Origin/licensing of the pinned driver: https://vb-audio.com/Cable/ and /Services/licensing.htm
 $BlastAudioArchiveUrl = 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip'
 $BlastAudioArchiveSha256 = 'b950e39f01af1d04ea623c8f6d8eb9b6ea5c477c637295fabf20631c85116bfb'
@@ -124,8 +124,7 @@ function Get-BlastAudioState {
     }
 }
 
-# The single gate used as SYSTEM before readiness, by the standard user after
-# the reboot and by -VerifyOnly: both services Automatic and Running, the pinned
+# The single gate used by -VerifyOnly and after provisioning: both services Automatic and Running, the pinned
 # VB-CABLE driver installed, and its render endpoint the default WASAPI device.
 function Assert-BlastAudio([int]$Seconds = 60) {
     $deadline = [DateTime]::UtcNow.AddSeconds($Seconds)
@@ -137,7 +136,7 @@ function Assert-BlastAudio([int]$Seconds = 60) {
     throw ('Virtual audio gate failed: ' + ($state | ConvertTo-Json -Depth 5 -Compress))
 }
 
-# Privileged setup only (SYSTEM bootstrap or a disposable hosted runner admin).
+# Privileged one-time setup only (an administrator provisioning the workstation Windows VM).
 function Install-BlastAudio([string]$Archive, [string]$Destination) {
     foreach ($name in $BlastAudioServices) {
         Set-Service -Name $name -StartupType Automatic
@@ -169,19 +168,4 @@ function Install-BlastAudio([string]$Archive, [string]$Destination) {
     }
     $signatures['installerExit'] = $process.ExitCode
     return $signatures
-}
-
-# EC2 get-console-output reads the serial console (COM1). Best effort: a busy or
-# absent port is recorded by the caller and never treated as success.
-function Write-BlastConsole([string[]]$Lines) {
-    try {
-        $port = New-Object System.IO.Ports.SerialPort 'COM1', 115200, 'None', 8, 'One'
-        $port.WriteTimeout = 5000
-        $port.Open()
-        try { foreach ($line in $Lines) { $port.WriteLine($line) } } finally { $port.Close() }
-        return $true
-    } catch {
-        Write-Warning ('Serial console unavailable: ' + $_)
-        return $false
-    }
 }

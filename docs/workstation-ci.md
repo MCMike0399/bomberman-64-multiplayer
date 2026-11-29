@@ -2,13 +2,15 @@
 
 User decision, 2026-11-13: one owned Linux workstation (Alienware Aurora R11,
 Nobara 44, two NVIDIA GeForce RTX 2080 SUPER GPUs) runs the production game
-node, the deployment runner and Linux real-GPU release qualification. It replaces
-the Raspberry Pi primary / DiveMac fallback game nodes and the Linux Sancus AWS
-builder. The planned Windows VM (VFIO passthrough of the second GPU) was abandoned
-after passthrough hung the host kernel; Windows real-GPU qualification stays on
-the paid [Sancus builder](sancus-builder-ci.md), Windows only. Host paths,
-service names, credentials and network details live in private operator
-documentation, not here.
+node, the deployment runner and Linux real-GPU release qualification. It replaced
+the Raspberry Pi primary / DiveMac fallback game nodes.
+
+User decision, 2026-11-29: the paid AWS GPU builder is deleted ("use workstation
+from now on"; AWS had cut the GPU instance quota to zero). Windows real-GPU
+qualification now runs in the Windows Server 2025 VM `blast-wingpu` on the same
+workstation, with the second GPU (GPU1) passed through. Nothing in this
+repository uses AWS. Host paths, service names, credentials and network details
+live in private operator documentation, not here.
 
 ## What runs where
 
@@ -17,8 +19,8 @@ documentation, not here.
 | Production game node | Pi primary + DiveMac idle fallback | Workstation, sole node `blast-workstation` |
 | Public gateway, Valkey coordinator | Edge gateway | Unchanged |
 | Deployment runner (`blast-deploy`) | DiveMac autoscaler | Workstation autoscaler, single-use runners |
-| Linux real-GPU qualification | Sancus AWS g4dn campaign ($200 budget) | Workstation `blast-gpu` Linux runner, no per-run cost |
-| Windows real-GPU qualification | Serial Windows Sancus lane | Two ephemeral Sancus Windows T4 lanes, core and remaining, in one guarded campaign ($20/run, $200 total) |
+| Linux real-GPU qualification | Paid AWS campaign | Workstation `blast-gpu` Linux runner (container on GPU0), no per-run cost |
+| Windows real-GPU qualification | Paid AWS campaign (retired 2026-11-29) | Workstation `blast-gpu` Windows runner (VM `blast-wingpu` on GPU1), no per-run cost |
 | Hosted functional, package, Mac and crossplay lanes | GitHub-hosted | Unchanged |
 
 The Pi and DiveMac game containers and relays are stopped, not deleted; their
@@ -43,11 +45,19 @@ It is ARM64 and cannot replace the Linux x64 Vulkan lane.
   Podman. The game container binds only loopback; its wstunnel relay is the only
   public exposure.
 - GPU CI runs as a separate unprivileged account. Linux jobs execute in a fresh
-  Ubuntu 24.04 container with the host GPU injected through NVIDIA CDI. There is
-  no workstation Windows GPU runner.
+  Ubuntu 24.04 container with the host GPU (GPU0) injected through NVIDIA CDI.
+- Windows jobs execute in the VM `blast-wingpu`. GPU1 is bound to `vfio-pci`
+  from boot and belongs to the VM; the host never uses it. The guest also has an
+  emulated display adapter (no Vulkan) for VNC, so Vulkan sees only the NVIDIA
+  GPU. The runner runs in the standard (non-administrator) `BlastQa` autologon
+  desktop, not as a service and not elevated, so graphical tests get a real
+  interactive session with a player's privileges.
 - Both service accounts reach only the public internet. LAN, tailnet, Twingate
   and link-local destinations are dropped by host firewall rules.
-- Every runner is single use (GitHub JIT configuration or `--ephemeral`). An
+- Every runner is single use (GitHub JIT configuration or `--ephemeral`). The host
+  autoscaler issues `blast-gpu-linux-<epoch>-<hex>` runners labelled
+  `[self-hosted, blast-gpu, Linux, X64]` and `blast-gpu-windows-<epoch>-<hex>`
+  runners labelled `[self-hosted, blast-gpu, Windows, X64]`. An
   operator job-start guard, outside the checkout, rejects anything other than the
   allowed workflow on trusted `main` before any step runs: `promote.yml`/`release.yml`
   for `blast-deploy`, `gpu-qualification.yml` for `blast-gpu`.
@@ -60,27 +70,52 @@ It is ARM64 and cannot replace the Linux x64 Vulkan lane.
 
 `gpu-qualification.yml` runs automatically after a successful trusted main
 Verification when the release policy requires real GPUs (major/minor versions),
-and on manual dispatch with `mode=qualify` for any complete current-main
-Verification run (other modes are free AWS audits/rehearsals with no Linux job):
+and on manual dispatch for any complete current-main Verification run:
 
 ```sh
-gh workflow run gpu-qualification.yml -f mode=qualify -f verification-run-id=<Verification run>
+gh workflow run gpu-qualification.yml -f verification-run-id=<Verification run>
 ```
 
-One run is hybrid. The `select` job runs the AWS selector (paid hold, dedupe,
-cleanup and spend guards) and the workstation selector. Windows runs on the
-[Sancus builder](sancus-builder-ci.md) through the reusable `builder-controller.yml`
-and uploads `release-gate-gpu-windows-x64` bound to `Sancus-builder-cleanup.json`.
-The Linux job downloads the exact Verification artifacts, checks the physical
-adapter (`EXPECTED_ADAPTER=RTX 2080 SUPER`, never llvmpipe), runs the
-original-High core captures and controls, then the complete graphical tours and
-diagnostic repeats. A hosted finalize job binds the staged Linux receipt to
-`Blast-Circuit-gpu-host.json`, which records this run's single-use workstation
-job, runner name and devices, and uploads `release-gate-gpu-linux-x64`. The two
-artifacts never share a file name. Promotion and published-release verification
-require every bound receipt the target receipts reference: both for a hybrid
-release; only the shared cleanup receipt for earlier AWS-only releases, which
-still verify.
+`select` runs `tools/ci/gpu_select.py` once for both lanes: current main only,
+the exact successful Verification with a complete native artifact set, the
+major/minor policy for automatic runs, and dedupe. Each selected run keeps a
+`gpu-qualification-key` artifact (version, render fingerprint, source). A passing
+key is not requalified for the same source, a running one blocks another, and a
+failed or cancelled attempt is never retried automatically: after diagnosis,
+dispatch again with `-f diagnosed-failure-run=<that run>`.
+
+Both lanes then run in parallel on their own GPU, each from the exact
+Verification artifacts, with `EXPECTED_ADAPTER=RTX 2080 SUPER` (never llvmpipe,
+WARP or the basic display adapter):
+
+- **Linux** (`native`, container): Vulkan device check, original-High core
+  captures, 2x resources, all-stage strict repeats, then the complete graphical
+  tours, saved startups and diagnostic repeats.
+- **Windows** (`native-windows`, VM): runner-side recheck of the Verification run,
+  interactive-session/WDDM preflight that records every display adapter
+  (`gpu_windows_desktop.py`), display and virtual-audio verification without
+  installing anything (`windows-test-desktop.ps1 -VerifyOnly`), the core phase
+  (Vulkan and D3D12 resource probes, game health with the default Vulkan launch
+  and its startup validation, original-High Vulkan qualification with the D3D12
+  diagnostic control, all-stage strict repeats), the installed-launcher
+  first-frame crash/recovery guard, then the remaining phase (package replay and
+  the complete graphical suite with the default renderer).
+
+Each lane stages an exact-source receipt with `gpu_release_gates.py --target`.
+A hosted `finalize` job waits for both, then binds both receipts to this run's two
+single-use workstation jobs in one `Blast-Circuit-gpu-host.json` (job IDs, runner
+names, labels, devices). It uploads `release-gate-gpu-windows-x64` and
+`release-gate-gpu-linux-x64`, each with its target receipts plus the same host
+receipt bytes. Promotion refuses a run without both artifacts, a host receipt that
+does not name both jobs, or any differing shared file. Published-release
+verification still accepts the signed historical v0.45-v0.46 shape, whose Windows
+receipt was bound to the retired AWS cleanup audit; promotion and signing never do.
+
+Windows VM requirements, provisioned outside this repository: PowerShell 7
+(`pwsh`), Git, the NVIDIA driver in WDDM mode, a desktop of at least 1648x1080, and
+the pinned VB-CABLE driver installed once as Administrator (`. tools/packaging/windows-audio.ps1;
+Install-BlastAudio`) with both audio services Automatic and its endpoint as the
+default device. Python and .NET come from the setup actions in the job.
 
 Pass `--gpu-run-id` to `python3 tools/ci/release.py dispatch` (or use the dispatch
 input) with the successful `gpu-qualification.yml` run when promoting a
@@ -105,13 +140,16 @@ in 28 seconds.
 
 ## Reboot and recovery
 
-Production, the relay, both runner controllers and the firewall start at boot.
-Both GPUs stay on the NVIDIA driver; the host policy forbids runtime GPU
-rebinds, resets or passthrough, and reboots need the owner's approval with
-Blast drained first. The relay uses public DNS resolvers because the Twingate
-client owns the system resolver and needs an interactive login after boot.
-After a host reboot, verify the public `/realtime/v1/games`
-endpoint, the fleet view, both controller heartbeats and one placement probe.
+Production, the relay, both runner controllers, the Windows VM and the firewall
+start at boot. GPU0 stays on the NVIDIA driver for the host; GPU1 is reserved for
+the VM from boot through `vfio-pci`. Runtime GPU rebinding, resets or hot
+passthrough are never allowed, and reboots need the owner's approval with Blast
+drained first. (History: the first Windows VM attempt on 2026-11-13 hung the host
+kernel during runtime passthrough; the boot-time reservation replaced it.)
+The relay uses public DNS resolvers because the Twingate client owns the system
+resolver and needs an interactive login after boot. After a host reboot, verify
+the public `/realtime/v1/games` endpoint, the fleet view, both controller
+heartbeats, the VM's autologon desktop and one placement probe.
 To roll back the game node to the Pi or DiveMac, restore the edge's previous
 route/credential backup, start the retained node's relay and container, then
 update the production environment targets and placements to match.

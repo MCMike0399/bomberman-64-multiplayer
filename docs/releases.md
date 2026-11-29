@@ -70,7 +70,10 @@ engine errors, missing captures and incorrect applied settings still fail.
    workflow for eligible patches after successful trusted Verification. It skips
    existing versions and GPU-required candidates before requesting the deployment
    runner. When the [GPU qualification](workstation-ci.md#gpu-qualification)
-   succeeds, explicitly dispatch promotion with that run ID.
+   succeeds, explicitly dispatch promotion with that run ID. Promotion requires
+   both `release-gate-gpu-windows-x64` and `release-gate-gpu-linux-x64` from that
+   one run, each target receipt bound to the shared workstation host receipt
+   (`Blast-Circuit-gpu-host.json`) that names both single-use runner jobs.
 
 From a clean checkout of the verified commit:
 

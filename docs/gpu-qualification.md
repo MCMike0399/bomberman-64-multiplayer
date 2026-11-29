@@ -1,24 +1,16 @@
 # Native GPU qualification
 
-> Current (user decision 2026-11-17): the Windows lane runs on **two parallel Sancus
-> T4 instances** in one campaign: `core` collects the core checkpoint while
-> `remaining` runs the installed-launcher guard, replay and complete graphical suite
-> (4,800 s Windows budget), then gates against the controller's hash-bound core
-> handoff. `windows-x64` stays the only qualified target, the receipts and the
-> acceptance bar are unchanged, and the estimate is $5.84 within the $20/$200
-> guards. See [two parallel Windows lanes](sancus-builder-ci.md#user-decision-2026-11-17-two-parallel-windows-lanes).
+> Current (user decision 2026-11-29): both targets qualify on the owned
+> [workstation](workstation-ci.md) in one `gpu-qualification.yml` run, with no
+> per-run cost. Windows runs in the VM `blast-wingpu` on the passed-through GPU1;
+> Linux runs in a container on GPU0; both are RTX 2080 SUPER. The paid AWS builder,
+> its spend ledger, approval plan and controller are deleted. The technical
+> acceptance bar below (exact repeats, controls, Mac-to-Mac envelope, physical
+> adapters only, reviewer visual sign-off) is unchanged. Dated sections after the
+> current contract record earlier AWS T4 campaigns; keep them as evidence, not
+> instructions.
 
-> Current (2026-11-13, hybrid): one `gpu-qualification.yml` run qualifies Linux on
-> the owned [workstation](workstation-ci.md) RTX 2080 SUPER runner (no per-run cost)
-> and Windows on the paid [Sancus builder](sancus-builder-ci.md) T4, Windows only
-> ($20/run and $200 total guards unchanged). The workstation Windows VM was abandoned
-> after GPU passthrough hung the host kernel. The technical acceptance bar (exact
-> repeats, controls, Mac-to-Mac envelope, physical adapters only, reviewer visual
-> sign-off) is unchanged.
-
-> Current policy (2026-10-30): [major-only qualification, plain Sancus builder namespace and OIDC approval](sancus-builder-ci.md) supersede the earlier controller and naming notes below. Historical results remain unchanged.
-
-## Current user acceptance and budget — 2026-10-29
+## Current acceptance — 2026-10-29
 
 Render inputs must be bit-identical across OSs: meshes, textures, shaders,
 presets and controlled game state. Keep the strict decoded-pixel comparator and
@@ -36,72 +28,49 @@ histograms against the hosted-macOS-vs-M5 envelope, with the D3D12 fallback
 shown separately. The reviewer escalates only genuine judgement calls. This replaces the earlier cross-vendor exact-output bar;
 historical strict-comparison verdicts and files remain unchanged.
 
-The current authorization (user, 2026-10-30 evening) is at most $200 total
-and $20 estimated per run across GPU campaigns, with no per-run approval click
-([machine safeguards](sancus-builder-ci.md#user-decision-2026-10-30-evening-machine-safeguards-replace-the-click)), at most
-three hours and four g4dn/g4ad Windows/Linux instances per campaign. Check the
-shared G/VT vCPU quota before AMD use. Estimate before each launch and retain
-resource lifetimes, costs and complete cleanup receipts afterwards. Carry prior
-campaign spend in the running ledger and ask the user before exceeding the
-total. Exact account/profile/region, protected existing resources, ownership-safe
-cleanup and independent TTL requirements below remain mandatory. The earlier
-one-time authorization is superseded; its completed campaigns remain closed.
-
 Hosted WARP/llvmpipe runs cover functional/headless, installation, updates,
 startup/exit and networking. They do not qualify graphics or full graphical
-tours. Use the local Mac GPU and explicitly authorized NVIDIA/AMD GPU campaigns
+tours. Use the local Mac GPU and the workstation GPU lanes
 for those checks; hosted Mac provides the measured Mac-to-Mac baseline.
 
-GPU use is an explicitly authorized, bounded campaign rather than a standing
-release runner. `gpu-once.yml` is off by default: only the isolated QA branch,
-exact `BLAST_GPU_RUNNER_SHA`, and unique `BLAST_GPU_RUN_ID` runner labels opt in.
-Runner registrations are ephemeral. No workflow creates paid infrastructure or
-authorizes future GPU spend. Mac stable continues independently during QA.
+## Current workstation contract — 2026-11-29
 
-Before launch the operator freezes the selected source, portable archives, actual
-native download containers, matching server, references and command scripts.
-Private account/profile/region/ownership state stays in the operator's local
-store. Every AWS call uses the explicitly selected profile and region. Existing
-resources are references and protected inventory, never campaign cleanup targets.
-The operator records each created ID and verifies ownership before deletion.
+Each lane checks the actual initialized adapter, driver and API before any
+qualifying capture, and refuses software, paravirtual or basic-display devices.
+Windows must run in the VM's interactive standard-user `BlastQa` desktop on WDDM
+(never elevated, as the AWS lane required), never a
+service session (session 0) or WARP; every Windows display adapter is recorded
+and the emulated VNC adapter, which has no Vulkan driver, is not a failure. Linux
+selects the NVIDIA Vulkan ICD. The core phase then runs original2x depth and
+clear controls (Windows: Vulkan and D3D12), the Windows game-health check with
+the default Vulkan launch and its startup validation, the packaged full High
+fixture with native scale, 2x MSAA, Circle/Low jitter flag, SSIL/DOF/mirror,
+exact repeats and all feature controls, and the strict all-stage repeat check.
+Only Vulkan qualifies; the Windows D3D12 fallback is retained as a diagnostic
+control. Windows then runs the installed-launcher first-frame crash/recovery
+guard. The remaining phase runs the actual shipped replay, (Linux) saved startups,
+the complete native graphical suite and (Linux) diagnostic repeats. A step without
+fixed-expiry headroom is an incomplete failed run, not a waived test. Raw errors,
+warnings, device metadata, commands, hashes, images, traces and first differences
+remain in the retained artifacts. Collector completion is not release approval.
 
-The historical diagnostic batch is `d9ad65c301eafeb252b3b50bd1d54ac4c46bcc63`, not
-final main-integrated release bytes. Its native 1,154-tick replay has exact
-observable equality across three OSs; independent math canaries differ and remain
-reported. Its native builder traces identify actual pre-upload arithmetic drift.
-Those bounded receipts do not qualify subsequent source or every GPU vendor.
+Each lane stages exact-source receipts; `finalize` binds both to this run's two
+single-use runner jobs in one host receipt, and promotion requires both target
+receipts from that one run. Selection, dedupe and the binding are described in
+[workstation GPU qualification](workstation-ci.md#gpu-qualification).
 
-The hardware job checks the actual initialized T4/driver/API and original2x depth
-and clear controls first. Windows must run in the disposable interactive session
-with WDDM, not LocalSystem session0 or WARP. Linux selects the NVIDIA Vulkan ICD.
-It then runs the actual packaged full High fixture with native scale,2xMSAA,
-Circle/Low jitter flag, SSIL/DOF/mirror, exact repeats and all feature controls.
-Actual shipped replay, saved startups, updates/rollback and complete native
-journeys follow only with fixed-lifetime headroom. Insufficient headroom is an
-incomplete failed campaign, not a waived test. Raw errors, warnings, device
-metadata, commands, hashes, images, complete traces and first differences remain
-in the retained result bundle. Collector completion is not release approval.
-
-Cleanup covers normal completion, errors, cancellation and timeout. A fixed AWS
-expiry terminates exact owned instance IDs independently of guest/controller
-health; it is not complete stack cleanup. A durable exact-creation journal,
-request-token reconciliation and ownership-checked stack deletion handle the
-remaining resources. Evidence collection is best effort on failure and cannot
-veto independently ownership-authorized cleanup. Missing evidence prevents
-qualification. Final verification independently checks every created ID, requires
-termination rather than stop, rejects retained children/DELETE_FAILED, accepts a
-retained DELETE_COMPLETE stack record only when its children are gone, removes
-owned runner registrations, and reports protected-state differences without
-reverting unrelated changes. No finish claim precedes that final receipt.
-
-Fast Mac/per-change and free native runtime checks remain useful between campaigns.
+Fast Mac/per-change and free native runtime checks remain useful between runs.
 Renderer, engine, shader/preset, procedural geometry or GPU binding changes require
-affected-path GPU evidence to be reconsidered. Campaigns must remain within the
-current user's explicit total budget and per-campaign scope. Main is integrated
-into the QA branch now; a small final re-merge may be needed before promotion.
-Final promotion still requires the integrated source, an unused release
-identity, trusted exact-byte/latest-stable gates and protected publication/fleet
-verification. Old-byte diagnostic receipts are not final-source qualification.
+affected-path GPU evidence to be reconsidered. Final promotion still requires the
+integrated source, an unused release identity, trusted exact-byte/latest-stable
+gates and protected publication/fleet verification. Old-byte diagnostic receipts
+are not final-source qualification.
+
+History: from 2026-10-29 to 2026-11-28 real-GPU campaigns ran on paid AWS T4
+instances under a $200 total and $20 per-run authorization with ownership-safe
+cleanup audits; from 2026-11-13 only Windows did. The 2026-11-13 attempt at a
+workstation Windows VM failed with runtime passthrough; the 2026-11-29 VM reserves
+GPU1 from boot instead.
 
 ## Diagnostic T4 results — 2026-10-29 UTC
 
@@ -201,55 +170,6 @@ in water/caustic and stone shaders is a source lead for its structured variation
 not a proved cause from images alone. Do not change shaders for this campaign.
 A precision-robust hash would change Mac pixels and belongs in the sign-off pack
 as an optional user-decided improvement.
-
-The user authorized checking AMD G4ad in `us-west-2` if unavailable in `us-east-1`.
-Every command must specify the Sancus profile and the actual region. Verify STS,
-regional protected inventory, offering and G/VT quota before allocation. The same
-combined budget ($200, 2026-10-30 evening), three-hour/four-instance limit, ownership/TTL safeguards and
-complete per-ID cleanup apply across regions. If unavailable, report the gap and
-proceed with the authorized NVIDIA scope; do not silently choose another type.
-
-## Before the next paid allocation
-
-Replay prior campaign failures locally before launch, using recorded response
-shapes and the actual command builders. A fresh helper-only mock does not replace
-the complete arming and registration path. The preflight must cover:
-
-- Linux SDK installation into a runner-owned prefix, rather than `/usr/share/dotnet`.
-- AWS IAM response wrappers, immutable role/profile identities and enrichment of
-  missing logical resource names without replacing recorded physical identities.
-- The game's actual health CLI contract (`--update-token`), its owned staging
-  directory, and cleanup of both success and failure paths.
-- Actual device naming across APIs: D3D12 and Vulkan can include different vendor
-  prefixes for the same GPU. Retain both game receipts, driver/session information
-  and package hashes; do not infer a second device from the prefix alone.
-- Exact runner, payload, phase and target wiring through ephemeral registration,
-  including the interactive Windows user and removal of registrations afterwards.
-- A fixed cleanup start time, independent termination targets, failure-artifact
-  export and ownership-checked deletion after interrupted provisioning or tests.
-- Controller interruption recovery against the same recorded stack and request
-  intent, without a new allocation or deadline extension. Verify complete artifact
-  transfers against the original archive digest before treating them as retained.
-- Missing protected inventory rows: report previously terminated records that are
-  no longer returned separately from unexplained missing active records. Never
-  invent unchanged fields or let this reporting gap skip owned-resource cleanup.
-- Ephemeral runner IDs: record them before agents disappear. Reconcile late
-  discoveries from exact owned job/runner identities transparently; an empty
-  current runner list does not replace the creation journal.
-
-These checks prepare a bounded campaign. They do not grant another allocation,
-qualify a renderer, or permit extending its fixed expiry. A collector finishing
-successfully must still expose failed or incomplete technical results.
-
-Run the health command/staging regression locally with
-`python3 -m unittest discover -s tools/ci -p test_gpu_health.py`. It covers both
-API commands, a failed game exit, missing health output and protection of another
-owner's staging directory. It does not execute a graphics driver or installer.
-
-The authorized personal Macintosh baseline reports **Apple M5 Pro**, while
-DiveMac reports **Apple M5**. Keep that same-generation comparison separate from
-the hosted Apple Paravirtual comparison; neither establishes another GPU vendor's
-coverage.
 
 ## Integrated diagnostic results — source 5f655b0
 

@@ -18,7 +18,7 @@ import desktop_validation
 import release_gpu_policy as graphics_policy
 import gpu_release_gates
 from test_promotion import RELEASE, SHA, FINGERPRINT, write_package, write_server
-from test_promotion_gpu import write_gpu_files, write_hybrid_gpu_files
+from test_promotion_gpu import write_gpu_files
 from test_release_signing import signer
 
 
@@ -54,65 +54,82 @@ class PublishedReleaseTests(unittest.TestCase):
                     desktop_packages.digest(assets / 'Blast-Circuit-macos-arm64.dmg'),
                     desktop_packages.digest(assets / verify_published.SERVER_ARCHIVE))
 
-    def test_new_major_policy_and_gpu_files_are_bound_by_real_signature(self):
-        with tempfile.TemporaryDirectory()as temporary:
+    def major_policy(self,assets):
+        decision=graphics_policy.decide('0.14.9',RELEASE['version'],FINGERPRINT,FINGERPRINT)
+        decision.update(schemaVersion=1,source=SHA,verificationRunId='12',gpuRunId='22')
+        (assets/graphics_policy.RECEIPT).write_text(json.dumps(decision))
+
+    def resign(self,root,assets,historical=False):
+        # Historical v0.45-v0.46 assets were signed by the release tooling of their time; current
+        # signing refuses them, so the fixture signs them through the verify-only legacy acceptance.
+        import functools
+        with contextlib.ExitStack() as stack:
+            if historical:
+                for name in ('inspect_all','bound_receipts'):
+                    stack.enter_context(patch.object(gpu_release_gates,name,functools.partial(getattr(gpu_release_gates,name),legacy=True)))
+            stack.enter_context(patch.object(signer,'ROOT',root));stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
+            signer.sign(assets/verify_published.ARCHIVE,root/'fixture.pem',assets,assets/verify_published.SERVER_ARCHIVE)
+
+    def test_new_major_policy_and_workstation_gpu_files_are_bound_by_real_signature(self):
+        with patch.dict(RELEASE,version='0.47.0',admissionToken='4/0.47.0/10'),tempfile.TemporaryDirectory()as temporary:
             root=Path(temporary);assets,trusted=self.signed_release(root)
-            decision=graphics_policy.decide('0.14.9',RELEASE['version'],FINGERPRINT,FINGERPRINT)
-            decision.update(schemaVersion=1,source=SHA,verificationRunId='12',gpuRunId='22')
-            (assets/graphics_policy.RECEIPT).write_text(json.dumps(decision))
-            write_gpu_files(assets)
-            with patch.object(signer,'ROOT',root),contextlib.redirect_stdout(io.StringIO()):
-                signer.sign(assets/verify_published.ARCHIVE,root/'fixture.pem',assets,assets/verify_published.SERVER_ARCHIVE)
+            self.major_policy(assets);write_gpu_files(assets);self.resign(root,assets)
             with patch.object(verify_published,'PUBLIC_KEY',trusted):
                 delivery=verify_published.verify_assets(assets,RELEASE['version'])
                 self.assertIn(graphics_policy.RECEIPT,delivery['assets'])
+                self.assertIn(gpu_release_gates.HOST_RECEIPT,delivery['assets'])
+                self.assertNotIn(gpu_release_gates.LEGACY_CLEANUP_RECEIPT,delivery['assets'])
                 for target in desktop_packages.TARGETS:self.assertIn(gpu_release_gates.receipt_name(target),delivery['assets'])
                 path=assets/gpu_release_gates.receipt_name('windows-x64')
-                path.write_text(path.read_text().replace('NVIDIA Tesla T4','Microsoft WARP'))
+                path.write_text(path.read_text().replace('NVIDIA GeForce RTX 2080 SUPER','Microsoft WARP'))
                 with self.assertRaisesRegex(RuntimeError,'signed hash/size'):
                     verify_published.verify_assets(assets,RELEASE['version'])
-
-    def test_hybrid_major_binds_both_receipts_in_the_signed_inventory(self):
-        with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);assets,trusted=self.signed_release(root)
-            decision=graphics_policy.decide('0.14.9',RELEASE['version'],FINGERPRINT,FINGERPRINT)
-            decision.update(schemaVersion=1,source=SHA,verificationRunId='12',gpuRunId='22')
-            (assets/graphics_policy.RECEIPT).write_text(json.dumps(decision))
-            write_hybrid_gpu_files(assets)
-            with patch.object(signer,'ROOT',root),contextlib.redirect_stdout(io.StringIO()):
-                signer.sign(assets/verify_published.ARCHIVE,root/'fixture.pem',assets,assets/verify_published.SERVER_ARCHIVE)
-            with patch.object(verify_published,'PUBLIC_KEY',trusted):
-                delivery=verify_published.verify_assets(assets,RELEASE['version'])
-                for name in (gpu_release_gates.CLEANUP_RECEIPT,gpu_release_gates.HOST_RECEIPT):self.assertIn(name,delivery['assets'])
                 path=assets/gpu_release_gates.HOST_RECEIPT
                 path.write_text(path.read_text().replace('"passed": true','"passed": false'))
                 with self.assertRaisesRegex(RuntimeError,'signed hash/size'):
                     verify_published.verify_assets(assets,RELEASE['version'])
 
-    def test_legacy_aws_major_inventory_carries_only_the_cleanup_receipt(self):
-        with tempfile.TemporaryDirectory()as temporary:
-            root=Path(temporary);assets,trusted=self.signed_release(root)
-            decision=graphics_policy.decide('0.14.9',RELEASE['version'],FINGERPRINT,FINGERPRINT)
-            decision.update(schemaVersion=1,source=SHA,verificationRunId='12',gpuRunId='22')
-            (assets/graphics_policy.RECEIPT).write_text(json.dumps(decision))
-            write_gpu_files(assets)
-            with patch.object(signer,'ROOT',root),contextlib.redirect_stdout(io.StringIO()):
-                signer.sign(assets/verify_published.ARCHIVE,root/'fixture.pem',assets,assets/verify_published.SERVER_ARCHIVE)
-            with patch.object(verify_published,'PUBLIC_KEY',trusted):
-                delivery=verify_published.verify_assets(assets,RELEASE['version'])
-            self.assertIn(gpu_release_gates.CLEANUP_RECEIPT,delivery['assets'])
-            self.assertNotIn(gpu_release_gates.HOST_RECEIPT,delivery['assets'])
+    def write_historical_gpu_files(self,assets):
+        """The published v0.46.0 shape: Windows bound to the retired AWS cleanup audit, Linux-only host receipt."""
+        write_gpu_files(assets,jobs=('linux-x64',))
+        cleanup=assets/gpu_release_gates.LEGACY_CLEANUP_RECEIPT
+        cleanup.write_text(json.dumps({'schemaVersion':1,'source':SHA,'runId':'historical-1','passed':True,'leftovers':[],'errors':[]}))
+        path=assets/gpu_release_gates.receipt_name('windows-x64');data=json.loads(path.read_text())
+        for key in ('qualificationHost','hostVerified','hostReceiptSha256','qualificationRunId'):data.pop(key)
+        data.update(cleanupAudited=True,cleanupSha256=desktop_packages.digest(cleanup),campaignRunId='historical-1')
+        path.write_text(json.dumps(data))
 
-    def test_trusted_run_comparison_names_both_hybrid_bound_receipts(self):
+    def test_historical_hybrid_release_still_verifies_but_never_for_a_new_version(self):
+        for version,accepted in (('0.46.0',True),('0.47.0',False)):
+            with self.subTest(version=version),patch.dict(RELEASE,version=version,admissionToken='4/'+version+'/10'),\
+                    tempfile.TemporaryDirectory()as temporary:
+                root=Path(temporary);assets,trusted=self.signed_release(root)
+                self.major_policy(assets);self.write_historical_gpu_files(assets);self.resign(root,assets,historical=True)
+                with patch.object(verify_published,'PUBLIC_KEY',trusted):
+                    if not accepted:
+                        with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):
+                            verify_published.verify_assets(assets,RELEASE['version'])
+                        continue
+                    delivery=verify_published.verify_assets(assets,RELEASE['version'])
+                    for name in (gpu_release_gates.LEGACY_CLEANUP_RECEIPT,gpu_release_gates.HOST_RECEIPT):self.assertIn(name,delivery['assets'])
+                    path=assets/gpu_release_gates.LEGACY_CLEANUP_RECEIPT
+                    path.write_text(path.read_text().replace('"passed": true','"passed": false'))
+                    with self.assertRaisesRegex(RuntimeError,'signed hash/size'):
+                        verify_published.verify_assets(assets,RELEASE['version'])
+
+    def test_current_signing_refuses_the_historical_aws_binding(self):
+        with patch.dict(RELEASE,version='0.47.0',admissionToken='4/0.47.0/10'),tempfile.TemporaryDirectory()as temporary:
+            root=Path(temporary);assets,_=self.signed_release(root)
+            self.major_policy(assets);self.write_historical_gpu_files(assets)
+            with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):self.resign(root,assets)
+
+    def test_trusted_run_comparison_names_the_one_host_receipt(self):
         import shutil
         with tempfile.TemporaryDirectory()as temporary:
             root=Path(temporary);assets,_=self.signed_release(root)
-            decision=graphics_policy.decide('0.14.9',RELEASE['version'],FINGERPRINT,FINGERPRINT)
-            decision.update(schemaVersion=1,source=SHA,verificationRunId='12',gpuRunId='22')
-            (assets/graphics_policy.RECEIPT).write_text(json.dumps(decision))
-            write_hybrid_gpu_files(assets)
+            self.major_policy(assets);write_gpu_files(assets)
             gpu_names=[name for target in desktop_packages.TARGETS for name in
-                       (gpu_release_gates.receipt_name(target),desktop_packages.names(target)['graphical'])]+list(gpu_release_gates.BOUND_RECEIPTS)
+                       (gpu_release_gates.receipt_name(target),desktop_packages.names(target)['graphical'])]+[gpu_release_gates.HOST_RECEIPT]
             def gh(*args):
                 if args[0]=='api':return json.dumps({'head_sha':SHA,'conclusion':'success'})
                 destination=Path(args[args.index('--dir')+1])
@@ -124,7 +141,8 @@ class PublishedReleaseTests(unittest.TestCase):
                 for name in gpu_names:shutil.copy2(assets/name,Path(directory)/name)
             with patch.object(verify_published,'gh',side_effect=gh),patch.object(gpu_release_gates,'download',side_effect=gpu_download):
                 names=verify_published.compare_run_artifacts('o/r','12',SHA,assets)
-                for name in (gpu_release_gates.CLEANUP_RECEIPT,gpu_release_gates.HOST_RECEIPT):self.assertEqual(names.count(name),1)
+                self.assertEqual(names.count(gpu_release_gates.HOST_RECEIPT),1)
+                self.assertNotIn(gpu_release_gates.LEGACY_CLEANUP_RECEIPT,names)
                 original=(assets/gpu_release_gates.HOST_RECEIPT).read_bytes()
                 def changed(repository,run_id,revision,directory,gh):
                     gpu_download(repository,run_id,revision,directory,gh)

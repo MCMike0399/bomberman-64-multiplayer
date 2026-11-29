@@ -1,33 +1,20 @@
 name: Release GPU qualification
 
-# Hybrid real-GPU qualification (user decision 2026-11-13). One run produces both promotion
-# artifacts: Windows on the paid Sancus AWS builder (since 2026-11-17 two parallel g4dn lanes,
-# `sancus-builder` core and `sancus-builder-remaining`, one campaign and one unchanged Windows promotion
-# artifact; reusable builder-controller.yml) and Linux on the owned workstation (fresh Ubuntu container on
-# the host RTX 2080 SUPER, single-use JIT runner guarded to this workflow on trusted main). The
-# workstation's Windows VM was abandoned after GPU passthrough hung the host kernel.
+# Real-GPU release qualification on the owned workstation only (owner decision 2026-11-29; the paid
+# AWS builder is retired). One run qualifies both targets on single-use JIT runners, guarded to this
+# workflow on trusted main: Windows in the VM `blast-wingpu` (GPU1, an RTX 2080 SUPER reserved for
+# the VM from boot via vfio-pci) and Linux in a fresh Ubuntu container on the host RTX 2080 SUPER.
+# Finalization binds both receipts to this run's two runner jobs in one host receipt.
 
 on:
   workflow_dispatch:
     inputs:
-      mode:
-        description: Free audit/rehearsal/permissions-smoke or a guarded qualification (paid Windows + workstation Linux)
-        type: choice
-        options: [audit, rehearse, permissions-smoke, qualify]
-        default: audit
       verification-run-id:
-        description: Exact successful current-main Verification (rehearsal/qualification; not audit/permissions-smoke)
+        description: Exact successful current-main Verification run to qualify (both workstation lanes)
         type: string
-      fixed-expiry:
-        description: Fixed UTC deadline for the paid Windows campaign; empty selects one before allocation, never extended
-        type: string
-      rehearsal-fault:
-        description: Free probe only; cancel probe is cancelled by the operator after it starts
-        type: choice
-        options: [none, cancel, job-timeout]
-        default: none
+        required: true
       diagnosed-failure-run:
-        description: Paid retry only; the exact earlier failed qualification run already diagnosed
+        description: Retry only; the exact earlier failed qualification run already diagnosed
         type: string
   workflow_run:
     workflows: [Verification]
@@ -50,70 +37,36 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      run: ${{ steps.aws.outputs.run }}
-      mode: ${{ steps.aws.outputs.mode }}
-      verification-run-id: ${{ steps.aws.outputs.verification-run-id }}
-      fixed-expiry: ${{ steps.aws.outputs.fixed-expiry }}
-      approval-plan: ${{ steps.aws.outputs.approval-plan }}
-      linux-run: ${{ steps.workstation.outputs.run }}
+      run: ${{ steps.workstation.outputs.run }}
       source: ${{ steps.workstation.outputs.source }}
+      verification-run-id: ${{ steps.workstation.outputs.verification-run-id }}
       expiry: ${{ steps.workstation.outputs.expiry }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - name: Select the paid Windows Sancus builder (hold, dedupe, cleanup and spend guards)
-        id: aws
+      - name: Select both workstation lanes (policy, trusted current main and dedupe)
+        id: workstation
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_MODE: ${{ github.event_name == 'workflow_run' && 'qualify' || inputs.mode }}
           VERIFICATION_RUN: ${{ github.event.workflow_run.id || inputs.verification-run-id }}
-          FIXED_EXPIRY: ${{ inputs.fixed-expiry }}
-          SANCUS_BUILDER_PAID_HOLD: ${{ vars.SANCUS_BUILDER_PAID_HOLD }}
           BLAST_RELEASE_KIND_OVERRIDE: ${{ vars.BLAST_RELEASE_KIND_OVERRIDE }}
           DIAGNOSED_FAILURE_RUN: ${{ inputs.diagnosed-failure-run }}
-        run: python3 tools/ci/builder_trigger.py
-      - name: Select the workstation Linux lane (qualification only)
-        id: workstation
-        if: github.event_name == 'workflow_run' || inputs.mode == 'qualify'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERIFICATION_RUN: ${{ github.event.workflow_run.id || inputs.verification-run-id }}
-          BLAST_RELEASE_KIND_OVERRIDE: ${{ vars.BLAST_RELEASE_KIND_OVERRIDE }}
         run: python3 tools/ci/gpu_select.py
-
-      - name: Retain the paid plan and its qualification key before allocation
-        if: steps.aws.outputs.run == 'true' && steps.aws.outputs.mode == 'qualify'
+      - name: Retain the qualification key before either lane starts
+        if: steps.workstation.outputs.run == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: builder-approval-plan
-          path: |
-            artifacts/builder-approval-plan.json
-            artifacts/builder-qualification-key.json
-            artifacts/builder-guard.json
+          name: gpu-qualification-key
+          path: artifacts/gpu-qualification-key.json
           if-no-files-found: error
           retention-days: 90
-
-  controlled:
-    name: Sancus builder windows-x64
-    needs: select
-    if: needs.select.outputs.run == 'true'
-    permissions:
-      contents: read
-      actions: read
-      id-token: write
-    uses: ./.github/workflows/builder-controller.yml
-    with:
-      mode: ${{ needs.select.outputs.mode }}
-      verification-run-id: ${{ needs.select.outputs.verification-run-id }}
-      fixed-expiry: ${{ needs.select.outputs.fixed-expiry }}
-      rehearsal-fault: ${{ inputs.rehearsal-fault || 'none' }}
-      approval-plan: ${{ needs.select.outputs.approval-plan }}
 
   native:
     name: Workstation GPU linux-x64
     needs: select
-    if: needs.select.outputs.linux-run == 'true'
+    # A failed lane is never re-run in place: a retry is a new run that names diagnosed-failure-run.
+    if: needs.select.outputs.run == 'true' && github.run_attempt == 1
     runs-on: [self-hosted, blast-gpu, Linux, X64]
     timeout-minutes: 330
     env:
@@ -214,10 +167,146 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  native-windows:
+    name: Workstation GPU windows-x64
+    needs: select
+    # A failed lane is never re-run in place: a retry is a new run that names diagnosed-failure-run.
+    if: needs.select.outputs.run == 'true' && github.run_attempt == 1
+    # Single-use JIT runner in the VM's standard BlastQa autologon desktop (not a service, not elevated).
+    runs-on: [self-hosted, blast-gpu, Windows, X64]
+    timeout-minutes: 330
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      TARGET: windows-x64
+      PAYLOAD: ${{ needs.select.outputs.source }}
+      GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
+      VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
+      EXPECTED_ADAPTER: RTX 2080 SUPER
+      BLAST_GPU_HOST: workstation
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.select.outputs.source }}
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
+        with:
+          dotnet-version: 10.0.400
+      - name: Start from a clean player profile (the VM persists between runs)
+        timeout-minutes: 3
+        run: |
+          # The AWS lane was a fresh instance per campaign; this VM is not. Stale launcher state
+          # (startup/boot-*.json, renderer.json) or a per-user install would change what first launch tests.
+          $removed = @()
+          Get-Process -Name 'BlastCircuit*', 'BlastUpdater' -ErrorAction SilentlyContinue | ForEach-Object { $removed += "process:$($_.Name)"; Stop-Process -Id $_.Id -Force }
+          foreach ($path in @((Join-Path $env:APPDATA 'Godot\app_userdata\Blast Circuit'), (Join-Path $env:LOCALAPPDATA 'Programs\Blast Circuit'))) {
+            if (Test-Path $path) { Remove-Item -Recurse -Force $path; $removed += $path }
+          }
+          New-Item -ItemType Directory -Force artifacts/windows-gpu-desktop | Out-Null
+          @{ removed = $removed; user = $env:USERNAME } | ConvertTo-Json | Set-Content artifacts/windows-gpu-desktop/profile-reset.json
+          "Removed: $($removed -join ', ')"
+      - name: Recheck the exact trusted main Verification run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci/gpu_select.py --verify-inputs
+      - name: Download the trusted Windows client archive
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Blast-Circuit-windows-x64
+          path: artifacts
+          run-id: ${{ needs.select.outputs.verification-run-id }}
+          github-token: ${{ github.token }}
+      - name: Download the trusted Windows installer
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Blast-Circuit-windows-x64-download
+          path: artifacts
+          run-id: ${{ needs.select.outputs.verification-run-id }}
+          github-token: ${{ github.token }}
+      - name: Download the trusted server package
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Blast-Circuit-server-dotnet10
+          path: artifacts
+          run-id: ${{ needs.select.outputs.verification-run-id }}
+          github-token: ${{ github.token }}
+      - name: Require the interactive desktop on WDDM and record every display adapter
+        timeout-minutes: 3
+        run: python tools/ci/gpu_windows_desktop.py --output artifacts/windows-gpu-desktop
+      - name: Verify the provisioned display and virtual audio without installing anything
+        timeout-minutes: 2
+        run: ./tools/packaging/windows-test-desktop.ps1 -VerifyOnly
+      - name: Install checksum-pinned engine for the small resource control
+        timeout-minutes: 5
+        run: python tools/ci/install_godot.py --destination artifacts/gpu-engine
+      - name: Verify selected hardware, original 2x resources, Vulkan default and D3D12 controls
+        timeout-minutes: 45
+        run: |
+          python -m venv artifacts/gpu-venv
+          $python = Join-Path $PWD 'artifacts/gpu-venv/Scripts/python.exe'
+          & $python -m pip install Pillow==13.0.0
+          if ($LASTEXITCODE -ne 0) { throw 'Pillow installation failed' }
+          & $python tools/ci/gpu_campaign.py --target $env:TARGET --expected-revision $env:PAYLOAD --phase core --skip-bisection --expiry $env:GPU_EXPIRY --godot $env:GODOT
+          if ($LASTEXITCODE -ne 0) { throw 'Core GPU phase failed' }
+      - name: Retain core captures before full tours
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gpu-core-windows-x64
+          path: |
+            artifacts/gpu-campaign-windows-x64-core/
+            !artifacts/gpu-campaign-windows-x64-core/**/installed/**
+          if-no-files-found: warn
+      - name: Installed-launcher first-frame crash and recovery guard
+        timeout-minutes: 12
+        run: |
+          & (Join-Path $PWD 'artifacts/gpu-venv/Scripts/python.exe') tools/ci/startup_guard.py --expected-revision $env:PAYLOAD --output artifacts/gpu-installed-startup-guard
+          if ($LASTEXITCODE -ne 0) { throw 'Installed-launcher startup guard failed' }
+      - name: Complete real-GPU tours and stage exact-source receipts
+        timeout-minutes: 150
+        run: |
+          $python = Join-Path $PWD 'artifacts/gpu-venv/Scripts/python.exe'
+          & $python tools/ci/gpu_campaign.py --target $env:TARGET --expected-revision $env:PAYLOAD --phase remaining --skip-bisection --expiry $env:GPU_EXPIRY --godot $env:GODOT
+          if ($LASTEXITCODE -ne 0) { throw 'Remaining GPU phase failed' }
+          & $python tools/ci/gpu_release_gates.py --target $env:TARGET --revision $env:PAYLOAD --verification-run $env:VERIFICATION_RUN
+          if ($LASTEXITCODE -ne 0) { throw 'Preliminary Windows qualification failed' }
+      - name: Retain staged exact-source receipts for host binding
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gpu-staged-windows-x64
+          path: artifacts/gpu-release-windows-x64/
+          if-no-files-found: error
+          retention-days: 90
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: workstation-gpu-windows-x64-diagnostics
+          path: |
+            artifacts/gpu-campaign-windows-x64-remaining/
+            artifacts/gpu-installed-startup-guard/
+            artifacts/Blast-Circuit-windows-x64-startup-guard.json
+            artifacts/*-startup*.json
+            artifacts/*-startup-details/
+            artifacts/*-update*.json
+            artifacts/*-update-details/
+            artifacts/*-regression.json
+            artifacts/*-regression-details/
+            artifacts/windows-gpu-desktop/
+            artifacts/windows-audio/
+            !artifacts/gpu-campaign-windows-x64-remaining/**/installed/**
+          retention-days: 14
+          if-no-files-found: warn
+
   finalize:
     name: Bind workstation host receipt
-    needs: [select, native]
-    if: needs.select.outputs.linux-run == 'true' && needs.native.result == 'success'
+    needs: [select, native, native-windows]
+    if: needs.select.outputs.run == 'true' && needs.native.result == 'success' && needs.native-windows.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -227,14 +316,27 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
+          name: gpu-staged-windows-x64
+          path: artifacts/gpu-release-windows-x64
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
           name: gpu-staged-linux-x64
           path: artifacts/gpu-release-linux-x64
-      - name: Bind the Linux receipt to this run's single-use workstation job
+      - name: Bind both receipts to this run's single-use workstation jobs
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 tools/ci/gpu_release_gates.py --directory artifacts --revision "${{ needs.select.outputs.source }}" --bind-host artifacts/gpu-qualified
-      # Windows is bound to Sancus-builder-cleanup.json by builder-controller.yml; the two
-      # promotion artifacts never share a file name, so promotion merges them without conflict.
+      # Both promotion artifacts carry the same host receipt bytes; promotion merges them and
+      # refuses any differing file.
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: release-gate-gpu-windows-x64
+          path: |
+            artifacts/gpu-qualified/Blast-Circuit-windows-x64-gpu.json
+            artifacts/gpu-qualified/Blast-Circuit-windows-x64-graphical.json
+            artifacts/gpu-qualified/Blast-Circuit-gpu-host.json
+          if-no-files-found: error
+          retention-days: 90
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-gate-gpu-linux-x64

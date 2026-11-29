@@ -1,4 +1,4 @@
-"""Promotion boundary tests using real archive/receipt fixtures, without AWS."""
+"""Promotion boundary tests using real archive/receipt fixtures."""
 import copy
 import json
 import os
@@ -13,7 +13,7 @@ import download_formats
 import gpu_release_gates as gpu
 import promote_release as promotion
 import release_gpu_policy as policy
-from test_gpu_release_gates import receipt,cleanup
+from test_gpu_release_gates import receipt
 from test_promotion import RELEASE,SHA,FINGERPRINT,write_package,write_server
 
 
@@ -21,14 +21,14 @@ class GithubFailureDiagnostics(unittest.TestCase):
     def test_error_retains_bounded_stderr_without_credentials(self):
         secrets=('fixture-auth-token','fixture-signing-key','ghp_unlistedcredential','github_pat_unlistedcredential',
                  'encoded-auth','signed-url-token')
-        stderr=('file exists: Sancus-builder-cleanup.json; '+secrets[0]+' '+secrets[1]+' '+secrets[2]+' '+secrets[3]+
+        stderr=('file exists: Blast-Circuit-gpu-host.json; '+secrets[0]+' '+secrets[1]+' '+secrets[2]+' '+secrets[3]+
                 '\nAuthorization: Bearer '+secrets[4]+'\nhttps://example.invalid/?sig='+secrets[5]+'&other=value\n'+'x'*3000)
         result=subprocess.CompletedProcess([],1,stdout='',stderr=stderr)
         with patch.dict(os.environ,{'GH_TOKEN':secrets[0],'BLAST_UPDATE_SIGNING_KEY':secrets[1]}),patch.object(
                 promotion.subprocess,'run',return_value=result),self.assertRaises(RuntimeError) as caught:
             promotion.gh('run','download','123')
         message=str(caught.exception)
-        self.assertIn('file exists: Sancus-builder-cleanup.json',message)
+        self.assertIn('file exists: Blast-Circuit-gpu-host.json',message)
         self.assertIn('<redacted>',message)
         for secret in secrets:self.assertNotIn(secret,message)
         self.assertLessEqual(len(message),1550)
@@ -138,34 +138,23 @@ class PromotionPreflight(unittest.TestCase):
                     promotion.check_promotion_gpu('example/game', '0.47.0', SHA, '34')
 
 
-def write_gpu_files(directory):
-    cleanup_path=directory/gpu.CLEANUP_RECEIPT
-    cleanup_path.write_text(json.dumps(cleanup()))
+def write_gpu_files(directory,jobs=('windows-x64','linux-x64')):
+    """Both targets bound to one workstation host receipt naming the run's two single-use runner jobs."""
+    runners={'windows-x64':('blast-gpu-windows-1764400000-ab12','Windows'),'linux-x64':('blast-gpu-linux-1764400000-cd34','Linux')}
+    host={'schemaVersion':1,'source':SHA,'host':gpu.WORKSTATION_HOST,'runId':'22','runnerMode':'jit-single-use',
+          'jobs':[{'target':target,'jobId':index,'runnerName':runners[target][0],'labels':['self-hosted','blast-gpu',runners[target][1],'X64'],
+                   'conclusion':'success'}for index,target in enumerate(jobs)],
+          'devices':['NVIDIA GeForce RTX 2080 SUPER'],'passed':True,'errors':[]}
+    host_path=directory/gpu.HOST_RECEIPT;host_path.write_text(json.dumps(host))
     for target in desktop_packages.TARGETS:
         data=copy.deepcopy(receipt(target))
         values={'archiveSha256':desktop_packages.digest(directory/desktop_packages.names(target)['archive']),
                 'downloadSha256':desktop_packages.digest(directory/download_formats.FILES[target]),
                 'serverSha256':desktop_packages.digest(directory/promotion.SERVER_ARCHIVE)}
-        data.update(values,renderFingerprint=FINGERPRINT)
-        data['cleanupSha256']=desktop_packages.digest(cleanup_path)
+        data.update(values,renderFingerprint=FINGERPRINT,qualificationRunId='22',hostReceiptSha256=desktop_packages.digest(host_path))
         data['primaryHigh'].update({key:value for key,value in values.items()if key!='serverSha256'})
         data['graphicalSha256']=desktop_packages.digest(directory/desktop_packages.names(target)['graphical'])
         (directory/gpu.receipt_name(target)).write_text(json.dumps(data))
-
-
-def write_hybrid_gpu_files(directory):
-    """Hybrid qualification (2026-11-13): Windows on the Sancus AWS builder bound to its cleanup
-    receipt, Linux on the owned workstation bound to its host receipt."""
-    write_gpu_files(directory)
-    host={'schemaVersion':1,'source':SHA,'host':gpu.WORKSTATION_HOST,'runId':'22','runnerMode':'jit-single-use',
-          'jobs':[{'target':'linux-x64','jobId':2,'runnerName':'blast-gpu-linux-2','labels':['self-hosted','blast-gpu','Linux','X64'],
-                   'conclusion':'success'}],'devices':['NVIDIA GeForce RTX 2080 SUPER'],'passed':True,'errors':[]}
-    host_path=directory/gpu.HOST_RECEIPT;host_path.write_text(json.dumps(host))
-    path=directory/gpu.receipt_name('linux-x64');data=json.loads(path.read_text())
-    for key in ('cleanupAudited','cleanupSha256','campaignRunId'):data.pop(key)
-    data.update(qualificationHost='workstation',hostVerified=True,qualificationRunId='22',
-                hostReceiptSha256=desktop_packages.digest(host_path))
-    path.write_text(json.dumps(data))
 
 
 class PromotionGraphicsPolicy(unittest.TestCase):
@@ -197,20 +186,29 @@ class PromotionGraphicsPolicy(unittest.TestCase):
         self.assertIn(str(self.root/policy.RECEIPT),call)
         for target in desktop_packages.TARGETS:self.assertIn(str(self.root/gpu.receipt_name(target)),call)
 
-    def test_legacy_aws_shape_attaches_only_the_shared_cleanup_receipt(self):
+    def test_both_targets_attach_the_one_host_receipt_once(self):
         self.gpu_files();self.stage(self.major())
         call=self.github.call_args_list[0].args
-        self.assertIn(str(self.root/gpu.CLEANUP_RECEIPT),call);self.assertNotIn(str(self.root/gpu.HOST_RECEIPT),call)
-
-    def test_hybrid_attaches_both_bound_receipts_once(self):
-        write_hybrid_gpu_files(self.root);self.stage(self.major())
-        call=self.github.call_args_list[0].args
-        for name in (gpu.CLEANUP_RECEIPT,gpu.HOST_RECEIPT):self.assertEqual(call.count(str(self.root/name)),1)
+        self.assertEqual(call.count(str(self.root/gpu.HOST_RECEIPT)),1)
+        self.assertNotIn(str(self.root/gpu.LEGACY_CLEANUP_RECEIPT),call)
         for target in desktop_packages.TARGETS:self.assertIn(str(self.root/gpu.receipt_name(target)),call)
 
-    def test_hybrid_without_the_linux_host_receipt_is_refused_before_upload(self):
-        write_hybrid_gpu_files(self.root);(self.root/gpu.HOST_RECEIPT).unlink()
+    def test_missing_host_receipt_or_windows_job_is_refused_before_upload(self):
+        self.gpu_files();(self.root/gpu.HOST_RECEIPT).unlink()
         with self.assertRaisesRegex(RuntimeError,'host receipt'):self.stage(self.major())
+        self.github.assert_not_called()
+        # The historical Linux-only host receipt (v0.46.0 shape) can never promote a new release.
+        write_gpu_files(self.root,jobs=('linux-x64',))
+        with self.assertRaisesRegex(RuntimeError,'host receipt'):self.stage(self.major())
+        self.github.assert_not_called()
+
+    def test_historical_aws_cleanup_binding_is_refused_before_upload(self):
+        self.gpu_files()
+        path=self.root/gpu.receipt_name('windows-x64');data=json.loads(path.read_text())
+        for key in ('qualificationHost','hostVerified','hostReceiptSha256','qualificationRunId'):data.pop(key)
+        data.update(cleanupAudited=True,cleanupSha256='0'*64,campaignRunId='historical')
+        path.write_text(json.dumps(data));(self.root/gpu.LEGACY_CLEANUP_RECEIPT).write_text('{}')
+        with self.assertRaisesRegex(RuntimeError,'workstation host receipt'):self.stage(self.major())
         self.github.assert_not_called()
 
     def test_revalidation_never_rewrites_a_prepared_signed_policy(self):
@@ -238,16 +236,15 @@ class PromotionGraphicsPolicy(unittest.TestCase):
             with self.subTest(field=field),self.assertRaises(RuntimeError):self.stage(self.major())
             self.github.assert_not_called()
 
-    def test_major_missing_or_failed_cleanup_is_refused_before_upload(self):
-        self.gpu_files();path=self.root/gpu.CLEANUP_RECEIPT;path.unlink()
-        with self.assertRaisesRegex(RuntimeError,'cleanup receipt'):self.stage(self.major())
+    def test_major_tampered_host_receipt_is_refused_before_upload(self):
+        self.gpu_files();path=self.root/gpu.HOST_RECEIPT
+        data=json.loads(path.read_text());data['jobs'][0]['conclusion']='failure';path.write_text(json.dumps(data))
+        with self.assertRaisesRegex(RuntimeError,'host receipt'):self.stage(self.major())
         self.github.assert_not_called()
-        self.gpu_files();data=json.loads(path.read_text());data['checked']['EBS']['state']='present'
-        path.write_text(json.dumps(data))
         for target in desktop_packages.TARGETS:
-            receipt_path=self.root/gpu.receipt_name(target);data=json.loads(receipt_path.read_text())
-            data['cleanupSha256']=desktop_packages.digest(path);receipt_path.write_text(json.dumps(data))
-        with self.assertRaisesRegex(RuntimeError,'cleanup is incomplete'):self.stage(self.major())
+            receipt_path=self.root/gpu.receipt_name(target);receipt_data=json.loads(receipt_path.read_text())
+            receipt_data['hostReceiptSha256']=desktop_packages.digest(path);receipt_path.write_text(json.dumps(receipt_data))
+        with self.assertRaisesRegex(RuntimeError,'does not prove this trusted workstation run'):self.stage(self.major())
         self.github.assert_not_called()
 
     def test_patch_with_changed_rendering_needs_no_gpu_or_graphical_receipt(self):
