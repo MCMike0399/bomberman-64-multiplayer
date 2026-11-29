@@ -20,6 +20,8 @@ public sealed class PlayerPreferences
     public GraphicsPreset Graphics {get;set;}=GraphicsPreset.Medium;
     /// <summary>Rendered frames per second; 0 is unlimited (display sync still applies).</summary>
     public int FrameCap {get;set;}
+    /// <summary>Remapped controls. Only customised actions are written, under <c>[controls]</c>.</summary>
+    public Bomber.Client.Controls.ControlBindings Controls {get;}=BlastCircuit.InputDevices.ControlDefaults.Create();
     public static readonly int[] FrameCaps=[30,45,60,75,90,120,144,165,240,0];
     public static int ValidFrameCap(int value)=>FrameCaps.Contains(value)?value:0;
     public static PlayerPreferences Load(string path)
@@ -52,6 +54,7 @@ public sealed class PlayerPreferences
         if (vibration.VariantType == Variant.Type.Bool) value.Vibration = vibration.AsBool();
         if (volume.VariantType is Variant.Type.Float or Variant.Type.Int)
         { var number = volume.AsSingle(); if (float.IsFinite(number)) value.Volume = Math.Clamp(number, 0, 1); }
+        value.Controls.Load(key=>file.HasSectionKey("controls",key)&&file.GetValue("controls",key) is {VariantType:Variant.Type.String} text?text.AsString():null);
         return value;
     }
     public Error Save(string path)
@@ -69,6 +72,7 @@ public sealed class PlayerPreferences
         file.SetValue("video","performanceMetrics",PerformanceMetrics);
         file.SetValue("video","resolution",DisplayModeController.ValidResolution(Resolution));
         file.SetValue("video","frameCap",ValidFrameCap(FrameCap));
+        foreach(var (key,binding) in Controls.Overrides())file.SetValue("controls",key,binding);
         return file.Save(path);
     }
 }

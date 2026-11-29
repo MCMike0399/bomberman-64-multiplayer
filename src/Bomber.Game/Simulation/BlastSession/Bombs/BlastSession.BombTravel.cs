@@ -132,6 +132,7 @@ public sealed partial class BlastSession
             if (b.Exploded) { _bombs.RemoveAt(i); continue; }
             if(b.State!=BombState.Carried){b.RequestedPumps=0;b.ChargeRemaining=0;}
             if(b.HoldFuseUntilLanding&&b.State!=BombState.Flying)b.HoldFuseUntilLanding=false;
+            if(b.State!=BombState.Flying)b.HeadImpactPlayerId=null;
 
             if(b.OwnerMayLeave&&(b.State!=BombState.Resting||b.OwnerId is null||
                 !_players.TryGetValue(b.OwnerId,out var placingOwner)||!placingOwner.Alive||placingOwner.Ghost||
@@ -305,16 +306,21 @@ public sealed partial class BlastSession
         // A head hit is a bomb coming down onto a player's head; on the way up it clears the thrower.
         foreach (var p in _players.Values)
         {
-            if (!CanReceiveBombImpact(p)) continue;
+            if (!CanReceiveBombImpact(p) || b.HeadImpactPlayerId == p.Id) continue;
             if (b.FlyVY > 0 || b.FlyY > p.Y + HeadHeight || b.FlyY < p.Y) continue;
             if (Dist2(b.X, b.Z, p.X, p.Z) < (PlayerRadius + BlastBomb.Radius) * (PlayerRadius + BlastBomb.Radius))
             {
                 // Head hit: stun the player, bomb bounces (continues).
                 KnockDown(p,2.0f,"falling-bomb",b.Id,b.LastTouchedById??b.OwnerId);
+                b.HeadImpactPlayerId=p.Id;
                 // A head impact dissipates energy instead of relaunching a large bomb.
                 b.FlyVY=Math.Min(MathF.Abs(b.FlyVY)*.3f,b.IsBouncy?3.2f:2.0f)/b.GravityScale;
                 float retention=b.IsBouncy?.7f:.5f/b.GravityScale;
                 b.FlyVX*=retention;b.FlyVZ*=retention;
+                // It glances off and falls beside the victim. Kept over the head, it hit the
+                // same head again whenever impact protection lapsed: a juggle that reset the
+                // knockdown, never touched down and (with no sideways speed) burst in mid-air.
+                DeflectOffHead(b,p);
             }
         }
 
@@ -344,6 +350,38 @@ public sealed partial class BlastSession
             }
         }
     }
+
+    /// <summary>Sends a bomb that struck a head far enough sideways that it touches down
+    /// clear of that body, using the hop's own flight time and the bomb's weight.</summary>
+    private void DeflectOffHead(BlastBomb b,BlastPlayer p)
+    {
+        // Keep any sideways motion; otherwise roll off the side the bomb struck, or
+        // behind the victim when it came straight down on the crown.
+        float speed=MathF.Sqrt(b.FlyVX*b.FlyVX+b.FlyVZ*b.FlyVZ),dx=b.FlyVX,dz=b.FlyVZ;
+        if(speed<.05f){dx=b.X-p.X;dz=b.Z-p.Z;}
+        float length=MathF.Sqrt(dx*dx+dz*dz);
+        if(length<.01f){dx=-p.FacingX;dz=-p.FacingZ;length=MathF.Sqrt(dx*dx+dz*dz);}
+        if(length<.01f){dx=0;dz=-1;length=1;}
+        dx/=length;dz/=length;
+        float gravity=BlastBomb.Gravity*b.GravityScale,height=Math.Max(0,b.FlyY-p.Y);
+        float hop=Math.Max((b.FlyVY+MathF.Sqrt(b.FlyVY*b.FlyVY+2*gravity*height))/gravity,BombThrowRules.SimulationStep);
+        float clear=PlayerRadius+BlastBomb.Radius+HeadClearanceMargin;
+        // Against a wall or ledge lip the bomb would stop and drop onto the victim:
+        // glance to the opposite side, then either flank, wherever it can come down.
+        for(int turn=0;turn<4;turn++)
+        {
+            float ux=turn switch{0=>dx,1=>-dx,2=>-dz,_=>dz},uz=turn switch{0=>dz,1=>-dz,2=>dx,_=>-dx};
+            float tx=p.X+ux*clear,tz=p.Z+uz*clear;
+            if(turn<3&&!BombTerrainClear(tx,tz,(int)MathF.Floor(p.X),(int)MathF.Floor(p.Z),allowDescent:true,referenceY:p.Y))continue;
+            float along=(b.X-p.X)*ux+(b.Z-p.Z)*uz,needed=(clear-along)/hop,current=b.FlyVX*ux+b.FlyVZ*uz;
+            if(turn==0&&current>=needed)return;
+            float side=b.FlyVX*-uz+b.FlyVZ*ux; // keep motion across the chosen direction
+            needed=Math.Max(needed,current);
+            b.FlyVX=ux*needed-uz*side*(turn==0?1:0);b.FlyVZ=uz*needed+ux*side*(turn==0?1:0);
+            return;
+        }
+    }
+    private const float HeadClearanceMargin=.1f;
 
     private void UpdateCarriedBombPosition(BlastBomb b)
     {

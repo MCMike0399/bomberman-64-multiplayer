@@ -45,6 +45,8 @@ public sealed class BlastBomb
     /// <summary>A thrown timed bomb cannot run out of fuse before its first touchdown.</summary>
     public bool HoldFuseUntilLanding { get; set; }
     public bool Exploded { get; set; }
+    /// <summary>The player this flight already knocked down; one flight, one head hit each.</summary>
+    public string? HeadImpactPlayerId { get; set; }
 
     public const float FuseSeconds = 2.5f;
     public const float BouncingFuseSeconds = 3.5f;

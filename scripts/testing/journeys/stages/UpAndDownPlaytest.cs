@@ -100,7 +100,7 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="death"&&e.GetProperty("reason").GetString()=="water"),"leaving the pier eliminates at the real water plane",100);
         _root.Back();await Frames(3);
 
-        _root.StartLocal(new SessionSettings(Stage:BlastStages.UpAndDown,Bots:0,Wins:3,RoundSeconds:90,Ghosts:false),3);
+        _root.StartLocal(new SessionSettings(Stage:BlastStages.UpAndDown,Bots:0,Wins:3,RoundSeconds:90,Ghosts:false),3,seed:64);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"normal three-human Up & Down battle starts",150);
         Check(Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!).Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==36,"normal stage has thirty-six lower/middle cover blocks");
         await Capture("up-and-down-normal-cover");
@@ -135,6 +135,25 @@ public partial class PlaytestDriver
         Check(GrapplePlayer(0).GetProperty("alive").GetBoolean(),"clear pier aisle permits a safe retreat from the random cache");
         await Capture("up-and-down-stone-block-destroyed");
         await Go(0,5,14,2);await Go(0,11,14,0);
+        int scrapeZ = Enumerable.Range(16, 4).First(z => Covered(12, z));
+        await Go(0,11,scrapeZ-1,0);
+        float PlayerX() => GrappleValue(GrapplePlayer(0), "x");
+        float PlayerZ() => GrappleValue(GrapplePlayer(0), "z");
+        for (int frame = 0; frame < 90 && Math.Abs(11.63f - PlayerX()) > .01f; frame++)
+        {
+            Input(0, new PlayerInput(Math.Clamp((11.63f - PlayerX()) * 3f, -1, 1), 0));
+            await Frames(1);
+        }
+        float before = PlayerX();
+        Check(before >= 11.62f && before <= 11.64f, "P1 lines up a shallow stone-block graze");
+        Input(0, new PlayerInput(0, 1));
+        await WaitState(_ => PlayerZ() > scrapeZ + 1, "held forward movement clears the real low-deck block", 120);
+        Input(0, default);
+        var scraped = GrapplePlayer(0);
+        Check(PlayerX() < before - .01f && PlayerX() > before - .09f &&
+            !scraped.GetProperty("airborne").GetBoolean() && GrappleValue(scraped, "y") == 0,
+            "corner scrape gently clears the stone block on the same supported deck");
+        await Capture("up-and-down-stone-corner-cleared");
         await Go(2,11,2,4);await Go(2,11,7,4);await Go(2,18,7,2);await Go(2,18,17,2);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==2,"Up & Down reaches real timed sudden death",1300);
         Check(State.GetProperty("hurryMode").GetString()=="water"&&State.GetProperty("closedLeft").GetInt32()==0,"Up & Down floods instead of closing columns");

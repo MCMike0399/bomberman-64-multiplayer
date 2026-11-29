@@ -222,7 +222,7 @@ public sealed partial class BlastSession
         var speed = MathF.Sqrt(velocity.X*velocity.X+velocity.Z*velocity.Z);
 
         bomb.State = BombState.Flying;
-        bomb.RequestedPumps=0; bomb.ChargeRemaining=0; bomb.Bounces=0;
+        bomb.RequestedPumps=0; bomb.ChargeRemaining=0; bomb.Bounces=0; bomb.HeadImpactPlayerId=null;
         bomb.HoldFuseUntilLanding=!bomb.IsRemote;
         bomb.LandingY=null;
         bomb.LastTouchedById=p.Id;

@@ -14,6 +14,8 @@ public partial class ControllerHub : Node
     public IReadOnlyList<ControllerDevice> Devices=>_devices;
     public int PlayableCount=>_devices.Count(d=>d.Mapped);
     public MatchControllerBindings? Bindings {get;private set;}
+    /// <summary>The player's remappable action bindings; replaced with the saved copy at startup.</summary>
+    public ControlBindings Controls {get;set;}=ControlDefaults.Create();
     public ControllerFamily ActiveFamily {get;private set;}=ControllerFamily.Keyboard;
     public int ActiveKeyboardSeat {get;private set;}
     public bool TesterActive {get;set;}
@@ -26,6 +28,8 @@ public partial class ControllerHub : Node
     private IReadOnlyList<GamepadDevice>? _testDevices;
     private readonly bool[] _keyboardBomb=new bool[2],_keyboardRemote=new bool[2],_keyboardStop=new bool[2],_armed=new bool[8];
     private readonly Dictionary<int,(bool Bomb,bool Remote,bool Stop)> _taps=[];
+    private readonly HashSet<(int Device,JoyAxis Axis)> _triggersHeld=[];
+    private const float TriggerThreshold=.35f;
     private readonly AimStickPointer[] _aimSticks=Enumerable.Range(0,8).Select(_=>new AimStickPointer()).ToArray();
     private readonly ulong[] _aimStickClock=new ulong[8];
     private readonly MouseAimGate _mouseAim=new();
@@ -125,12 +129,11 @@ public partial class ControllerHub : Node
         PlayerInput stick=default,dpad=default;
         if(id is {} pad)
         {
-            var family=DeviceFamily(pad);
+            var scheme=ControlPrompts.Scheme(DeviceFamily(pad));
+            bool Held(BindingAction action)=>Controls[scheme,action].Any(binding=>binding.Source==BindingSource.PadTrigger
+                ?Input.GetJoyAxis(pad,(JoyAxis)binding.Code)>TriggerThreshold:Button(pad,(JoyButton)binding.Code));
             stick=new(Input.GetJoyAxis(pad,JoyAxis.LeftX),Input.GetJoyAxis(pad,JoyAxis.LeftY),
-                Button(pad,ControllerProfile.BombButton(family))||(ControllerProfile.AlternateBombButton(family) is {} alternate&&Button(pad,alternate)),
-                Button(pad,ControllerProfile.CarryButton(family))||Button(pad,JoyButton.LeftShoulder),
-                Button(pad,ControllerProfile.RemoteButton(family)),
-                Input.GetJoyAxis(pad,JoyAxis.TriggerRight)>.35f,Button(pad,JoyButton.RightShoulder));
+                Held(BindingAction.Bomb),Held(BindingAction.Carry),Held(BindingAction.Remote),Held(BindingAction.Aim),Held(BindingAction.Stop));
             dpad=new((Button(pad,JoyButton.DpadRight)?1:0)-(Button(pad,JoyButton.DpadLeft)?1:0),
                 (Button(pad,JoyButton.DpadDown)?1:0)-(Button(pad,JoyButton.DpadUp)?1:0));
         }
@@ -309,17 +312,12 @@ public partial class ControllerHub : Node
     {
         if(@event is InputEventKey {Pressed:true,Echo:false} key)
         {
-            var pressed=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;
-            int keyboardSeat=pressed is Key.N or Key.M or Key.Comma or Key.Left or Key.Right or Key.Up or Key.Down or Key.Kp0 or Key.Kp1 or Key.Kp2 or Key.Enter or Key.Backspace or Key.Ctrl or Key.Period or Key.Kp3?1:0;
+            var pressed=ControlDefaults.Key(key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode);
+            // A key the second seat owns selects its prompts; everything else (menus included) is the first seat.
+            int keyboardSeat=Controls.ActionFor(BindingScheme.Keyboard2,pressed) is not null?1:0;
             if(ActiveKeyboardSeat!=keyboardSeat){ActiveKeyboardSeat=keyboardSeat;PromptChanged?.Invoke();}
             SetActiveFamily(ControllerFamily.Keyboard);
-            if(_inMatch&&_focused)for(int seat=0;seat<2;seat++)
-            {
-                var physical=key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode;
-                _keyboardBomb[seat]|=PlayerControls.BombKey(seat,physical);
-                _keyboardRemote[seat]|=PlayerControls.RemoteKey(seat,physical);
-                _keyboardStop[seat]|=PlayerControls.StopKey(seat,physical);
-            }
+            if(_inMatch&&_focused)for(int seat=0;seat<2;seat++)KeyboardTap(seat,pressed);
         }
         else if(@event is InputEventMouseMotion mouse)
         {
@@ -330,12 +328,12 @@ public partial class ControllerHub : Node
                 if(mouse.Relative.LengthSquared()>0)_mouseMovedAt=now;
             }
         }
-        else if(@event is InputEventMouseButton {Pressed:true,ButtonIndex:MouseButton.Left or MouseButton.Right or MouseButton.Middle} click&&_inMatch&&_focused)
+        else if(@event is InputEventMouseButton {Pressed:true,ButtonIndex:not (MouseButton.WheelUp or MouseButton.WheelDown or MouseButton.WheelLeft or MouseButton.WheelRight)} click&&_inMatch&&_focused)
         {
-            // Mouse buttons alias the first keyboard seat: left = J (bomb/pump), right = K (carry).
+            // Mouse buttons alias the first keyboard seat: by default left = J (bomb/pump), right = K (carry).
             if(ActiveKeyboardSeat!=0){ActiveKeyboardSeat=0;PromptChanged?.Invoke();}
             SetActiveFamily(ControllerFamily.Keyboard);
-            _keyboardBomb[0]|=PlayerControls.BombMouseButton(click.ButtonIndex);
+            KeyboardTap(0,ControlDefaults.Mouse(click.ButtonIndex));
             double now=Time.GetTicksMsec()/1000d;
             _mouseAim.MouseMoved(MouseAimGate.MotionThreshold,now);_mouseMovedAt=now;
         }
@@ -351,17 +349,18 @@ public partial class ControllerHub : Node
                 // Prime only the repeat timer so polling cannot count the initial press twice.
                 repeat.Reset();repeat.Step(dpad.X,dpad.Y,0);
             }
-            if(_inMatch&&_focused)
-            {
-                _taps.TryGetValue(button.Device,out var old);
-                var family=DeviceFamily(button.Device);
-                _taps[button.Device]=(old.Bomb||ControllerProfile.IsBombButton(family,button.ButtonIndex),
-                    old.Remote||button.ButtonIndex==ControllerProfile.RemoteButton(family),old.Stop||button.ButtonIndex==JoyButton.RightShoulder);
-            }
+            if(_inMatch&&_focused)PadTap(button.Device,ControlDefaults.Pad(button.ButtonIndex));
         }
         else if(@event is InputEventJoypadMotion motion)
         {
             ObservedAxis?.Invoke(motion.Device,motion.Axis,motion.AxisValue);
+            if(motion.Axis is JoyAxis.TriggerLeft or JoyAxis.TriggerRight)
+            {
+                // A trigger bound to a tap action fires once per press, like a button edge.
+                bool held=motion.AxisValue>TriggerThreshold;
+                if(held&&_triggersHeld.Add((motion.Device,motion.Axis))&&_inMatch&&_focused)PadTap(motion.Device,ControlDefaults.Trigger(motion.Axis));
+                else if(!held)_triggersHeld.Remove((motion.Device,motion.Axis));
+            }
             if(Mathf.Abs(motion.AxisValue)>.35f)
             {SetActiveDevice(motion.Device);ObservedInput?.Invoke(motion.Device,"axis:"+motion.Axis,motion.AxisValue);}
         }
@@ -371,6 +370,19 @@ public partial class ControllerHub : Node
             GetViewport().SetInputAsHandled();
         if(TesterActive&&(@event is InputEventJoypadMotion||@event is InputEventJoypadButton {ButtonIndex:not JoyButton.Start}))
             GetViewport().SetInputAsHandled();
+    }
+    private void KeyboardTap(int seat,InputBinding input)
+    {
+        _keyboardBomb[seat]|=PlayerControls.Bound(seat,BindingAction.Bomb,input);
+        _keyboardRemote[seat]|=PlayerControls.Bound(seat,BindingAction.Remote,input);
+        _keyboardStop[seat]|=PlayerControls.Bound(seat,BindingAction.Stop,input);
+    }
+    private void PadTap(int device,InputBinding input)
+    {
+        var scheme=ControlPrompts.Scheme(DeviceFamily(device));
+        _taps.TryGetValue(device,out var old);
+        _taps[device]=(old.Bomb||Controls.Contains(scheme,BindingAction.Bomb,input),old.Remote||Controls.Contains(scheme,BindingAction.Remote,input),
+            old.Stop||Controls.Contains(scheme,BindingAction.Stop,input));
     }
     private ControllerFamily DeviceFamily(int id)=>_devices.FirstOrDefault(d=>d.Device.RuntimeId==id)?.Family??ControllerFamily.Generic;
     private void SetActiveDevice(int id)
@@ -385,7 +397,7 @@ public partial class ControllerHub : Node
         if(what==NotificationApplicationFocusOut){_focused=false;StopVibration();ClearEdges();_mouseAim.Reset();}
         if(what==NotificationApplicationFocusIn){_focused=true;Array.Fill(_armed,false);}
     }
-    private void ClearEdges(){Array.Clear(_keyboardBomb);Array.Clear(_keyboardRemote);Array.Clear(_keyboardStop);_taps.Clear();_menuSticks.Clear();_menuDpads.Clear();_menuDpadLast.Clear();}
+    private void ClearEdges(){_triggersHeld.Clear();Array.Clear(_keyboardBomb);Array.Clear(_keyboardRemote);Array.Clear(_keyboardStop);_taps.Clear();_menuSticks.Clear();_menuDpads.Clear();_menuDpadLast.Clear();}
     internal void OverrideDevicesForPlaytest(IReadOnlyList<GamepadDevice> devices)
     {
         if(!OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--playtest=")))throw new InvalidOperationException("Device substitution is restricted to the playtest harness.");
@@ -396,7 +408,8 @@ public partial class ControllerHub : Node
     {
         var playable=_devices.Where(d=>d.Mapped).ToArray();
         int? index=LocalControllerLayout.GamepadIndex(seat,humans,playable.Length);
-        var keyboard=seat==0?"WASD + J/K/L":seat==1?"ARROWS + N/M/,":"";
+        string Keys(BindingScheme scheme)=>$"{ControlPrompts.Move(scheme)} + {ControlPrompts.Names(scheme,BindingAction.Bomb)}/{ControlPrompts.Names(scheme,BindingAction.Carry)}/{ControlPrompts.Names(scheme,BindingAction.Aim)}".ToUpperInvariant();
+        var keyboard=seat==0?Keys(BindingScheme.Keyboard1):seat==1?Keys(BindingScheme.Keyboard2):"";
         string pad=index is {} i?playable[i].Device.Name:"";
         return keyboard.Length>0?(pad.Length>0?$"{keyboard}  •  {pad}":keyboard):pad.Length>0?pad:"CONNECT GAMEPAD";
     }

@@ -29,24 +29,28 @@ internal static class ProactiveTacticsChecks
             if(expected!=graph.IncomingEdges.Length)throw new Exception("Reverse pursuit duplicated walk edges on "+id);
             Console.WriteLine("PASS reverse pursuit preserves every directed edge and navigation layer on "+id);checks++;
         }
+        // A rival behind a long wall: within throw reach any route counts, walking round
+        // or lobbing over (2026-11-29 throws). Beyond throw reach (x=20.5, 12 cells) only
+        // the reverse-pursuit detour can reach it, which keeps that navigation guarded.
+        foreach(var (targetX,mustCross) in new[]{(12.5f,false),(20.5f,true)})
         foreach(string difficulty in new[]{"easy","medium","hard"})
         {
-            var stage=Fixture.Flat(23,17,[(8,3),(12,3)]);
+            var stage=Fixture.Flat(23,17,[(8,3),((int)targetX,3)]);
             for(int z=1;z<13;z++)stage.Cells[10,z]=CellDef.Pillar;
             var f=new Fixture(stage,2,difficulty:difficulty);
-            f.Session.AiTestAddHuman("cpu-1",1);f.Session.AiTestPosition("cpu-1",12.5f,3.5f);f.Step(61);
+            f.Session.AiTestAddHuman("cpu-1",1);f.Session.AiTestPosition("cpu-1",targetX,3.5f);f.Step(61);
             var bot=f.Session.AiTestPlayers.First(p=>p.Id=="cpu-0");
             var target=f.Session.AiTestPlayers.First(p=>p.Id=="cpu-1");
             bool crossed=false,pressure=false;
-            var soft=new SoftBlockGrid(stage.Width,stage.Height);
+            var soft=new SoftBlockGrid(stage.Width,stage.Height);var known=new HashSet<string>();
             for(int tick=0;tick<750;tick++)
             {
                 target.InvincibleTimer=2;f.Step();crossed|=bot.X>11;
-                pressure|=f.Session.AiTestBombs.Any(b=>b.OwnerId==bot.Id&&BlastGeometry.Contains(stage,soft,b.X,b.Tier,b.Z,b.BlastRadius,target.X,target.Y,target.Z,b.IsRed));
+                pressure|=f.Session.AiTestBombs.Any(b=>PressureBombs.NewlyGrounded(b,bot.Id,known)&&BlastGeometry.Contains(stage,soft,b.X,b.Tier,b.Z,b.BlastRadius,target.X,target.Y,target.Z,b.IsRed));
                 if(pressure)break;
             }
-            Console.WriteLine($"detour {difficulty}: crossed={crossed} pressure={pressure} alive={bot.Alive} end=({bot.X:F2},{bot.Z:F2})");
-            if(!crossed||!pressure||!bot.Alive)failures.Add(difficulty+" CPU must take a long wall detour and threaten its visible rival within 25 seconds");
+            Console.WriteLine($"detour {difficulty} target x={targetX}: crossed={crossed} pressure={pressure} alive={bot.Alive} end=({bot.X:F2},{bot.Z:F2})");
+            if(mustCross&&!crossed||!pressure||!bot.Alive)failures.Add(difficulty+(mustCross?" CPU must take a long wall detour to a rival beyond throw reach and threaten it within 25 seconds":" CPU must threaten a rival behind a long wall within 25 seconds"));
             checks++;
         }
         foreach(string difficulty in new[]{"easy","medium","hard"})
