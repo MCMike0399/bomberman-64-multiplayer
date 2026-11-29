@@ -10,6 +10,11 @@ public sealed partial class BlastSession
         public int Waypoint=-1,Avoid=-1,AvoidUntil,Roam=-1,RoamUntil,RoamSequence,RecoveryUntil;
         public int StepFrom=-1,StepTo=-1,StepUntil;
         public int LastCell=-1,PreviousCell=-1,Reversals,BoredA=-1,BoredB=-1,BoredUntil;
+        // Lobbed attack in progress (see BotThrows).
+        public BotThrowPhase ThrowPhase;
+        public string? ThrowTarget;
+        public int ThrowPumps,ThrowStarted,ThrowChargedTick=-1;
+        public float ThrowLastFuse=-1,NextThrowAt,ThrowErrorX,ThrowErrorZ,ThrowFlightSeconds=.9f;
     }
     private readonly Dictionary<string,BotMotion> _botMotion=new(StringComparer.Ordinal);
     private void BotResetNavigation()=>_botMotion.Clear();
@@ -54,7 +59,7 @@ public sealed partial class BlastSession
     {
         var motion=BotMotionFor(bot);
         if(motion.StepFrom==start&&motion.StepTo>=0&&motion.StepTo!=waypoint&&_tickCount<motion.StepUntil&&
-            BotOpen(motion.StepTo,start,bot,_aiDanger)&&BotSafe(_aiDanger,motion.StepTo,0,_aiProfile.SafetyHorizonSeconds))
+            BotOpen(motion.StepTo,start,bot,_aiDanger)&&BotSafe(_aiDanger,motion.StepTo,0,RestHorizon))
             return motion.StepTo;
         if(waypoint>=0&&waypoint!=start&&(motion.StepFrom!=start||motion.StepTo!=waypoint))
         {motion.StepFrom=start;motion.StepTo=waypoint;motion.StepUntil=_tickCount+StepCommitTicks;}
@@ -99,14 +104,14 @@ public sealed partial class BlastSession
         var motion=BotMotionFor(bot);
         if(waypoint!=start&&waypoint>=0)return waypoint;
         if(!BotSafe(_aiDanger,start,0,.5f))return waypoint;
-        if(motion.Roam>=0&&_tickCount<motion.RoamUntil&&BotOpen(motion.Roam,start,bot,_aiDanger)&&BotSafe(_aiDanger,motion.Roam,0,_aiProfile.SafetyHorizonSeconds))return motion.Roam;
+        if(motion.Roam>=0&&_tickCount<motion.RoamUntil&&BotOpen(motion.Roam,start,bot,_aiDanger)&&BotSafe(_aiDanger,motion.Roam,0,RestHorizon))return motion.Roam;
         if(motion.IdleElapsed<.9f)return waypoint;
         // Local tactical optima can produce a permanent neutral input even with
         // open terrain. Take a bounded safe step, then reconsider the visible goals.
         for(int d=0;d<4;d++)
         {
             int next=_aiGraph.Edges[start*4+((d+bot.Slot+motion.RoamSequence)%4)];
-            if(next<0||!BotOpen(next,start,bot,_aiDanger)||!BotSafe(_aiDanger,next,0,_aiProfile.SafetyHorizonSeconds))continue;
+            if(next<0||!BotOpen(next,start,bot,_aiDanger)||!BotSafe(_aiDanger,next,0,RestHorizon))continue;
             motion.Roam=next;motion.RoamUntil=_tickCount+18;motion.RoamSequence++;
             motion.IdleElapsed=0;
             return next;
@@ -135,9 +140,17 @@ public sealed partial class BlastSession
         if(next<0)return false;
         // An escape crosses threatened cells before the fuse; requiring a safe
         // destination for the entire horizon here contradicts the timed route.
-        float horizon=BotSafe(_aiDanger,start,0,_aiProfile.SafetyHorizonSeconds)?_aiProfile.SafetyHorizonSeconds:.4f;
-        if(next!=start&&(!BotOpen(next,start,bot,_aiDanger)||!BotSafe(_aiDanger,next,0,horizon)))return false;
-        return true;
+        // The planned waypoint already passed the planner's timed transit check;
+        // demanding the whole horizon again rejected it and the bot sidestepped,
+        // re-centered and sidestepped again beside every lingering threat.
+        float horizon=BotSafe(_aiDanger,start,0,RestHorizon)?RestHorizon:.4f;
+        bool planned=next==BotMotionFor(bot).Waypoint;
+        if(planned)horizon=Math.Min(horizon,BotStepSeconds(bot)+TightTransitMargin);
+        if(next==start)return true;
+        if(!BotOpen(next,start,bot,_aiDanger))return false;
+        // Never refuse a planned step to a cell that burns no sooner than this one:
+        // a doomed bot otherwise jittered in place instead of taking its best chance.
+        return BotSafe(_aiDanger,next,0,horizon)||planned&&_aiDanger.Begin(next,bot.Id)>=_aiDanger.Begin(start,bot.Id);
     }
     private InputState BotUnblockedInput(BlastPlayer bot,int start,InputState desired)
     {

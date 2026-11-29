@@ -360,8 +360,17 @@ and the input guide; older iteration tables are historical.
   `InvincibleTimer` (heart/respawn damage protection). Grounded downed players
   can be hit again after that cooldown. Knockdown, throw and hold escape must
   never grant blast immunity; genuine blast geometry still determines hits.
-  `BombImpactChecks` covers remote hit → immediate detonation, heart consumption
-  and contact chains; the `grapple` native journey includes a remote snipe.
+  `BombImpactChecks` covers remote hit → immediate detonation and heart consumption;
+  the `grapple` native journey includes a remote snipe.
+- Head hits (2026-11-29): one thrown bomb's flight knocks each head down at most once
+  (`BlastBomb.HeadImpactPlayerId`), then glances off far enough to touch down clear of
+  that body, computed from the hop's own flight time and the bomb's weight. Before,
+  the hop stayed over the head and re-hit it whenever the 0.35-second cooldown lapsed:
+  the bomb juggled, kept resetting the knockdown and, with no sideways speed (a lob onto
+  one's own head), never landed. Against a wall or ledge it glances to the open side. With the carried-fuse rule of PR #152 a thrown fuse
+  cannot run out before touchdown, so the juggle also held the fuse. Successive
+  contacts from another bomb, a kick or a new throw still chain knockdowns.
+  `HeadImpactChecks` (`Bomber.Game.Tests -- --head-impact`) owns both rules.
 - A carrier may lift a downed opponent, move, then throw. Hold relationships are paired;
   escape, expiry, death, disconnect and reset must detach both sides safely.
   Recovery consumes its action edges even on the get-up tick.
@@ -654,6 +663,32 @@ and full-type assertions when integrating that change.
   at it or take an off-center shot in reach. Only visible state is used: observed
   displacement, never another player's input. [Diagnosis, rejected attempts and
   matched results](../cpu-agency.md); `Bomber.Ai.Tests -- --agency-checks`.
+- Decisive play (2026-11-29): one rest horizon (`RestHorizon`, 4.05 s) decides where a
+  CPU may stop: the danger check, tactical goals, escapes, roaming and finished steps.
+  Ordinary travel never enters a cell it would have to flee on arrival; escapes may
+  cross threatened cells on a timed route and take the fewest steps (ranking equal
+  escapes by attack goals raised self-kills by a third and was withdrawn). Steering
+  trusts the planner's timed transit for the planned waypoint and never vetoes a
+  planned step to a cell that burns no sooner than the current one. A tight-margin
+  escape precedes the one-step least-risk fallback. These remove the step-forward,
+  step-back pattern that three disagreeing horizons produced in CPU-versus-CPU fights.
+- Remotes: `TimedDangerField` keeps waiting remotes in an owner-aware layer, so an owner
+  does not flee its own uncommitted remote. A remote any visible fuse, warned meteor or
+  rival remote can ignite stays an ordinary timed threat for everyone (two-pass chain
+  forecast); the field must never invent a safe zone for the owner. A remote that has waited one fuse's time is fired once
+  safe, and an owner whose oldest remote is worth firing prefers standing outside it.
+- Throws: [BotThrows](../../src/Bomber.Game/Simulation/BlastSession/Bots/BlastSession.BotThrows.cs)
+  creates a bomb overhead, charges it and releases it at a rival through the same
+  `AimTarget` pointer input a mouse player uses, for rivals 2.5–8.5 cells away who are
+  down, on another level, behind cover or at the end of a long walk once engagement is
+  overdue, and who have no lob already inbound. It starts only where nothing is due for
+  the whole setup and aborts when a threat is 1.5 s away. It observes whether a held fuse
+  burns (PR #152) and cooks it to burst soon after touchdown; with a paused fuse it throws
+  once charged. Releases re-aim away from the thrower (1.5 cells beyond its own blast for
+  a burning fuse) and wait while a blast crosses the launch path. Bouncing bombs are not
+  thrown. The danger field forecasts each lobbed bomb's touchdown, so CPUs step out from
+  under throws. Profile values `Throw*` set cooldown, charge, cook, aim error, lead and a
+  per-opportunity chance per level.
 - Stock Pyramid exposed a second optimum: geometric distance favored the lower court
   over the ramp detour into real blast range. Attack-intent scoring now rewards actual
   visible blast positions. Changing reaction delay alone does not fix that route choice.
@@ -672,6 +707,9 @@ and full-type assertions when integrating that change.
 | Bot freeze | BotNavigation, body collision, timed search | NavigationLivenessChecks; `--liveness`, `--soak` |
 | Bot retreats forever or never threatens | BotGoalScore, commitment, blast geometry | `--pressure`, `--stock-human-pressure`, `--tactics`; `ai-play` |
 | Bot shuffles one cell back and forth, mirrors a rival, or stalls in wind | Goal hysteresis, BotNavigation reversals/steering | `--agency-checks`; `--agency --trace=stage,level,seed` |
+| CPUs dither in CPU-versus-CPU fights, kill themselves, or never finish rounds | RestHorizon, escapes, remote layer | `--play-quality-checks`; `--play-quality [--compare=old.json]`; `--play-quality --deep-trace=stage,level,seed,bots\|idle,cpu-N,from,to[,x:z...]` |
+| Difficulty levels feel equal or inverted | BotDifficultyProfile | `--tournament [--per-level=2]` (mixed levels, rotated seats) |
+| CPU never throws, or throws itself into danger | BotThrows, launch clearance | `--play-quality-checks` (lob fixture), `--tactics` (wall detour) |
 
 Managed entrypoints: `dotnet run --project tests/Bomber.Game.Tests` and
 `dotnet run --project tests/Bomber.Ai.Tests -- --stock-human-pressure`.

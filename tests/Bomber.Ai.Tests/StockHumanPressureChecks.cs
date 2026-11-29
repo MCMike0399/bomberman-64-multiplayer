@@ -54,7 +54,7 @@ static class StockHumanPressureChecks
             if(bot.Alive&&!bot.Ghost&&bot.CarriedById==null&&bot.StunTimer<=0&&!bot.Airborne&&!bot.Falling&&bot.KickWindupRemaining<=0&&bot.KickRecoveryRemaining<=0)eligible++;
             f.Step();
             foreach(var item in items)if(knownItems.Add(item.Id))revealed++;
-            foreach(var bomb in f.Session.AiTestBombs)if(bomb.OwnerId==bot.Id&&known.Add(bomb.Id))
+            foreach(var bomb in f.Session.AiTestBombs)if(PressureBombs.NewlyGrounded(bomb,bot.Id,known))
             {
                 bombs++;
                 if(BlastGeometry.Contains(arena,soft,bomb.X,bomb.Tier,bomb.Z,bomb.BlastRadius,human.X,human.Y,human.Z,bomb.IsRed))
