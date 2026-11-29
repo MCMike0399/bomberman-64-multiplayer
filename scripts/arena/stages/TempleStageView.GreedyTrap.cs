@@ -10,7 +10,7 @@ public partial class TempleStageView
     private void BuildGreedyTrap()
     {
         for(int style=0;style<6;style++)_greedyMaterials.Add(_art.GreedyTrap(style));
-        var court=_greedyMaterials[0];var brick=_greedyMaterials[1];var teal=_greedyMaterials[2];
+        var court=_greedyMaterials[0];var brick=_greedyMaterials[1];var basin=_greedyMaterials[2];
         var ashlar=_greedyMaterials[3];var paving=_greedyMaterials[4];var brass=_greedyMaterials[5];
         var ink=_art.Color(new("383c39"));var wallCoping=_art.Color(new("e3d6b8"),.9f);var coping=_art.Color(new("dfa94f"));
         Box(this,new(Width/2f,-.38f,Depth/2f),new(Width,.7f,Depth),brick).Name="GreedyFoundation";
@@ -42,7 +42,7 @@ public partial class TempleStageView
                 continue;
             }
             if(y>0)Box(this,new(x+.5f,y/2-.045f,z+.5f),new(.999f,y-.09f,.999f),ashlar);
-            Box(this,new(x+.5f,y-.035f,z+.5f),new(.998f,.07f,.998f),cell.Tier==2?court:cell.Tier==1?paving:teal).Name=$"GreedyFloor_{x}_{z}";
+            Box(this,new(x+.5f,y-.035f,z+.5f),new(.998f,.07f,.998f),cell.Tier==2?court:cell.Tier==1?paving:basin).Name=$"GreedyFloor_{x}_{z}";
             // Warm coping sits just above the court surface. Its small visual offset
             // leaves authoritative drop geometry unchanged.
             if(cell.Tier==2)foreach(var (dx,dz) in new[]{(1,0),(-1,0),(0,1),(0,-1)})

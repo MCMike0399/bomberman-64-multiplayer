@@ -10,6 +10,9 @@ public partial class TempleStageView
     private bool? _greedyWindowsAtNight;
     private readonly List<(Node3D Float,Vector3 Anchor,float Phase)> _greedyFloats=[];
     private ShaderMaterial? _greedySluicePaint;
+    private MeshInstance3D? _greedyHoistLine;
+    private Node3D? _greedyHoistLoad;
+    private ShaderMaterial? _greedyRacePaint;
     private float _greedyReservoirClock;
 
     /// <summary>Original Blue Resort-informed scenery outside the authority's arena.
@@ -22,10 +25,10 @@ public partial class TempleStageView
         quay.SetShaderParameter("mortar_color",new Color("737768"));
         quay.SetShaderParameter("water_height",GreedyMoatHeight);
         var paving=_art.GardenSurface();paving.SetShaderParameter("stone_color",new Color("b6b8a2"));
-        var bed=_art.Color(new("254c52"),.94f);
+        var bed=_art.Color(new("495338"),.94f);
         _greedyExteriorMaterials.AddRange([quay,paving]);
         var coping=_art.Color(new("e3d6b8"),.9f);
-        var slate=_art.Color(new("385e70"),.76f);
+        var slate=_art.Color(new("6b423c"),.82f);
         _greedyHouseWindows=new StandardMaterial3D {AlbedoColor=new("354d4b"),Roughness=.64f,EmissionEnabled=true};
         var rail=_art.Color(new("587968"),.78f);
         float cx=Width*.5f,cz=Depth*.5f;
@@ -110,6 +113,11 @@ public partial class TempleStageView
         }
         var axle=Cylinder(_greedyWaterwheel,Vector3.Zero,.17f,.7f,rim);axle.RotationDegrees=new(90,0,0);
         BuildGreedySluice(wheelZ,quay,coping);
+        if(IncludeScenery)
+        {
+            BuildTreasuryQuay(coping,timber,rim);
+            BuildTreasuryWheelRace(wheelZ);
+        }
         int floatOrdinal=0;
         foreach(var (x,z,phase) in new[]{(-3.0f,Depth*.51f,.2f),(-3.4f,Depth*.57f,2.0f),(Width+3.2f,Depth*.43f,4.1f)})
         {
@@ -140,6 +148,13 @@ public partial class TempleStageView
         foreach(var(node,rest,phase) in _greedyFloats)
             node.Position=rest+Vector3.Up*(PresentationMath.Sin(_greedyReservoirClock*.65f+phase)*.045f);
         _greedySluicePaint?.SetShaderParameter("water_clock",_greedyReservoirClock);
+        if(GraphicsQuality.Current!=GraphicsPreset.Low)
+            _greedyRacePaint?.SetShaderParameter("race_clock",_greedyReservoirClock);
+        if(_greedyHoistLine is null||_greedyHoistLoad is null)return;
+        float lift=GraphicsQuality.Current==GraphicsPreset.Low?0:.46f*(1-PresentationMath.Sin(_greedyReservoirClock*.67f));
+        _greedyHoistLine.Position=new(-2.04f,1.87f-lift*.5f,0);
+        _greedyHoistLine.Scale=new(1,1+lift/1.48f,1);
+        _greedyHoistLoad.Position=new(-2.04f,.96f-lift,0);
     }
 
     private const string GreedySluiceShader="""
@@ -152,6 +167,31 @@ void fragment(){
     float ribbon=.5+.5*sin(UV.y*11.0+water_clock*2.1);
     ALBEDO=mix(vec3(.14,.44,.44),vec3(.61,.82,.72),smoothstep(.65,.95,ribbon)*.38);
     ROUGHNESS=.32;SPECULAR=.45;ALPHA=.74;
+}
+""";
+
+    private void BuildTreasuryWheelRace(float wheelZ)
+    {
+        _greedyRacePaint=new ShaderMaterial{Shader=StageShader(TreasuryRaceShader),RenderPriority=-12};
+        GutterWaterPlane(_greedyExterior!,"TreasuryWheelRace",-5.5f,-2.8f,wheelZ-.3f,wheelZ+4.2f,
+            GreedyMoatHeight+.028f,_greedyRacePaint,8);
+    }
+
+    private const string TreasuryRaceShader="""
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float race_clock=0.0;
+void fragment(){
+    float travel=UV.y;
+    float center=.60-.25*travel+.07*sin(travel*5.0);
+    float crosswind=abs(UV.x-center);
+    float width=mix(.12,.30,travel);
+    float plume=(1.0-smoothstep(.24,1.0,crosswind/width))*(1.0-smoothstep(.53,1.0,travel));
+    float ridge=fract(travel*3.1-race_clock*.43+crosswind*1.1);
+    float run=smoothstep(.60,.82,ridge)*(1.0-smoothstep(.88,1.0,ridge));
+    float strand=.67+.33*sin(UV.x*39.0-travel*13.0);
+    ALBEDO=mix(vec3(.30,.48,.37),vec3(.59,.71,.55),run);
+    ALPHA=plume*(.18+.39*run*strand);
 }
 """;
 
@@ -172,7 +212,45 @@ void fragment(){
         {
             water.Shader=ArtMaterials.WaterShaderFor(GraphicsQuality.Current);
             GraphicsQuality.ApplyShaderDetail(water);
-            if(_lighting!=null)_lighting.ApplyWater(water);
+            ApplyGreedyWaterLighting();
+        }
+    }
+
+    private void ApplyGreedyWaterLighting()
+    {
+        if(_lighting is null||_greedyMoat?.MaterialOverride is not ShaderMaterial water)return;
+        _lighting.ApplyWater(water);
+        var surface=water.GetShaderParameter("surface_color").AsColor();
+        var deep=water.GetShaderParameter("deep_color").AsColor();
+        water.SetShaderParameter("surface_color",surface.Lerp(new Color("707751"),.58f));
+        water.SetShaderParameter("deep_color",deep.Lerp(new Color("434c31"),.70f));
+        water.SetShaderParameter("wind_strength",.24f);
+    }
+
+    private void BuildTreasuryQuay(Material coping,Material timber,Material brass)
+    {
+        var quay=Prop(_greedyExterior!,"TreasuryLoadingQuay",new(-3.0f,-.64f,Depth*.77f));
+        Box(quay,new(0,-.44f,0),new(2.5f,.90f,2.1f),_greedyMaterials[1],.13f);
+        Box(quay,new(0,.01f,0),new(2.57f,.14f,2.17f),coping,.04f);
+        Box(quay,new(-.62f,.19f,0),new(.63f,.32f,.71f),brass,.052f);
+        Box(quay,new(-.62f,1.62f,0),new(.23f,2.88f,.28f),timber,.04f);
+        var boom=Box(quay,new(-1.26f,2.88f,0),new(1.88f,.22f,.27f),timber,.04f);
+        boom.Rotation=new(0,0,-.37f);
+        Box(quay,new(-.97f,2.19f,0),new(.14f,1.53f,.17f),timber,.018f).Rotation=new(0,0,-.55f);
+        Box(quay,new(-2.04f,2.68f,0),new(.19f,.35f,.32f),brass,.04f);
+        _greedyHoistLine=Box(quay,new(-2.04f,1.87f,0),new(.035f,1.48f,.035f),timber);
+        _greedyHoistLoad=Prop(quay,"TreasuryCraneCargo",new(-2.04f,.96f,0));
+        Box(_greedyHoistLoad,new(0,.16f,0),new(.15f,.24f,.14f),brass,.026f);
+        Box(_greedyHoistLoad,new(0,-.07f,0),new(.55f,.22f,.52f),_greedyMaterials[1],.035f);
+        Box(_greedyHoistLoad,new(0,-.01f,0),new(.58f,.08f,.55f),brass,.024f);
+
+        var barge=Prop(_greedyExterior!,"TreasuryCargoBarge",new(Width+4.0f,GreedyMoatHeight,Depth*.49f),.14f);
+        Box(barge,new(0,-.10f,0),new(1.3f,.37f,2.8f),timber,.17f);
+        Box(barge,new(0,.10f,0),new(1.27f,.07f,2.52f),brass,.045f);
+        foreach(float z in new[]{-.56f,.43f})
+        {
+            Box(barge,new(0,.38f,z),new(.81f,.47f,.63f),_greedyMaterials[1],.06f);
+            Box(barge,new(0,.44f,z),new(.85f,.13f,.67f),brass,.028f);
         }
     }
 }

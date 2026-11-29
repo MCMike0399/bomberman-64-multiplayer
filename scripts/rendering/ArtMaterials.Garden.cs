@@ -75,12 +75,19 @@ void fragment(){
    }
    ROUGHNESS=.96;
  }else if(surface_kind==2){
-   // Broad warm stone paint and smoothly lit shoulders survive every preset.
-   float tone=smoothstep(.28,.62,normal_world.y*.65+noise(world.xz*.55)*.35);
-   ALBEDO=mix(stone_color.rgb*.82,stone_color.rgb*1.14,tone);
-   float cap=smoothstep(.62,.86,normal_world.y)*lichen_patch;
-   ALBEDO=mix(ALBEDO,vec3(.50,.59,.36),cap*.65);
-   ROUGHNESS=.84;SPECULAR=.24;
+   vec2 grain=vec2(world.x+world.z*.61,world.y*1.72+world.z*.49);
+   float mineral=noise(grain*3.4)*.69+noise(grain*9.8)*.31;
+   float shoulder=smoothstep(.26,.91,normal_world.y);
+   vec3 shale=mix(stone_color.rgb*vec3(.57,.65,.72),stone_color.rgb*1.17,
+                 smoothstep(.25,.72,mineral*.76+shoulder*.24));
+   float seam=abs(fract(grain.y*2.7+grain.x*.35+noise(grain*2.7)*.44)-.5);
+   float seam_aa=max(fwidth(seam),.012);
+   float quartz=(1.0-smoothstep(.025,.025+seam_aa,seam))
+               *smoothstep(.42,.77,noise(grain*4.1));
+   float lichen=smoothstep(.55,.85,mineral)*smoothstep(.15,.78,normal_world.y)*lichen_patch;
+   ALBEDO=mix(shale+vec3(.19,.17,.12)*quartz,vec3(.48,.48,.31),lichen*.52);
+   ALBEDO*=.92+detail*.16;
+   ROUGHNESS=.96;SPECULAR=.13;
  }else{
    vec3 base=stone_color.rgb;
    ALBEDO=base*(.68+cloud*.43+(detail-.5)*.10);

@@ -261,9 +261,9 @@ public partial class TempleStageView
         });
     }
 
-    private void Butterfly(Node3D parent,Vector3 center,float radius,Color color,float phase)
+    private void Butterfly(Node3D parent,Vector3 center,float radius,Color color,float phase,float scale=1)
     {
-        var root=Prop(parent,"Butterfly",center);
+        var root=Prop(parent,"Butterfly",center,scale:scale);
         var body=new Node3D();root.AddChild(body);
         var paint=_art.Color(color,.6f);
         Bead(body,Vector3.Zero,new(.03f,.03f,.12f),_art.Color(new("2f2a2a")));

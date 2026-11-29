@@ -65,6 +65,31 @@ internal static class UpAndDownChecks
                 Assert(fell&&landed,$"Inward side drop missed the middle pier: side={side}, z={z}, death={death}, player={Player(match)}");
             }
         });
+        run("Up & Down middle channels stay open and living players can leave all four outer rails", () =>
+        {
+            var stage=BlastStages.Get(BlastStages.UpAndDown);
+            foreach(int z in new[]{17,18})
+            foreach(int x in new[]{7,8,9,14,15,16})
+                Assert(stage.At(x,z).Kind==CellKind.Water,"Added lower decking fills an open water gap between the piers.");
+            foreach(var (x,z,dx,dz) in new[]{(2.5f,12.5f,-1,0),(21.5f,12.5f,1,0),(7.5f,2.5f,0,-1),(7.5f,21.5f,0,1)})
+            {
+                var edge=new LocalMatch(new MatchOptions{Stage=BlastStages.UpAndDown,HumanPlayers=1,BotPlayers=0,Practice=true});
+                Fight(edge);
+                if(dx==1)Walk(edge,x,2.5f);
+                if(dz==1)Walk(edge,2.5f,z);
+                Walk(edge,x,z);
+                edge.SetInput(0,new PlayerInput(dx,dz));
+                bool leftRail=false,reachedWater=false;
+                for(int tick=0;tick<45;tick++)
+                {
+                    edge.Tick();
+                    leftRail|=Player(edge).GetProperty("falling").GetBoolean();
+                    reachedWater|=Events(edge).Any(e=>Kind(e)=="respawn"&&e.GetProperty("reason").GetString()=="water");
+                    if(reachedWater)break;
+                }
+                Assert(leftRail&&reachedWater,$"Outside rail edge at {x},{z} blocked a living player: {Player(edge)}");
+            }
+        });
         run("Up & Down random pier and low-deck stone blocks retain advanced density and empty practice", () =>
         {
             foreach(int seed in new[]{0,17,64})foreach(int percent in new[]{0,50,100})

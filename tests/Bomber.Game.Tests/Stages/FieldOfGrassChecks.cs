@@ -14,24 +14,24 @@ internal static class FieldOfGrassChecks
         run("Field of Grass has a continuous valley between two sloping banks",()=>
         {
             var stage=BlastStages.Get(BlastStages.FieldOfGrass);
-            Assert(stage.Width==21&&stage.Height==19&&stage.Spawns.Distinct().Count()==8,"Eight-seat meadow dimensions changed.");
-            for(int x=1;x<20;x++)for(int z=1;z<18;z++)
+            Assert(stage.Width==25&&stage.Height==19&&stage.Spawns.Distinct().Count()==8,"The wider meadow requires a 25 by 19 footprint and eight separate starts.");
+            for(int x=1;x<24;x++)for(int z=1;z<18;z++)
                 Assert(stage.At(x,z).IsPassable,"The original open valley gained an interior pillar.");
-            for(int z=1;z<18;z++)for(int x=1;x<19;x++)
+            for(int z=1;z<18;z++)for(int x=1;x<23;x++)
                 Assert(stage.CanCross(x,z,x+1,z),"Slope has a gap or a vertical step.");
-            Assert(Enumerable.Range(1,19).Count(x=>stage.At(x,9).Kind==CellKind.Floor&&stage.At(x,9).Tier==0)==11,"Reference meadow must occupy about sixty percent of the interior width.");
-            Assert(stage.SurfaceAt(2.5f,9.5f)==2&&stage.SurfaceAt(18.5f,9.5f)==2&&stage.SurfaceAt(10.5f,9.5f)==0,"Side banks must overlook the meadow.");
+            Assert(Enumerable.Range(1,23).Count(x=>stage.At(x,9).Kind==CellKind.Floor&&stage.At(x,9).Tier==0)==15,"The four additional columns must widen the traversable meadow.");
+            Assert(stage.SurfaceAt(2.5f,9.5f)==2&&stage.SurfaceAt(22.5f,9.5f)==2&&stage.SurfaceAt(12.5f,9.5f)==0,"Side banks must overlook the meadow.");
             Assert(stage.Spawns.All(s=>stage.SurfaceAt(s.X+.5f,s.Z+.5f)==2),"All eight players must start on visible bank ledges.");
         });
         run("Field of Grass ordinary walking descends and returns up both banks",()=>
         {
             var match=new LocalMatch(new MatchOptions{Stage=BlastStages.FieldOfGrass,HumanPlayers=1,BotPlayers=0,Practice=true});Fight(match);
-            Walk(match,2.5f,9.5f);Walk(match,10.5f,9.5f);
+            Walk(match,2.5f,9.5f);Walk(match,12.5f,9.5f);
             Assert(Math.Abs(Player(match).GetProperty("y").GetSingle())<.01f,"Player did not reach grassy valley floor.");
-            Walk(match,18.5f,9.5f);
+            Walk(match,22.5f,9.5f);
             Assert(Math.Abs(Player(match).GetProperty("y").GetSingle()-2)<.01f,"Player could not climb opposite continuous slope.");
             match.SetInput(0,new(1,0));Step(match,90);match.SetInput(0,default);
-            Assert(Player(match).GetProperty("x").GetSingle()<20&&Player(match).GetProperty("alive").GetBoolean(),"Enclosing bank fence must stop movement.");
+            Assert(Player(match).GetProperty("x").GetSingle() is >23 and <24&&Player(match).GetProperty("alive").GetBoolean(),"Only the far bank fence stops eastward movement.");
         });
         run("Field of Grass seeded breakable rocks preserve clear crossings and scale with rules",()=>
         {
@@ -42,15 +42,15 @@ internal static class FieldOfGrassChecks
                 var match=new LocalMatch(options);var encoded=State(match).GetProperty("softBlocks").GetString()!;
                 Assert(encoded==State(new LocalMatch(options)).GetProperty("softBlocks").GetString(),"Seeded meadow rock layout diverged.");
                 var bits=Convert.FromBase64String(encoded);
-                Assert(bits.Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==28*percent/100,"Meadow cover ignored the advanced density setting.");
-                for(int z=0;z<19;z++)for(int x=0;x<21;x++)
-                    if((bits[(z*21+x)/8]&(1<<((z*21+x)%8)))!=0)
-                        Assert(x is >=6 and <=14&&z!=9,"Rocks left the valley, blocked bank approaches or central crossing.");
+                Assert(bits.Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==32*percent/100,"Meadow cover ignored the advanced density setting.");
+                for(int z=0;z<19;z++)for(int x=0;x<25;x++)
+                    if((bits[(z*25+x)/8]&(1<<((z*25+x)%8)))!=0)
+                        Assert(x is >=6 and <=18&&z!=9,"Rocks left the valley, blocked bank approaches or central crossing.");
                 if(percent==100)layouts.Add(encoded);
             }
             Assert(layouts.Count>=12,"Meadow rocks must vary across new seeds.");
             var stage=BlastStages.Get(BlastStages.FieldOfGrass);
-            Assert(BlastGeometry.Contains(stage,new SoftBlockGrid(21,19),9.5f,0,9.5f,3,11.5f,0,9.5f,false),"Decorative grass must never shield a real explosion.");
+            Assert(BlastGeometry.Contains(stage,new SoftBlockGrid(stage.Width,stage.Height),9.5f,0,9.5f,3,11.5f,0,9.5f,false),"Decorative grass must never shield a real explosion.");
         });
         run("Field of Grass falling fireballs strike raised banks with matching CPU danger",()=>
         {
@@ -60,7 +60,7 @@ internal static class FieldOfGrassChecks
             Assert(state.GetProperty("hurryMode").GetString()=="meteors"&&state.GetProperty("closedLeft").GetInt32()==0,"Meadow must rain fireballs instead of closing walls.");
             float x=warning.GetProperty("x").GetSingle(),z=warning.GetProperty("z").GetSingle();
             var stage=BlastStages.Get(BlastStages.FieldOfGrass);var graph=NavigationGraph.For(stage);var danger=new TimedDangerField(graph,stage);
-            danger.Build(new SoftBlockGrid(21,19),[],[],[new(){Id="bank-warning",X=x,Z=z,Remaining=1.2f}]);
+            danger.Build(new SoftBlockGrid(stage.Width,stage.Height),[],[],[new(){Id="bank-warning",X=x,Z=z,Remaining=1.2f}]);
             Assert(!danger.Safe(graph.Cell(x,z,2),1.1f,1.3f),"CPU danger missed elevated fireball target.");
             Step(match,38);
             Assert(!Player(match).GetProperty("alive").GetBoolean(),"Stationary bank player survived a published meteor impact.");

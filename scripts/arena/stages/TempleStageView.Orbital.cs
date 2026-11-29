@@ -14,6 +14,7 @@ public partial class TempleStageView
     {
         if(!WeatherActive)return;
         _orreryOrbitClock+=delta;
+        if(GraphicsQuality.Current!=GraphicsPreset.Low)_prismWake?.SetShaderParameter("orbit_clock",_orreryOrbitClock);
         var basis=PresentationMath.Rotation(new(0,.025f*PresentationMath.Sin(_orreryOrbitClock*.18f),0));
         foreach(var(node,anchor,pivot) in _orreryOrbitNodes)
             node.Transform=new Transform3D(basis,pivot-basis*pivot)*anchor;
@@ -30,6 +31,7 @@ public partial class TempleStageView
     private void UpdateOrreryCoreQuality()
     {
         if(_orreryLowMoon!=null)_orreryLowMoon.Visible=GraphicsQuality.Current==GraphicsPreset.Low;
+        _prismWake?.SetShaderParameter("shimmer",GraphicsQuality.Current==GraphicsPreset.Low?0f:1f);
         foreach(var light in _orreryWarmLights)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
     }
 

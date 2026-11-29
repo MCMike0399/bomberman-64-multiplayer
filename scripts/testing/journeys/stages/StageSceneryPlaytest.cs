@@ -19,7 +19,7 @@ public partial class PlaytestDriver
         (BlastStages.BlizzardBattle,["PineTree","GlacierPeak","WinterTree","ExteriorSnowfall"]),
         (BlastStages.GreedyTrap,["GreedyWestRowboat","GreedyEastRowboat","Sailboat","Gull"]),
         (BlastStages.FieldOfGrass,["HayRick"]),
-        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockFishBody","CopperLockOuterWater"]),
+        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockIrisEye","CopperLockOuterWater","LockkeeperServiceBank"]),
         (BlastStages.SeaSick,["Gull"]),
         (BlastStages.LostAtSea,["SunkenWreck","MantaRay"]),
         (BlastStages.CircuitGarden,["Jetty","Buoy","Gull"]),
@@ -106,7 +106,7 @@ public partial class PlaytestDriver
                 await KeyPress(Key.Escape);await Frames(3);
                 var nodes=AuditDescendants(terrain.Scenery!).OfType<Node3D>().ToDictionary(n=>n,n=>n.Transform);
                 var copper=stage==BlastStages.InTheGutter?AuditDescendants(terrain).OfType<Node3D>()
-                    .Where(n=>n.Name=="GutterCurrentMarker"||n.Name.ToString().StartsWith("CopperLockDriveGear")||n.Name.ToString().StartsWith("CopperLockDriftingLeaf"))
+                    .Where(n=>n.Name=="CopperLockIrisGimbal"||n.Name.ToString().StartsWith("CopperLockDriveGear")||n.Name.ToString().StartsWith("CopperLockDriftingLeaf"))
                     .ToDictionary(n=>n,n=>n.Transform):[];
                 float copperClock=terrain.GutterWakeMaterial?.GetShaderParameter("current_clock").AsSingle()??0;
                 var materials=AuditDescendants(terrain.Scenery!).OfType<MeshInstance3D>().Select(n=>n.MaterialOverride)
@@ -120,7 +120,7 @@ public partial class PlaytestDriver
                 if(stage==BlastStages.InTheGutter)
                     Check(copper.Count>0&&copper.All(p=>p.Key.Transform.IsEqualApprox(p.Value))&&
                         terrain.GutterWakeMaterial!.GetShaderParameter("current_clock").AsSingle()==copperClock,
-                        "pause freezes the accepted-current fish, gears, leaves and foam clock");
+                        "pause freezes the iris aim, gears, leaves and foam clock");
                 await ActivateNamed("ResumeGame");await Frames(3);
             }
         }
@@ -229,7 +229,7 @@ public partial class PlaytestDriver
             // Copper's intentionally floor-level water/foam/leaves are current
             // cues, not solid scenery. Its structural pieces still pass below.
             string kind=geometry.Name.ToString();
-            if(presentation!=null&&(kind.Contains("Water",StringComparison.Ordinal)||kind=="CopperLockFoamWake"||
+            if(presentation!=null&&(kind.Contains("Water",StringComparison.Ordinal)||kind is "CopperLockFoamWake" or "CopperLockIrisJet" or "CopperLockIrisSplash"||
                 geometry.GetParent().Name.ToString().StartsWith("CopperLockDriftingLeaf",StringComparison.Ordinal)))continue;
             if(!geometry.IsVisibleInTree())continue;
             // Test each tuft/star rather than the MultiMesh's union: a perimeter

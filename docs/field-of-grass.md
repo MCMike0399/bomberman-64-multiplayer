@@ -2,11 +2,13 @@
 
 Field of Grass is a battle arena shared by local, dedicated-server and player-hosted
 sessions. Its `field-of-grass` ID is selectable in Local battle, Practice and room
-settings. The current Cutaway Hollow shape study replaces the initial garden-kit
-presentation with rounded red-ochre banks, an exposed strata cut face with roots
-and burrow, original mossy standing-stone volumes and one blocked stile/hay vignette.
-The walkable planes retain exact authority elevation. Shape review is pending;
-butterflies and finer surface finishing are deferred. No reference textures, models, audio or scanned pages ship with the game.
+settings. The meadow reserve has chalk-flecked ochre banks, an exposed strata
+cut with roots and a burrow, wildflower bands, a service track and a working
+wind pump beyond the court. Broadleaf trees, dark fir spires and low ferns
+form an uneven woodland border. The rear center and the wind pump clearing
+stay open. Pollinators and canopy sway belong to the exterior. The walkable
+planes follow the authority elevation.
+Reference textures, models, audio and scans stay outside the game.
 
 ## Reference evidence and adaptations
 
@@ -27,12 +29,10 @@ topology cues; the scanned material is research evidence outside the repository.
 The [all-stage battle recording](https://www.youtube.com/watch?v=88xIYg29HlA)
 around 4:54–5:45 is a supplementary gameplay reference.
 
-The 21×19 cell court, two-unit-high banks, two one-tier ramp columns per bank,
-an eleven-column meadow (about 58% of the interior), eight ledge starts,
-28 randomly sampled rocks and clear center crossing are
-explicit Blast Circuit tuning for eight players. The reference does not establish
-these dimensions or counts. There is no invented permanent pillar grid, extra
-floor, water, moving wall or grass collision rule.
+The 25×19 court contains two-unit-high banks, two one-tier ramp columns per
+bank, a fifteen-column meadow, eight ledge starts, 32 randomly sampled rocks
+and a clear center crossing. These are Blast Circuit's eight-player dimensions
+and cover budget.
 
 ## Authority and presentation contract
 

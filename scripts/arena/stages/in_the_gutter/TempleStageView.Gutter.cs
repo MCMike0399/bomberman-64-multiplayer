@@ -15,13 +15,8 @@ public partial class TempleStageView
     {
         if(!_gutter||current.ValueKind!=JsonValueKind.Object)return;
         _gutterClock=current.GetProperty("time").GetSingle();
-        float next=current.GetProperty("x").GetSingle();
-        int direction=Math.Sign(next);
-        if(direction!=0&&direction!=_gutterDirection)
-        {
-            _gutterDirection=direction;
-        }
-        _gutterFlow=next;
+        _gutterFlow=current.GetProperty("x").GetSingle();
+        SetGutterIrisTarget(current);
     }
 
     private void ProcessGutter(float delta)
@@ -29,7 +24,7 @@ public partial class TempleStageView
         if(WeatherActive)
         {
             _gutterClock+=delta;
-            _gutterFishYaw=Mathf.LerpAngle(_gutterFishYaw,_gutterDirection<0?Mathf.Pi:0,1-Mathf.Exp(-3.5f*delta));
+            ProcessGutterIris(delta);
             _gutterGearPose+=_gutterFlow/GutterRules.CurrentSpeed*.22f*delta;
             if(_gutterDialNeedle!=null)
             {
@@ -46,7 +41,6 @@ public partial class TempleStageView
                 leaf.Basis=PresentationMath.Rotation(new(-Mathf.Pi/2,_gutterClock*.04f+phase,0));
             }
         }
-        if(_gutterArrow!=null)_gutterArrow.Basis=PresentationMath.Rotation(new(0,_gutterFishYaw,0));
         if(_gutterWater!=null&&_graphicsRevision!=GraphicsQuality.Revision)
         {
             _gutterWater.Shader=ArtMaterials.GutterWaterShaderFor(GraphicsQuality.Current);
@@ -103,7 +97,7 @@ public partial class TempleStageView
         GutterWorkLantern(new(.24f,2.35f,Depth+.42f),verdigris,brass);
         GutterWorkLantern(new(Width-.24f,2.35f,Depth+.42f),verdigris,brass);
         foreach(int x in new[]{4,15})foreach(int z in new[]{4,15})GutterBollard(x,z,brick,cream,brass,algae);
-        GutterFishVane(brick,cream,brass,dark);
+        BuildGutterIris(brick,cream,brass,dark);
         BuildCopperLockEnds(brick,cream,verdigris,brass,dark,mosaic);
         BuildGutterLeaves();
         if(IncludeScenery)BuildCopperLockCoreWater();

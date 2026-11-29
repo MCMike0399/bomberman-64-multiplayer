@@ -29,10 +29,8 @@ public partial class TempleStageView : Node3D
     private readonly List<(Node3D Node,float Age)> _avalancheSwells=[];
     private bool _gutter;
     private float _gutterClock,_gutterFlow;
-    private Node3D? _gutterArrow;
     private ShaderMaterial? _gutterWater,_gutterOceanWater,_gutterWakeMaterial;
-    private int _gutterDirection;
-    private float _gutterFishYaw,_gutterGearPose;
+    private float _gutterGearPose;
     private readonly List<(Node3D Gear,float Phase)> _gutterGears=[];
     private readonly List<(Node3D Leaf,float Phase)> _gutterLeaves=[];
     private readonly List<Node3D> _gutterGates=[];
@@ -107,7 +105,7 @@ public partial class TempleStageView : Node3D
         if(_fieldGrassMaterial is not null)_fieldGrassMaterial.SetShaderParameter("paint",new Color(lighting.Label=="Night"?"668e4f":"4e793f"));
         if(_water?.MaterialOverride is ShaderMaterial material)lighting.ApplyWater(material);
         if(_sea)TuneBuoyWater();
-        if(_greedyMoat?.MaterialOverride is ShaderMaterial moat)lighting.ApplyWater(moat);
+        ApplyGreedyWaterLighting();
         if(_gutterWater!=null)
         {
             lighting.ApplyWater(_gutterWater);

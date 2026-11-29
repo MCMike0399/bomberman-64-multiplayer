@@ -27,7 +27,7 @@ independently authored; earlier canal-village prototypes are superseded.
 BlastStages.InTheGutter builds a safe tier-zero floor. Its blue appearance is
 shallow water: it never uses lethal CellKind.Water. Four 2×2 tier-two caps
 hold the first four starts. Additional starts occupy clear floor routes. A
-short center pillar holds the current marker. Descending from a cap uses normal
+short center pillar holds the tracking eye. Descending from a cap uses normal
 ledge-fall physics; post sides obstruct actors and bombs. Cover is sampled
 independently in four channel regions, with normal advanced density settings.
 
@@ -45,11 +45,11 @@ hazard and existing crush effect. The current can move actors after an earlier
 closure, so closed-column lethality is checked every tick as well as on each
 new closure. Practice and disabled sudden death retain the normal exclusions.
 
-Complete snapshots add a nullable gutter object with time, seed, round and x.
-PeerFrameRules bounds every consumed current field and accepts the new stage
-and authored crowns; room settings and ordinary menus accept the same
-identifier. Release admission/version coordination remains the release
-owner's responsibility.
+Complete snapshots carry time, seed, round, current speed and an optional eye
+aim in the Gutter object. The eye follows a living seat, holds its aim briefly
+and fires a harmless pressure puff at the locked point. The selection rotates
+through the roster. PeerFrameRules bounds the consumed fields and accepts
+older frames that omit the eye.
 
 ## Copper Lock presentation
 
@@ -62,22 +62,25 @@ separate islet and sharp spillway fins are removed.
 
 Four burgundy bollards retain their original two-cell support footprints,
 rounded cream caps and recessed brass mooring rings. Half-round cream end
-coping stays inside the original nonwalkable perimeter crowns. A readable
-brass fish vane swings on the center post. Front-facing work lamps provide
+coping stays inside the original nonwalkable perimeter crowns. A brass gimbal
+turns the enamel eye independently of the current. A service shed and an
+aerated spillway make the lock read as a working waterway. Front-facing work lamps provide
 restrained warm Night accents. Camera fitting includes the core envelope and
 eight-player HUD clearance; miniatures scale that complete silhouette.
 
-Short soft wakes attached to the actual posts/cover, sparse leaves, the vane
+Short soft wakes attached to the actual posts/cover, sparse leaves
 and gear ticks receive accepted current. Gear motion eases toward incremented
 target angles; it does not multiply clock time by changing flow. Pause freezes
-those cues. Paired gate panels follow the existing authoritative closure
-extents. No authority terrain, collision footprint, rules or wire fields change.
+those cues and the eye. Paired gate panels follow the authoritative closure
+extents.
 
 Court and outer water retain separate palettes and shader materials. Low
 keeps the full body and darker outer water; Medium adds clear jade shallows;
 High retains actual opaque-scene reflections and restrained caustics. The
-mosaic stays quiet. All identity is core geometry; there is no prop-ring or
-island dressing hidden behind the Low setting.
+mosaic stays quiet. The core service bank, enamel eye and copper feed pipe
+remain visible on Low. Medium and High add outfall whitewater and an outboard
+vertical feed pulse whose strength follows the accepted current's magnitude.
+The vertical pulse leaves the left/right drift cues to the gates and water.
 
 Both owned water nodes are physically centered, with localized meshes and
 preserved world positions/UVs. The shared shader's radial reflection reach

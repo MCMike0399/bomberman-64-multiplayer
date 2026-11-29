@@ -42,6 +42,8 @@ public partial class TempleStageView
         BuildHollowStile();
         BuildHollowBurrowPeek();
         BuildFieldGrass();
+        if(IncludeScenery)BuildMeadowReserve();
+        foreach(var paint in _fieldMaterials)paint.SetShaderParameter("arena_width",(float)Width);
     }
 
     private float HollowSupport(float x)=>Layout.SurfaceAt(Math.Clamp(x,1.001f,Width-1.001f),Depth-1.5f)*HeightScale;
@@ -55,7 +57,9 @@ public partial class TempleStageView
         float edge=.9775f*HollowSmooth(-1.5f,1,u);
         float hill=left?Math.Max(HollowHill(u,z,-1.2f,3.2f,1.7f,3.1f,.55f),Math.Max(HollowHill(u,z,-2,9.8f,2.5f,4,.9f),HollowHill(u,z,-.8f,15.4f,1.6f,2.9f,.38f)))
             :Math.Max(HollowHill(u,z,-1.1f,4.8f,1.9f,3.6f,.42f),Math.Max(HollowHill(u,z,-1.9f,11.5f,2.4f,3.5f,.78f),HollowHill(u,z,-.8f,16.2f,1.7f,2.8f,.6f)));
-        return 2.6f+Math.Max(edge,hill);
+        float ridge=Math.Max(HollowHill(u,z,-3.9f,4.8f,2.08f,4.6f,.82f),
+            HollowHill(u,z,-3.6f,13.1f,2.35f,4.5f,.66f));
+        return 2.6f+Math.Max(edge,Math.Max(hill,ridge));
     }
     private float HollowLandscapeHeight(float x,float z)
     {
@@ -102,7 +106,7 @@ public partial class TempleStageView
         // another at their per-cell seams in grazing Night illumination.
         foreach(bool left in new[]{true,false})
         {
-            float outer=left?1:Width-1,inner=left?5:16;
+            float outer=left?1:Width-1,inner=left?5:Width-5;
             var body=new SurfaceTool();body.Begin(Mesh.PrimitiveType.Triangles);
             Vector3 P(float x,float z)=>new(x,Surface(x,z)-.10f,z);
             for(float x=Math.Min(outer,inner);x<Math.Max(outer,inner);x++)
@@ -154,7 +158,7 @@ public partial class TempleStageView
     private float HollowLip(float x)
     {
         float overhang=.32f;
-        foreach(float notch in new[]{4.8f,8.4f,13.3f,17.1f})overhang-=.18f*Math.Max(0,1-Math.Abs(x-notch)/.45f);
+        foreach(float notch in new[]{4.8f,8.4f,Width-7.7f,Width-3.9f})overhang-=.18f*Math.Max(0,1-Math.Abs(x-notch)/.45f);
         return Math.Clamp(overhang,.15f,.4f);
     }
     private void BuildHollowCutFace(Material soil)
@@ -185,7 +189,7 @@ public partial class TempleStageView
         var sodPaint=_art.HollowSurface(5);_fieldMaterials.Add(sodPaint);
         AddChild(new MeshInstance3D{Name="HollowRaggedSodLip",Mesh=sod.Commit(),MaterialOverride=sodPaint});
         if(!IncludeScenery)return;
-        foreach(float x in new[]{4.8f,8.4f,13.3f,17.1f})
+        foreach(float x in new[]{4.8f,8.4f,Width-7.7f,Width-3.9f})
             RoundedBox(this,new(x,-1.65f,Depth+.55f),new(.5f,.3f,.4f),soil,.9f).Name="HollowDroppedClod";
     }
     private void BuildHollowRootsAndBurrow()
@@ -197,23 +201,29 @@ public partial class TempleStageView
             (new Vector3(2.65f,2.77f,Depth+.14f),new Vector3(3.1f,2.35f,Depth+.20f),new Vector3(2.2f,1.45f,Depth+.23f),new Vector3(2.8f,.78f,Depth+.22f)),
             (new Vector3(18.7f,2.77f,Depth+.11f),new Vector3(19.2f,2.2f,Depth+.19f),new Vector3(17.8f,1.2f,Depth+.23f),new Vector3(18.5f,.28f,Depth+.21f)),
             (new Vector3(19.55f,2.75f,Depth+.13f),new Vector3(19.2f,2.1f,Depth+.22f),new Vector3(20.1f,1.75f,Depth+.25f),new Vector3(19.75f,1.05f,Depth+.23f))};
-        int root=0;foreach(var(a,b,c,d)in curves)BuildHollowRootCurve(a,b,c,d,paint,root++);
+        int root=0;
+        foreach(var(a,b,c,d)in curves)
+        {
+            var shift=root<2?Vector3.Zero:Vector3.Right*(Width-21);
+            BuildHollowRootCurve(a+shift,b+shift,c+shift,d+shift,paint,root++);
+        }
         // An inset ellipse and its matching raised lip cover an intact cut face.
         // There are no skipped quads or gaps to the background.
         var mouth=new SurfaceTool();mouth.Begin(Mesh.PrimitiveType.Triangles);
         var rim=new SurfaceTool();rim.Begin(Mesh.PrimitiveType.Triangles);
         const int sides=32;
+        float burrow=Width/2f+.3f;
         for(int i=0;i<sides;i++)
         {
             var(sa,ca)=PresentationMath.SinCos(i*Mathf.Tau/sides);var(sb,cb)=PresentationMath.SinCos((i+1)*Mathf.Tau/sides);
-            Vector3 P(float co,float si,float rx,float ry,float z)=>new(10.8f+co*rx,-.88f+si*ry,z);
+            Vector3 P(float co,float si,float rx,float ry,float z)=>new(burrow+co*rx,-.88f+si*ry,z);
             var a=P(ca,sa,.6f,.4f,Depth+.025f);var b=P(cb,sb,.6f,.4f,Depth+.025f);
-            HollowTriangle(mouth,new(10.8f,-.88f,Depth+.025f),a,b,Vector3.Back);
+            HollowTriangle(mouth,new(burrow,-.88f,Depth+.025f),a,b,Vector3.Back);
             HollowQuad(rim,P(ca,sa,.73f,.52f,Depth+.08f),P(cb,sb,.73f,.52f,Depth+.08f),P(cb,sb,.6f,.4f,Depth+.15f),P(ca,sa,.6f,.4f,Depth+.15f),Vector3.Back);
         }
         mouth.Index();rim.Index();AddChild(new MeshInstance3D{Name="HollowBurrowInset",Mesh=mouth.Commit(),MaterialOverride=_art.Color(new("27291e"),1)});
         AddChild(new MeshInstance3D{Name="HollowBurrowEarthLip",Mesh=rim.Commit(),MaterialOverride=_art.Color(new("9a623c"),.95f)});
-        foreach(float cluster in new[]{2.7f,9.5f,17.4f})for(int n=0;n<3;n++)
+        foreach(float cluster in new[]{2.7f,burrow-1.3f,Width-3.6f})for(int n=0;n<3;n++)
             Bead(this,new(cluster+(n-1)*.72f,-1.04f+(n%2)*.10f,Depth+.045f),new(.85f,.42f,.18f),_hollowStoneMaterial!).Name="HollowClayPebble";
     }
     private void BuildHollowRootCurve(Vector3 a,Vector3 b,Vector3 c,Vector3 d,Material paint,int id)
