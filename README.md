@@ -112,7 +112,7 @@ While carrying, move the mouse or tilt the right stick to place the landing ring
 
 Menus accept WASD/arrows, Enter to confirm and Esc to return. Tab / Shift+Tab moves focus; shoulder buttons switch columns. Start / Menu / + / Options focuses the primary action without activating it. Switch uses printed **A to confirm, B to go back**. **F11** or **Alt+Enter** toggles fullscreen. Local play pauses in the game menu; online rounds continue.
 
-**Controls & Controller Test** shows connected pads and live inputs. Vibration is off by default and can be enabled/tested in Settings. The optional macOS adapter supports one Switch 2 Pro controller over USB; Switch 2 Bluetooth is not implemented by that adapter. Xbox and DualSense use Godot’s normal backend. [Controller setup and evidence](docs/history/controller-research.md).
+**Controls & Controller Test** shows connected pads and live inputs. **Change bindings** there (or Settings → Button mapping) lets each player choose the keys, mouse buttons, pad buttons and triggers for every action. Vibration is off by default and can be enabled/tested in Settings. The optional macOS adapter supports one Switch 2 Pro controller over USB; Switch 2 Bluetooth is not implemented by that adapter. Xbox and DualSense use Godot’s normal backend. [Controller setup and evidence](docs/history/controller-research.md).
 
 ![Controls and live controller tester with no synthetic devices](docs/images/current/controls.png)
 

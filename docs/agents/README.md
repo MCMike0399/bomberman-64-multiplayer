@@ -305,6 +305,10 @@ update the current guide rather than silently reviving old behavior.
   2.4-unit glide with a 1.5-unit gripping scamper (heel/toe roll, passing tuck,
   squash, spring-driven gloves/head/lean and a wobbling antenna). Tested, **not yet
   approved by the user**. [Why and what changed](../history/iteration20-walking.md).
+- 2026-11-29 menu rework (source work, art not yet approved): dark dusk-countryside
+  backdrop and charcoal cards with paper keys; the user rejected an all-light
+  version. Menus use `StudioTheme`, the HUD keeps `ArcadeTheme`. See
+  [UI identity](input-and-ui.md#ui-identity-and-verification-lookup).
 - A dimensional arcade menu, restrained shared palette, stamped controls and
   clear focus are preferred over webpage-like card grids or flat backgrounds.
 - Sunken Temple uses the tiered pyramid/courtyard composition, readable sandstone,

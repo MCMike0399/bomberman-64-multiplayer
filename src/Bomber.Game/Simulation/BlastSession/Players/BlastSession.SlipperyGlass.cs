@@ -14,7 +14,8 @@ public sealed partial class BlastSession
         bool glass=!p.Ghost&&SlipperyGlassRules.OnGlass(_stage,p.X,p.Z,p.Y);
         if(glass)velocity=SlipperyGlassRules.Advance(new(p.SlideVX,p.SlideVZ),velocity,dt);
         float x=p.X,z=p.Z;
-        ApplyMoveDelta(p,velocity.X*dt,velocity.Y*dt,dt);
+        ApplyMoveDelta(p, velocity.X * dt, velocity.Y * dt, dt,
+            allowCornerGlance: !glass && !p.Ghost && !p.Airborne);
         // Record rim travel too, so entering glass retains the actual approach.
         // A solid contact removes momentum on that axis instead of accumulating it.
         p.SlideVX=p.Falling||Math.Abs(p.X-x-velocity.X*dt)>.001f?0:velocity.X;

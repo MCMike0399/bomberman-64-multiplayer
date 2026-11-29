@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Client.Controls;
 using System.Text.Json;
 using BlastCircuit.InputDevices;
 using Bomber.Game.Matches;
@@ -37,7 +38,7 @@ public partial class BattleHud : Control
         _phaseDetail=new Label {Name="RoundAnnouncementDetail",AnchorLeft=.1f,AnchorRight=.9f,OffsetTop=236,OffsetBottom=272,HorizontalAlignment=HorizontalAlignment.Center,ClipText=true,TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis};
         _phaseDetail.AddThemeFontSizeOverride("font_size",24);_phaseDetail.AddThemeConstantOverride("outline_size",7);_phaseDetail.AddThemeColorOverride("font_outline_color",ArcadeTheme.Ink);AddChild(_phaseDetail);
         _hint=new PanelContainer {AnchorLeft=.5f,AnchorRight=.5f,AnchorTop=1,AnchorBottom=1,OffsetLeft=-560,OffsetRight=560,OffsetTop=-116,OffsetBottom=-76,GrowHorizontal=GrowDirection.Both,MouseFilter=MouseFilterEnum.Ignore};
-        var hintStyle=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,.86f),new Color("394a8f"),2,20,0);hintStyle.ContentMarginLeft=hintStyle.ContentMarginRight=20;hintStyle.ContentMarginTop=5;hintStyle.ContentMarginBottom=7;
+        var hintStyle=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,.86f),new Color("4a403c"),2,20,0);hintStyle.ContentMarginLeft=hintStyle.ContentMarginRight=20;hintStyle.ContentMarginTop=5;hintStyle.ContentMarginBottom=7;
         _hint.AddThemeStyleboxOverride("panel",new StyleBoxEmpty());AddChild(_hint);
         var hintCenter=new CenterContainer {MouseFilter=MouseFilterEnum.Ignore};_hint.AddChild(hintCenter);
         var hintPlate=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore};hintPlate.AddThemeStyleboxOverride("panel",hintStyle);hintCenter.AddChild(hintPlate);
@@ -56,7 +57,7 @@ public partial class BattleHud : Control
         var leave=ArcadeTheme.Quiet(ArcadeTheme.Button(escape,"Menu",()=>LeaveRequested?.Invoke()));
         foreach(var button in new[]{_restart,leave}){button.CustomMinimumSize=new(0,40);button.AddThemeFontSizeOverride("font_size",15);button.FocusMode=FocusModeEnum.None;}
     }
-    private void UpdateControls()=>_controls.SetPrompt(ControllerProfile.Actions(ControllerHub.Current.ActiveFamily,ControllerHub.Current.ActiveKeyboardSeat));
+    private void UpdateControls()=>_controls.SetPrompt(ControlPrompts.Actions(ControllerHub.Current.ActiveFamily,ControllerHub.Current.ActiveKeyboardSeat));
     public override void _ExitTree(){ControllerHub.Current.PromptChanged-=UpdateControls;}
     /// <summary>Round length and win target arrive with each stage snapshot.</summary>
     public void Stage(JsonElement stage)
@@ -120,25 +121,25 @@ public partial class BattleHud : Control
         var recovering=players.Where(p=>p.GetProperty("alive").GetBoolean()&&!p.GetProperty("ghost").GetBoolean()&&p.GetProperty("stunned").GetBoolean()).ToArray();
         if(recovering.Length>0)return string.Join(", ",recovering.Select(p=>Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),p.GetProperty("slot").GetInt32())))+" dizzy: wiggle the stick and tap buttons to recover";
         var family=ControllerHub.Current.ActiveFamily;
-        string primary=family==ControllerFamily.Keyboard?"J":ControllerProfile.BombName(family);
-        string carry=family==ControllerFamily.Keyboard?"K":ControllerProfile.ButtonName(family,JoyButton.LeftShoulder)+" / "+ControllerProfile.ButtonName(family,ControllerProfile.CarryButton(family));
-        string remote=family==ControllerFamily.Keyboard?"I / R":ControllerProfile.ButtonName(family,ControllerProfile.RemoteButton(family));
         foreach(var p in players.Where(p=>!p.GetProperty("bot").GetBoolean()&&p.GetProperty("alive").GetBoolean()&&!p.GetProperty("ghost").GetBoolean()))
         {
             int seat=p.GetProperty("slot").GetInt32();
-            if(family==ControllerFamily.Keyboard){primary=seat==1?"N / ENTER":"J";carry=seat==1?"M":"K";remote=seat==1?", / BACKSPACE":"I / R";}
+            // Keyboard hints name the seat's own keys; a gamepad hint names the active pad family's buttons.
+            var scheme=ControlPrompts.Scheme(family,seat);bool keys=family==ControllerFamily.Keyboard;
+            string primary=ControlPrompts.Names(scheme,BindingAction.Bomb,keys?1:2),carry=ControlPrompts.Names(scheme,BindingAction.Carry,keys?1:2),
+                remote=ControlPrompts.Names(scheme,BindingAction.Remote,2);
             string who=Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),seat);
             if(p.GetProperty("carrying").GetString()=="bomb")
             {
                 bool latched=p.TryGetProperty("carryFromPrimary",out var primaryCarry)&&primaryCarry.GetBoolean();
-                string aim=family==ControllerFamily.Keyboard?(seat==1?"Ctrl":"L"):ControllerProfile.AimName(family);
+                string aim=ControlPrompts.Names(scheme,BindingAction.Aim);
                 string release=latched?$"{PromptBar.Spoken(carry)} throws":$"release {PromptBar.Spoken(carry)} to throw";
                 var held=state.GetProperty("bombs").EnumerateArray().FirstOrDefault(b=>b.TryGetProperty("carrierId",out var id)&&id.GetString()==p.GetProperty("id").GetString());
                 if(held.ValueKind!=JsonValueKind.Undefined&&held.TryGetProperty("charging",out var charging)&&charging.GetBoolean())
                     return $"{who}: charging {held.GetProperty("pumps").GetInt32()+1}/3 · {held.GetProperty("charge").GetSingle():P0} · {release}";
                 if(p.TryGetProperty("aiming",out var aiming)&&aiming.GetBoolean())
-                    return $"{who}: {(family==ControllerFamily.Keyboard?(seat==1?"arrows":"WASD"):"stick / D-pad")} moves the target · nudge to fine-tune · {release}";
-                string point=family==ControllerFamily.Keyboard?(seat==1?"":"mouse or "):"right stick or ";
+                    return $"{who}: {(keys?ControlPrompts.Move(scheme):"stick / D-pad")} moves the target · nudge to fine-tune · {release}";
+                string point=keys?(seat==1?"":"mouse or "):"right stick or ";
                 return $"{who}: {PromptBar.Spoken(primary)} pumps · {point}hold {aim} to aim · {release}";
             }
             if(state.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("remote").GetBoolean()&&b.GetProperty("ownerId").GetString()==p.GetProperty("id").GetString()))

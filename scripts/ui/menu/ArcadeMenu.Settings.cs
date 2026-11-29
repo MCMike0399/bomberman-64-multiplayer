@@ -19,34 +19,37 @@ public partial class ArcadeMenu
     private void BuildSettings()
     {
         var screen=Screen("Settings");var box=Card(screen,new(150,65),new(1140,740));
-        ArcadeTheme.Heading(box,"Settings",42);
-        Copy(box,"Your preferences are saved on this device.",18);
+        var header=StudioTheme.Row(box,16);StudioTheme.Heading(header,"Settings",42);
+        var saved=StudioTheme.Hint(header,"Saved on this device",15);saved.AutowrapMode=TextServer.AutowrapMode.Off;saved.SizeFlagsVertical=SizeFlags.ShrinkCenter;
         var scroll=new ScrollContainer {Name="SettingsScroll",SizeFlagsVertical=SizeFlags.ExpandFill,
             HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,FollowFocus=true};box.AddChild(scroll);
-        var columns=ArcadeTheme.Row(scroll,40);columns.SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        var player=ArcadeTheme.Column(columns,14);player.CustomMinimumSize=new(500,440);
-        var updates=ArcadeTheme.Column(columns,6);updates.CustomMinimumSize=new(500,440);
-        _volumeLabel=ArcadeTheme.Text(player,"Sound volume: 80%",22);
+        var columns=StudioTheme.Row(scroll,40);columns.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var player=StudioTheme.Column(columns,10);player.CustomMinimumSize=new(500,440);
+        var updates=StudioTheme.Column(columns,6);updates.CustomMinimumSize=new(500,440);
+        _volumeLabel=StudioTheme.Text(player,"Sound volume: 80%",18,StudioTheme.CreamSoft);
         _volume=new HSlider {Name="SoundVolume",MinValue=0,MaxValue=100,Step=5,Value=80,CustomMinimumSize=new(460,48)};player.AddChild(_volume);
         _volume.ValueChanged+=value=>{_volumeLabel.Text=$"Sound volume: {value:0}%";SettingsChanged?.Invoke();};
         _vibration=new ArcadeToggle {Name="Vibration",Text="Controller vibration",CustomMinimumSize=new(460,56)};player.AddChild(_vibration);
         _vibration.Toggled+=_=>SettingsChanged?.Invoke();
-        Copy(player,"Vibration is off by default. Enable it for bomb and impact feedback on supported controllers.",18);
-        ArcadeTheme.Button(player,"Test vibration",()=>TestVibrationRequested?.Invoke()).Name="TestVibration";
-        _settingsNotice=Copy(player,"",16);
+        var rumble=StudioTheme.Row(player,14);
+        var test=StudioTheme.Button(rumble,"Test vibration",()=>TestVibrationRequested?.Invoke());test.Name="TestVibration";test.CustomMinimumSize=new(190,46);test.AddThemeFontSizeOverride("font_size",16);
+        var rumbleHint=StudioTheme.Hint(rumble,"Off by default. Bombs and impacts rumble on supported pads.",14);rumbleHint.SizeFlagsHorizontal=SizeFlags.ExpandFill;rumbleHint.VerticalAlignment=VerticalAlignment.Center;
+        _settingsNotice=StudioTheme.Hint(player,"",15);
         var lighting=new ArcadeRuleDial {Name="StageLighting",Caption="Local lighting",ValueWidth=160,
             ReadValue=()=>StageLighting.For(LocalStageTime).Label,
             ChangeValue=direction=>{LocalStageTime=(StageTime)(((int)LocalStageTime+direction+4)%4);SettingsChanged?.Invoke();}};
         player.AddChild(lighting);
-        Copy(player,"Morning, midday, afternoon or night. Online rounds use the server's lighting.",16);
+        Hint(player,"Online rounds use the server's lighting.",14);
         _performanceMetrics=new ArcadeToggle {Name="PerformanceMetrics",Text="Performance metrics · F3",CustomMinimumSize=new(460,56),
             TooltipText="FPS, frame timing, video memory and draw calls. CPU temperature is unavailable: Godot has no portable sensor API."};player.AddChild(_performanceMetrics);
         _performanceMetrics.Toggled+=_=>SettingsChanged?.Invoke();
+        var mapping=StudioTheme.Button(player,"Button mapping",()=>Navigation?.Invoke("Bindings"));mapping.Name="SettingsBindings";
+        mapping.CustomMinimumSize=new(460,52);mapping.TooltipText="Choose the keys and buttons for each action.";
         var graphics=new ArcadeRuleDial {Name="GraphicsPreset",Caption="Graphics",ValueWidth=160,
             ReadValue=()=>Graphics.ToString(),ChangeValue=direction=>
             {Graphics=(GraphicsPreset)(((int)Graphics+direction+3)%3);_graphicsDescription.Text=GraphicsQuality.Description(Graphics);SettingsChanged?.Invoke();}};
         updates.AddChild(graphics);
-        _graphicsDescription=Copy(updates,GraphicsQuality.Description(Graphics),16);
+        _graphicsDescription=Hint(updates,GraphicsQuality.Description(Graphics),14);
         if(WindowsRendererRows)
         {
             string folder=WindowsLaunchGuard.Argument(OS.GetCmdlineUserArgs(),"--launcher-state-dir")??Path.Combine(OS.GetUserDataDir(),"startup");
@@ -79,34 +82,35 @@ public partial class ArcadeMenu
                 Resolution=sizes[(Array.IndexOf(sizes,Resolution)+direction+sizes.Length)%sizes.Length];SettingsChanged?.Invoke();
             }};
         updates.AddChild(resolution);
-        _resolutionHint=Hint(updates,ResolutionHint(),16);
+        _resolutionHint=Hint(updates,ResolutionHint(),14);
         DisplayModeController.Current.RenderSizeChanged+=()=>{if(IsInstanceValid(_resolutionHint))_resolutionHint.Text=ResolutionHint();};
-        _frameCapLabel=ArcadeTheme.Text(updates,FrameCapText(0),22);
+        _frameCapLabel=StudioTheme.Text(updates,FrameCapText(0),18,StudioTheme.CreamSoft);
         _frameCap=new HSlider {Name="FrameCap",MinValue=0,MaxValue=PlayerPreferences.FrameCaps.Length-1,Step=1,
             Value=PlayerPreferences.FrameCaps.Length-1,CustomMinimumSize=new(460,40),
             TooltipText="Limits rendered frames to save power and heat. Unlimited still follows display sync."};updates.AddChild(_frameCap);
         _frameCap.ValueChanged+=_=>{_frameCapLabel.Text=FrameCapText(FrameCap);SettingsChanged?.Invoke();};
+        updates.AddChild(new Control {CustomMinimumSize=new(0,8)});
         Section(updates,"Game updates");
         _automaticUpdates=new ArcadeToggle {Name="AutomaticUpdates",Text="Check automatically",CustomMinimumSize=new(0,56),ButtonPressed=true};updates.AddChild(_automaticUpdates);
         _automaticUpdates.Toggled+=_=>SettingsChanged?.Invoke();
-        _updateStatus=Copy(updates,"",17);
+        _updateStatus=Hint(updates,"",15);
 
-        var updateActions=ArcadeTheme.Row(updates,10);
-        _checkUpdates=ArcadeTheme.Button(updateActions,"Check now",()=>CheckUpdatesRequested?.Invoke());_checkUpdates.Name="CheckUpdates";
-        _installUpdate=ArcadeTheme.Button(updateActions,"Restart to update",()=>InstallUpdateRequested?.Invoke(),true);_installUpdate.Name="InstallUpdate";_installUpdate.Visible=false;
-        var back=ArcadeTheme.Button(box,"Back",()=>BackRequested?.Invoke());back.Name="SettingsBack";
+        var updateActions=StudioTheme.Row(updates,10);
+        _checkUpdates=StudioTheme.Button(updateActions,"Check now",()=>CheckUpdatesRequested?.Invoke());_checkUpdates.Name="CheckUpdates";
+        _installUpdate=StudioTheme.Button(updateActions,"Restart to update",()=>InstallUpdateRequested?.Invoke(),true);_installUpdate.Name="InstallUpdate";_installUpdate.Visible=false;
+        var back=StudioTheme.Button(box,"Back",()=>BackRequested?.Invoke());back.Name="SettingsBack";back.CustomMinimumSize=new(220,52);back.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;
         RegisterNavigation("Settings",[],[back],Choices(player),Choices(updates));
     }
 
     private void BuildPause()
     {
         var screen=Screen("Pause");var box=Card(screen,new(420,150),new(600,520));
-        ArcadeTheme.Heading(box,"Game menu",42);
+        StudioTheme.Heading(box,"Game menu",42);
         _pauseHint=Copy(box,"",18);
-        ArcadeTheme.Button(box,"Resume game",()=>ResumeRequested?.Invoke(),true).Name="ResumeGame";
-        _retryLesson=ArcadeTheme.Button(box,"Retry lesson",()=>{if(_pausedTutorial is {} id)TutorialRequested?.Invoke(id);});_retryLesson.Name="PauseRetryLesson";_retryLesson.Visible=false;
-        ArcadeTheme.Button(box,"Settings",()=>Navigation?.Invoke("Settings")).Name="PauseSettings";
-        _pauseLeave=ArcadeTheme.Button(box,"Leave game",()=>Navigation?.Invoke(_pausedTutorial is null?"Modes":"Tutorial"));_pauseLeave.Name="LeaveGame";
+        StudioTheme.Button(box,"Resume game",()=>ResumeRequested?.Invoke(),true).Name="ResumeGame";
+        _retryLesson=StudioTheme.Button(box,"Retry lesson",()=>{if(_pausedTutorial is {} id)TutorialRequested?.Invoke(id);});_retryLesson.Name="PauseRetryLesson";_retryLesson.Visible=false;
+        StudioTheme.Button(box,"Settings",()=>Navigation?.Invoke("Settings")).Name="PauseSettings";
+        _pauseLeave=StudioTheme.Button(box,"Leave game",()=>Navigation?.Invoke(_pausedTutorial is null?"Modes":"Tutorial"));_pauseLeave.Name="LeaveGame";
         RegisterNavigation("Pause",[],[],Choices(box));
     }
 

@@ -36,20 +36,8 @@ internal static class BombImpactChecks
             Step(m,18);
             Assert(Player(m,1).GetProperty("alive").GetBoolean()&&!Player(m,1).GetProperty("ghost").GetBoolean(),"Lingering blast bypassed legitimate heart protection.");
         });
-        Check("successive bomb contacts can chain knockdowns after a short impact cooldown",()=>{
-            var m=Match(remote:true,practice:false);
-            m.SetInput(0,new PlayerInput(0,0,A:true,B:true));Step(m,2);
-            m.SetInput(0,new PlayerInput(0,-1,B:true,Aim:true));
-            for(int tick=0;tick<40&&F(Player(m,0),"aimRange")>.15f;tick++)m.Tick();
-            Assert(F(Player(m,0),"aimRange")<.15f,"Fixture did not aim a remote over the carrier.");
-            m.SetInput(0,default);Step(m,120);
-            var events=State(m).GetProperty("events").EnumerateArray().ToArray();
-            var hits=events.Where(e=>e.GetProperty("kind").GetString()=="knockdown").ToArray();
-            Assert(hits.Length>=2,"Bouncing bomb could not chain a second knockdown.");
-            for(int i=1;i<hits.Length;i++)
-                Assert(hits[i].GetProperty("tick").GetInt64()-hits[i-1].GetProperty("tick").GetInt64()>=10,"One continuous contact retriggered without an impact cooldown.");
-            Assert(!events.Any(e=>e.GetProperty("kind").GetString()=="recover"&&e.GetProperty("seq").GetInt64()<hits[1].GetProperty("seq").GetInt64()),"Second hit waited until full recovery instead of chaining the knockdown.");
-        });
+        // Chained knockdowns from successive contacts moved to HeadImpactChecks (2026-11-29):
+        // its old fixture relied on one remote bouncing on the same head, the juggle now removed.
         Check("kick launches decisively with a short visible hop",()=>{
             var m=Match();Place(m);m.SetInput(0,new PlayerInput(0,1,A:true));AwaitKick(m);
             var first=Bomb(m);Step(m,4);var next=Bomb(m);

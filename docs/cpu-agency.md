@@ -136,3 +136,5 @@ distribution because small timing changes moved that one value by seconds in
 either direction. Planner and step-probe safety windows still differ (search
 accepts a .45-second stay, steering probes the full horizon), which can produce
 short recovery sidesteps; it was left unchanged because it predates this work.
+*Resolved 2026-11-29:* one rest horizon now governs both, and steering trusts the
+planned timed transit; see [decisive play](../tests/Bomber.Ai.Tests/README.md#decisive-play-2026-11-29).

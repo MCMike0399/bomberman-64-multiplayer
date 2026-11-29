@@ -74,11 +74,48 @@ writes. Focus loss and engine exit restore the saved flags. Already enabled
 Sticky/Filter/Toggle Keys and unrelated flags/timings are preserved.
 F3 toggles the device-local performance bar and saves the same choice as
 Settings → Performance metrics. Repeated key-down events do not toggle it again.
-Keep both held-state sampling and short-press detection consistent when changing
-bindings: [PlayerControls](../../scripts/input_devices/PlayerControls.cs) owns keyboard states,
-`BombKey` and `RemoteKey`; [ControllerProfile](../../scripts/input_devices/ControllerProfile.cs)
-owns family semantics and prompt labels. Update the README, controller panel,
-HUD hints and native tests together.
+The table above is the default mapping; players can change it (next section).
+Held-state sampling and short-press detection both read the same
+[ControlBindings](../../src/Bomber.Client/Controls/ControlBindings.cs) table:
+[PlayerControls](../../scripts/input_devices/PlayerControls.cs) samples keyboard
+seats and `ControllerHub` samples pads and records tap edges. Defaults and reserved
+inputs live in [ControlDefaults](../../scripts/input_devices/ControlDefaults.cs);
+[ControllerProfile](../../scripts/input_devices/ControllerProfile.cs) keeps family
+semantics, menu confirm/back and button names. Prompts must come from
+[ControlPrompts](../../scripts/input_devices/ControlPrompts.cs), never fixed key
+text, so the HUD, tutorial, roster labels and Controls cards follow a remap.
+When changing a default, update the table above, the README and native tests together.
+
+## Button mapping (2026-11-29 source work)
+
+Controls → **Change bindings**, or Settings → **Button mapping** (also from the
+in-game menu), opens a page in the dusk menu style. A dial picks the profile:
+Keyboard 1, Keyboard 2, Xbox, Switch, PlayStation or Other gamepad. Each action
+has three slots; confirming a slot captures the next input. The page opens on
+Keyboard 1 after keyboard use and on the active pad family after pad use.
+
+- Keyboards remap movement and all five actions; Keyboard 1 also accepts mouse
+  buttons (pointing stays mouse-only). Pads remap the five actions to buttons or
+  triggers; the left stick and D-pad always move and the right stick always points.
+- Both keyboard seats share one keyboard, so taking a key moves it from whichever
+  action held it, on either seat. Each pad family is its own group. The status line
+  names what moved, including an action left with no input.
+- Esc/Start cancels a capture, Delete/pad Back clears the slot, and six seconds
+  without input cancels. Reserved inputs are refused: Esc, F3, F11, Delete, Cmd/Win,
+  pad Start/Back/Guide and the D-pad. Menu navigation (WASD/arrows, Enter, Esc and
+  the per-family confirm/back buttons) and pause never change, so no mapping can
+  lock a player out of this page.
+- Changes apply immediately, including in a running match, and save to the
+  `[controls]` section of `user://preferences.cfg`. Only actions that differ from
+  the defaults are written; an empty value records a deliberately unbound action.
+  Unknown, reserved or wrong-device tokens are dropped on load. Reset restores one
+  profile and takes its default keys back from the other keyboard seat.
+
+Checks: `ControlBindingChecks` (assignment, conflicts, reserved inputs, storage) and
+the native `button-mapping` journey (keyboard key, pad button and
+trigger capture, Esc/Start/Delete/Back, persistence, prompts, the in-game route and
+remapped keys and buttons planting bombs in a running match). Synthetic events are
+not physical-device certification.
 
 Movement axes sample the current physical-key state. A movement tap whose
 press and release both occur between render polls can disappear during a long
@@ -504,11 +541,33 @@ actual victory with a survivor carrying; it does not forge a Results snapshot.
 
 ## UI identity and verification lookup
 
-Extend [ArcadeTheme](../../scripts/ui/ArcadeTheme.cs), its `PromptBar` keycaps and
-[BattleHud](../../scripts/ui/hud/BattleHud.cs) primitives. Dela Gothic One carries
-headings/buttons/values; M PLUS Rounded 1c carries body labels. Retain their OFL
-notices. Stamped keys use ink outlines/lips and gold focus; the fuse clock and
-player tokens are the HUD's visual identity. Favor readable mixed-case copy,
+Menus and the battle HUD use separate styles (2026-11-29 rework). Menu pages use
+[StudioTheme](../../scripts/ui/StudioTheme.cs): warm charcoal cards, plain cream
+type, light paper keys with an ink edge and lip, clay primary actions, and focus
+shown as a butter tint plus a clay ring. Page titles print with a clay offset;
+only the wordmark and victory titles use the `Sticker` style. The user rejected an
+all-light version of this pass: keep menu surfaces and the backdrop dark, and
+carry personality with warm accents and lit props, not brightness.
+[ArcadeBackdrop](../../scripts/ui/menu/ArcadeBackdrop.cs) and its `Landscape`
+partial draw a dusk paper countryside: layered cut-paper ridges, a crescent moon,
+stars, lit cottages, a windmill, bomb balloons and fireflies, with a clay turntable
+and follow spot for Mode Select and a footlit bench for Player Select. Roster model
+positions, the camera and the results board geometry are unchanged because the
+seat columns and `ResultsBoardFace` depend on them. New backdrop shapes scale
+existing captured primitive templates (`Disc`, `Cone`, `Tower`) instead of adding
+new primitive requests; update `tools/ci/mesh_producers.json` with
+`python3 tools/ci/mesh_producers.py --write` after reviewing new call sites.
+
+The battle HUD keeps [ArcadeTheme](../../scripts/ui/ArcadeTheme.cs), its outlined
+cream type and `PromptBar` keycaps, and [BattleHud](../../scripts/ui/hud/BattleHud.cs)
+primitives, because that type must read over the arena. Its dark tones (plates, ink,
+muted text) were warmed to the menu charcoal at the user's request, so no navy or
+purple panel remains; gold, red, aqua ghosts and the remote/bouncing bomb icon
+colours keep their gameplay meanings. The tutorial HUD, performance bar and the
+startup/graphics preparation overlay use `StudioTheme` directly. `PromptBar.Studio` and
+`PromptBar.Keycap(..., paper: true)` give menus the light keycap look. Dela Gothic One
+carries headings/buttons/values; M PLUS Rounded 1c carries body labels. Retain their OFL
+notices. The fuse clock and player tokens are the HUD's visual identity. Favor readable mixed-case copy,
 drawn icons and clear control focus over decorative uppercase labels or glyph
 arrows. Copy changes can also require exact native harness lookup updates.
 

@@ -150,6 +150,7 @@ The relay uses public DNS resolvers because the Twingate client owns the system
 resolver and needs an interactive login after boot. After a host reboot, verify
 the public `/realtime/v1/games` endpoint, the fleet view, both controller
 heartbeats, the VM's autologon desktop and one placement probe.
-To roll back the game node to the Pi or DiveMac, restore the edge's previous
-route/credential backup, start the retained node's relay and container, then
-update the production environment targets and placements to match.
+The workstation is the only production game node (owner decision 2026-11-29).
+The edge relay accepts only the workstation origin, and the retired Pi and
+DiveMac server containers are stopped with no restart policy. Do not add another
+game node, or move production off the workstation, without the owner.

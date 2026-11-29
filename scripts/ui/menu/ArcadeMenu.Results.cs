@@ -10,23 +10,23 @@ public partial class ArcadeMenu
         var screen=Screen("Results");
 
         _results=new VBoxContainer {Position=new(100,170),Size=new(1215,585)};screen.AddChild(_results);
-        _resultTitle=ArcadeTheme.Heading(screen,"Battle Complete!",58);
+        _resultTitle=StudioTheme.Sticker(screen,"Battle Complete!",58);
         _resultTitle.Position=new(100,48);_resultTitle.Size=new(1240,80);
         _resultTitle.HorizontalAlignment=HorizontalAlignment.Center;
         _resultTitle.ClipText=true;_resultTitle.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
-        var body=ArcadeTheme.Row(_results,55);body.SizeFlagsVertical=SizeFlags.ExpandFill;
-        var champion=ArcadeTheme.Column(body,0);champion.CustomMinimumSize=new(475,0);
+        var body=StudioTheme.Row(_results,55);body.SizeFlagsVertical=SizeFlags.ExpandFill;
+        var champion=StudioTheme.Column(body,0);champion.CustomMinimumSize=new(475,0);
         _winnerPreview=new CharacterPreview {Name="WinnerPreview",Platform=false,ResultsPresentation=true,CustomMinimumSize=new(475,440),SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill};champion.AddChild(_winnerPreview);
-        ArcadeTheme.Text(champion,"Last one standing",19,ArcadeTheme.Gold).HorizontalAlignment=HorizontalAlignment.Center;
+        StudioTheme.Text(champion,"Last one standing",19,StudioTheme.Clay).HorizontalAlignment=HorizontalAlignment.Center;
         // The standings are printed onto the 3D board: FitStandings keeps them inside its projected face.
-        _standingsBoard=ArcadeTheme.Column(screen,6);_standingsBoard.Name="StandingsBoard";_standingsBoard.Position=new(660,200);_standingsBoard.Size=new(600,400);
-        var heading=ArcadeTheme.Row(_standingsBoard);ArcadeTheme.Heading(heading,"Final standings",28).SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        var winsCaption=ArcadeTheme.Text(heading,"Round wins",16,ArcadeTheme.Muted);winsCaption.VerticalAlignment=VerticalAlignment.Center;winsCaption.SizeFlagsVertical=SizeFlags.Fill;
-        _resultRows=ArcadeTheme.Column(_standingsBoard,4);_resultRows.SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        var scores=ArcadeTheme.Text(_results,"",1);scores.Name="Standings";scores.Visible=false;
-        var row=ArcadeTheme.Row(_results,25);
-        var replay=new ArcadeModeButton {Text="Map Select",CustomMinimumSize=new(590,88),FaceColor=Coral,Accent=ArcadeTheme.Gold,SizeFlagsHorizontal=SizeFlags.ExpandFill};replay.Pressed+=()=>ReplayRequested?.Invoke();row.AddChild(replay);_replay=replay;
-        var modes=new ArcadeModeButton {Text="Mode Select",CustomMinimumSize=new(590,88),FaceColor=ArcadeTheme.Indigo,Accent=ArcadeTheme.Pink,SizeFlagsHorizontal=SizeFlags.ExpandFill};modes.Pressed+=()=>Navigation?.Invoke("Modes");row.AddChild(modes);
+        _standingsBoard=StudioTheme.Column(screen,6);_standingsBoard.Name="StandingsBoard";_standingsBoard.Position=new(660,200);_standingsBoard.Size=new(600,400);
+        var heading=StudioTheme.Row(_standingsBoard);StudioTheme.Heading(heading,"Final standings",28).SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var winsCaption=StudioTheme.Text(heading,"Round wins",16,StudioTheme.Muted);winsCaption.VerticalAlignment=VerticalAlignment.Center;winsCaption.SizeFlagsVertical=SizeFlags.Fill;
+        _resultRows=StudioTheme.Column(_standingsBoard,4);_resultRows.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var scores=StudioTheme.Text(_results,"",1);scores.Name="Standings";scores.Visible=false;
+        var row=StudioTheme.Row(_results,25);
+        var replay=new ArcadeModeButton {Text="Map Select",CustomMinimumSize=new(590,88),FaceColor=StudioTheme.Clay,SizeFlagsHorizontal=SizeFlags.ExpandFill};replay.Pressed+=()=>ReplayRequested?.Invoke();row.AddChild(replay);_replay=replay;
+        var modes=new ArcadeModeButton {Text="Mode Select",CustomMinimumSize=new(590,88),FaceColor=StudioTheme.Slate,SizeFlagsHorizontal=SizeFlags.ExpandFill};modes.Pressed+=()=>Navigation?.Invoke("Modes");row.AddChild(modes);
         RegisterNavigation("Results",[],Choices(row));
     }
 
@@ -98,15 +98,15 @@ public partial class ArcadeMenu
     {
         int slot=player.GetProperty("slot").GetInt32();
         int appearance=player.TryGetProperty("appearance",out var suit)?suit.GetInt32():slot;
-        var row=ArcadeTheme.Row(_resultRows,12);
+        var row=StudioTheme.Row(_resultRows,12);
         row.AddChild(new RankBadge {Rank=rank+1,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         var character=new BomberPortrait {Suit=ArcadeTheme.Players[Math.Clamp(appearance,0,7)],SizeFlagsVertical=SizeFlags.ShrinkCenter};row.AddChild(character);
-        var name=ArcadeTheme.Text(row,player.GetProperty("name").GetString()??"Player",22,rank==0?ArcadeTheme.Gold:ArcadeTheme.Cream);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.VerticalAlignment=VerticalAlignment.Center;
+        var name=StudioTheme.Text(row,player.GetProperty("name").GetString()??"Player",22,rank==0?StudioTheme.Butter:StudioTheme.Cream);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.VerticalAlignment=VerticalAlignment.Center;
         name.ClipText=true;name.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         int wins=player.GetProperty("wins").GetInt32();
         row.AddChild(new ResultMedals {Wins=wins,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         // A zero recedes so the eye lands on actual round wins.
-        var count=ArcadeTheme.Text(row,wins.ToString(),26,wins>0?ArcadeTheme.Gold:ArcadeTheme.Muted,true);count.CustomMinimumSize=new(38,0);count.HorizontalAlignment=HorizontalAlignment.Right;count.VerticalAlignment=VerticalAlignment.Center;
+        var count=StudioTheme.Text(row,wins.ToString(),26,wins>0?StudioTheme.Clay:StudioTheme.Muted,true);count.CustomMinimumSize=new(38,0);count.HorizontalAlignment=HorizontalAlignment.Right;count.VerticalAlignment=VerticalAlignment.Center;
         SizeResultRow(row,_standingsRowHeight>0?_standingsRowHeight:48);
     }
 }

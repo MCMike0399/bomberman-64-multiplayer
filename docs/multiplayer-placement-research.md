@@ -91,7 +91,7 @@ Three distinct paths matter:
 ```mermaid
 flowchart LR
     A[Player] -->|Dedicated gameplay| E[Public edge]
-    E -->|Game tunnel| D[Pi or DiveMac authority]
+    E -->|Game tunnel| D[Workstation authority]
     G[Guest] <-->|Direct WebRTC| H[Player authority]
     G <-->|Current WSS fallback| R[Edge and owning cluster worker]
     R <-->|Current WSS fallback| H

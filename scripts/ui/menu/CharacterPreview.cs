@@ -50,15 +50,15 @@ public partial class CharacterPreview : RenderSurface
         _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-18,145,0),LightColor=new Color("bcd2ff"),LightEnergy=.5f});
         _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-28,172,0),LightColor=new Color("ffe2f1"),LightEnergy=.75f});
         var camera=_camera=new Camera3D {Position=new(0,1.52f,3.9f),Projection=Camera3D.ProjectionType.Orthogonal,Size=2.05f,Current=true};_world.AddChild(camera);camera.LookAt(new Vector3(0,.86f,0));
-        if(Platform)ArtGeometry.Cylinder(_world,new Vector3(0,-.04f,0),.7f,.07f,Materials.Color(new Color("efc455")));
+        if(Platform)ArtGeometry.Cylinder(_world,new Vector3(0,-.04f,0),.7f,.07f,Materials.Color(new Color("e7835c")));
         if(ResultsPresentation)
         {
             // A turned medal dais shares the winner's lighting and contact shadows.
-            var gold=ArcadeBackdrop.Surface("d8ad51",.28f,.7f);
-            ArtGeometry.Cylinder(_world,new(0,-.24f,0),.92f,.42f,gold);
-            ArtGeometry.Cylinder(_world,new(0,-.035f,0),.88f,.08f,ArcadeBackdrop.Surface("edce84",.4f,.45f));
-            ArtGeometry.Cylinder(_world,new(0,-.47f,0),1.12f,.14f,ArcadeBackdrop.Surface("28345f",.32f,.35f));
-            var number=new Label3D {Text="1",Position=new(0,-.25f,.925f),FontSize=110,PixelSize=.003f,Modulate=new Color("fff0bc"),OutlineModulate=new Color("775329"),OutlineSize=5};_world.AddChild(number);
+            // A clay dais with a cream top and a butter numeral, matching the menu turntables.
+            ArtGeometry.Cylinder(_world,new(0,-.24f,0),.92f,.42f,ArcadeBackdrop.Surface("d96f4b",.55f));
+            ArtGeometry.Cylinder(_world,new(0,-.035f,0),.88f,.08f,ArcadeBackdrop.Surface("f6ead6",.6f));
+            ArtGeometry.Cylinder(_world,new(0,-.47f,0),1.12f,.14f,ArcadeBackdrop.Surface("2d2723",.5f));
+            var number=new Label3D {Text="1",Position=new(0,-.25f,.925f),FontSize=110,PixelSize=.003f,Modulate=new Color("ffd77a"),OutlineModulate=new Color("6b2e1a"),OutlineSize=5};_world.AddChild(number);
             _camera.Position=new(.1f,1.45f,4.8f);_camera.LookAt(new Vector3(0,.68f,0));
         }
         RebuildModel();

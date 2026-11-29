@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Client.Controls;
 using System.Text.Json;
 using Bomber.Game.Tutorial;
 using BlastCircuit.InputDevices;
@@ -16,23 +17,23 @@ public partial class TutorialHud : Control
     public bool Finished=>_finished;
     public override void _Ready()
     {
-        Theme=ArcadeTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);MouseFilter=MouseFilterEnum.Ignore;
+        Theme=StudioTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);MouseFilter=MouseFilterEnum.Ignore;
         var top=new PanelContainer {Name="TutorialHeader",AnchorLeft=.5f,AnchorRight=.5f,OffsetLeft=-580,OffsetRight=580,OffsetTop=16,OffsetBottom=114,MouseFilter=MouseFilterEnum.Ignore};
-        top.AddThemeStyleboxOverride("panel",ArcadeTheme.Plate(14));AddChild(top);
-        var heading=ArcadeTheme.Column(top,3);
-        _title=ArcadeTheme.Heading(heading,"",27);_title.HorizontalAlignment=HorizontalAlignment.Center;
-        _objective=ArcadeTheme.Text(heading,"",20,ArcadeTheme.Gold);_objective.HorizontalAlignment=HorizontalAlignment.Center;
-        _live=ArcadeTheme.Text(heading,"",16,ArcadeTheme.Muted);_live.HorizontalAlignment=HorizontalAlignment.Center;
+        top.AddThemeStyleboxOverride("panel",StudioTheme.Card(14,.92f));AddChild(top);
+        var heading=StudioTheme.Column(top,3);
+        _title=StudioTheme.Heading(heading,"",27);_title.HorizontalAlignment=HorizontalAlignment.Center;
+        _objective=StudioTheme.Text(heading,"",20,StudioTheme.Butter);_objective.HorizontalAlignment=HorizontalAlignment.Center;
+        _live=StudioTheme.Text(heading,"",16,StudioTheme.Muted);_live.HorizontalAlignment=HorizontalAlignment.Center;
         var bottom=new PanelContainer {Name="TutorialInstructions",AnchorLeft=.5f,AnchorRight=.5f,AnchorTop=1,AnchorBottom=1,OffsetLeft=-620,OffsetRight=620,OffsetTop=-190,OffsetBottom=-20,GrowVertical=GrowDirection.Begin};
-        bottom.AddThemeStyleboxOverride("panel",ArcadeTheme.Plate(18));AddChild(bottom);
-        var body=ArcadeTheme.Column(bottom,8);
-        _instructions=ArcadeTheme.Text(body,"",21);_instructions.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        _tip=ArcadeTheme.Text(body,"",16,ArcadeTheme.Muted);_tip.AutowrapMode=TextServer.AutowrapMode.WordSmart;
-        _actions=ArcadeTheme.Row(body,18);
-        _retry=ArcadeTheme.Button(_actions,"Retry",()=>RetryRequested?.Invoke());_retry.Name="TutorialRetry";
-        var lessons=ArcadeTheme.Button(_actions,"Lessons",()=>LessonsRequested?.Invoke());lessons.Name="TutorialLessonsBack";
+        bottom.AddThemeStyleboxOverride("panel",StudioTheme.Card(18,.92f));AddChild(bottom);
+        var body=StudioTheme.Column(bottom,8);
+        _instructions=StudioTheme.Text(body,"",21);_instructions.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        _tip=StudioTheme.Text(body,"",16,StudioTheme.Muted);_tip.AutowrapMode=TextServer.AutowrapMode.WordSmart;
+        _actions=StudioTheme.Row(body,18);
+        _retry=StudioTheme.Button(_actions,"Retry",()=>RetryRequested?.Invoke());_retry.Name="TutorialRetry";
+        var lessons=StudioTheme.Button(_actions,"Lessons",()=>LessonsRequested?.Invoke());lessons.Name="TutorialLessonsBack";
         _actions.AddChild(new Control {SizeFlagsHorizontal=SizeFlags.ExpandFill});
-        _next=ArcadeTheme.Button(_actions,"Next lesson",()=>NextRequested?.Invoke());_next.Name="TutorialNext";
+        _next=StudioTheme.Button(_actions,"Next lesson",()=>NextRequested?.Invoke());_next.Name="TutorialNext";
         foreach(var b in new[]{_retry,lessons,_next}){b.CustomMinimumSize=new(190,42);b.AddThemeFontSizeOverride("font_size",17);}
         ControllerHub.Current.PromptChanged+=Refresh;
     }
@@ -79,12 +80,15 @@ public partial class TutorialHud : Control
     {
         var f=ControllerHub.Current.ActiveFamily;
         bool keys=f==ControllerFamily.Keyboard;
-        return text.Replace("{move}",keys?"WASD":"the stick / D-pad")
-            .Replace("{bomb}",keys?"J":ControllerProfile.BombName(f))
-            .Replace("{carry}",keys?"K":ControllerProfile.ButtonName(f,JoyButton.LeftShoulder))
-            .Replace("{aim}",keys?"L":ControllerProfile.AimName(f))
+        // Lessons are solo play on the first keyboard seat.
+        var scheme=ControlPrompts.Scheme(f);
+        string Name(BindingAction action,int max=1)=>ControlPrompts.Names(scheme,action,max);
+        return text.Replace("{move}",ControlPrompts.Move(scheme))
+            .Replace("{bomb}",Name(BindingAction.Bomb,keys?1:2))
+            .Replace("{carry}",Name(BindingAction.Carry))
+            .Replace("{aim}",Name(BindingAction.Aim))
             .Replace("{point}",keys?"point with the mouse":"tilt the right stick")
-            .Replace("{remote}",keys?"I":ControllerProfile.ButtonName(f,ControllerProfile.RemoteButton(f)))
-            .Replace("{stop}",keys?"O":ControllerProfile.ButtonName(f,JoyButton.RightShoulder));
+            .Replace("{remote}",Name(BindingAction.Remote))
+            .Replace("{stop}",Name(BindingAction.Stop));
     }
 }

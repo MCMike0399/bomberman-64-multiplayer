@@ -9,8 +9,10 @@ namespace BlastCircuit.UI;
 /// </remarks>
 public static class ArcadeTheme
 {
-    public static readonly Color Ink=new("193560"), Night=new("1d1a3f"), Cream=new("fff6dc"), Sand=new("f2d48c"), Gold=new("ffcf52"),
-        Red=new("ef5a4f"), Pink=new("f184b1"), Aqua=new("4cc3c8"), Indigo=new("3d5aa8"), Muted=new("aab2d8"), Off=new("bcbdd8");
+    // Dark tones match the menus' warm charcoal (2026-11-29); bright accents keep their gameplay meanings.
+    public static readonly Color Ink=new("211b18"), Night=new("1e1a1f"), Cream=new("fff6dc"), Sand=new("f2d48c"), Gold=new("ffcf52"),
+        Red=new("ef5a4f"), Pink=new("f184b1"), Aqua=new("4cc3c8"), Indigo=new("5a7db6"), Muted=new("b3a796"), Off=new("d9cdbd");
+    private static readonly Color Edge=new("4a403c"), Disabled=new("8a7f72");
     public static readonly Color[] Players = [new("f8f6ed"),new("354052"),new("ed5665"),new("7296ee"),new("59bf8c"),new("f0c53d"),new("d581d8"),new("62d4dc")];
     private static Font? _display,_body;
     public static Font Display=>_display??=LoadFont("res://assets/fonts/DelaGothicOne-Regular.ttf");
@@ -28,7 +30,7 @@ public static class ArcadeTheme
             t.SetColor("font_outline_color",type,Ink);
             t.SetStylebox("normal",type,Key(Sand));t.SetStylebox("hover",type,Key(Sand.Lightened(.28f)));
             t.SetStylebox("pressed",type,Key(Gold,true));t.SetStylebox("hover_pressed",type,Key(Gold,true));
-            t.SetStylebox("focus",type,FocusRing());t.SetStylebox("disabled",type,Key(new Color("8f93b4"),flat:true));
+            t.SetStylebox("focus",type,FocusRing());t.SetStylebox("disabled",type,Key(Disabled,flat:true));
         }
         t.SetStylebox("normal","LineEdit",Panel(Cream,Ink,3,10,14));t.SetStylebox("focus","LineEdit",FocusRing(10));
         t.SetColor("font_color","LineEdit",Ink);t.SetColor("font_placeholder_color","LineEdit",new("8a8fa8"));t.SetColor("caret_color","LineEdit",Red);
@@ -39,7 +41,7 @@ public static class ArcadeTheme
         // Toggles keep one raised key height in both states; the face tint and the drawn switch carry on/off.
         t.SetStylebox("normal","CheckButton",Key(Off));t.SetStylebox("hover","CheckButton",Key(Off.Lightened(.22f)));
         t.SetStylebox("pressed","CheckButton",Key(Sand));t.SetStylebox("hover_pressed","CheckButton",Key(Sand.Lightened(.28f)));
-        t.SetStylebox("focus","CheckButton",FocusRing());t.SetStylebox("disabled","CheckButton",Key(new Color("8f93b4"),flat:true));
+        t.SetStylebox("focus","CheckButton",FocusRing());t.SetStylebox("disabled","CheckButton",Key(Disabled,flat:true));
         foreach(var state in new[]{"font_color","font_hover_color","font_focus_color"})t.SetColor(state,"CheckButton",new Color(Ink,.78f));
         foreach(var state in new[]{"font_pressed_color","font_hover_pressed_color"})t.SetColor(state,"CheckButton",Ink);
         t.SetColor("font_color","SpinBox",Cream);
@@ -74,7 +76,7 @@ public static class ArcadeTheme
     /// <summary>The translucent backing plate behind dense menu content.</summary>
     public static StyleBoxFlat Plate(int margin=26)
     {
-        var style=Panel(new Color(Night,.9f),new Color("394a8f"),2,20,margin);
+        var style=Panel(new Color(Night,.9f),Edge,2,20,margin);
         style.ShadowColor=new Color("0d0b22",.55f);style.ShadowSize=1;style.ShadowOffset=new(0,8);
         return style;
     }
