@@ -42,10 +42,14 @@ public sealed class BlastBomb
     public float ChargeDuration { get; set; }
 
     public float FuseTimer { get; set; } = FuseSeconds;
+    /// <summary>A thrown timed bomb cannot run out of fuse before its first touchdown.</summary>
+    public bool HoldFuseUntilLanding { get; set; }
     public bool Exploded { get; set; }
 
     public const float FuseSeconds = 2.5f;
     public const float BouncingFuseSeconds = 3.5f;
+    /// <summary>Minimum fuse a thrown bomb keeps while airborne, so it explodes shortly after landing.</summary>
+    public const float ThrownLandingFuseSeconds = .4f;
     /// <summary>The fuse a fresh bomb of this mode starts with; grabbing or charging it restarts this clock.</summary>
     public float SpawnFuseSeconds => IsBouncy ? BouncingFuseSeconds : FuseSeconds;
     public const float RollSpeed = 12f;   // cells/sec while rolling

@@ -279,8 +279,10 @@ and the input guide; older iteration tables are historical.
   bomb (any lift, pickup or overhead creation) restarts its spawn fuse (2.5 s, Bouncing
   3.5 s) and it keeps burning overhead. An incomplete charge level holds the fuse; each
   completed level restarts it. After the third level it counts down, so a camping
-  carrier eventually detonates overhead. Throws keep the remaining fuse, and an
-  uncharged long lob can airburst where the fuse-aware advisory ends. Remote bombs are
+  carrier eventually detonates overhead. Throws keep the remaining fuse, but a thrown
+  timed bomb never airbursts: until first touchdown it keeps at least
+  `ThrownLandingFuseSeconds` (.4 s), so a late throw lands and explodes shortly after
+  (user decision 2026-11-29). The throw advisory therefore ignores the carried fuse. Remote bombs are
   the only exclusion. `--carried-fuse` (CarriedFuseChecks) owns this contract; bots do
   not carry, and `TimedDangerField` still treats carried bombs as no timed threat.
   Stopping a normal bomb against a corner must retain its fuse; wall contact never grants remote mode.

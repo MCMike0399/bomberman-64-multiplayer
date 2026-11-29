@@ -223,6 +223,7 @@ public sealed partial class BlastSession
 
         bomb.State = BombState.Flying;
         bomb.RequestedPumps=0; bomb.ChargeRemaining=0; bomb.Bounces=0;
+        bomb.HoldFuseUntilLanding=!bomb.IsRemote;
         bomb.LandingY=null;
         bomb.LastTouchedById=p.Id;
         bomb.X = p.X;

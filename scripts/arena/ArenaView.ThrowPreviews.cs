@@ -69,7 +69,7 @@ public partial class ArenaView
             var velocity=aimSet?BombThrowRules.AimedVelocity(F(player,"aimX"),F(player,"aimZ"),range,pumps):
                 BombThrowRules.Velocity(F(player,"fx"),F(player,"fz"),MathF.Sqrt(input.X*input.X+input.Z*input.Z),pumps);
             var projection=BombThrowRules.Project(origin,velocity,_terrain.AimSurface,_=>false,
-                bomb.GetProperty("remote").GetBoolean()?5:F(bomb,"fuse"),_terrain.AimCellKind,
+                5,_terrain.AimCellKind, // remotes wait and thrown timed bombs keep their fuse until touchdown
                 (x,z)=>_terrain.AimCellKind(x+.5f,z+.5f),(x,z)=>_terrain.AimHasCover(x,z,cover),
                 waterLevel:data.GetProperty("hurryMode").GetString()=="water"&&data.GetProperty("phase").GetInt32()==2?F(data,"waterLevel"):null,
                 bounce:bounce,gravityScale:BombThrowRules.Weight(pumps),pumps:pumps,stage:_terrain.Layout,windAt:data.TryGetProperty("blizzard",out var weather)&&weather.ValueKind==JsonValueKind.Object?

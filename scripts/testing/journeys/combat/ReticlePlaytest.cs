@@ -86,15 +86,16 @@ public partial class PlaytestDriver
         CtlReleaseAll();_root.Back();await Frames(3);
         _root.StartLocal(new SessionSettings(Stage:"sunken-temple",Bots:0,Wins:1,Ghosts:false),2);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"reticle lifecycle normal duel reaches fight",150);
+        // The second human accepts their ordinary bomb's blast. Authority determines
+        // the winner and Results transition; no snapshots or screen state are forged.
+        // The carried fuse burns (2026-11-29), so the survivor lifts after the opponent plants.
+        Input(1,new Bomber.Game.Matches.PlayerInput(0,0,A:true));await Frames(2);Input(1,default);await Frames(40);
         Input(0,new Bomber.Game.Matches.PlayerInput(0,0,A:true,B:true));await Frames(2);
         Input(0,new Bomber.Game.Matches.PlayerInput(0,0,B:true));await Frames(3);
         Check(Player.GetProperty("carrying").GetString()=="bomb"&&_root.ThrowPreviews.Count==1,
             "normal survivor holds an actual bomb with an owned marker before match end");
         var held=_root.FindChildren("*","",true,false).OfType<BombThrowPreview>().Single();
         await Capture("reticle-lifecycle-carried-before-results",0);
-        // The second human accepts their ordinary bomb's blast. Authority determines
-        // the winner and Results transition; no snapshots or screen state are forged.
-        Input(1,new Bomber.Game.Matches.PlayerInput(0,0,A:true));await Frames(2);Input(1,default);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"ordinary opponent bomb ends the duel while survivor still carries",150);
         Check(_root.ScreenName=="Match"&&Player.GetProperty("carrying").GetString()=="bomb",
             "finish announcement keeps the actual survivor and carried-bomb snapshot in the arena");

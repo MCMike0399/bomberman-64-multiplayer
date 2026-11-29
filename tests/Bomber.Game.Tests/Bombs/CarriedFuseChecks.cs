@@ -77,6 +77,26 @@ internal static class CarriedFuseChecks
             Assert(Bomb(m).GetProperty("state").GetInt32()==3,"Fixture did not throw.");
             Assert(thrown<held&&thrown>held-3*Tick-.011f,$"Throw changed the fuse: held={held}, thrown={thrown}.");
         });
+        Check("a late long throw lands before exploding and goes off shortly after touchdown",()=>{
+            // Carry-held creation throws on carry release; Aim plants the carrier while the range grows.
+            var m=Match();m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);m.SetInput(0,new PlayerInput(0,0,A:true,B:true));Step(m,2);
+            Assert(Player(m).GetProperty("carrying").GetString()=="bomb","Fixture did not create overhead.");
+            m.SetInput(0,new PlayerInput(0,1,B:true,Aim:true));Step(m,36);
+            Assert(Number(Player(m),"aimRange")>6,"Fixture did not aim a long lob.");
+            m.SetInput(0,new PlayerInput(0,0,B:true,Aim:true));Step(m,8);
+            var thrownWith=Number(Bomb(m),"fuse");
+            Assert(thrownWith<1.2f,"Fixture fuse was not nearly spent before the throw.");
+            m.SetInput(0,default);
+            int landedTick=-1,explodedTick=-1;
+            for(int tick=1;tick<=120;tick++){
+                m.Tick();if(tick%2==1)continue; // snapshots publish every second tick
+                if(Bombs(m)==0){explodedTick=tick;break;}
+                if(landedTick<0&&Bomb(m).GetProperty("state").GetInt32()==0)landedTick=tick;
+            }
+            Assert(landedTick>0,$"Late throw exploded in the air instead of landing (fuse at throw {thrownWith}).");
+            Assert(explodedTick>landedTick&&(explodedTick-landedTick)*Tick<=BlastBomb.ThrownLandingFuseSeconds+.1f,
+                $"Late throw did not explode shortly after touchdown: landed={landedTick}, exploded={explodedTick}, fuse at throw={thrownWith}.");
+        });
         Check("creating a bomb overhead starts its spawn fuse burning",()=>{
             var m=Match();m.SetInput(0,new PlayerInput(0,0,B:true));m.Tick();m.SetInput(0,new PlayerInput(0,0,A:true,B:true));Step(m,2);
             Assert(Player(m).GetProperty("carrying").GetString()=="bomb","Carry plus primary did not create overhead.");

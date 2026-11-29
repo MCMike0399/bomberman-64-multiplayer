@@ -131,6 +131,7 @@ public sealed partial class BlastSession
             var b = _bombs[i];
             if (b.Exploded) { _bombs.RemoveAt(i); continue; }
             if(b.State!=BombState.Carried){b.RequestedPumps=0;b.ChargeRemaining=0;}
+            if(b.HoldFuseUntilLanding&&b.State!=BombState.Flying)b.HoldFuseUntilLanding=false;
 
             if(b.OwnerMayLeave&&(b.State!=BombState.Resting||b.OwnerId is null||
                 !_players.TryGetValue(b.OwnerId,out var placingOwner)||!placingOwner.Alive||placingOwner.Ghost||
@@ -152,6 +153,8 @@ public sealed partial class BlastSession
             if (!b.IsRemote && !(b.State == BombState.Carried && b.RequestedPumps > 0))
             {
                 b.FuseTimer -= dt;
+                // A late throw never airbursts: it keeps a short fuse until it touches down.
+                if (b.HoldFuseUntilLanding) b.FuseTimer = Math.Max(b.FuseTimer, BlastBomb.ThrownLandingFuseSeconds);
                 if (b.FuseTimer <= 0)
                 {
                     ExplodeBomb(context, b);
@@ -327,7 +330,7 @@ public sealed partial class BlastSession
             }
             else if(b.IsBouncy && b.Pumps>0 && BombThrowRules.CanBounce(b.Bounces,b.FlyVY))
             {
-                b.Bounces++; b.FlyVY=BombThrowRules.BounceVelocity(b.FlyVY);
+                b.Bounces++; b.FlyVY=BombThrowRules.BounceVelocity(b.FlyVY); b.HoldFuseUntilLanding=false;
                 PresentBomb("bounce",b,b.LastTouchedById);
             }
             else

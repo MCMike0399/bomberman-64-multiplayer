@@ -112,23 +112,14 @@ internal static class AimedThrowChecks
                     m.SetInput(0,new PlayerInput(0,0,B:true,Aim:true));Step(m,14);
                 }
                 var p=Player(m);var origin=new Vector3(N(p,"x"),N(p,"y")+BombThrowRules.LaunchHeight,N(p,"z"));
-                // The carried fuse keeps burning (2026-11-29): an uncharged high lob can airburst, and the
-                // fuse-aware advisory must then end where the authority detonates it.
-                var fuse=N(Bomb(m),"fuse");
-                var projection=BombThrowRules.Project(origin,BombThrowRules.AimedVelocity(N(p,"aimX"),N(p,"aimZ"),N(p,"aimRange"),pumps:pumps),(x,z)=>0,_=>false,fuse,gravityScale:BombThrowRules.Weight(pumps));
+                // The carried fuse burns while aiming (2026-11-29); the thrown bomb still lands before exploding.
+                var projection=BombThrowRules.Project(origin,BombThrowRules.AimedVelocity(N(p,"aimX"),N(p,"aimZ"),N(p,"aimRange"),pumps:pumps),(x,z)=>0,_=>false,5,gravityScale:BombThrowRules.Weight(pumps));
                 m.SetInput(0,default);Step(m,2);
                 for(int tick=0;tick<62&&State(m).GetProperty("bombs").GetArrayLength()>0&&Bomb(m).GetProperty("state").GetInt32()!=0;tick+=2)Step(m,2);
-                Assert(!Player(m).GetProperty("aimSet").GetBoolean(),"Throw did not clear old intent.");
-                if(projection.End==ThrowProjectionEnd.Fuse)
-                {
-                    var blast=State(m).GetProperty("events").EnumerateArray().LastOrDefault(e=>e.GetProperty("kind").GetString()=="blast");
-                    Assert(State(m).GetProperty("bombs").GetArrayLength()==0&&blast.ValueKind==JsonValueKind.Object,"Advisory airburst did not detonate.");
-                    Assert(Math.Abs(N(blast,"x")-projection.Last.X)<.2f&&Math.Abs(N(blast,"z")-projection.Last.Z)<.2f,"Airburst left the retained aim line.");
-                    continue;
-                }
+                Assert(State(m).GetProperty("bombs").GetArrayLength()==1,"Thrown bomb exploded before landing.");
                 var actual=Bomb(m);
                 Assert(Math.Abs(N(actual,"x")-projection.Last.X)<.011f&&Math.Abs(N(actual,"z")-projection.Last.Z)<.011f,"Authority did not honor retained landing intent.");
-                Assert(N(actual,"fuse")<fuse,"Throw did not keep the fuse burning.");
+                Assert(!Player(m).GetProperty("aimSet").GetBoolean(),"Throw did not clear old intent.");
             }
         });
         Check("close aimed lobs retain real self-hit risk",()=>{
