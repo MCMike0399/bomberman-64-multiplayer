@@ -47,7 +47,7 @@ public partial class PlayerToken : Control
     public override void _Draw()
     {
         var ink=ArcadeTheme.Ink;bool outOfRound=Status==TokenStatus.Out;
-        var plate=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,outOfRound?.55f:.86f),Status==TokenStatus.Ghost?ArcadeTheme.Aqua:new Color("394a8f"),Status==TokenStatus.Ghost?3:2,16,0);
+        var plate=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,outOfRound?.55f:.86f),Status==TokenStatus.Ghost?ArcadeTheme.Aqua:new Color("4a403c"),Status==TokenStatus.Ghost?3:2,16,0);
         plate.ShadowColor=new Color(ink,.8f);plate.ShadowSize=1;plate.ShadowOffset=new(0,4);
         DrawStyleBox(plate,new Rect2(2,16,Size.X-4,Size.Y-20));
         var display=ArcadeTheme.Display;var body=ArcadeTheme.Body;
@@ -59,12 +59,12 @@ public partial class PlayerToken : Control
         {
             var center=new Vector2(Size.X-14-(stars-1-i)*step,16);
             float scale=i==Wins-1?1+Mathf.Sin(_pop*Mathf.Pi)*.8f:1;
-            ArcadeIcons.Star(this,center,5.4f*scale,i<Wins?ArcadeTheme.Gold:new Color("4a5288"));
+            ArcadeIcons.Star(this,center,5.4f*scale,i<Wins?ArcadeTheme.Gold:new Color("4a403c"));
         }
         if(outOfRound){Stamp("Out",ArcadeTheme.Red,-.14f);return;}
         if(Status==TokenStatus.Alive)Outlined(body,new(58,43),Fit(body,PlayerName,13,Size.X-64),13,ArcadeTheme.Cream,4);
         float y=80;
-        ArcadeIcons.Bomb(this,new(16,y),6.5f,new Color("6271c4"),.55f);
+        ArcadeIcons.Bomb(this,new(16,y),6.5f,new Color("5a5160"),.55f);
         Outlined(display,new(26,y+6),Bombs.ToString(),15,ArcadeTheme.Cream,4);
         ArcadeIcons.Flame(this,new(50,y+1),9);
         Outlined(display,new(59,y+6),Fire.ToString(),15,ArcadeTheme.Cream,4);

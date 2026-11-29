@@ -10,6 +10,6 @@ public partial class RosterSeatPanel : PanelContainer
     public override void _Draw()
     {
         if(!Selected)return;
-        ArcadeIcons.Chevron(this,new(Size.X/2,-4+Mathf.Sin(_clock*5)*3),10,2,ArcadeTheme.Gold);
+        ArcadeIcons.Chevron(this,new(Size.X/2,-4+Mathf.Sin(_clock*5)*3),10,2,StudioTheme.Clay);
     }
 }

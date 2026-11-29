@@ -119,7 +119,7 @@ if __name__=='__main__':
                         'SphereMesh':'Eight fixed literal configurations: shared art/menu sphere, snow, scenery beads/starfield, explosion and burnout caches.',
                         'CylinderMesh':'Finite source-constant/loop domain: literal effect and menu cylinders, fixed stage dimensions for miniatures, and bounded scenery taper/cone parameters. Every exact supported request is listed below; runtime refuses others.',
                         'PlaneMesh':'Fixed world/particle planes plus seven-stage menu footprint variants; all exact parameter sets listed below.',
-                        'TorusMesh':'Fixed exit, throw, tutorial, meteor and Greedy rings; three orbital iterations, three cabinet rails and two result arches; all exact parameter sets listed below.',
+                        'TorusMesh':'Fixed exit, throw, tutorial, meteor and Greedy rings; three orbital iterations, two result arches, the menu globe emblem and three retired cabinet-rail captures; all exact parameter sets listed below.',
                         'QuadMesh':'One fixed unit mesh shared by explosion stars and the Top Rules crescent face.',
                         'owned-generator-or-helper':'Own C# SurfaceTool/ArrayMesh generators and their helper calls, including continuous dimensions; no native PrimitiveMesh regeneration.',
                         'canonical-bomber-library':'Existing 32-mesh Mac-authored library; editable generators remain authoring sources and exported consumers load pinned bytes.',

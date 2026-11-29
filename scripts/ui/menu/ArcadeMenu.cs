@@ -103,17 +103,20 @@ public partial class ArcadeMenu : Control
     private SessionSettings BuildSettings(int bots)=>new(StageIds[_stage.Selected],bots,(int)_wins.Value,(int)_rounds.Value,_sudden.ButtonPressed,_ghosts.ButtonPressed,new[]{"easy","normal","hard"}[_difficulty.Selected]){Advanced=_advanced,Hosting=new[]{"auto","server","peer"}[_hostingPreference]};
     private static readonly string[] StageIds=["sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle","greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"];
     internal static IReadOnlyList<string> BattleStageIds=>StageIds;
-    private static readonly Color Coral=new("f06a55"),Lagoon=new("2a8c92");
     public override void _Ready()
     {
-        Theme=ArcadeTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        Theme=StudioTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _background=new ArcadeBackdrop();AddChild(_background);_background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _content=new Control();AddChild(_content);_content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildPause();
-        var footer=new HBoxContainer {AnchorTop=1,AnchorBottom=1,AnchorRight=1,OffsetTop=-60,OffsetBottom=-12,OffsetLeft=58,OffsetRight=-58,Alignment=BoxContainer.AlignmentMode.Center};AddChild(footer);
-        _inputFooter=new PromptBar();footer.AddChild(_inputFooter);UpdateInputFooter();ControllerHub.Current.PromptChanged+=UpdateInputFooter;
+        var footer=new HBoxContainer {AnchorTop=1,AnchorBottom=1,AnchorRight=1,OffsetTop=-58,OffsetBottom=-14,OffsetLeft=58,OffsetRight=-58,Alignment=BoxContainer.AlignmentMode.Center};AddChild(footer);
+        // Prompts sit on a soft charcoal pill so they read over any part of the diorama.
+        var prompts=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore,SizeFlagsVertical=SizeFlags.ShrinkCenter};
+        var pill=StudioTheme.Panel(new Color(StudioTheme.Night,.72f),new Color(StudioTheme.Edge,.8f),1,22,0);pill.ContentMarginLeft=pill.ContentMarginRight=16;pill.ContentMarginTop=6;pill.ContentMarginBottom=8;
+        prompts.AddThemeStyleboxOverride("panel",pill);footer.AddChild(prompts);
+        _inputFooter=new PromptBar {Studio=true};prompts.AddChild(_inputFooter);UpdateInputFooter();ControllerHub.Current.PromptChanged+=UpdateInputFooter;
         var spacer=new Control {SizeFlagsHorizontal=SizeFlags.ExpandFill};footer.AddChild(spacer);
-        ArcadeTheme.Text(footer,"Burbuja",15,ArcadeTheme.Muted).VerticalAlignment=VerticalAlignment.Center;
+        StudioTheme.Text(footer,"Burbuja",15,StudioTheme.Muted).VerticalAlignment=VerticalAlignment.Center;
         ShowScreen("Modes");
     }
     private void UpdateInputFooter(){_inputFooter.SetPrompt(ControllerProfile.Menu(ControllerHub.Current.ActiveFamily, _focusLayouts.TryGetValue(_screen,out var layout)&&layout.Columns.Length>1));RefreshTutorialPrompts();}
@@ -122,14 +125,14 @@ public partial class ArcadeMenu : Control
     {var control=new Control();_content.AddChild(control);control.AnchorLeft=control.AnchorRight=.5f;control.AnchorTop=control.AnchorBottom=.5f;control.OffsetLeft=-720;control.OffsetRight=720;control.OffsetTop=-450;control.OffsetBottom=450;_screens[name]=control;return control;}
     private static VBoxContainer Card(Node parent,Vector2 position,Vector2 size)
     {
-        var panel=new PanelContainer {Position=position,Size=size};panel.AddThemeStyleboxOverride("panel",ArcadeTheme.Plate());parent.AddChild(panel);return ArcadeTheme.Column(panel,14);
+        var panel=new PanelContainer {Position=position,Size=size};panel.AddThemeStyleboxOverride("panel",StudioTheme.Card());parent.AddChild(panel);return StudioTheme.Column(panel,14);
     }
-    private static Label Section(Node parent,string text)=>ArcadeTheme.Heading(parent,text,24);
+    private static Label Section(Node parent,string text)=>StudioTheme.Heading(parent,text,22);
     private static Label Copy(Node parent,string text,int size=16)
-    {var label=ArcadeTheme.Text(parent,text,size);label.AutowrapMode=TextServer.AutowrapMode.WordSmart;return label;}
+    {var label=StudioTheme.Text(parent,text,size,StudioTheme.CreamSoft);label.AutowrapMode=TextServer.AutowrapMode.WordSmart;return label;}
     /// <summary>Secondary explanatory copy: wrapped, smaller and muted so it never competes with controls.</summary>
     private static Label Hint(Node parent,string text,int size=16)
-    {var label=Copy(parent,text,size);label.AddThemeColorOverride("font_color",ArcadeTheme.Muted);return label;}
+    {var label=Copy(parent,text,size);label.AddThemeColorOverride("font_color",StudioTheme.Muted);return label;}
     private static MarginContainer Inset(Node parent,int left,int top=0)
     {
         var margin=new MarginContainer();margin.AddThemeConstantOverride("margin_left",left);margin.AddThemeConstantOverride("margin_top",top);

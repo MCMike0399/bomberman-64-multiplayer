@@ -49,18 +49,18 @@ public partial class PerformanceBar : Control
 
     public override void _Draw()
     {
-        DrawRect(new Rect2(Vector2.Zero,Size),new Color(ArcadeTheme.Night,.94f));
-        DrawLine(new(0,BarHeight-1),new(Size.X,BarHeight-1),new Color(ArcadeTheme.Aqua,.6f));
+        DrawRect(new Rect2(Vector2.Zero,Size),new Color(StudioTheme.Night,.94f));
+        DrawLine(new(0,BarHeight-1),new(Size.X,BarHeight-1),new Color(StudioTheme.Clay,.7f));
         var font=ArcadeTheme.Body;float cell=(Size.X-90)/_captions.Length;
         int fontSize=cell<150?13:15;
         for(int i=0;i<_captions.Length;i++)
         {
             float x=12+i*cell;
-            DrawString(font,new(x,21),_captions[i],fontSize:fontSize,modulate:ArcadeTheme.Muted);
+            DrawString(font,new(x,21),_captions[i],fontSize:fontSize,modulate:StudioTheme.Muted);
             float labelWidth=font.GetStringSize(_captions[i],fontSize:fontSize).X;
-            DrawString(font,new(x+labelWidth+8,21),_values[i],fontSize:fontSize,modulate:i==0?ArcadeTheme.Aqua:ArcadeTheme.Cream);
-            if(i>0)DrawLine(new(x-6,9),new(x-6,23),new Color(ArcadeTheme.Muted,.25f));
+            DrawString(font,new(x+labelWidth+8,21),_values[i],fontSize:fontSize,modulate:i==0?StudioTheme.Butter:StudioTheme.Cream);
+            if(i>0)DrawLine(new(x-6,9),new(x-6,23),new Color(StudioTheme.Muted,.3f));
         }
-        DrawString(font,new(Size.X-76,21),"F3 · Hide",fontSize:13,modulate:ArcadeTheme.Muted);
+        DrawString(font,new(Size.X-76,21),"F3 · Hide",fontSize:13,modulate:StudioTheme.Muted);
     }
 }

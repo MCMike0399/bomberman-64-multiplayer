@@ -20,9 +20,9 @@ public partial class ArcadeRuleDial : Button
         CustomMinimumSize=new(0,58);MouseDefaultCursorShape=CursorShape.PointingHand;
         foreach(var state in new[]{"normal","hover","pressed","focus","disabled","hover_pressed"})AddThemeStyleboxOverride(state,new StyleBoxEmpty());
         var row=new HBoxContainer {MouseFilter=MouseFilterEnum.Ignore};AddChild(row);row.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);row.OffsetLeft=22;row.OffsetRight=-14;
-        _caption=ArcadeTheme.Text(row,Caption,19);_caption.SizeFlagsHorizontal=SizeFlags.ExpandFill;_caption.VerticalAlignment=VerticalAlignment.Center;
+        _caption=StudioTheme.Text(row,Caption,18,StudioTheme.CreamSoft);_caption.SizeFlagsHorizontal=SizeFlags.ExpandFill;_caption.VerticalAlignment=VerticalAlignment.Center;
         _left=new Control {CustomMinimumSize=new(ArrowWidth,0),MouseFilter=MouseFilterEnum.Ignore};row.AddChild(_left);
-        _value=ArcadeTheme.Text(row,"",22,null,true);_value.CustomMinimumSize=new(ValueWidth,0);_value.HorizontalAlignment=HorizontalAlignment.Center;_value.VerticalAlignment=VerticalAlignment.Center;
+        _value=StudioTheme.Text(row,"",21,null,true);_value.CustomMinimumSize=new(ValueWidth,0);_value.HorizontalAlignment=HorizontalAlignment.Center;_value.VerticalAlignment=VerticalAlignment.Center;
         _value.ClipText=true;_value.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         _right=new Control {CustomMinimumSize=new(ArrowWidth,0),MouseFilter=MouseFilterEnum.Ignore};row.AddChild(_right);
         Pressed+=()=>
@@ -48,14 +48,10 @@ public partial class ArcadeRuleDial : Button
         bool selected=(HasFocus()||IsHovered())&&!Disabled;
         if(selected!=_wasSelected)
         {
-            // On the lit sand key the text switches to ink; elsewhere it floats on the stage with an outline.
+            // The selected row lifts onto a butter key, so both labels switch from cream to ink.
             _wasSelected=selected;
-            foreach(var label in new[]{_caption,_value})
-            {
-                label.AddThemeColorOverride("font_color",selected?ArcadeTheme.Ink:ArcadeTheme.Cream);
-                label.AddThemeConstantOverride("outline_size",selected?0:label==_value?4:3);
-                label.AddThemeColorOverride("font_shadow_color",selected?new Color(0,0,0,0):ArcadeTheme.Ink);
-            }
+            _caption.AddThemeColorOverride("font_color",selected?StudioTheme.Ink:StudioTheme.CreamSoft);
+            _value.AddThemeColorOverride("font_color",selected?StudioTheme.Ink:StudioTheme.Cream);
         }
         Modulate=Disabled?new Color(1,1,1,.4f):Colors.White;
         _nudge=Mathf.MoveToward(_nudge,0,(float)delta*7);
@@ -65,11 +61,11 @@ public partial class ArcadeRuleDial : Button
     {
         bool selected=(HasFocus()||IsHovered())&&!Disabled;
         var face=new Rect2(new Vector2(4,4),Size-new Vector2(8,10));
-        if(selected)DrawStyleBox(ArcadeTheme.Key(ArcadeTheme.Sand,false,false,14,0),face);
-        else DrawLine(new(22,Size.Y-2),new(Size.X-14,Size.Y-2),new Color(ArcadeTheme.Cream,.16f),2);
+        if(selected)DrawStyleBox(StudioTheme.Key(StudioTheme.ButterSoft,false,false,14,0),face);
+        else DrawLine(new(22,Size.Y-3),new(Size.X-14,Size.Y-3),StudioTheme.Edge,1.5f,true);
         float y=face.Position.Y+face.Size.Y/2;
         float leftX=_left.Position.X+22+ArrowWidth/2,rightX=_right.Position.X+22+ArrowWidth/2;
-        var fill=selected?ArcadeTheme.Red:new Color(ArcadeTheme.Gold,.75f);
+        var fill=selected?StudioTheme.Clay:new Color(StudioTheme.Clay,.8f);
         float push=Mathf.Sin(Mathf.Abs(_nudge)*Mathf.Pi)*6;
         ArcadeIcons.Chevron(this,new(leftX-(_nudge<0?push:0),y),selected?11:9,-1,fill);
         ArcadeIcons.Chevron(this,new(rightX+(_nudge>0?push:0),y),selected?11:9,1,fill);

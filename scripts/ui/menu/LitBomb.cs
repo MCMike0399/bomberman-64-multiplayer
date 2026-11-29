@@ -15,9 +15,9 @@ public partial class LitBomb : Control
         // A long curled fuse, drawn under the bomb so the cap hides its root.
         var curve=new Curve2D();curve.AddPoint(cap,Vector2.Zero,new(10,-14));curve.AddPoint(cap+new Vector2(34,-28),new(-14,6),Vector2.Zero);
         var rope=curve.Tessellate(4,4);
-        DrawPolyline(rope,ArcadeTheme.Ink,8,true);DrawPolyline(rope,new Color("c99a5b"),4,true);
-        DrawCircle(rope[^1],15*flicker,new Color(ArcadeTheme.Gold,.22f));
+        DrawPolyline(rope,StudioTheme.Ink,8,true);DrawPolyline(rope,new Color("c99a5b"),4,true);
+        DrawCircle(rope[^1],15*flicker,new Color(StudioTheme.Clay,.22f));
         ArcadeIcons.Spark(this,rope[^1],15*flicker);
-        ArcadeIcons.Bomb(this,center,r,new Color("2c3157"),0);
+        ArcadeIcons.Bomb(this,center,r,new Color("34303f"),0);
     }
 }

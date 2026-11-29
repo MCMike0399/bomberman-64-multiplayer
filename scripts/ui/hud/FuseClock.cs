@@ -37,7 +37,7 @@ public partial class FuseClock : Control
         if(lit.Count>1){DrawPolyline(lit.ToArray(),ink,8,true);DrawPolyline(lit.ToArray(),new Color("c99a5b"),4,true);}
         if(!Infinite)ArcadeIcons.Spark(this,lit[^1],10+Mathf.Sin(_clock*23)*2.5f);
         bool flash=Hurry&&Mathf.PosMod(_clock,.5f)<.12f;
-        ArcadeIcons.Bomb(this,bomb,r,flash?new Color("ffb3a8"):Hurry?ArcadeTheme.Red:new Color("2c3157"),0);
+        ArcadeIcons.Bomb(this,bomb,r,flash?new Color("ffb3a8"):Hurry?ArcadeTheme.Red:new Color("34303f"),0);
         var display=ArcadeTheme.Display;const int size=40;
         float textX=plateRect.Position.X+40,width=plateRect.End.X-12-textX;
         var digits=new Vector2(textX,plateRect.Position.Y+size+6);

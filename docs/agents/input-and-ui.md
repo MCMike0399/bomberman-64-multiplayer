@@ -504,11 +504,33 @@ actual victory with a survivor carrying; it does not forge a Results snapshot.
 
 ## UI identity and verification lookup
 
-Extend [ArcadeTheme](../../scripts/ui/ArcadeTheme.cs), its `PromptBar` keycaps and
-[BattleHud](../../scripts/ui/hud/BattleHud.cs) primitives. Dela Gothic One carries
-headings/buttons/values; M PLUS Rounded 1c carries body labels. Retain their OFL
-notices. Stamped keys use ink outlines/lips and gold focus; the fuse clock and
-player tokens are the HUD's visual identity. Favor readable mixed-case copy,
+Menus and the battle HUD use separate styles (2026-11-29 rework). Menu pages use
+[StudioTheme](../../scripts/ui/StudioTheme.cs): warm charcoal cards, plain cream
+type, light paper keys with an ink edge and lip, clay primary actions, and focus
+shown as a butter tint plus a clay ring. Page titles print with a clay offset;
+only the wordmark and victory titles use the `Sticker` style. The user rejected an
+all-light version of this pass: keep menu surfaces and the backdrop dark, and
+carry personality with warm accents and lit props, not brightness.
+[ArcadeBackdrop](../../scripts/ui/menu/ArcadeBackdrop.cs) and its `Landscape`
+partial draw a dusk paper countryside: layered cut-paper ridges, a crescent moon,
+stars, lit cottages, a windmill, bomb balloons and fireflies, with a clay turntable
+and follow spot for Mode Select and a footlit bench for Player Select. Roster model
+positions, the camera and the results board geometry are unchanged because the
+seat columns and `ResultsBoardFace` depend on them. New backdrop shapes scale
+existing captured primitive templates (`Disc`, `Cone`, `Tower`) instead of adding
+new primitive requests; update `tools/ci/mesh_producers.json` with
+`python3 tools/ci/mesh_producers.py --write` after reviewing new call sites.
+
+The battle HUD keeps [ArcadeTheme](../../scripts/ui/ArcadeTheme.cs), its outlined
+cream type and `PromptBar` keycaps, and [BattleHud](../../scripts/ui/hud/BattleHud.cs)
+primitives, because that type must read over the arena. Its dark tones (plates, ink,
+muted text) were warmed to the menu charcoal at the user's request, so no navy or
+purple panel remains; gold, red, aqua ghosts and the remote/bouncing bomb icon
+colours keep their gameplay meanings. The tutorial HUD, performance bar and the
+startup/graphics preparation overlay use `StudioTheme` directly. `PromptBar.Studio` and
+`PromptBar.Keycap(..., paper: true)` give menus the light keycap look. Dela Gothic One
+carries headings/buttons/values; M PLUS Rounded 1c carries body labels. Retain their OFL
+notices. The fuse clock and player tokens are the HUD's visual identity. Favor readable mixed-case copy,
 drawn icons and clear control focus over decorative uppercase labels or glyph
 arrows. Copy changes can also require exact native harness lookup updates.
 

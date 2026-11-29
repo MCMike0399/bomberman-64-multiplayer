@@ -8,7 +8,7 @@ using BlastCircuit.Arena.Stages;
 using BlastCircuit.Arena.Effects;
 namespace BlastCircuit.UI.Menu;
 
-/// <summary>A lit miniature theatre behind the actual menu controls.</summary>
+/// <summary>A sunlit paper countryside behind the actual menu controls, with a stage for each page.</summary>
 public partial class ArcadeBackdrop : RenderSurface
 {
     public bool Quiet {get;set;}
@@ -21,7 +21,11 @@ public partial class ArcadeBackdrop : RenderSurface
     private readonly int[] _renderedAppearances=new int[8];
     private LocalRoster? _roster;
     private SubViewport _viewport=null!;
-    private Node3D _world=null!,_green=null!,_clouds=null!,_cabinet=null!,_arenaMount=null!,_resultsStage=null!,_resultsBoard=null!;
+    private Node3D _world=null!,_bench=null!,_turntable=null!,_landscape=null!,_arenaMount=null!,_resultsStage=null!,_resultsBoard=null!;
+    private Node3D _starfield=null!;
+    private readonly List<(Node3D Node,float Speed,float Span)> _drifters=[];
+    private readonly List<(Node3D Node,Vector3 Home,float Phase)> _bobbers=[];
+    private readonly List<(MeshInstance3D Spark,float Phase)> _sparks=[];
     private TempleStageView? _miniature;
     private readonly Dictionary<string,TempleStageView> _miniatures=[];
     private string _arenaId="";
@@ -37,41 +41,33 @@ public partial class ArcadeBackdrop : RenderSurface
         MouseFilter=MouseFilterEnum.Ignore;
         _viewport=new SubViewport {OwnWorld3D=true,Size=new(1440,900),RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled};SetViewport(_viewport);
         _world=new Node3D();_viewport.AddChild(_world);
-        _environment=new Godot.Environment {BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color("121129"),AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new Color("8f97c3"),AmbientLightEnergy=.48f,TonemapMode=Godot.Environment.ToneMapper.Filmic,ReflectedLightSource=Godot.Environment.ReflectionSource.Disabled};
+        // Late dusk over a paper countryside: deep indigo overhead, a last ember glow on the horizon and
+        // horizon-coloured depth fog so far sheets soften like stacked tracing paper.
+        var sky=new ProceduralSkyMaterial {SkyTopColor=new Color("0f0e22"),SkyHorizonColor=new Color("6a3a4a"),SkyCurve=.12f,
+            GroundHorizonColor=new Color("4a2c3c"),GroundBottomColor=new Color("161321"),SunAngleMax=1,UseDebanding=true};
+        _environment=new Godot.Environment {BackgroundMode=Godot.Environment.BGMode.Sky,Sky=new Sky {SkyMaterial=sky},
+            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new Color("57507e"),AmbientLightEnergy=.55f,
+            TonemapMode=Godot.Environment.ToneMapper.Filmic,TonemapExposure=1.05f,ReflectedLightSource=Godot.Environment.ReflectionSource.Disabled,
+            GlowEnabled=true,GlowIntensity=.6f,GlowBloom=.04f,GlowHdrThreshold=1.1f,
+            FogEnabled=true,FogMode=Godot.Environment.FogModeEnum.Depth,FogLightColor=new Color("4b2d43"),FogDepthBegin=30,FogDepthEnd=92,FogDepthCurve=1.3f,FogSkyAffect=0};
         _world.AddChild(new WorldEnvironment {Environment=_environment});
-        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-48,-35,0),LightColor=new Color("fff0d4"),LightEnergy=1.35f,ShadowEnabled=true,ShadowOpacity=.65f,DirectionalShadowMaxDistance=35,DirectionalShadowMode=DirectionalLight3D.ShadowMode.Parallel4Splits,ShadowBias=.08f});
-        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-15,140,0),LightColor=new Color("98baff"),LightEnergy=.7f});
+        // Warm footlights carry the characters; a cool moon rims them and silvers the paper ridges.
+        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-34,-30,0),LightColor=new Color("ffd3a6"),LightEnergy=1.05f,ShadowEnabled=true,ShadowOpacity=.7f,ShadowBlur=1.4f,DirectionalShadowMaxDistance=32,DirectionalShadowMode=DirectionalLight3D.ShadowMode.Parallel4Splits,ShadowBias=.08f});
+        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-30,160,0),LightColor=new Color("9fb2ff"),LightEnergy=.75f});
         _camera=new Camera3D {Position=new(0,4.5f,18.5f),Fov=43,Current=true};_world.AddChild(_camera);_camera.LookAt(new(0,1.6f,-1));
-        _cabinet=new Node3D();_world.AddChild(_cabinet);
-        var navy=Surface("202d62",.34f,.23f);var purple=Surface("332d64",.36f,.15f);var blue=Surface("3267ac",.24f,.5f);var gold=Surface("deb85e",.25f,.72f);
-        Box(_cabinet,new(0,-.95f,-1),new(34,1.4f,21),navy);
-        ChamferBox(_cabinet,new(0,-.17f,-1.3f),new(23,.24f,10),gold,.09f);
-        Box(_cabinet,new(0,.02f,-1.3f),new(22.7f,.25f,9.7f),purple);
-        Box(_cabinet,new(0,4,-6.9f),new(33,12,.7f),Surface("191c3e",.55f));
-        // Recessed panels and railings create overlapping planes rather than a printed border.
-        foreach(float x in new[]{-10.5f,10.5f})
+        _landscape=new Node3D {Name="PaperCountryside"};_world.AddChild(_landscape);BuildLandscape();
+        var clay=Surface("d96f4b",.62f);var cream=Surface("f6ead6",.7f);var butter=Surface("f2c158",.35f,.25f);
+        // Mode select: a clay turntable for the three hosts, studded like a music box.
+        _turntable=new Node3D {Name="HostTurntable",Position=new(-5.5f,0,1.15f)};_world.AddChild(_turntable);
+        Disc(_turntable,new(0,-.1f,0),4.55f,.42f,clay).CastShadow=GeometryInstance3D.ShadowCastingSetting.On;
+        Disc(_turntable,new(0,.135f,0),4.4f,.07f,cream).CastShadow=GeometryInstance3D.ShadowCastingSetting.On;
+        // A warm follow spot pools on the hosts so the turntable reads as a little stage at night.
+        _turntable.AddChild(new SpotLight3D {Position=new(.6f,8.5f,5.2f),RotationDegrees=new(-57,0,0),LightColor=new Color("ffcf9a"),LightEnergy=2.6f,SpotRange=16,SpotAngle=24,SpotAngleAttenuation=.7f});
+        for(int i=0;i<18;i++)
         {
-            Cylinder(_cabinet,new(x,3,-3.6f),.7f,6.1f,blue);
-            foreach(float y in new[]{.1f,.45f,5.6f,5.95f})Cylinder(_cabinet,new(x,y,-3.6f),.87f,.18f,gold);
-            Sphere(_cabinet,new(x,6.3f,-3.6f),new(.55f,.55f,.55f),Surface("e9a7d3",.25f,.25f));
-            Box(_cabinet,new(x,-.2f,-3.6f),new(2,.5f,2),navy);
+            float a=i*Mathf.Tau/18;
+            Sphere(_turntable,new(Mathf.Cos(a)*4.56f,-.08f,Mathf.Sin(a)*4.56f),Vector3.One*.2f,butter);
         }
-        foreach(var (radius,color) in new[]{(10.1f,"784e9c"),(9.7f,"b782b7"),(9.3f,"395ab2")})
-        {
-            var rail=new MeshInstance3D {Mesh=PrimitiveTemplates.Get("TorusMesh",("inner_radius",radius-.09f),("outer_radius",radius+.09f),("rings",64),("ring_segments",12)),MaterialOverride=Surface(color,.26f,.38f),Position=new(0,.5f,-5.8f),RotationDegrees=new(90,0,0)};rail.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;_cabinet.AddChild(rail);
-        }
-        // Floating bomb sculptures: low relief in the rear alcoves, never wallpaper.
-        foreach(float x in new[]{-7.7f,7.7f})
-        {
-            var bomb=Sphere(_cabinet,new(x,3,-5.6f),Vector3.One*1.35f,Surface("292b46",.2f,.5f));
-            Cylinder(bomb,new(.45f,.75f,0),.09f,.45f,gold).RotationDegrees=new(0,0,-28);
-            Sphere(bomb,new(.57f,.98f,0),Vector3.One*.13f,Surface("f0b96a",.3f));
-        }
-        _green=new Node3D();_world.AddChild(_green);
-        ChamferBox(_green,new(0,.23f,-1),new(29,.35f,8.7f),gold,.10f);
-        Box(_green,new(0,.45f,-1),new(28.8f,.22f,8.5f),Surface("247752",.42f,.05f));
-        Box(_green,new(0,3.25f,-5.9f),new(32,5.6f,.5f),Surface("205c49",.65f));
-        for(int i=-4;i<=4;i++)Box(_green,new(i*2.65f,3.3f,-5.55f),new(.025f,5.1f,.04f),Surface("6b9b72",.5f,.3f));
         for(int i=0;i<3;i++)
         {
             int suit=i==0?1:i==1?0:2;
@@ -79,6 +75,11 @@ public partial class ArcadeBackdrop : RenderSurface
             var hero=new BomberModel(_characterMaterials,ArtMaterials.PlayerColors[suit],"");
             pedestal.AddChild(hero);hero.ShowName(false);_heroes.Add(hero);
         }
+        // Player select: one long footlit bench so the eight seats read as a single team photo.
+        _bench=new Node3D {Name="RosterBench"};_world.AddChild(_bench);
+        ChamferBox(_bench,new(0,.14f,1.55f),new(22.4f,.8f,3.3f),clay,.12f);
+        ChamferBox(_bench,new(0,.56f,1.55f),new(22.1f,.06f,3.05f),cream,.04f);
+        for(int i=0;i<8;i++)Disc(_bench,new(-8.4f+i*2.4f,.57f,1.6f),.62f,.02f,Surface("ecd9b9",.75f));
         for(int i=0;i<8;i++)
         {
             var pedestal=new Node3D {Position=new(-8.4f+i*2.4f,.58f,1.6f),Scale=Vector3.One*1.93f};_world.AddChild(pedestal);
@@ -86,39 +87,42 @@ public partial class ArcadeBackdrop : RenderSurface
             pedestal.AddChild(player);player.ShowName(false);_rosterModels.Add(player);
         }
         _arenaMount=new Node3D {Name="ArenaDiorama",Position=new(-4.3f,2.6f,.4f),Scale=Vector3.One*.86f,RotationDegrees=new(21,-16,0)};_world.AddChild(_arenaMount);
-        Cylinder(_arenaMount,new(0,-.60f,0),4.7f,.3f,gold);
-        Cylinder(_arenaMount,new(0,-.39f,0),4.55f,.15f,Surface("252c51",.35f,.18f));
-        _clouds=new Node3D();_world.AddChild(_clouds);
+        Cylinder(_arenaMount,new(0,-.60f,0),4.7f,.3f,clay);
+        Cylinder(_arenaMount,new(0,-.39f,0),4.55f,.15f,cream);
+        for(int i=0;i<24;i++)
+        {
+            float a=i*Mathf.Tau/24;
+            Sphere(_arenaMount,new(Mathf.Cos(a)*4.72f,-.6f,Mathf.Sin(a)*4.72f),Vector3.One*.17f,butter);
+        }
         BuildResultsStage();
     }
     private void BuildResultsStage()
     {
         _resultsStage=new Node3D {Name="VictoryTheatre",Visible=false};_world.AddChild(_resultsStage);
-        var gold=Surface("c9a257",.3f,.65f);var navy=Surface("25335f",.38f,.22f);
-        var velvet=Surface("343259",.68f);var trim=Surface("e3c982",.3f,.55f);
+        var butter=Surface("f2c158",.3f,.35f);var clay=Surface("d96f4b",.6f);var cream=Surface("f6ead6",.7f);var sage=Surface("3f5a63",.6f);
         _resultsBoard=new Node3D();_resultsStage.AddChild(_resultsBoard);SetResultCount(8);
         // Stacked foreground steps and tall wings give the theatre real near/far planes.
-        ChamferBox(_resultsStage,new(-5.1f,-.1f,1.0f),new(7.2f,.42f,5.7f),navy,.14f);
-        ChamferBox(_resultsStage,new(-5.1f,.14f,1.0f),new(6.7f,.10f,5.2f),gold,.08f);
+        ChamferBox(_resultsStage,new(-5.1f,-.1f,1.0f),new(7.2f,.42f,5.7f),clay,.14f);
+        ChamferBox(_resultsStage,new(-5.1f,.14f,1.0f),new(6.7f,.10f,5.2f),cream,.08f);
         foreach(float x in new[]{-10.7f,10.7f})
         {
-            Cylinder(_resultsStage,new(x,1.55f,3.8f),.43f,4.0f,navy);
-            Cylinder(_resultsStage,new(x,-.34f,3.8f),.65f,.25f,gold);
-            Cylinder(_resultsStage,new(x,3.4f,3.8f),.57f,.20f,gold);
-            Sphere(_resultsStage,new(x,3.75f,3.8f),Vector3.One*.58f,trim);
+            Cylinder(_resultsStage,new(x,1.55f,3.8f),.43f,4.0f,sage);
+            Cylinder(_resultsStage,new(x,-.34f,3.8f),.65f,.25f,clay);
+            Cylinder(_resultsStage,new(x,3.4f,3.8f),.57f,.20f,cream);
+            Sphere(_resultsStage,new(x,3.75f,3.8f),Vector3.One*.58f,butter);
         }
-        // The arch sits behind the winner rather than filling the view with a flat image.
+        // A sunburst behind the winner rather than a flat image: paper rays fanning from the dais.
         foreach(float radius in new[]{3.0f,3.22f})
         {
-            var arch=new MeshInstance3D {Mesh=PrimitiveTemplates.Get("TorusMesh",("inner_radius",radius-.055f),("outer_radius",radius+.055f),("rings",72),("ring_segments",12)),MaterialOverride=gold,Position=new(-5.15f,2.55f,-2.9f),RotationDegrees=new(90,0,0)};_resultsStage.AddChild(arch);
+            var arch=new MeshInstance3D {Mesh=PrimitiveTemplates.Get("TorusMesh",("inner_radius",radius-.055f),("outer_radius",radius+.055f),("rings",72),("ring_segments",12)),MaterialOverride=butter,Position=new(-5.15f,2.55f,-2.9f),RotationDegrees=new(90,0,0)};_resultsStage.AddChild(arch);
         }
         for(int i=0;i<9;i++)
         {
             float a=Mathf.Pi*.14f+i*Mathf.Pi*.09f;
-            var glint=Box(_resultsStage,new(-5.15f+Mathf.Cos(a)*3.55f,2.55f+Mathf.Sin(a)*3.55f,-2.9f),new(.13f,.33f,.13f),trim);glint.RotationDegrees=new(0,0,-a*180/Mathf.Pi);
+            var glint=Box(_resultsStage,new(-5.15f+Mathf.Cos(a)*3.55f,2.55f+Mathf.Sin(a)*3.55f,-2.9f),new(.13f,.45f,.13f),i%2==0?clay:butter);glint.RotationDegrees=new(0,0,-a*180/Mathf.Pi);
         }
-        _resultsStage.AddChild(new OmniLight3D {Position=new(-5,3.7f,2),LightColor=new Color("ffdc8e"),LightEnergy=1.4f,OmniRange=7});
-        _resultsStage.AddChild(new OmniLight3D {Position=new(4.4f,4,3),LightColor=new Color("e1c8ff"),LightEnergy=.65f,OmniRange=6});
+        _resultsStage.AddChild(new OmniLight3D {Position=new(-5,3.7f,2),LightColor=new Color("ffdc9e"),LightEnergy=1.1f,OmniRange=7});
+        _resultsStage.AddChild(new OmniLight3D {Position=new(4.4f,4,3),LightColor=new Color("ffe9d8"),LightEnergy=.5f,OmniRange=6});
     }
     public void SetResultCount(int count)
     {
@@ -127,11 +131,11 @@ public partial class ArcadeBackdrop : RenderSurface
         // The stage floor hides anything below y≈.5, so large fields get a capped board and denser rows.
         float height=Math.Min(6.2f,1.8f+.75f*Math.Clamp(count,3,8)),center=6.7f-height/2;
         _boardCenter=center;_boardHeight=height;
-        var navy=Surface("25335f",.38f,.22f);var gold=Surface("c9a257",.3f,.65f);
-        ChamferBox(_resultsBoard,new(4,center,.45f),new(11,height,.55f),navy,.16f);
-        ChamferBox(_resultsBoard,new(4,center,.76f),new(10.78f,height-.21f,.13f),gold,.12f);
-        ChamferBox(_resultsBoard,new(4,center,.85f),new(10.53f,height-.44f,.1f),Surface("343259",.68f),.10f);
-        foreach(float x in new[]{-1.13f,9.13f})foreach(float y in new[]{6.33f,6.7f-height+.37f})Sphere(_resultsBoard,new(x,y,.97f),Vector3.One*.11f,Surface("e3c982",.3f,.55f));
+        // A clay frame, butter mat and charcoal face: the standings print onto it in cream.
+        ChamferBox(_resultsBoard,new(4,center,.45f),new(11,height,.55f),Surface("ad5232",.6f),.16f);
+        ChamferBox(_resultsBoard,new(4,center,.76f),new(10.78f,height-.21f,.13f),Surface("f2c158",.35f,.3f),.12f);
+        ChamferBox(_resultsBoard,new(4,center,.85f),new(10.53f,height-.44f,.1f),Surface("2a2428",.8f),.10f);
+        foreach(float x in new[]{-1.13f,9.13f})foreach(float y in new[]{6.33f,6.7f-height+.37f})Sphere(_resultsBoard,new(x,y,.97f),Vector3.One*.11f,Surface("d96f4b",.5f));
     }
     /// <summary>The standings board's velvet face in this control's coordinates, inscribed within its perspective outline.</summary>
     public Rect2? ResultsBoardFace()
@@ -305,10 +309,11 @@ public partial class ArcadeBackdrop : RenderSurface
         ApplyGraphics();
         _clock+=delta;_untilDraw+=delta;
         if(_untilDraw<GraphicsQuality.MenuFrameInterval)return;float dt=(float)Math.Min(_untilDraw,.1);_untilDraw=0;
+        bool modes=Page=="Modes";_turntable.Visible=modes;
         for(int i=0;i<_heroes.Count;i++)
         {
-            var hero=_heroes[i];hero.Visible=Page=="Modes";
-            if(hero.Visible){hero.Animate(dt,i==1?dt*.35f:0);hero.RotationDegrees=new(0,i==0?10:i==2?-12:0,0);}
+            var hero=_heroes[i];hero.Visible=modes;
+            if(hero.Visible){hero.Animate(dt,i==1?dt*.35f:0);hero.RotationDegrees=new(0,(i==0?14:i==2?-16:0)+Mathf.Sin((float)_clock*.6f+i*1.7f)*6,0);}
         }
         for(int i=0;i<_rosterModels.Count;i++)
         {
@@ -316,14 +321,15 @@ public partial class ArcadeBackdrop : RenderSurface
             if(player.Visible)player.Animate(dt,i==_selectedSlot&&_roster?.Slots[i].Role!=RosterRole.Off?dt*2.1f:0);
         }
         _arenaMount.Visible=Page is "Setup" or "Practice" or "HostSetup";
-        foreach(var ornament in _cabinet.GetChildren().Skip(4).OfType<Node3D>())ornament.Visible=!_arenaMount.Visible;
-        _green.Visible=Quiet&&!Results;_clouds.Visible=false;_cabinet.Visible=true;_resultsStage.Visible=Results;
-        if(_wasResults!=Results){_wasResults=Results;_environment.BackgroundColor=new Color(Results?"181631":"121129");_environment.AmbientLightEnergy=Results?.44f:.48f;}
+        // The selected arena sways on its display stand so the miniature reads as a held object.
+        if(_arenaMount.Visible)_arenaMount.RotationDegrees=new(21,-16+Mathf.Sin((float)_clock*.35f)*7,0);
+        _bench.Visible=Quiet&&!Results;_resultsStage.Visible=Results;
+        if(_wasResults!=Results){_wasResults=Results;_environment.AmbientLightEnergy=Results?.5f:.55f;}
+        AnimateLandscape(dt);
         var mouse=GetGlobalMousePosition()/GetViewportRect().Size-new Vector2(.5f,.5f);
         _parallax=_parallax.Lerp(mouse,1-Mathf.Exp(-dt*2));
         _camera.Position=new(_parallax.X*.32f,4.5f-_parallax.Y*.18f,18.5f);
         _camera.LookAt(new Vector3(0,1.6f,-1));
-        _clouds.Position=new(Mathf.Sin((float)_clock*.035f)*.6f,0,0);
         _viewport.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
     }
 }

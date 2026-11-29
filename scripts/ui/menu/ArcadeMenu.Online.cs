@@ -16,73 +16,71 @@ public partial class ArcadeMenu
     private void BuildOnline()
     {
         var screen=Screen("Online");var box=Card(screen,new(74,62),new(1292,724));
-        var header=ArcadeTheme.Row(box);ArcadeTheme.Heading(header,"Online Battle",40).SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        var back=ArcadeTheme.Quiet(ArcadeTheme.Button(header,"Back",()=>BackRequested?.Invoke()));back.Name="OnlineBack";back.SizeFlagsVertical=SizeFlags.ShrinkCenter;back.CustomMinimumSize=new(120,48);
+        var header=StudioTheme.Row(box);StudioTheme.Heading(header,"Online Battle",40).SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var back=StudioTheme.Quiet(StudioTheme.Button(header,"Back",()=>BackRequested?.Invoke()));back.Name="OnlineBack";back.SizeFlagsVertical=SizeFlags.ShrinkCenter;back.CustomMinimumSize=new(120,48);
         if(OperatingSystem.IsWindows())
         {
             var firewall=Copy(box,"Windows may ask for network access. Allow networks you trust for direct peer connections. Administrator approval may be needed; server relay remains available when direct connections are blocked. See the README firewall help to remove an old block rule.",15);
             firewall.Name="WindowsNetworkNotice";
         }
-        var columns=ArcadeTheme.Row(box,36);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
-        var identity=ArcadeTheme.Column(columns,8);identity.CustomMinimumSize=new(330,0);
+        var columns=StudioTheme.Row(box,36);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
+        var identity=StudioTheme.Column(columns,8);identity.CustomMinimumSize=new(330,0);
         Section(identity,"Your bomber");
         _onlinePreview=new CharacterPreview {CustomMinimumSize=new(300,196),Selected=true};identity.AddChild(_onlinePreview);
         // A dial like the setup rules: left/right walks the suits both ways, confirm steps forward.
         _onlineAppearanceButton=new ArcadeRuleDial {Name="OnlineAppearance",Caption="Suit",ValueWidth=150,
             ReadValue=()=>ArcadeTheme.Word(RosterSelection.AppearanceNames[_onlineAppearance]),ChangeValue=direction=>SetOnlineAppearance((_onlineAppearance+direction+8)%8)};
         identity.AddChild(_onlineAppearanceButton);
-        _name=ArcadeTheme.Field(identity,"Your name — click to edit","","Type your name");_name.Name="PlayerName";_name.MaxLength=24;
-        Hint(identity,"Shown above your bomber. Leave it blank to appear as P1, P2 and so on.",15);
+        _name=StudioTheme.Field(identity,"Your name — click to edit","","Type your name");_name.Name="PlayerName";_name.MaxLength=24;
         _name.TextChanged+=_=>IdentityChanged?.Invoke();
-        _server=ArcadeTheme.Field(identity,"Server address",NetworkSession.DefaultServerUrl);_server.Name="ServerUrl";
+        _server=StudioTheme.Field(identity,"Server address",NetworkSession.DefaultServerUrl);_server.Name="ServerUrl";
         // Full LAN URLs ("http://192.168.x.y:port") fit the column; longer hosts scroll and show in the tooltip.
         _server.AddThemeFontSizeOverride("font_size",16);_server.TooltipText=_server.Text;
         _server.TextChanged+=text=>{_server.TooltipText=text;IdentityChanged?.Invoke();};
-        var host=ArcadeTheme.Column(columns,14);host.CustomMinimumSize=new(400,0);
+        var host=StudioTheme.Column(columns,14);host.CustomMinimumSize=new(400,0);
         Section(host,"Play with friends");
-        Copy(host,"Pick your rules and share a room code. Hosting is chosen automatically.");
+        Hint(host,"Pick the rules, share the code. Your room stays together between matches.",15);
         _onlineStage=new StagePreview {CustomMinimumSize=new(400,150),StageIndex=_stage.Selected};host.AddChild(_onlineStage);
-        ArcadeTheme.Button(host,"Room settings",()=>Navigation?.Invoke("HostSetup")).Name="RoomSettings";
+        StudioTheme.Button(host,"Room settings",()=>Navigation?.Invoke("HostSetup")).Name="RoomSettings";
         host.AddChild(new ArcadeRuleDial {Name="PrivateHosting",Caption="Private hosting",ValueWidth=180,
             ReadValue=()=>new[]{"Automatic","Server only","Player hosted"}[_hostingPreference],
             ChangeValue=direction=>_hostingPreference=(_hostingPreference+direction+3)%3});
-        _onlineButtons.Add(ArcadeTheme.Button(host,"Create private room",()=>OnlineRequested?.Invoke(NetworkMode.CreatePrivate),true));
+        _onlineButtons.Add(StudioTheme.Button(host,"Create private room",()=>OnlineRequested?.Invoke(NetworkMode.CreatePrivate),true));
         _onlineButtons[0].Name="CreatePrivateRoom";
-        Hint(host,"Your room stays together between matches. You choose when to start.",15);
-        var join=ArcadeTheme.Column(columns,14);join.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var join=StudioTheme.Column(columns,14);join.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         Section(join,"Join a friend");
-        _code=ArcadeTheme.Field(join,"Room code","","Enter code");_code.Name="RoomCode";_code.MaxLength=16;
-        _onlineButtons.Add(ArcadeTheme.Button(join,"Join with code",()=>OnlineRequested?.Invoke(NetworkMode.JoinCode),true));
+        _code=StudioTheme.Field(join,"Room code","","Enter code");_code.Name="RoomCode";_code.MaxLength=16;
+        _onlineButtons.Add(StudioTheme.Button(join,"Join with code",()=>OnlineRequested?.Invoke(NetworkMode.JoinCode),true));
         _onlineButtons[1].Name="JoinWithCode";
         join.AddChild(new Control {CustomMinimumSize=new(0,10)});
         Section(join,"Find players");
-        Copy(join,"Meet other players. With two or more people, a one-minute countdown starts. Player changes restart it.");
-        _onlineButtons.Add(ArcadeTheme.Button(join,"Play online",()=>OnlineRequested?.Invoke(NetworkMode.QuickPlay)));
+        Hint(join,"A one-minute countdown starts once two players are in; new arrivals restart it.",15);
+        _onlineButtons.Add(StudioTheme.Button(join,"Play online",()=>OnlineRequested?.Invoke(NetworkMode.QuickPlay)));
         _onlineButtons[2].Name="PlayOnline";
-        Hint(join,"Casual matches may use a player host. Direct peers share connection addresses. Private Server only rooms keep authority on the cluster.",15);
-        var download=ArcadeTheme.Quiet(ArcadeTheme.Button(join,"Get latest release",()=>OS.ShellOpen("https://github.com/MCMike0399/bomberman-64-multiplayer/releases/latest")));
+        Hint(join,"Quick Play may use a player host, so direct peers share connection addresses. Server only rooms stay on the cluster.",14);
+        var download=StudioTheme.Quiet(StudioTheme.Button(join,"Get latest release",()=>OS.ShellOpen("https://github.com/MCMike0399/bomberman-64-multiplayer/releases/latest")));
         download.Name="ManualDownload";
-        var status=Copy(box,"Choose a room or find other players.",15);status.Name="OnlineNotice";status.AddThemeColorOverride("font_color",ArcadeTheme.Gold);
-        var cancel=ArcadeTheme.Button(box,"Cancel connection",()=>BackRequested?.Invoke());cancel.Name="CancelConnect";cancel.Visible=false;cancel.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;
+        var status=Copy(box,"Choose a room or find other players.",15);status.Name="OnlineNotice";status.AddThemeColorOverride("font_color",StudioTheme.Clay);
+        var cancel=StudioTheme.Button(box,"Cancel connection",()=>BackRequested?.Invoke());cancel.Name="CancelConnect";cancel.Visible=false;cancel.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;
         RegisterNavigation("Online",[back],[cancel],Choices(identity),Choices(host),Choices(join));
     }
 
     private void BuildLobby()
     {
         var screen=Screen("Lobby");var box=Card(screen,new(220,48),new(1000,744));
-        var header=ArcadeTheme.Row(box);ArcadeTheme.Heading(header,"Battle Room",40).SizeFlagsHorizontal=SizeFlags.ExpandFill;var leave=ArcadeTheme.Button(header,"Leave room",()=>BackRequested?.Invoke());
-        var code=ArcadeTheme.Row(box,16);
-        var codeCaption=ArcadeTheme.Text(code,"Room code",18,ArcadeTheme.Muted);codeCaption.VerticalAlignment=VerticalAlignment.Center;
-        var codePlate=new PanelContainer();var codeStyle=ArcadeTheme.Key(ArcadeTheme.Sand,false,false,12,18);codePlate.AddThemeStyleboxOverride("panel",codeStyle);code.AddChild(codePlate);
-        _joinCode=new Label {Text="..."};_joinCode.AddThemeFontOverride("font",ArcadeTheme.Display);_joinCode.AddThemeFontSizeOverride("font_size",36);_joinCode.AddThemeColorOverride("font_color",ArcadeTheme.Ink);codePlate.AddChild(_joinCode);
-        _copyCode=ArcadeTheme.Button(code,"Copy code",()=>{if(_roomCode is {} room){DisplayServer.ClipboardSet(room);_copyCode.Text="Copied!";}});_copyCode.Name="CopyRoomCode";_copyCode.Disabled=true;_copyCode.FocusMode=FocusModeEnum.None;
-        _lobbyStatus=ArcadeTheme.Text(box,"Connecting to your room...",24);
+        var header=StudioTheme.Row(box);StudioTheme.Heading(header,"Battle Room",40).SizeFlagsHorizontal=SizeFlags.ExpandFill;var leave=StudioTheme.Button(header,"Leave room",()=>BackRequested?.Invoke());
+        var code=StudioTheme.Row(box,16);
+        var codeCaption=StudioTheme.Text(code,"Room code",18,StudioTheme.Muted);codeCaption.VerticalAlignment=VerticalAlignment.Center;
+        var codePlate=new PanelContainer();var codeStyle=StudioTheme.Key(StudioTheme.ButterSoft,false,false,12,18);codePlate.AddThemeStyleboxOverride("panel",codeStyle);code.AddChild(codePlate);
+        _joinCode=new Label {Text="..."};_joinCode.AddThemeFontOverride("font",ArcadeTheme.Display);_joinCode.AddThemeFontSizeOverride("font_size",36);_joinCode.AddThemeColorOverride("font_color",StudioTheme.Ink);codePlate.AddChild(_joinCode);
+        _copyCode=StudioTheme.Button(code,"Copy code",()=>{if(_roomCode is {} room){DisplayServer.ClipboardSet(room);_copyCode.Text="Copied!";}});_copyCode.Name="CopyRoomCode";_copyCode.Disabled=true;_copyCode.FocusMode=FocusModeEnum.None;
+        _lobbyStatus=StudioTheme.Text(box,"Connecting to your room...",24);
         _roster=new GridContainer {Columns=2,CustomMinimumSize=new(900,255)};_roster.AddThemeConstantOverride("h_separation",16);_roster.AddThemeConstantOverride("v_separation",10);box.AddChild(_roster);
-        _partyHint=Copy(box,"Share the room code with friends. The leader starts each battle.",17);_partyHint.AddThemeColorOverride("font_color",ArcadeTheme.Muted);
-        var actions=ArcadeTheme.Row(box,18);
-        _startRoom=ArcadeTheme.Button(actions,"Start game",()=>StartRoomRequested?.Invoke(),true);_startRoom.Name="StartRoom";_startRoom.Disabled=true;
-        _roomRules=ArcadeTheme.Button(actions,"Room settings",()=>Navigation?.Invoke("HostSetup"));_roomRules.Name="EditRoomSettings";_roomRules.Visible=false;
-        ArcadeTheme.Button(actions,"Settings",()=>Navigation?.Invoke("Settings")).Name="LobbySettings";
+        _partyHint=Copy(box,"Share the room code with friends. The leader starts each battle.",17);_partyHint.AddThemeColorOverride("font_color",StudioTheme.Muted);
+        var actions=StudioTheme.Row(box,18);
+        _startRoom=StudioTheme.Button(actions,"Start game",()=>StartRoomRequested?.Invoke(),true);_startRoom.Name="StartRoom";_startRoom.Disabled=true;
+        _roomRules=StudioTheme.Button(actions,"Room settings",()=>Navigation?.Invoke("HostSetup"));_roomRules.Name="EditRoomSettings";_roomRules.Visible=false;
+        StudioTheme.Button(actions,"Settings",()=>Navigation?.Invoke("Settings")).Name="LobbySettings";
         RegisterNavigation("Lobby",[leave],Choices(actions),[_copyCode]);
     }
 
@@ -97,12 +95,12 @@ public partial class ArcadeMenu
         foreach(var child in _roster.GetChildren()){_roster.RemoveChild(child);child.QueueFree();}_lobbyPreviews.Clear();
         foreach(var member in status.Players)
         {
-            var seatStyle=ArcadeTheme.Panel(new Color("28305e"),new Color("394a8f"),2,14,6);seatStyle.ContentMarginLeft=8;seatStyle.ContentMarginRight=16;
+            var seatStyle=StudioTheme.Well(6);seatStyle.ContentMarginLeft=8;seatStyle.ContentMarginRight=16;
             var panel=new PanelContainer {CustomMinimumSize=new(440,70)};panel.AddThemeStyleboxOverride("panel",seatStyle);_roster.AddChild(panel);
-            var row=ArcadeTheme.Row(panel,12);var preview=new CharacterPreview {CustomMinimumSize=new(60,66),Selected=member.Connected};row.AddChild(preview);preview.SetAppearance(_lobbyAppearances.TryGetValue(member.Id,out int appearance)?appearance:member.Slot%8);_lobbyPreviews[member.Id]=preview;
-            var seat=ArcadeTheme.Text(row,$"P{member.Slot+1}",18,ArcadeTheme.Gold,true);seat.VerticalAlignment=VerticalAlignment.Center;
-            var name=ArcadeTheme.Text(row,member.Name,18);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.ClipText=true;name.VerticalAlignment=VerticalAlignment.Center;
-            var state=ArcadeTheme.Text(row,member.Connected?"Connected":"Reconnecting",14,member.Connected?ArcadeTheme.Aqua:ArcadeTheme.Red);state.VerticalAlignment=VerticalAlignment.Center;
+            var row=StudioTheme.Row(panel,12);var preview=new CharacterPreview {CustomMinimumSize=new(60,66),Selected=member.Connected};row.AddChild(preview);preview.SetAppearance(_lobbyAppearances.TryGetValue(member.Id,out int appearance)?appearance:member.Slot%8);_lobbyPreviews[member.Id]=preview;
+            var seat=StudioTheme.Text(row,$"P{member.Slot+1}",18,StudioTheme.Clay,true);seat.VerticalAlignment=VerticalAlignment.Center;
+            var name=StudioTheme.Text(row,member.Name,18);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.ClipText=true;name.VerticalAlignment=VerticalAlignment.Center;
+            var state=StudioTheme.Text(row,member.Connected?"Connected":"Reconnecting",14,member.Connected?StudioTheme.Teal:StudioTheme.Clay);state.VerticalAlignment=VerticalAlignment.Center;
         }
         _countdown=_party is null?status.CountdownEndsAt:null;
         _lobbyStatus.Text=status.State switch {"countdown"=>"The battle is about to begin!","running"=>"Entering the arena...",_=>"Waiting for players..."};
