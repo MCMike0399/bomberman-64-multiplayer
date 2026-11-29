@@ -66,7 +66,7 @@ public partial class TempleStageView
 
     private Node3D Prop(Node3D parent,string name,Vector3 position,float yaw=0,float scale=1)
     {
-        var node=new Node3D{Name=name,Position=position,Rotation=new(0,yaw,0),Scale=Vector3.One*scale};
+        var node=new Node3D{Name=name,Position=position,Basis=PresentationMath.Rotation(new(0,yaw,0),Vector3.One*scale)};
         parent.AddChild(node);return node;
     }
 
@@ -281,8 +281,8 @@ public partial class TempleStageView
             var at=new Vector3(Mathf.Sin(u)*radius,.55f+Mathf.Sin(u*2.3f)*.18f,Mathf.Sin(u*1.7f)*radius*.7f);
             var ahead=new Vector3(Mathf.Cos(u)*radius,0,Mathf.Cos(u*1.7f)*radius*1.19f);
             body.Position=at;body.Rotation=new(0,Mathf.Atan2(-ahead.X,-ahead.Z),0);
-            float flap=Mathf.Abs(Mathf.Sin(t*14+phase))*1.1f;
-            hinges[0].Rotation=new(0,0,-flap);hinges[1].Rotation=new(0,0,flap);
+            float flap=Mathf.Abs(PresentationMath.Sin(t*14+phase))*1.1f;
+            PresentationMath.Orient(hinges[0],new(0,0,-flap));PresentationMath.Orient(hinges[1],new(0,0,flap));
         });
     }
 

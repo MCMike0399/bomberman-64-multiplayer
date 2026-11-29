@@ -12515,7 +12515,7 @@
     "scripts/arena/stages/TempleStageView.Orchard.cs": "4bca87d1f0f83651fb670d401e5f1c2b3b15da232a7bbba0fe8064a2167d960c",
     "scripts/arena/stages/TempleStageView.RockGarden.cs": "5c26497013f5ec8ae208e61d9ee4f0a4a07b42a3b6f3b79fe7c4b20d22ab90f2",
     "scripts/arena/stages/TempleStageView.RockGardenExterior.cs": "67aa61fdabb50ba8f1f14ff3e9fe2c9be30cfb1b09975c34e9443ae44bb18561",
-    "scripts/arena/stages/TempleStageView.Scenery.cs": "5946138c65b44b8410804437ce0b3ee6c5898cd409ac16e590fe5a0ea0cf93ec",
+    "scripts/arena/stages/TempleStageView.Scenery.cs": "9ce1daf55972d16cf67e1168c82a1e41d26840e6263ce56c9139e1b957d2d2a8",
     "scripts/arena/stages/TempleStageView.SunkenTempleExterior.cs": "01405c8be61cb89f2671b7679bf334bc1d3f68c1a6cb16de848454f5bb01583a",
     "scripts/arena/stages/TempleStageView.Tideglass.cs": "d9245eabde942e13ef109835dec4309f647df290bf3294a256a70d8c614efb2f",
     "scripts/arena/stages/TempleStageView.TopRules.cs": "b9fd3601040f5c6f4b96c43eaadd491f61bb9313119d38718a472e3418892dd9",
