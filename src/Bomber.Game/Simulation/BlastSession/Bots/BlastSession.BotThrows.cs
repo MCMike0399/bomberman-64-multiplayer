@@ -35,16 +35,19 @@ public sealed partial class BlastSession
         var bomb=BotCarriedBomb(bot);
         if(m.ThrowPhase==BotThrowPhase.Create)
         {
-            if(bomb is not null)m.ThrowPhase=BotThrowPhase.Charge;
+            // The cooldown starts once the bomb exists: a create swallowed by a kick
+            // recovery must not cost a whole throw window.
+            if(bomb is not null){m.ThrowPhase=BotThrowPhase.Charge;m.NextThrowAt=_roundTimer+_aiProfile.ThrowCooldown;}
             else if(_tickCount-m.ThrowStarted>3||bot.CarryingPlayerId is not null)
-            {m.ThrowPhase=BotThrowPhase.None;bot.Input=default;return bot.CarryingPlayerId is not null;}
+            {m.ThrowPhase=BotThrowPhase.None;m.NextThrowAt=_roundTimer+ThrowRetrySeconds;bot.Input=default;return bot.CarryingPlayerId is not null;}
             else {bot.Input=new InputState(0,0,true,true,false);return true;}
         }
         if(bomb is null){m.ThrowPhase=BotThrowPhase.None;bot.Input=default;bot.BotThinkTimer=0;return false;}
         int cell=_aiGraph.Cell(bot.X,bot.Z,bot.Y);
         BotRefreshField();
-        // A threat about to reach the carrier ends the setup: throw now and run.
-        bool threatened=cell>=0&&!BotSafe(_aiDanger,cell,0,.7f);
+        // The setup starts only where nothing is due for its whole length; a threat that
+        // appears later ends it while there is still time to walk clear of a large blast.
+        bool threatened=cell>=0&&!BotSafe(_aiDanger,cell,0,ThrowAbortSeconds);
         var aim=BotThrowAim(bot,m,bomb,out bool hasTarget);
         if(m.ThrowPhase==BotThrowPhase.Charge)
         {
@@ -64,16 +67,30 @@ public sealed partial class BlastSession
         bool critical=!bomb.IsRemote&&burning&&bomb.FuseTimer<=m.ThrowFlightSeconds+.3f;
         bool release=threatened||!hasTarget||cooked||charged&&held>=2&&!burning||held>45||critical;
         // A blast about to cross the launch path would ignite the bomb beside us in flight.
-        if(release&&!threatened&&!critical&&held<=45&&!BotLaunchClear(bot,aim))release=false;
+        if(release&&!threatened&&!critical&&held<=45&&!BotLaunchClear(bot,aim,LaunchClearSeconds))release=false;
         if(!release){bot.Input=new InputState(0,0,false,true,false,AimTarget:aim);return true;}
         // The target may have closed in while we charged; never land the blast on ourselves.
-        aim=BotClearThrowAim(bot,bomb,aim);
+        // A burning fuse bursts soon after touchdown, so the landing must leave walking room.
+        aim=BotClearThrowAim(bot,bomb,aim,burning?BurningLandingClearance:LandingClearance);
         bot.Input=new InputState(0,0,false,false,false,AimTarget:aim);
         m.ThrowPhase=BotThrowPhase.None;bot.BotThinkTimer=0;
         _aiLastBomb[bot.Id]=_roundTimer;BotNoteBomb(bot);
         if(hasTarget&&BotThrowLanding(bot,bomb.Pumps,aim.X,aim.Y,out float lx,out float ly,out float lz,out _)&&
             BotEnemyInRange(lx,ly,lz,bomb.BlastRadius,bot.Id,bomb.IsRed))_aiLastThreat[bot.Id]=_roundTimer;
         return true;
+    }
+
+    private const float ThrowRetrySeconds=2,ThrowAbortSeconds=1.5f;
+    /// <summary>A thrown bomb is already flying toward this player (visible arc).</summary>
+    private bool BotLobInbound(BlastPlayer target)
+    {
+        foreach(var b in _bombs)if(!b.Exploded&&b.State==BombState.Flying&&Dist2(b.X,b.Z,target.X,target.Z)<ThrowMaxDistance*ThrowMaxDistance)
+        {
+            // Heading toward the target within a few cells of its path.
+            float dx=target.X-b.X,dz=target.Z-b.Z,along=dx*b.FlyVX+dz*b.FlyVZ,speed=MathF.Sqrt(b.FlyVX*b.FlyVX+b.FlyVZ*b.FlyVZ);
+            if(speed<.05f?dx*dx+dz*dz<2.5f*2.5f:along>0&&MathF.Abs(dx*b.FlyVZ-dz*b.FlyVX)/speed<2.5f)return true;
+        }
+        return false;
     }
 
     // A loop, not LINQ: a captured lambda allocates on every decision, even unused.
@@ -91,37 +108,47 @@ public sealed partial class BlastSession
         var m=BotMotionFor(bot);
         if(_aiProfile.ThrowCooldown<=0||_roundTimer<m.NextThrowAt)return false;
         if(bot.ActiveBombs>=bot.BombCapacity||bot.PrevA||bot.PrevB||bot.CarryingBombId is not null||bot.CarryingPlayerId is not null)return false;
+        // Kick recovery swallows the create edges; Bouncing throws ricochet beyond this forecast.
+        if(bot.KickBombId is not null||bot.KickRecoveryRemaining>0||bot.BombType=="bounce")return false;
         if(_aiLastBomb.TryGetValue(bot.Id,out var last)&&_roundTimer-last<=_aiProfile.BombCooldown)return false;
         int pumps=Math.Min(_aiProfile.ThrowPumps,3);
         float setup=pumps*(bot.HasFocus?PowerUpRules.FocusPumpSeconds:PowerUpRules.NormalPumpSeconds)+.2f;
         if(!BotSafe(_aiDanger,start,0,setup+RestHorizon))return false;
         bool due=BotAttackDue(bot);
-        if(!BotLaunchClear(bot,null))return false;
+        // Charging and cooking plant the thrower with a bomb in hand; nothing may be due
+        // to burst nearby for that whole setup, or it chains the held bomb.
+        if(!BotLaunchClear(bot,null,setup+ThrowHoldSeconds))return false;
         BlastPlayer? target=null;float best=0;
         foreach(var r in _players.Values)
         {
             if(r.Id==bot.Id||!r.Alive||r.Ghost||r.CarriedById is not null)continue;
             float dx=r.X-bot.X,dz=r.Z-bot.Z,distance=MathF.Sqrt(dx*dx+dz*dz);
             if(distance<ThrowMinDistance||distance>ThrowMaxDistance||Math.Abs(r.Y-bot.Y)>3)continue;
+            // One lob at a time per target: several CPUs piling throws onto one downed player
+            // would chain knockdowns until it dies.
+            if(BotLobInbound(r))continue;
             // Walking up and placing is simpler when the rival is in the open on our level.
+            // An overdue attack throws only when the walk is long or sealed: lobbing a
+            // cooked bomb at a nearby walker in the open mostly missed.
             bool down=r.StunTimer>.4f;
             bool awkward=Math.Abs(r.Y-bot.Y)>=.9f||BlastGeometry.Occluded(_stage,_softBlocks,bot.X,bot.Y+.8f,bot.Z,r.X,r.Y+.8f,r.Z);
-            if(!down&&!awkward&&!due)continue;
+            bool detour=due&&(_aiNeedsBreach||_aiPursuitStart>distance*1.5f+2);
+            if(!down&&!awkward&&!detour)continue;
             var point=BotThrowPoint(bot,r,setup,true);
             if(!BotThrowLanding(bot,pumps,point.X,point.Y,out float lx,out float ly,out float lz,out _))continue;
             if(Dist2(lx,lz,point.X,point.Y)>ThrowLandingTolerance*ThrowLandingTolerance)continue;
             float radius=BotThrowRadius(bot,pumps);
             if(BlastGeometry.HitsPlayer(_stage,_softBlocks,lx,ly,lz,radius+.6f,bot.X,bot.Y,bot.Z,bot.HasRed))continue;
             if(!BlastGeometry.HitsPlayer(_stage,_softBlocks,lx,ly,lz,radius,r.X,r.Y,r.Z,bot.HasRed))continue;
-            float value=1+(down?3:0)+(awkward?1:0)+(due?1:0)-distance*.05f;
+            float value=1+(down?1.5f:0)+(awkward?1:0)+(detour?1:0)-distance*.05f;
             if(value>best){best=value;target=r;}
         }
         if(target is null)return false;
-        // Not every chance is taken; a deterministic draw from visible state keeps throws
-        // from becoming a reflex while replaying identically.
-        if(BotHash(bot,7)%100>=(int)(best*_aiProfile.ThrowChance*100))return false;
+        // One deterministic draw per opportunity (from visible state, so replays match); a
+        // declined chance waits before the next look instead of retrying every decision.
+        if(BotHash(bot,7)%100>=(int)(Math.Min(1,best*_aiProfile.ThrowChance)*100)){m.NextThrowAt=_roundTimer+ThrowRetrySeconds;return false;}
         m.ThrowPhase=BotThrowPhase.Create;m.ThrowTarget=target.Id;m.ThrowPumps=pumps;m.ThrowStarted=_tickCount;
-        m.ThrowChargedTick=-1;m.ThrowLastFuse=-1;m.NextThrowAt=_roundTimer+_aiProfile.ThrowCooldown;
+        m.ThrowChargedTick=-1;m.ThrowLastFuse=-1;
         // Per-throw aim error: a fixed offset, so the bot does not chase its own noise.
         float angle=BotHash(bot,11)%360*MathF.PI/180,size=BotHash(bot,13)%1000/1000f*_aiProfile.ThrowAimError;
         m.ThrowErrorX=MathF.Cos(angle)*size;m.ThrowErrorZ=MathF.Sin(angle)*size;
@@ -148,10 +175,11 @@ public sealed partial class BlastSession
     }
 
     /// <summary>No visible blast reaches the first stretch of the flight (toward
-    /// <paramref name="aim"/>, or anywhere near the thrower) soon after release.</summary>
-    private bool BotLaunchClear(BlastPlayer bot,Vector2? aim)
+    /// <paramref name="aim"/>, or anywhere near the thrower) within <paramref name="soon"/> seconds.</summary>
+    private const float LaunchClearSeconds=1.2f,ThrowHoldSeconds=1.6f;
+    private bool BotLaunchClear(BlastPlayer bot,Vector2? aim,float soon)
     {
-        const float Soon=1.2f,Reach=2.5f;
+        const float Reach=2.5f;
         int r=(int)MathF.Ceiling(Reach);
         float dx=0,dz=0;
         if(aim is {} a){dx=a.X-bot.X;dz=a.Y-bot.Z;float l=MathF.Sqrt(dx*dx+dz*dz);if(l>.01f){dx/=l;dz/=l;}}
@@ -162,14 +190,15 @@ public sealed partial class BlastSession
             // With a known direction, only cells beside the outbound path matter.
             if(aim is not null&&(ox*dx+oz*dz< -.5f||MathF.Abs(ox*dz-oz*dx)>1.2f))continue;
             int cell=_aiGraph.Cell(cx+.5f,cz+.5f,bot.Y);
-            if(cell>=0&&_aiDanger.Begin(cell,bot.Id)<Soon)return false;
+            if(cell>=0&&_aiDanger.Begin(cell,bot.Id)<soon)return false;
         }
         return true;
     }
 
-    private Vector2 BotClearThrowAim(BlastPlayer bot,BlastBomb bomb,Vector2 aim)
+    private const float LandingClearance=.6f,BurningLandingClearance=1.5f;
+    private Vector2 BotClearThrowAim(BlastPlayer bot,BlastBomb bomb,Vector2 aim,float clearance)
     {
-        float radius=bomb.BlastRadius+.6f;
+        float radius=bomb.BlastRadius+clearance;
         bool Clear(Vector2 point)=>BotThrowLanding(bot,bomb.Pumps,point.X,point.Y,out float x,out float y,out float z,out _)&&
             !BlastGeometry.HitsPlayer(_stage,_softBlocks,x,y,z,radius,bot.X,bot.Y,bot.Z,bomb.IsRed);
         if(Clear(aim))return aim;

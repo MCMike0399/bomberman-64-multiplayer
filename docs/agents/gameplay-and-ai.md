@@ -359,7 +359,7 @@ and the input guide; older iteration tables are historical.
   that body, computed from the hop's own flight time and the bomb's weight. Before,
   the hop stayed over the head and re-hit it whenever the 0.35-second cooldown lapsed:
   the bomb juggled, kept resetting the knockdown and, with no sideways speed (a lob onto
-  one's own head), never landed. With the carried-fuse rule of PR #152 a thrown fuse
+  one's own head), never landed. Against a wall or ledge it glances to the open side. With the carried-fuse rule of PR #152 a thrown fuse
   cannot run out before touchdown, so the juggle also held the fuse. Successive
   contacts from another bomb, a kick or a new throw still chain knockdowns.
   `HeadImpactChecks` (`Bomber.Game.Tests -- --head-impact`) owns both rules.
@@ -665,18 +665,22 @@ and full-type assertions when integrating that change.
   escape precedes the one-step least-risk fallback. These remove the step-forward,
   step-back pattern that three disagreeing horizons produced in CPU-versus-CPU fights.
 - Remotes: `TimedDangerField` keeps waiting remotes in an owner-aware layer, so an owner
-  does not flee its own uncommitted remote; chained, meteor-struck and forced remotes
-  stay ordinary timed threats. A remote that has waited one fuse's time is fired once
+  does not flee its own uncommitted remote. A remote any visible fuse, warned meteor or
+  rival remote can ignite stays an ordinary timed threat for everyone (two-pass chain
+  forecast); the field must never invent a safe zone for the owner. A remote that has waited one fuse's time is fired once
   safe, and an owner whose oldest remote is worth firing prefers standing outside it.
 - Throws: [BotThrows](../../src/Bomber.Game/Simulation/BlastSession/Bots/BlastSession.BotThrows.cs)
   creates a bomb overhead, charges it and releases it at a rival through the same
   `AimTarget` pointer input a mouse player uses, for rivals 2.5–8.5 cells away who are
-  down, on another level, behind cover or overdue for engagement. It observes whether
-  a held fuse burns (PR #152) and cooks it to burst soon after touchdown; with a paused
-  fuse it throws once charged. Releases re-aim away from the thrower and wait while a
-  blast crosses the launch path. The danger field forecasts each lobbed bomb's
-  touchdown (head impact and burst), so CPUs step out from under throws.
-  Profile values `Throw*` set cooldown, charge, cook, aim error, lead and chance per level.
+  down, on another level, behind cover or at the end of a long walk once engagement is
+  overdue, and who have no lob already inbound. It starts only where nothing is due for
+  the whole setup and aborts when a threat is 1.5 s away. It observes whether a held fuse
+  burns (PR #152) and cooks it to burst soon after touchdown; with a paused fuse it throws
+  once charged. Releases re-aim away from the thrower (1.5 cells beyond its own blast for
+  a burning fuse) and wait while a blast crosses the launch path. Bouncing bombs are not
+  thrown. The danger field forecasts each lobbed bomb's touchdown, so CPUs step out from
+  under throws. Profile values `Throw*` set cooldown, charge, cook, aim error, lead and a
+  per-opportunity chance per level.
 - Stock Pyramid exposed a second optimum: geometric distance favored the lower court
   over the ramp detour into real blast range. Attack-intent scoring now rewards actual
   visible blast positions. Changing reaction delay alone does not fix that route choice.

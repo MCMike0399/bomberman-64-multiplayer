@@ -43,11 +43,16 @@ internal sealed class TimedDangerField
     public void Build(SoftBlockGrid soft,IReadOnlyList<BlastBomb> bombs,IReadOnlyList<BlastHazard> hazards,IReadOnlyList<BlastMeteor>? meteors=null,BlastBomb? detonate=null)
     {
         Clear();
-        if(_times.Length<bombs.Count)Array.Resize(ref _times,Math.Max(bombs.Count,_times.Length*2));
+        if(_times.Length<bombs.Count){Array.Resize(ref _times,Math.Max(bombs.Count,_times.Length*2));Array.Resize(ref _exclusive,_times.Length);}
+        // First pass: a waiting remote fires only when its owner commands it, so seed it as
+        // never. Anything that still reaches it (a visible fuse, a meteor) is an external
+        // trigger, and then it is an ordinary timed threat to its owner as well.
         for(int i=0;i<bombs.Count;i++)
         {
-            var b=bombs[i];_times[i]=b.Exploded||b.State==BombState.Carried?float.PositiveInfinity:b.IsRemote?RemoteBegin:Math.Max(0,b.FuseTimer);
-            if(ReferenceEquals(b,detonate)&&!b.Exploded&&b.State!=BombState.Carried)_times[i]=0;
+            var b=bombs[i];bool live=!b.Exploded&&b.State!=BombState.Carried;
+            _exclusive[i]=live&&b.IsRemote&&b.State==BombState.Resting&&!ReferenceEquals(b,detonate);
+            _times[i]=!live||_exclusive[i]?float.PositiveInfinity:b.IsRemote?RemoteBegin:Math.Max(0,b.FuseTimer);
+            if(ReferenceEquals(b,detonate)&&live)_times[i]=0;
             int cell=_graph.Cell(b.X,b.Z,Height(b));
             if(!b.Exploded&&b.State==BombState.Resting&&cell>=0)BombOwners[cell]=b.OwnerId??"unknown";
         }
@@ -59,20 +64,21 @@ internal sealed class TimedDangerField
                 if(BlastGeometry.Contains(_stage,soft,meteor.X,_stage.SurfaceAt(meteor.X,meteor.Z),meteor.Z,BlastStages.MeteorBlastRadius+.5f,bomb.X,Height(bomb),bomb.Z,true))
                     _times[i]=Math.Min(_times[i],Math.Max(0,meteor.Remaining-.15f));
             }
-        // A visible short fuse can trigger a longer fuse; propagate until the earliest chain time stabilizes.
-        // Soft cover may disappear before another detonation: future threats conservatively retain stone cover only.
-        for(int pass=0;pass<bombs.Count;pass++)
+        Propagate(soft,bombs);
+        // A remote another owner's waiting remote can ignite fires whenever that rival
+        // chooses; only remotes nothing else can set off stay exclusive to their owner.
+        for(int i=0;i<bombs.Count;i++)if(_exclusive[i])
         {
-            bool changed=false;
-            for(int i=0;i<bombs.Count;i++)if(float.IsFinite(_times[i]))
-                for(int j=0;j<bombs.Count;j++)if(_times[j]>_times[i]&&bombs[j].State!=BombState.Carried&&!bombs[j].Exploded)
-                {
-                    var a=bombs[i];var b=bombs[j];
-                    if(BlastGeometry.Contains(_stage,soft,a.X,Height(a),a.Z,a.BlastRadius+.5f,b.X,Height(b),b.Z,true))
-                    {_times[j]=_times[i];changed=true;}
-                }
-            if(!changed)break;
+            if(float.IsFinite(_times[i])){_exclusive[i]=false;continue;}
+            for(int j=0;j<bombs.Count&&_exclusive[i];j++)
+                if(j!=i&&bombs[j].IsRemote&&!bombs[j].Exploded&&bombs[j].State==BombState.Resting&&bombs[j].OwnerId!=bombs[i].OwnerId&&
+                    BlastGeometry.Contains(_stage,soft,bombs[j].X,Height(bombs[j]),bombs[j].Z,bombs[j].BlastRadius+.5f,bombs[i].X,Height(bombs[i]),bombs[i].Z,true))
+                    _exclusive[i]=false;
         }
+        // Second pass: every waiting remote may fire from .65 s for observers in general,
+        // conservatively igniting what it reaches, as before.
+        for(int i=0;i<bombs.Count;i++)if(bombs[i].IsRemote&&!bombs[i].Exploded&&bombs[i].State==BombState.Resting)_times[i]=Math.Min(_times[i],RemoteBegin);
+        Propagate(soft,bombs);
         for(int i=0;i<bombs.Count;i++)if(float.IsFinite(_times[i]))
         {
             var b=bombs[i];float time=_times[i];
@@ -80,7 +86,7 @@ internal sealed class TimedDangerField
             // and lingering hazards. Its time-zero forecast cannot rely on that
             // cover as a shield; permanent terrain still blocks every sphere.
             bool ignoreSoftCover=b.IsRed||detonate is not null;
-            if(b.IsRemote&&time>=RemoteBegin&&b.State==BombState.Resting)
+            if(_exclusive[i]&&time>=RemoteBegin)
             {
                 _remoteOwner=b.OwnerId??"unknown";
                 AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius+.45f,ignoreSoftCover,time,4,remote:true);
@@ -117,6 +123,24 @@ internal sealed class TimedDangerField
         if(meteors is not null)foreach(var m in meteors)AddSphere(soft,m.X,_stage.SurfaceAt(m.X,m.Z),m.Z,BlastStages.MeteorBlastRadius+.45f,false,Math.Max(0,m.Remaining-.15f),m.Remaining+.55f);
         foreach(var h in hazards)AddSphere(soft,h.X,h.Y,h.Z,h.Radius+.45f,h.IsRed,0,h.LifeTimer+.1f);
     }
+    /// <summary>A visible short fuse can trigger a longer fuse; propagate until the earliest chain time stabilizes.
+    /// Soft cover may disappear before another detonation: future threats conservatively retain stone cover only.</summary>
+    private void Propagate(SoftBlockGrid soft,IReadOnlyList<BlastBomb> bombs)
+    {
+        for(int pass=0;pass<bombs.Count;pass++)
+        {
+            bool changed=false;
+            for(int i=0;i<bombs.Count;i++)if(float.IsFinite(_times[i]))
+                for(int j=0;j<bombs.Count;j++)if(_times[j]>_times[i]&&bombs[j].State!=BombState.Carried&&!bombs[j].Exploded)
+                {
+                    var a=bombs[i];var b=bombs[j];
+                    if(BlastGeometry.Contains(_stage,soft,a.X,Height(a),a.Z,a.BlastRadius+.5f,b.X,Height(b),b.Z,true))
+                    {_times[j]=_times[i];changed=true;}
+                }
+            if(!changed)break;
+        }
+    }
+    private bool[] _exclusive=new bool[64];
     /// <summary>Lobbed bombs land on heads (a two-second knockdown) and burst where they land.
     /// Depending on the release's carried-fuse rules a late throw may wait until shortly
     /// after touchdown, so cover both the fuse and touchdown-plus-.4-second readings.</summary>

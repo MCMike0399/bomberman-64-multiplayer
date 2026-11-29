@@ -360,12 +360,22 @@ public sealed partial class BlastSession
         if(length<.01f){dx=0;dz=-1;length=1;}
         dx/=length;dz/=length;
         float gravity=BlastBomb.Gravity*b.GravityScale,height=Math.Max(0,b.FlyY-p.Y);
-        float hop=(b.FlyVY+MathF.Sqrt(b.FlyVY*b.FlyVY+2*gravity*height))/gravity;
-        float along=(b.X-p.X)*dx+(b.Z-p.Z)*dz,clear=PlayerRadius+BlastBomb.Radius+HeadClearanceMargin;
-        float needed=(clear-along)/Math.Max(hop,BombThrowRules.SimulationStep);
-        float current=b.FlyVX*dx+b.FlyVZ*dz;
-        if(current>=needed)return;
-        b.FlyVX=dx*needed;b.FlyVZ=dz*needed;
+        float hop=Math.Max((b.FlyVY+MathF.Sqrt(b.FlyVY*b.FlyVY+2*gravity*height))/gravity,BombThrowRules.SimulationStep);
+        float clear=PlayerRadius+BlastBomb.Radius+HeadClearanceMargin;
+        // Against a wall or ledge lip the bomb would stop and drop onto the victim:
+        // glance to the opposite side, then either flank, wherever it can come down.
+        for(int turn=0;turn<4;turn++)
+        {
+            float ux=turn switch{0=>dx,1=>-dx,2=>-dz,_=>dz},uz=turn switch{0=>dz,1=>-dz,2=>dx,_=>-dx};
+            float tx=p.X+ux*clear,tz=p.Z+uz*clear;
+            if(turn<3&&!BombTerrainClear(tx,tz,(int)MathF.Floor(p.X),(int)MathF.Floor(p.Z),allowDescent:true,referenceY:p.Y))continue;
+            float along=(b.X-p.X)*ux+(b.Z-p.Z)*uz,needed=(clear-along)/hop,current=b.FlyVX*ux+b.FlyVZ*uz;
+            if(turn==0&&current>=needed)return;
+            float side=b.FlyVX*-uz+b.FlyVZ*ux; // keep motion across the chosen direction
+            needed=Math.Max(needed,current);
+            b.FlyVX=ux*needed-uz*side*(turn==0?1:0);b.FlyVZ=uz*needed+ux*side*(turn==0?1:0);
+            return;
+        }
     }
     private const float HeadClearanceMargin=.1f;
 

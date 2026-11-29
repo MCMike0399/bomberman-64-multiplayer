@@ -11,9 +11,9 @@ internal static class HeadImpactChecks
 
     /// <summary>Thrower in slot 0 lobs one bomb at <paramref name="target"/> (pointer aim);
     /// slot 1 stands still at (6.5, <paramref name="victimZ"/>).</summary>
-    internal static Trace Throw(System.Numerics.Vector2 target,float victimZ=10.5f,int pumps=0,int ticks=200,bool self=false)
+    internal static Trace Throw(System.Numerics.Vector2 target,float victimZ=10.5f,int pumps=0,int ticks=200,bool self=false,int? wallZ=null)
     {
-        var c=new CellDef[21,21];for(int x=0;x<21;x++)for(int z=0;z<21;z++)c[x,z]=CellDef.Floor0;
+        var c=new CellDef[21,21];for(int x=0;x<21;x++)for(int z=0;z<21;z++)c[x,z]=z==wallZ?CellDef.Pillar:CellDef.Floor0;
         var m=new LocalMatch(new MatchOptions{HumanPlayers=2,BotPlayers=0,Practice=false},
             new StageLayout{Id="fixture",Width=21,Height=21,Cells=c,Spawns=[(6,6),(6,(int)victimZ)],SoftBlockDensity=0});
         Step(m,64);
@@ -61,6 +61,7 @@ internal static class HeadImpactChecks
             Check($"a bomb thrown onto a head knocks the victim down once and falls beside them (pumps={pumps})",()=>Expect(Throw(new(6.5f,10.5f),pumps:pumps),"enemy"));
         Check("a lob onto the thrower's own head knocks them down once and falls beside them",()=>Expect(Throw(new(6.5f,6.5f),self:true),"self"));
         Check("a glancing head hit still knocks down once and lands clear",()=>Expect(Throw(new(6.75f,10.6f)),"glancing"));
+        Check("a head hit against a wall glances back into the open instead of dropping onto the victim",()=>Expect(Throw(new(6.5f,10.5f),pumps:3,wallZ:11),"wall"));
         Check("a second bomb chains a knockdown on a downed player after the impact cooldown",ChainTwoBombs);
         return count;
     }
@@ -79,7 +80,7 @@ internal static class HeadImpactChecks
     {
         foreach(var (name,trace) in new[]{
             ("enemy head, no pumps",Throw(new(6.5f,10.5f))),("enemy head, 3 pumps",Throw(new(6.5f,10.5f),pumps:3)),
-            ("own head, range 0",Throw(new(6.5f,6.5f),self:true))})
+            ("own head, range 0",Throw(new(6.5f,6.5f),self:true)),("wall behind victim",Throw(new(6.5f,10.5f),pumps:3,wallZ:11))})
             Console.WriteLine($"{name}: knockdowns={trace.Knockdowns} hit={trace.FirstHitTick} firstLanding={trace.FirstLandingTick} explosion={trace.ExplosionTick} clearance={trace.LandingClearance:F2} alive={trace.VictimAlive}\n{trace.Log}");
     }
 

@@ -258,8 +258,10 @@ static class PlayQualityTrace
     /// <summary>--deep-trace=stage,level,seed,bots,botId,from,to prints one bot's planner state per tick.</summary>
     public static void Run(string spec)
     {
-        var p=spec.Split(',');var arena=BlastStages.Get(p[0]);bool idle=p[3]=="idle";
-        var f=new Fixture(arena,idle?2:int.Parse(p[3]),int.Parse(p[2]),p[1]);
+        // bots: a CPU count, "idle", or "idle:N" for N starting bombs (the agency comparison uses 3).
+        var p=spec.Split(',');var arena=BlastStages.Get(p[0]);bool idle=p[3].StartsWith("idle");
+        int? capacity=p[3].StartsWith("idle:")?int.Parse(p[3][5..]):null;
+        var f=new Fixture(arena,idle?2:int.Parse(p[3]),int.Parse(p[2]),p[1],startingBombs:capacity);
         BlastPlayer? human=null;
         if(idle)
         {
