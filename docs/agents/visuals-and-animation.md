@@ -452,12 +452,17 @@ HUD-safe. Low hides exterior life and miniatures omit it.
 [TempleStageView.TopRules](../../scripts/arena/stages/TempleStageView.TopRules.cs)
 builds original gray masonry, brass-framed slate bridges, pale junctions,
 teal stair treads and a patterned wine-red court from the authority layout.
-Bridge undersides are thin, with visible space below. Keep the red court above
+Bridge undersides are thin, with visible space below. Roofs, stairs and window
+sills follow the received upper-deck height so guest clients can draw either
+revision of the castle. Keep the red court above
 the foundation and deck paving above its structural slab; coplanar tops caused
 large gray patches on Low even when the High capture looked correct. Keep decorative banners,
 columns and warm edging outside the actual passage volume. No original textures
 or models ship. The castle has its own steeper battle-camera fit and a low near
-wall so the lower court stays visible; retain HUD-safe framing at 16:9 and 16:10.
+wall. A camera-space cutaway reveals lower-court players through the near wall
+and the raised walkway in front of them. The opening follows each living
+player's rendered position, and the masonry still casts shadows and uses the
+authority's supported height. Retain HUD-safe framing at 16:9 and 16:10.
 Local lighting and graphics presets continue to apply. The `top-rules` journey
 captures the real menu miniature, four-player opening, lower traversal/aiming,
 upper crosswalk, four stairs, night, eight-player combat, real dropped loot below

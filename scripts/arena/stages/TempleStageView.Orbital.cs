@@ -33,11 +33,11 @@ public partial class TempleStageView
         foreach(var light in _orreryWarmLights)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
     }
 
-    private void BuildOrreryWallLamps()
+    private void BuildOrreryWallLamps(float upperRise)
     {
         foreach(float x in new[]{5.5f,13.5f})
         {
-            var lamp=Prop(this,"OrreryInnerWallLantern",new(x,3.35f,1.96f));
+            var lamp=Prop(this,"OrreryInnerWallLantern",new(x,3.35f+upperRise,1.96f));
             Box(lamp,Vector3.Zero,new(.7f,.95f,.16f),_art.Color(new("b09255")),.08f);
             Box(lamp,new(0,0,.09f),new(.51f,.72f,.045f),Glow(new("ffc484"),1.35f),.045f);
             Box(lamp,new(0,0,.12f),new(.045f,.73f,.035f),_art.Color(new("796440")));
@@ -193,7 +193,8 @@ void fragment(){
         var scenery=_scenery!;
         var brass=_art.Color(new("bfa566"),.48f);
         var hero=new Vector3(-6.6f,-2.6f,7.1f);
-        var companion=new Vector3(Width+3.8f,-3.1f,10.6f);
+        float companionClearance = .8f * (_castleDeckHeight - 2 * HeightScale);
+        var companion=new Vector3(Width+3.8f+companionClearance,-3.1f,10.6f);
         var moon=new Vector3(Width+5.2f,-1.9f,4.2f);
         Planet("HeroPlanet",hero,2.6f,new("d4c7b1"),2);
         Planet("CompanionPlanet",companion,1.65f,new("526f85"),1);

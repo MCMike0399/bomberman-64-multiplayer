@@ -14,16 +14,17 @@ public partial class TempleStageView
     {
         var scenery=_scenery!;
         var crest = OrreryStarMesh();
-        BuildTopRulesBanner(scenery, -1, crest);
-        BuildTopRulesBanner(scenery, 1, crest);
+        float upperRise = _castleDeckHeight - 2 * HeightScale;
+        BuildTopRulesBanner(scenery, -1, crest, upperRise);
+        BuildTopRulesBanner(scenery, 1, crest, upperRise);
         BuildTopRulesMoth(scenery);
         BuildOrbitalBackdrop();
     }
 
-    private void BuildTopRulesBanner(Node3D parent, int side, Mesh crest)
+    private void BuildTopRulesBanner(Node3D parent, int side, Mesh crest, float upperRise)
     {
         // Shallow relief keeps the upper walk clear in front of the rear wall.
-        var banner = Prop(parent, "WallBanner", new(Width / 2f + side * 4, 4.75f, 1.012f));
+        var banner = Prop(parent, "WallBanner", new(Width / 2f + side * 4, 4.75f + upperRise, 1.012f));
         var cloth = _art.Color(new("712742"), .86f);
         var gold = _art.Color(new("b68952"), .58f);
         Box(banner,new(0,.08f,0),new(1.02f,.08f,.06f),gold,.01f);
@@ -40,7 +41,7 @@ public partial class TempleStageView
         });
     }
 
-    private void BuildTopRulesObservatoryWindows()
+    private void BuildTopRulesObservatoryWindows(float upperRise)
     {
         var shader = StageShader(ObservatoryWindowShader);
         var rose = new ShaderMaterial { Shader = shader };
@@ -53,7 +54,7 @@ public partial class TempleStageView
             float x = Width / 2f + bay * 6.1f;
             float width = bay == 0 ? 4.06f : 2.48f;
             float height = bay == 0 ? 2.18f : 1.85f;
-            const float bottom = 3.19f;
+            float bottom = 3.19f + upperRise;
             AddChild(new MeshInstance3D
             {
                 Name = bay == 0 ? "ObservatoryRose" : $"ObservatoryArch{bay + 1}",
@@ -177,7 +178,7 @@ void fragment(){
         });
     }
 
-    private void BuildTopRulesCoreTurrets()
+    private void BuildTopRulesCoreTurrets(float upperRise)
     {
         var stone=_castleWallMaterial;
         var cap=_art.Color(new("bdc4c5"),.8f);var slate=_art.Toy(new("3d4f7a"),.5f);
@@ -186,9 +187,10 @@ void fragment(){
         // so the near wall stays low and the lower court remains visible.
         foreach(var (x,z,rear) in new[]{(-.45f,-.45f,true),(Width+.45f,-.45f,true),(-.45f,Depth+.45f,false),(Width+.45f,Depth+.45f,false)})
         {
-            float height=rear?6.9f:3.15f,radius=rear?.92f:.7f;
+            float baseHeight=rear?6.9f:3.15f,radius=rear?.92f:.7f;
+            float height = baseHeight + upperRise;
             var turret=Prop(this,"Turret"+(rear?"Rear":"Front")+(x<0?"West":"East"),new(x,-.94f,z));
-            Cylinder(turret,new(0,height/2,0),radius,height,stone);
+            Cylinder(turret,new(0,height/2,0),radius,baseHeight,stone).Scale = new(1, height / baseHeight, 1);
             Cylinder(turret,new(0,height-.05f,0),radius+.12f,.14f,cap);
             Sphere(turret,new(0,height*.62f,radius*.94f),new(.5f,.66f,.10f),gold);
             Sphere(turret,new(0,height*.62f,radius+ .015f),new(.34f,.47f,.08f),Glow(new("ffc793"),1.2f));
