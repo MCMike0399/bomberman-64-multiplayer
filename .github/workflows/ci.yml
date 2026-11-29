@@ -466,7 +466,8 @@ jobs:
   gpu-start:
     name: Start workstation GPU qualification
     needs: [managed, desktop-download]
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.run_attempt == 1 && vars.KERNEL_CI_ENABLED == 'true'
+    # Safe to rerun: it never dispatches while a qualification of this source is running or has passed.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

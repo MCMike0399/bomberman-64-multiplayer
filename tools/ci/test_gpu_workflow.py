@@ -238,3 +238,19 @@ class VerificationWait(unittest.TestCase):
             self.wait([verification(conclusion='failure')] * 10, minutes=2)
         with self.assertRaises(SystemExit):
             self.wait([verification(head_sha='b' * 40)])
+
+
+class EarlyDispatch(unittest.TestCase):
+    """Verification never starts a second qualification of a source: with one cancelling
+    concurrency group that would cancel the running one, which dedupe then refuses to redo."""
+
+    def run_(self, identity, status='completed', conclusion='success', sha=SHA):
+        return {'id': identity, 'head_sha': sha, 'path': '.github/workflows/gpu-qualification.yml', 'status': status, 'conclusion': conclusion}
+
+    def test_running_or_qualified_runs_of_this_source_block_a_new_dispatch(self):
+        self.assertEqual(gpu_select.active_or_passed([self.run_(3, 'in_progress', None)], SHA, lambda i: False), 3)
+        self.assertEqual(gpu_select.active_or_passed([self.run_(4)], SHA, lambda i: True), 4)
+
+    def test_failed_lane_less_or_other_source_runs_do_not_block(self):
+        runs = [self.run_(5, conclusion='failure'), self.run_(6), self.run_(7, 'in_progress', None, sha='b' * 40)]
+        self.assertIsNone(gpu_select.active_or_passed(runs, SHA, lambda i: False))

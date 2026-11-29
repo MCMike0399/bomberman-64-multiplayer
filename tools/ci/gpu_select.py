@@ -127,6 +127,17 @@ def verify_inputs(run_id, payload, fetch, early=False):
     return True
 
 
+def active_or_passed(runs, source, qualified):
+    """A qualification of this source that is still queued/running or passed with both receipts.
+    Dispatching again would cancel it (one workstation concurrency group) or repeat a pass."""
+    for run in runs:
+        if run.get('head_sha') != source or run.get('path') != '.github/workflows/gpu-qualification.yml':
+            continue
+        if run.get('status') in RUNNING or run.get('status') == 'completed' and run.get('conclusion') == 'success' and qualified(run['id']):
+            return run['id']
+    return None
+
+
 def await_verification(run_id, payload, fetch, deadline, sleep=time.sleep, clock=time.monotonic):
     """Finalization: an early qualification binds receipts only after its Verification run succeeds.
     A failed attempt is not final while an operator may rerun its failed jobs, so wait to the deadline."""
@@ -187,8 +198,18 @@ def main(argv=None):
             return {'requiresGpu': False, 'error': str(error)}
     if options.dispatch:
         # Runs inside Verification itself, so the run is this checkout's own; only policy and main decide.
+        def qualified(identity):
+            names = {item['name'] for page in pages(f'repos/{REPOSITORY}/actions/runs/{identity}/artifacts?per_page=100')
+                     for item in page['artifacts'] if not item.get('expired')}
+            return {'release-gate-gpu-windows-x64', 'release-gate-gpu-linux-x64'} <= names
+        existing = None
+        if checkout == source:
+            runs = json.loads(gh('api', f'repos/{REPOSITORY}/actions/workflows/gpu-qualification.yml/runs?head_sha={source}&per_page=50'))
+            existing = active_or_passed(runs.get('workflow_runs', []), source, qualified)
         if checkout != source:
             reason = 'Superseded checkout; the newer main Verification starts its own qualification'
+        elif existing:
+            reason = f'Qualification run {existing} already covers this source'
         elif not policy().get('requiresGpu'):
             reason = 'Patch release: no real-GPU qualification required'
         else:
