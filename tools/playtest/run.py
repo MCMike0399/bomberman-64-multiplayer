@@ -78,6 +78,35 @@ def stop(process):
     process.wait()
 
 
+def wait_for_runtime(runtime, trace, timeout, startup_timeout, result):
+    """Wait for Godot and record when the playtest driver attached.
+
+    The driver opens trace.jsonl only after engine boot and startup graphics
+    preparation. Without startup_timeout, one deadline covers both startup and
+    the scenario. With it, startup has its own bound and the scenario timeout
+    starts at attachment, so a slow software renderer cannot consume it."""
+    launched = time.monotonic()
+    deadline = launched + (timeout if startup_timeout is None else startup_timeout)
+    attached = None
+    while True:
+        if attached is None and trace.exists():
+            attached = time.monotonic()
+            result['startupSeconds'] = round(attached - launched, 3)
+            if startup_timeout is not None:
+                deadline = attached + timeout
+        try:
+            return runtime.wait(timeout=max(0, min(.25, deadline - time.monotonic())))
+        except subprocess.TimeoutExpired:
+            if time.monotonic() < deadline:
+                continue
+            if startup_timeout is None:
+                raise subprocess.TimeoutExpired(runtime.args, timeout) from None
+            if attached is None:
+                raise RuntimeError(f'Playtest driver did not attach within the {startup_timeout:g}s startup budget '
+                                   '(engine boot and graphics preparation)') from None
+            raise RuntimeError(f'Scenario did not finish within {timeout:g}s of the playtest driver attaching '
+                               f'(startup took {result["startupSeconds"]:.1f}s)') from None
+
 
 def healthy(origin):
     try:
@@ -126,6 +155,7 @@ def main():
     parser.add_argument('--build', action='store_true', help='Build Godot and server projects first')
     parser.add_argument('--frame-stall-ms', type=int, default=0, help='QA diagnostic: block the engine thread this long each frame (0-5000); never release evidence')
     parser.add_argument('--timeout', type=float, help='Override the catalog timeout (full suites default to 600 seconds)')
+    parser.add_argument('--startup-timeout', type=float, help='Bound engine boot and graphics preparation separately; the scenario timeout then starts when the playtest driver attaches. Without it, one timeout covers both')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts' / 'playtest')
     args = parser.parse_args()
     if not re.fullmatch(r'[1-9][0-9]{2,3}x[1-9][0-9]{2,3}', args.benchmark_resolution) or any(int(n) > 7680 for n in args.benchmark_resolution.split('x')):
@@ -151,6 +181,10 @@ def main():
         args.timeout = max(args.timeout, 45 + presets * (15 + stages * (args.benchmark_seconds + 15 + tweaks * (args.benchmark_seconds + 8) + (25 if tweaks else 0))))
     if args.timeout <= 0:
         parser.error('--timeout must be positive')
+    if args.startup_timeout is not None and args.startup_timeout <= 0:
+        parser.error('--startup-timeout must be positive')
+    if args.startup_timeout is not None and not args.headless and args.desktop == 'isolated':
+        parser.error('--startup-timeout applies to shared-desktop and headless runs; the isolated VM keeps its single deadline')
     if args.scenario == 'script' and not args.script:
         parser.error('--scenario script requires --script')
     if args.scenario == 'fullscreen' and (args.windowed or args.headless):
@@ -285,7 +319,7 @@ def main():
                                            preexec_fn=linux_crash.enable_cores if linux_capture else None)
                 from metal_metrics import MetalHudCapture
                 with MetalHudCapture(folder, runtime.pid) if args.metal_hud else contextlib.nullcontext():
-                    runtime.wait(timeout=args.timeout)
+                    wait_for_runtime(runtime, folder / 'trace.jsonl', args.timeout, args.startup_timeout, result)
             result['exitCode'] = runtime.returncode
             if runtime.returncode == 0:
                 from display_restart import run as restore_display
