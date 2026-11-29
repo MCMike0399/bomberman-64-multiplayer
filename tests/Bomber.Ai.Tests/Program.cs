@@ -6,6 +6,9 @@ using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
 
 if(args.Contains("--stage-engagement")){StageEngagementChecks.Run(args);return;}
+if(args.Contains("--play-quality")){PlayQualityDiagnostics.Run(args);return;}
+if(args.Contains("--tournament")){TournamentDiagnostics.Run(args);return;}
+if(args.Contains("--play-quality-checks")){PlayQualityChecks.Run();return;}
 if(args.Contains("--agency")){AgencyDiagnostics.Run(args);return;}
 if(args.Contains("--agency-checks")){AgencyChecks.Run();return;}
 if(args.Contains("--tactics")){ProactiveTacticsChecks.Run();return;}
@@ -60,7 +63,7 @@ if(args.Contains("--benchmark"))
     var output=args.FirstOrDefault(a=>a.StartsWith("--output="));if(output!=null)File.WriteAllText(output[9..],json+"\n");
     return;
 }
-var checks=StageEngagementChecks.Run(Array.Empty<string>())+AgencyChecks.Run()+ProactiveTacticsChecks.Run()+TopRulesNavigationChecks.Run()+UpAndDownAiChecks.Run()+FrontPlacementChecks.Run()+NavigationLivenessChecks.Run()+PressureChecks.Run(Array.Empty<string>())+StockHumanPressureChecks.Run(Array.Empty<string>());
+var checks=StageEngagementChecks.Run(Array.Empty<string>())+AgencyChecks.Run()+PlayQualityChecks.Run()+ProactiveTacticsChecks.Run()+TopRulesNavigationChecks.Run()+UpAndDownAiChecks.Run()+FrontPlacementChecks.Run()+NavigationLivenessChecks.Run()+PressureChecks.Run(Array.Empty<string>())+StockHumanPressureChecks.Run(Array.Empty<string>());
 void Check(bool passed,string name){if(!passed)throw new Exception(name);checks++;Console.WriteLine("PASS "+name);}
 void Fight(Fixture f){f.Step(62);}
 

@@ -140,7 +140,7 @@ public partial class GameRoot : Node3D
             if(fixture is not null&&Path.IsPathFullyQualified(fixture))PreferencesPath=fixture;
             if(output is not null&&Path.IsPathFullyQualified(output))_smokeOutput=output;
         }
-        _preferences=PlayerPreferences.Load(PreferencesPath);_menu.ConfigurePreferences(_preferences);_menu.TutorialProgress(_preferences.CompletedTutorials);ApplyPreferences();
+        _preferences=PlayerPreferences.Load(PreferencesPath);ControllerHub.Current.Controls=_preferences.Controls;_menu.ConfigurePreferences(_preferences);_menu.TutorialProgress(_preferences.CompletedTutorials);ApplyPreferences();
         var savedPreferences=_preferences;string savedPath=PreferencesPath;
         ApplicationShutdown.Current.ConfigureSave(()=>
         {
@@ -236,6 +236,8 @@ public partial class GameRoot : Node3D
                 _router.ShowOverlay("HostSetup");ShowRoomEditor(restoreFocus);return;
             case "Settings":_router.ShowOverlay("Settings");ShowOverlay("Settings",restoreFocus);return;
             case "Quit":_uiAudio.MenuConfirm();_router.ShowOverlay("Quit");ShowOverlay("Quit",restoreFocus);return;
+            // Opened from Controls or Settings (including the in-game menu); Back returns there.
+            case "Bindings":ControllerHub.Current.TesterActive=false;_router.ShowOverlay("Bindings");ShowOverlay("Bindings",restoreFocus);return;
         }
         if(screen is not ("Modes" or "Tutorial" or "Controls" or "Roster" or "Setup" or "Practice" or "HostSetup" or "Online" or "Lobby" or "Match" or "Results"))throw new ArgumentException("Unknown screen.",nameof(screen));
         // Session screens shown without a session (QA page audits) are ordinary pages.

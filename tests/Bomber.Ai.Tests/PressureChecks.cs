@@ -47,7 +47,7 @@ static class PressureChecks
             if(f.Session.AiTestPhase is RoundPhase.Fight or RoundPhase.Hurry){active++;if(bot.ActiveBombs<bot.BombCapacity)ready++;}
             f.Step();
             if(alive&&!bot.Alive)deaths++;alive=bot.Alive;
-            foreach(var bomb in f.Session.AiTestBombs)if(bomb.OwnerId==bot.Id&&known.Add(bomb.Id))
+            foreach(var bomb in f.Session.AiTestBombs)if(PressureBombs.NewlyGrounded(bomb,bot.Id,known))
             {
                 bombs++;
                 if(BlastGeometry.Contains(arena,soft,bomb.X,bomb.Tier,bomb.Z,bomb.BlastRadius,human.X,human.Y,human.Z,bomb.IsRed))

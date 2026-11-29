@@ -150,7 +150,7 @@ concerns (`tests/Bomber.Game.Tests/{Bombs,Players,Bots,Items,Rounds,Snapshots,St
 
 | Class | Main file | Partials |
 | --- | --- | --- |
-| `BlastSession` | settings, state, IGameSession callbacks, helpers | In `BlastSession/`: `Players/` (`Input`, `Movement`, `BodyContacts`, `Grapple`, `Ghosts`, `Eliminations`), `Bombs/` (`BombActions`, `BombTravel`, `Kicks`, `ThrowAim`, `Explosions`), `Bots/` (`Bots`, `BotNavigation`, `BotObjectives`, `AiTestHooks`), `Items/` (`Loot`), `Rounds/` (`Rounds`, `Tutorial`, `Blizzard`, `Meteors`), `Snapshots/` (`Snapshots`, `Presentation`) |
+| `BlastSession` | settings, state, IGameSession callbacks, helpers | In `BlastSession/`: `Players/` (`Input`, `Movement`, `BodyContacts`, `Grapple`, `Ghosts`, `Eliminations`), `Bombs/` (`BombActions`, `BombTravel`, `Kicks`, `ThrowAim`, `Explosions`), `Bots/` (`Bots`, `BotNavigation`, `BotObjectives`, `BotThrows`, `AiTestHooks`), `Items/` (`Loot`), `Rounds/` (`Rounds`, `Tutorial`, `Blizzard`, `Meteors`), `Snapshots/` (`Snapshots`, `Presentation`) |
 | `BlastStages` | `Get` dispatch and `Fill` helper | one per arena: `SunkenTemple`, `RockGarden`, `UpAndDown`, `TopRules`, `BlizzardBattle`, `GreedyTrap`, `CircuitGarden` |
 | `NetworkSession` | fields, connect/lobby setup, input, dispose | `Http`, `Socket`, `Peer` |
 | `ArenaView` | fields, lifecycle, stage/lighting setup, `_Process` | `Snapshots`, `ThrowPreviews`, `Presentation`, `Tutorial`, `Closure` |

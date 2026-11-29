@@ -70,7 +70,7 @@ public sealed partial class BlastSession
         while(amount>.000001f)
         {
             float step=Math.Min(amount,.04f),lo=0,hi=step;
-            bool Blocked(float d)=>p.Airborne?AirborneTerrainBlocks(p.X+nx*d,p.Z+nz*d,p):CollidesWithSolid(p.X+nx*d,p.Z+nz*d,p.Tier,p);
+            bool Blocked(float d)=>p.Airborne?AirborneTerrainBlocks(p.X+nx*d,p.Z+nz*d,p):CollidesWithSolid(p.X+nx*d,p.Z+nz*d,p);
             if(Blocked(step))
             {
                 for(int i=0;i<12;i++){float mid=(lo+hi)*.5f;if(Blocked(mid))hi=mid;else lo=mid;}

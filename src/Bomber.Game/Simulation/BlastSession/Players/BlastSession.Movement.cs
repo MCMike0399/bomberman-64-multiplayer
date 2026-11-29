@@ -14,6 +14,7 @@ public sealed partial class BlastSession
 
     private const float PlayerSpeed = 4.5f;  // cells/sec
     private const float PlayerRadius = 0.4f;
+    private const float MaxCornerCorrection = .08f;
     // Ledge falls have a short, weighty descent and limited correction. These
     // are project tuning; original Bomberman 64 constants are undocumented.
     private const float LedgeFallGravity = 24f;
@@ -29,7 +30,7 @@ public sealed partial class BlastSession
         var startZ = p.Z;
         var speed=PlayerSpeed*p.StatusSpeed*KickMovementScale(p);
         if(_stage.Id==BlastStages.LostAtSea)MoveGroundPlayer(p,input,speed,dt);
-        else ApplyMoveDelta(p, input.X * speed * dt, input.Z * speed * dt,dt);
+        else ApplyMoveDelta(p, input.X * speed * dt, input.Z * speed * dt, dt, allowCornerGlance: !p.Ghost && !p.Airborne);
 
         TurnToward(p, input, dt);
 
@@ -40,7 +41,7 @@ public sealed partial class BlastSession
     private void MovePlayerCarrying(BlastPlayer p, InputState input, float dt)
     {
         if(_stage.Id==BlastStages.LostAtSea)MoveGroundPlayer(p,input,PlayerSpeed*p.StatusSpeed,dt);
-        else ApplyMoveDelta(p, input.X * PlayerSpeed * p.StatusSpeed * dt, input.Z * PlayerSpeed * p.StatusSpeed * dt,dt);
+        else ApplyMoveDelta(p, input.X * PlayerSpeed * p.StatusSpeed * dt, input.Z * PlayerSpeed * p.StatusSpeed * dt, dt, allowCornerGlance: !p.Airborne);
         if (!p.AimSet) TurnToward(p, input, dt);
     }
 
@@ -63,18 +64,19 @@ public sealed partial class BlastSession
         p.FacingX = x; p.FacingZ = z;
     }
 
-    private void ApplyMoveDelta(BlastPlayer p, float dx, float dz,float dt)
+    private void ApplyMoveDelta(BlastPlayer p, float dx, float dz, float dt, bool allowCornerGlance = false)
     {
         float startX=p.X,startZ=p.Z;
         var originX=(int)MathF.Floor(p.X);var originZ=(int)MathF.Floor(p.Z);
         var previousY=p.Y;
-        // Axis-separated to allow sliding along walls.
-        var nx = p.X + dx;
-        if (!CollidesWithSolid(nx, p.Z, p.Tier, p))
-            p.X = nx;
-        var nz = p.Z + dz;
-        if (!CollidesWithSolid(p.X, nz, p.Tier, p))
-            p.Z = nz;
+        if (!allowCornerGlance || !TryGlancePastCorner(p, dx, dz))
+        {
+            // Resolve ordinary movement by axis so diagonal input slides along walls.
+            if (dx != 0 && !CollidesWithSolid(p.X + dx, p.Z, p))
+                p.X += dx;
+            if (dz != 0 && !CollidesWithSolid(p.X, p.Z + dz, p))
+                p.Z += dz;
+        }
 
         // Clamp to prevent overshooting entirely past thin walls (rarely matters at 30 Hz).
         p.X = Math.Clamp(p.X, -0.5f, _stage.Width + 0.5f);
@@ -97,6 +99,67 @@ public sealed partial class BlastSession
         // Elimination: out-of-bounds or void/water cell.
         if (cell.IsElimination || p.X < 0 || p.X >= _stage.Width || p.Z < 0 || p.Z >= _stage.Height)
             Eliminate(null, p, cell.Kind == CellKind.Water ? "water" : "fall");
+    }
+
+    private bool TryGlancePastCorner(BlastPlayer p, float dx, float dz)
+    {
+        bool alongX = Math.Abs(dx) > Math.Abs(dz);
+        float forward = alongX ? dx : dz;
+        float cross = alongX ? dz : dx;
+        // Treat a small cross-axis stick component like a cardinal approach.
+        if (forward == 0 || Math.Abs(cross) > Math.Abs(forward) * .1f)
+            return false;
+
+        float probeX = p.X + (alongX ? forward : 0);
+        float probeZ = p.Z + (alongX ? 0 : forward);
+        CollidesWithSolid(probeX, probeZ, p, identifySingleTerrainBlocker: true, out var blocker);
+        if (blocker is not { } cell)
+            return false;
+
+        // Only a shallow scrape has a free side within the correction budget.
+        float side = alongX ? p.Z : p.X;
+        int cellSide = alongX ? cell.Z : cell.X;
+        float gap = side - Math.Clamp(side, cellSide, cellSide + 1f);
+        float clearance = PlayerRadius - Math.Abs(gap);
+        if (clearance <= 0 || clearance > MaxCornerCorrection)
+            return false;
+
+        float lateral = MathF.CopySign(Math.Min(clearance, Math.Abs(forward) * .5f), gap);
+        float x = p.X + (alongX ? 0 : lateral);
+        float z = p.Z + (alongX ? lateral : 0);
+        bool Clear(float x, float z)
+        {
+            int cx = (int)MathF.Floor(x), cz = (int)MathF.Floor(z);
+            return cx >= _closedLeft && cx < _stage.Width - _closedRight &&
+                _stage.AtHeight(cx, cz, p.Y).IsPassable && !CollidesWithSolid(x, z, p) &&
+                Math.Abs(PlayerLandingHeight(x, z, p.Y) - p.Y) <= .05f;
+        }
+        if (!Clear(x, z))
+            return false;
+
+        // A light analog step may need several ticks to clear the corner.
+        // Spend the remaining movement budget and commit only with progress.
+        float reach = MathF.Sqrt(forward * forward - lateral * lateral);
+        float sign = MathF.Sign(forward);
+        bool CanAdvance(float distance) =>
+            Clear(x + (alongX ? distance * sign : 0), z + (alongX ? 0 : distance * sign));
+        if (!CanAdvance(reach))
+        {
+            float low = 0, high = reach;
+            for (int i = 0; i < 8; i++)
+            {
+                float mid = (low + high) * .5f;
+                if (CanAdvance(mid)) low = mid;
+                else high = mid;
+            }
+            reach = low;
+        }
+
+        if (reach <= .00001f)
+            return false;
+        p.X = x + (alongX ? reach * sign : 0);
+        p.Z = z + (alongX ? 0 : reach * sign);
+        return true;
     }
 
     private static void SteerFallingPlayer(BlastPlayer p,InputState input,float dt)
@@ -138,33 +201,42 @@ public sealed partial class BlastSession
     private bool PlayerOverlapsSoftBlock(int x,int z,float y)=>_softBlocks.IsAlive(x,z)&&
         y<SoftBlockTop(x,z)-.001f&&y+HeadHeight>_stage.SurfaceAt(x+.5f,z+.5f)+.001f;
 
-    private bool CollidesWithSolid(float x, float z, int tier, BlastPlayer mover)
+    private bool CollidesWithSolid(float x, float z, BlastPlayer mover) =>
+        CollidesWithSolid(x, z, mover, identifySingleTerrainBlocker: false, out _);
+
+    // Report a cell only when it is the sole obstruction, including bomb checks.
+    private bool CollidesWithSolid(float x, float z, BlastPlayer mover, bool identifySingleTerrainBlocker,
+        out (int X, int Z)? terrainBlocker)
     {
+        terrainBlocker = null;
         // Ghosts stay on land after their comeback, including when the fall input is still held.
         if(mover.Ghost&&_stage.AtHeight((int)MathF.Floor(x),(int)MathF.Floor(z),mover.Y).IsElimination)return true;
-        // Check a small set of cells the circle could touch.
         for (var cx = (int)MathF.Floor(x - PlayerRadius); cx <= (int)MathF.Floor(x + PlayerRadius); cx++)
             for (var cz = (int)MathF.Floor(z - PlayerRadius); cz <= (int)MathF.Floor(z + PlayerRadius); cz++)
             {
-                if(_stage.DeckOverlaps(cx,cz,mover.Y,HeadHeight+(mover.CarryingPlayerId is null?0:PlayerCarryHeight))&&CircleOverlapsCell(x,z,cx,cz)&&!EscapingCell(x,z,mover,cx,cz))return true;
-                var cell = _stage.AtHeight(cx, cz,mover.Y);
-                if (cell.IsPassable && CircleOverlapsCell(x, z, cx, cz) &&
-                    !CellsConnected((int)MathF.Floor(mover.X), (int)MathF.Floor(mover.Z), cx, cz,mover.Y)&&
-                    _stage.SurfaceAt(Math.Clamp(x,cx+.001f,cx+.999f),Math.Clamp(z,cz+.001f,cz+.999f),mover.Y)>mover.Y+.05f&&
-                    !EscapingCell(x,z,mover,cx,cz)) return true;
-                if (cell.Kind == CellKind.Pillar) // hard wall
+                if (!CircleOverlapsCell(x, z, cx, cz)) continue;
+                var cell = _stage.AtHeight(cx, cz, mover.Y);
+                bool blocks = cell.Kind == CellKind.Pillar || PlayerOverlapsSoftBlock(cx, cz, mover.Y);
+                if (!blocks)
                 {
-                    if (CircleOverlapsCell(x, z, cx, cz))
-                        return true;
+                    bool deckOrUphill = _stage.DeckOverlaps(cx, cz, mover.Y,
+                        HeadHeight + (mover.CarryingPlayerId is null ? 0 : PlayerCarryHeight)) ||
+                        cell.IsPassable &&
+                        !CellsConnected((int)MathF.Floor(mover.X), (int)MathF.Floor(mover.Z), cx, cz, mover.Y) &&
+                        _stage.SurfaceAt(Math.Clamp(x, cx + .001f, cx + .999f),
+                            Math.Clamp(z, cz + .001f, cz + .999f), mover.Y) > mover.Y + .05f;
+                    blocks = deckOrUphill && !EscapingCell(x, z, mover, cx, cz);
                 }
-                if (PlayerOverlapsSoftBlock(cx,cz,mover.Y))
+                if (!blocks) continue;
+                if (!identifySingleTerrainBlocker || terrainBlocker is not null)
                 {
-                    if (CircleOverlapsCell(x, z, cx, cz))
-                        return true;
+                    terrainBlocker = null;
+                    return true;
                 }
+                terrainBlocker = (cx, cz);
             }
 
-        if(mover.Ghost)return false;
+        if (mover.Ghost) return terrainBlocker is not null;
         // Resting/stationary bombs on the same tier block movement.
         foreach (var b in _bombs)
         {
@@ -175,9 +247,12 @@ public sealed partial class BlastSession
             var previousDistance = Dist2(b.X,b.Z,mover.X,mover.Z);
             var clearance = (PlayerRadius + BlastBomb.Radius) * (PlayerRadius + BlastBomb.Radius);
             if (distance < clearance && !(previousDistance < clearance && distance > previousDistance + .00001f))
+            {
+                terrainBlocker = null;
                 return true;
+            }
         }
-        return false;
+        return terrainBlocker is not null;
     }
 
     private bool CellsConnected(int ax, int az, int bx, int bz,float y=float.PositiveInfinity)

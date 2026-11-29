@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Client.Controls;
 using Bomber.Game.Matches;
 namespace BlastCircuit.InputDevices;
 
@@ -6,21 +7,22 @@ namespace BlastCircuit.InputDevices;
 public static class PlayerControls
 {
     public static PlayerInput Read(int seat,int humanCount=2)=>ControllerHub.Current.Read(seat);
+    /// <summary>Held state for a shared-keyboard seat, sampled from physical keys and (seat one) mouse buttons.</summary>
     internal static PlayerInput Keyboard(int seat)
     {
-        if(seat==0)return new(Axis(Key.A,Key.D),Axis(Key.W,Key.S),
-            Input.IsPhysicalKeyPressed(Key.J)||Input.IsMouseButtonPressed(MouseButton.Left),
-            Input.IsPhysicalKeyPressed(Key.K)||Input.IsMouseButtonPressed(MouseButton.Right),
-            Down(Key.I,Key.R),Down(Key.L,Key.Shift),Input.IsPhysicalKeyPressed(Key.O));
-        if(seat==1)return new(Axis(Key.Left,Key.Right),Axis(Key.Up,Key.Down),
-            Down(Key.N,Key.Enter,Key.Kp0),Down(Key.M,Key.Kp1),Down(Key.Comma,Key.Backspace,Key.Kp2),Input.IsPhysicalKeyPressed(Key.Ctrl),Down(Key.Period,Key.Kp3));
-        return default;
+        if(seat is not (0 or 1))return default;
+        var map=ControllerHub.Current.Controls;var scheme=Scheme(seat);
+        bool Down(BindingAction action)=>map[scheme,action].Any(IsDown);
+        return new((Down(BindingAction.Right)?1:0)-(Down(BindingAction.Left)?1:0),(Down(BindingAction.Down)?1:0)-(Down(BindingAction.Up)?1:0),
+            Down(BindingAction.Bomb),Down(BindingAction.Carry),Down(BindingAction.Remote),Down(BindingAction.Aim),Down(BindingAction.Stop));
     }
-    internal static bool BombKey(int seat,Key key)=>seat==0?key is Key.J:key is Key.N or Key.Enter or Key.Kp0;
-    internal static bool BombMouseButton(MouseButton button)=>button==MouseButton.Left;
-    internal static bool RemoteKey(int seat,Key key)=>seat==0?key is Key.I or Key.R:key is Key.Comma or Key.Backspace or Key.Kp2;
-    internal static bool StopKey(int seat,Key key)=>seat==0?key is Key.O:key is Key.Period or Key.Kp3;
-    private static bool Down(Key first,Key second,Key third=Key.None)=>
-        Input.IsPhysicalKeyPressed(first)||Input.IsPhysicalKeyPressed(second)||(third!=Key.None&&Input.IsPhysicalKeyPressed(third));
-    private static float Axis(Key negative,Key positive)=>(Input.IsPhysicalKeyPressed(positive)?1:0)-(Input.IsPhysicalKeyPressed(negative)?1:0);
+    /// <summary>Whether a keyboard seat's action uses this key or mouse button; drives sub-frame tap edges.</summary>
+    internal static bool Bound(int seat,BindingAction action,InputBinding binding)=>seat is 0 or 1&&ControllerHub.Current.Controls.Contains(Scheme(seat),action,binding);
+    private static BindingScheme Scheme(int seat)=>seat==0?BindingScheme.Keyboard1:BindingScheme.Keyboard2;
+    private static bool IsDown(InputBinding binding)=>binding.Source switch
+    {
+        BindingSource.Key=>Input.IsPhysicalKeyPressed((Key)binding.Code),
+        BindingSource.Mouse=>Input.IsMouseButtonPressed((MouseButton)binding.Code),
+        _=>false
+    };
 }

@@ -238,6 +238,18 @@
       "manual": false
     },
     {
+      "id": "button-mapping",
+      "method": "ButtonMapping",
+      "domains": [
+        "ui",
+        "input",
+        "settings"
+      ],
+      "headless": false,
+      "timeout": 150,
+      "manual": false
+    },
+    {
       "id": "reticle",
       "method": "ReticleVisibility",
       "domains": [
@@ -1439,6 +1451,7 @@
         "setup",
         "ui-layout",
         "player-settings",
+        "button-mapping",
         "tutorial",
         "network"
       ],

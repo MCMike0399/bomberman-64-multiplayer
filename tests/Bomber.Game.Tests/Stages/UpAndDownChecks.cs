@@ -65,6 +65,57 @@ internal static class UpAndDownChecks
                 Assert(fell&&landed,$"Inward side drop missed the middle pier: side={side}, z={z}, death={death}, player={Player(match)}");
             }
         });
+        run("Up & Down low-deck cover yields a smooth scrape under held cardinal input", () =>
+        {
+            var stage = BlastStages.Get(BlastStages.UpAndDown);
+            var match = new LocalMatch(new MatchOptions
+            {
+                Stage = stage.Id, HumanPlayers = 2, BotPlayers = 0,
+                Advanced = new AdvancedRules { BlockPercent = 100 }
+            });
+            Fight(match);
+            var cover = Convert.FromBase64String(State(match).GetProperty("softBlocks").GetString()!);
+            bool HasCover(int x, int z)
+            {
+                int i = z * stage.Width + x;
+                return (cover[i / 8] & (1 << (i % 8))) != 0;
+            }
+            int blockZ = Enumerable.Range(16, 4).First(z => HasCover(12, z));
+            Walk(match, 11.5f, 2.5f);
+            Walk(match, 11.5f, 7.5f);
+            Walk(match, 5.5f, 7.5f);
+            Walk(match, 5.5f, 14.5f);
+            Walk(match, 11.5f, 14.5f);
+            Walk(match, 11.5f, blockZ - .65f);
+            float X() => Player(match).GetProperty("x").GetSingle();
+            float Z() => Player(match).GetProperty("z").GetSingle();
+            for (int tick = 0; tick < 4 && Math.Abs(X() - 11.63f) > .002f; tick++)
+            {
+                match.SetInput(0, new PlayerInput(Math.Clamp((11.63f - X()) / .30f, -1, 1), 0));
+                Step(match, 2);
+            }
+
+            Assert(Math.Abs(X() - 11.63f) <= .002f, "Failed to approach the corner at a shallow angle.");
+            float startX = X();
+            float startZ = Z();
+            match.SetInput(0, new PlayerInput(0, 1));
+            for (int snapshot = 0; snapshot < 9; snapshot++)
+            {
+                float x = X(), z = Z();
+                Step(match, 2);
+                float dx = X() - x, dz = Z() - z;
+                Assert(dz > 0, $"Stopped beside cover at ({x}, {z}).");
+                Assert(dx * dx + dz * dz <= .312f * .312f, "Corner contact sped up the player.");
+                float gapX = Math.Max(12 - X(), 0);
+                float gapZ = Z() - Math.Clamp(Z(), blockZ, blockZ + 1);
+                Assert(gapX * gapX + gapZ * gapZ >= .394f * .394f, "Player penetrated the cover.");
+                var player = Player(match);
+                Assert(player.GetProperty("alive").GetBoolean() && !player.GetProperty("airborne").GetBoolean() &&
+                    player.GetProperty("y").GetSingle() == 0, "Corner contact left the supported low deck.");
+            }
+            Assert(Z() > blockZ + 1 && Z() > startZ + 2, "Held input did not carry the player past the block.");
+            Assert(X() < startX - .02f && X() > startX - .10f, "Corner correction was missing or too large.");
+        });
         run("Up & Down random pier and low-deck stone blocks retain advanced density and empty practice", () =>
         {
             foreach(int seed in new[]{0,17,64})foreach(int percent in new[]{0,50,100})

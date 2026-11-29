@@ -8,7 +8,12 @@ namespace Bomber.Game.Simulation;
 
 public sealed partial class BlastSession
 {
-    private const float GoalHysteresis=3,BoredHysteresis=10,TransitMargin=.25f,BoredPenalty=12;
+    private const float GoalHysteresis=3,BoredHysteresis=10,TransitMargin=.25f,TightTransitMargin=.05f,BoredPenalty=12,RemoteClearancePenalty=8;
+    /// <summary>A cell is a place to stop only if no visible threat reaches it this long
+    /// after arrival. The danger check, tactical goals, escapes, roaming and finished
+    /// steps share it: a goal judged by a shorter window was reached and then fled at
+    /// once, and the bot walked one cell forward and one back beside every fuse.</summary>
+    private const float RestHorizon=4.05f;
     private NavigationGraph _aiGraph=null!;
     private TimedDangerField _aiDanger=null!,_aiPlacementDanger=null!;
     private int[] _aiQueue=null!,_aiSeen=null!,_aiFirst=null!,_aiDepth=null!;
@@ -20,12 +25,27 @@ public sealed partial class BlastSession
     private float[] _aiNearest=null!,_aiSecondNearest=null!;
     private string?[] _aiNearestOwner=null!,_aiItemDropper=null!;
     private int _aiGeneration,_aiFieldTick=-1;
+    // The bot currently deciding; it controls its own waiting remotes (see TimedDangerField).
+    private string? _aiViewer;
     private float _aiReaction=.12f,_aiSteeringInterval=4f/30;
-    private BotDifficultyProfile _aiProfile=BotDifficultyProfile.Medium;
+    private BotDifficultyProfile _aiProfile=BotDifficultyProfile.Medium,_aiSessionProfile=BotDifficultyProfile.Medium;
+    // Matches use one difficulty for every CPU. Mixed levels exist only for the
+    // deterministic difficulty tournament (AiTestSetDifficulty).
+    private readonly Dictionary<string,BotDifficultyProfile> _aiBotProfiles=new(StringComparer.Ordinal);
+    private void BotUseProfile(BotDifficultyProfile profile)
+    {
+        if(ReferenceEquals(profile,_aiProfile)&&_aiSteeringInterval>0)return;
+        _aiProfile=profile;_aiReaction=profile.ReactionSeconds;_aiSteeringInterval=MathF.Ceiling(_aiReaction*30)/30;
+    }
     private readonly Dictionary<string,int> _aiCommittedGoals=new(StringComparer.Ordinal);
     private readonly List<BlastBomb> _aiCandidateBombs=new(65);
     private readonly BlastBomb _aiCandidate=new() {Id="planning"};
     private readonly Dictionary<string,float> _aiLastBomb=new(StringComparer.Ordinal),_aiLastThreat=new(StringComparer.Ordinal);
+    // Round time at which each visible remote bomb was first seen; remotes have no running fuse.
+    private readonly Dictionary<string,float> _aiRemoteSeen=new(StringComparer.Ordinal);
+    // The deciding bot's oldest remote when firing it would be useful; its owner then
+    // prefers to stand clear. Owners no longer flee their own waiting remotes.
+    private BlastBomb? _aiFireRemote;
     // V follows walking quickly for interception; Heading only builds up along a steady
     // course, so a body jittering beside a bomb is not mistaken for a kicker.
     private sealed class BotSighting {public float X,Z,VX,VZ,HeadingX,HeadingZ,LeadX,LeadZ;public int Tick=-1;}
@@ -33,9 +53,8 @@ public sealed partial class BlastSession
     private readonly List<(string Id,float X,float Y,float Z)> _aiRivalLeads=new(16);
     private void BotInitialize(GameSessionOptions options)
     {
-        _aiProfile=BotDifficultyProfile.For(options.Settings.GetValueOrDefault("bot-difficulty"));
-        _aiReaction=_aiProfile.ReactionSeconds;
-        _aiSteeringInterval=MathF.Ceiling(_aiReaction*30)/30;
+        _aiSessionProfile=BotDifficultyProfile.For(options.Settings.GetValueOrDefault("bot-difficulty"));
+        BotUseProfile(_aiSessionProfile);
         _aiGraph=NavigationGraph.For(_stage);_aiDanger=new(_aiGraph,_stage);_aiPlacementDanger=new(_aiGraph,_stage);
         if(_stage.Id==BlastStages.BlizzardBattle)
         {
@@ -51,11 +70,12 @@ public sealed partial class BlastSession
         int count=_aiGraph.Count;_aiQueue=new int[count];_aiSeen=new int[count];_aiFirst=new int[count];_aiDepth=new int[count];_aiItemKind=new byte[count];_aiCover=new bool[count];_aiNearest=new float[count];_aiSecondNearest=new float[count];_aiNearestOwner=new string?[count];_aiItemDropper=new string?[count];
         _aiPursuit=new int[count];
     }
-    private void BotReset(){BotResetNavigation();_aiFieldTick=-1;_aiLastBomb.Clear();_aiLastThreat.Clear();_aiCommittedGoals.Clear();_aiSightings.Clear();foreach(var p in _players.Values){p.BotThinkTimer=0;p.BotPlacingBomb=false;p.BotBombTapPending=false;}}
+    private void BotReset(){BotResetNavigation();_aiFieldTick=-1;_aiLastBomb.Clear();_aiLastThreat.Clear();_aiRemoteSeen.Clear();_aiCommittedGoals.Clear();_aiSightings.Clear();foreach(var p in _players.Values){p.BotThinkTimer=0;p.BotPlacingBomb=false;p.BotBombTapPending=false;}}
     private void BotRefreshField()
     {
         if(_aiFieldTick==_tickCount)return;
         _aiFieldTick=_tickCount;_aiDanger.Build(_softBlocks,_bombs,_hazards,_meteors);BotAddKickLanes(_aiDanger,_bombs);Array.Clear(_aiItemKind);Array.Clear(_aiItemDropper);
+        foreach(var bomb in _bombs)if(bomb.IsRemote&&!bomb.Exploded)_aiRemoteSeen.TryAdd(bomb.Id,_roundTimer);
         foreach(var item in _items)
         {
             int cell=_aiGraph.Cell(item.X,item.Z,item.Tier);if(cell>=0){_aiItemDropper[cell]=item.DroppedBy;_aiItemKind[cell]=item.Type switch{"heart"=>1,"remote"=>2,"red"=>3,"fire"=>4,"bounce"=>6,"focus"=>8,"tiny" or "haste"=>9,"big" or "slow"=>10,_=>5};}
@@ -78,7 +98,10 @@ public sealed partial class BlastSession
     }
     private void BotThink(BlastPlayer bot,float dt)
     {
+        if(_aiBotProfiles.Count>0)BotUseProfile(_aiBotProfiles.GetValueOrDefault(bot.Id,_aiSessionProfile));
         BotObserveProgress(bot,dt);
+        _aiViewer=bot.Id;
+        if(BotContinueThrow(bot))return;
         // Execute the already planned tap/retreat on successive authority ticks.
         // This releases A before hold-to-lift and lets the owner leave the newly placed bomb before reconsidering.
         if(bot.BotBombTapPending)
@@ -89,6 +112,7 @@ public sealed partial class BlastSession
             else bot.Input=default;
         }
         bot.BotThinkTimer-=dt;if(bot.BotThinkTimer>0)return;
+        _aiFireRemote=null;
         AiTestThinkCount++;bot.BotThinkTimer=_aiReaction;
         BotRefreshField();
         int start=_aiGraph.Cell(bot.X,bot.Z,bot.Y);if(start<0){bot.Input=default;return;}
@@ -96,14 +120,17 @@ public sealed partial class BlastSession
         if(bot.StunTimer>0||bot.CarriedById is not null)
         {bool effort=(_tickCount/4+bot.Slot)%2==0;bot.Input=new InputState(effort?1:-1,0,effort,false,false);return;}
         // Fair information: current visible entities and timers only; never sample the match RNG or future drops.
-        bool urgent=!BotSafe(_aiDanger,start,0,4.05f);
+        bool urgent=!BotSafe(_aiDanger,start,0,RestHorizon);
+        BotBuildPursuit(bot,start);
         if(urgent)
         {
             int escape=BotSearch(bot,start,_aiDanger,true,_aiProfile.EscapeDepth);
+            // A rival's bomb can chain ours and shorten every route; a run that only
+            // misses the comfortable crossing margin still beats a one-step guess.
+            if(escape<0)escape=BotSearch(bot,start,_aiDanger,true,_aiProfile.EscapeDepth,TightTransitMargin);
             if(escape<0)escape=BotLeastRiskStep(bot,start);
             bot.BotPlacingBomb=false;BotSteer(bot,start,escape);return;
         }
-        BotBuildPursuit(bot,start);
         bool rejectedPlacement=false;
         if(bot.BotPlacingBomb)
         {
@@ -120,6 +147,8 @@ public sealed partial class BlastSession
         }
         if(bot.HasRemote&&!bot.PrevR&&BotRemoteOpportunity(bot))
         {bot.Input=new InputState(0,0,false,false,true);return;}
+        _aiFireRemote=BotRemoteWorthFiring(bot);
+        if(!rejectedPlacement&&(!_practice||_tutorialLesson?.Id=="duel")&&BotConsiderThrow(bot,start))return;
         int waypoint=BotSearch(bot,start,_aiDanger,false,_aiProfile.TacticalDepth);
         float blastRadius=(bot.FireLevel*.9f+.4f)*(bot.HasRed?1.25f:1);
         bool useful=BotAdjacentCover(start)||BotEnemyInRange(bot.X,bot.Y,bot.Z,blastRadius,bot.Id,bot.HasRed)||BotCutsAnyApproach(bot,bot.X,bot.Y,bot.Z,blastRadius);
@@ -275,7 +304,7 @@ public sealed partial class BlastSession
     }
     private bool BotSafe(TimedDangerField field,int cell,float enter,float leave)
     {
-        if(!field.Safe(cell,enter,leave))return false;
+        if(!field.Safe(cell,enter,leave,_aiViewer))return false;
         int x=_aiGraph.X(cell),z=_aiGraph.Z(cell);
         if(WaterUnsafe(x+.5f,z+.5f,leave,_aiGraph.Height[cell]))return false;
         if(_phase==RoundPhase.Hurry&&!_stage.RisingWater&&!BlastStages.UsesMeteors(_stage.Id))
@@ -301,12 +330,11 @@ public sealed partial class BlastSession
     }
     /// <summary>Reusable finite BFS workspace. Arrival times reject routes that cross a blast before it expires.
     /// Searches do not allocate queues, closures, hash sets or opponent sets per decision.</summary>
-    private int BotSearch(BlastPlayer bot,int start,TimedDangerField danger,bool escape,int maxDepth)
+    private int BotSearch(BlastPlayer bot,int start,TimedDangerField danger,bool escape,int maxDepth,float margin=TransitMargin)
     {
-        // An escape must outlast the threat it is escaping. A 3.5-second bouncing
-        // fuse otherwise looks safe to stand on through Easy's 3.1-second horizon,
-        // so every placement was rejected as having nowhere better to go.
-        float horizon=escape?Math.Max(_aiProfile.SafetyHorizonSeconds,float.IsFinite(danger.Ends[start])?Math.Min(danger.Ends[start],4.6f):0):.45f;
+        // An escape must outlast the threat it is escaping, including a 3.5-second
+        // bouncing fuse; otherwise every placement looked to have nowhere better to go.
+        float horizon=escape?Math.Max(RestHorizon,float.IsFinite(danger.End(start,bot.Id))?Math.Min(danger.End(start,bot.Id),4.6f):0):RestHorizon;
         // Commitment stabilizes travel, but an already reached goal must not pay
         // the bot to stay there after its bomb's danger has cleared.
         if(!escape&&_aiCommittedGoals.TryGetValue(bot.Id,out int reached)&&reached==start)
@@ -317,9 +345,12 @@ public sealed partial class BlastSession
         int committed=!escape&&_aiCommittedGoals.TryGetValue(bot.Id,out int held)?held:-1;
         while(head<tail)
         {
-            int cell=_aiQueue[head++],depth=_aiDepth[cell];float arrival=depth*(1/(PlayerSpeed*bot.StatusSpeed)+(_stage.Id==BlastStages.LostAtSea?.15f:.045f));
+            int cell=_aiQueue[head++],depth=_aiDepth[cell];float arrival=depth*BotStepSeconds(bot);
             if(BotSafe(danger,cell,arrival,arrival+horizon))
             {
+                // Escapes take the fewest steps out of danger. Ranking equally short
+                // escapes by attack goals was tried: it led bots toward rivals while
+                // fleeing and raised self-inflicted deaths by about a third.
                 if(escape)return _aiFirst[cell];
                 float score=BotGoalScore(bot,cell,depth);
                 if(BotBoredWith(bot,cell))score-=BoredPenalty;
@@ -331,10 +362,15 @@ public sealed partial class BlastSession
             {
                 int next=_aiGraph.Edges[cell*4+((d+bot.Slot)%4)];
                 if(next<0||_aiSeen[next]==_aiGeneration||!BotOpen(next,start,bot,danger))continue;
-                float nextArrival=(depth+1)*(1/(PlayerSpeed*bot.StatusSpeed)+(_stage.Id==BlastStages.LostAtSea?.15f:.045f));
+                float nextArrival=(depth+1)*BotStepSeconds(bot);
                 // A body overlaps a cell after its center leaves, and turns add
                 // alignment time; tight timed transits killed escaping bots.
-                if(!BotSafe(danger,next,arrival,nextArrival+TransitMargin))continue;
+                if(!BotSafe(danger,next,arrival,nextArrival+margin))continue;
+                // Ordinary travel never enters a cell it would have to flee on arrival.
+                // Crossing a live blast line made the bot urgent mid-route; its nearest
+                // escape was usually back where it came from, and the next plan crossed
+                // again. It waits for the blast or walks around instead. Escapes may cross.
+                if(!escape&&!BotSafe(danger,next,nextArrival,nextArrival+RestHorizon))continue;
                 // The current tile may already be burning; allow leaving it rather than freezing in place.
                 if(cell!=start&&!BotSafe(danger,cell,arrival,nextArrival))continue;
                 _aiSeen[next]=_aiGeneration;_aiDepth[next]=depth+1;_aiFirst[next]=cell==start?next:_aiFirst[cell];_aiQueue[tail++]=next;
@@ -349,6 +385,8 @@ public sealed partial class BlastSession
         if(!escape&&bestCell>=0)BotCommitGoal(bot,bestCell);
         return best;
     }
+    /// <summary>Planned time to cross one cell, including turn alignment (glass is slower to steer).</summary>
+    private float BotStepSeconds(BlastPlayer bot)=>1/(PlayerSpeed*bot.StatusSpeed)+(_stage.Id==BlastStages.LostAtSea?.15f:.045f);
     private void BotCommitGoal(BlastPlayer bot,int cell)
     {
         if(cell>=0)_aiCommittedGoals[bot.Id]=cell;
@@ -408,6 +446,8 @@ public sealed partial class BlastSession
             int distance=Math.Abs(_aiGraph.X(cell)-_aiGraph.X(goal))+Math.Abs(_aiGraph.Z(cell)-_aiGraph.Z(goal));
             score+=_aiProfile.GoalCommitmentBonus/(1+distance);
         }
+        if(_aiFireRemote is {} remote&&BlastGeometry.HitsPlayer(_stage,_softBlocks,remote.X,BombY(remote),remote.Z,remote.BlastRadius+.45f,x,y,z,remote.IsRed))
+            score-=RemoteClearancePenalty;
         // Once water is close, prefer a reachable higher refuge instead of idling on a doomed low terrace.
         if(WaterLevelAfter(12)>=y)score+=y*3;
         return score;
@@ -418,13 +458,29 @@ public sealed partial class BlastSession
         foreach(var p in _players.Values)if(p.Id!=owner&&p.Alive&&!p.Ghost&&BlastGeometry.HitsPlayer(_stage,_softBlocks,x,y,z,radius,p.X,p.Y,p.Z,red))return true;
         return false;
     }
+    private BlastBomb? BotRemoteWorthFiring(BlastPlayer bot)
+    {
+        foreach(var b in _bombs)if(!b.Exploded&&b.OwnerId==bot.Id&&b.IsRemote&&b.State!=BombState.Carried)
+        {
+            // Authority fires the oldest eligible remote.
+            return BotRemoteUseful(bot,b)?b:null;
+        }
+        return null;
+    }
+    /// <summary>Firing helps when it reaches a rival or cover. A remote whose target left (or
+    /// whose crate another blast destroyed) would otherwise wait forever, holding a bomb slot
+    /// and keeping its area looking imminently dangerous to every bot, which then dithers at
+    /// its edge; after an ordinary fuse's time it is worth clearing too.</summary>
+    private bool BotRemoteUseful(BlastPlayer bot,BlastBomb b) =>
+        _aiRemoteSeen.TryGetValue(b.Id,out float seen)&&_roundTimer-seen>=BlastBomb.FuseSeconds||
+        BotEnemyInRange(b.X,BombY(b),b.Z,b.BlastRadius,bot.Id,b.IsRed)||BotAdjacentCover(_aiGraph.Cell(b.X,b.Z,BombY(b)));
     private bool BotRemoteOpportunity(BlastPlayer bot)
     {
         foreach(var b in _bombs)if(!b.Exploded&&b.OwnerId==bot.Id&&b.IsRemote&&b.State!=BombState.Carried)
         {
             // Match authority selection: the oldest eligible remote may be rolling or flying.
             if(BlastGeometry.HitsPlayer(_stage,_softBlocks,b.X,BombY(b),b.Z,b.BlastRadius+.45f,bot.X,bot.Y,bot.Z,b.IsRed))return false;
-            if(!BotEnemyInRange(b.X,BombY(b),b.Z,b.BlastRadius,bot.Id,b.IsRed)&&!BotAdjacentCover(_aiGraph.Cell(b.X,b.Z,BombY(b))))return false;
+            if(!BotRemoteUseful(bot,b))return false;
             int cell=_aiGraph.Cell(bot.X,bot.Z,bot.Y);if(cell<0)return false;
             // Triggering the oldest remote can ignite a second bomb beside its owner.
             _aiPlacementDanger.Build(_softBlocks,_bombs,_hazards,_meteors,b);
@@ -434,12 +490,17 @@ public sealed partial class BlastSession
     }
     private int BotLeastRiskStep(BlastPlayer bot,int start)
     {
-        int best=-1;float value=float.NegativeInfinity;
+        // A cell threatened only by a rival's waiting remote may never burn: trading such
+        // cells made a cornered bot wiggle for a minute, so it holds unless a neighbor is
+        // clearly safer. A timed fuse will burn, so any step beats standing in it.
+        float here=_aiDanger.Begin(start,bot.Id);
+        bool waiting=float.IsPositiveInfinity(_aiDanger.Begins[start]);
+        int best=waiting?start:-1;float value=waiting?(float.IsPositiveInfinity(here)?100:here)+_aiGraph.Height[start]*.05f+.1f:float.NegativeInfinity;
         for(int d=0;d<4;d++)
         {
             int next=_aiGraph.Edges[start*4+d];if(next<0||!BotOpen(next,start,bot,_aiDanger))continue;
             int x=_aiGraph.X(next),z=_aiGraph.Z(next);if(WaterUnsafe(x+.5f,z+.5f,.5f,_aiGraph.Height[next]))continue;
-            float score=float.IsPositiveInfinity(_aiDanger.Begins[next])?100:_aiDanger.Begins[next];
+            float begin=_aiDanger.Begin(next,bot.Id),score=float.IsPositiveInfinity(begin)?100:begin;
             score+=_aiGraph.Height[next]*.05f;
             if(score>value){value=score;best=next;}
         }
