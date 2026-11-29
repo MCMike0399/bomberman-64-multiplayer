@@ -7,6 +7,87 @@ internal static class TraversalAndGhostChecks
     public static int Run()
     {
         int n=0;void Check(string name,Action action){action();n++;Console.WriteLine("PASS "+name);}
+        Check("a light stick input clears pillar grazes in every direction within the walking budget", () =>
+        {
+            foreach (bool alongX in new[] { false, true })
+            foreach (int forward in new[] { -1, 1 })
+            foreach (int side in new[] { -1, 1 })
+            {
+                var arena = GameFixtures.FlatArena([(4, 4)]);
+                if (alongX) arena.Cells[4 + forward, 4 + side] = CellDef.Pillar;
+                else arena.Cells[4 + side, 4 + forward] = CellDef.Pillar;
+                var match = new LocalMatch(new MatchOptions { HumanPlayers = 1, BotPlayers = 0, Practice = true }, arena);
+                GameFixtures.Fight(match);
+                string axis = alongX ? "x" : "z", lateral = alongX ? "z" : "x";
+                float align = side * .13f / .30f;
+                match.SetInput(0, alongX ? new PlayerInput(0, align) : new PlayerInput(align, 0));
+                Step(match, 2);
+                float start = F(P(match), axis), startSide = F(P(match), lateral);
+                float push = forward * .12f;
+                match.SetInput(0, alongX ? new PlayerInput(push, 0) : new PlayerInput(0, push));
+                for (int sample = 0; sample < 60; sample++)
+                {
+                    var before = P(match);
+                    Step(match, 2);
+                    var after = P(match);
+                    float advance = F(after, axis) - F(before, axis);
+                    float shift = F(after, lateral) - F(before, lateral);
+                    Assert(advance * forward > 0 && advance * advance + shift * shift <= .049f * .049f,
+                        $"Light input stopped or jumped on {axis}, direction {forward}, obstacle side {side}: {after}");
+                }
+                var end = P(match);
+                float endSide = F(end, lateral);
+                float correction = (startSide - endSide) * side;
+                Assert((F(end, axis) - start) * forward > 1.9f && correction > .02f && correction < .08f,
+                    "The player did not gently clear the pillar under the same held input.");
+                match.SetInput(0, default);
+                Step(match, 10);
+                Assert(F(P(match), lateral) == endSide && F(P(match), axis) == F(end, axis), "Releasing input caused corner drift.");
+            }
+        });
+        Check("head-on pillar and mirrored closed seams stay solid at Haste speed", () =>
+        {
+            foreach (int side in new[] { 0, -1, 1 })
+            {
+                var arena = GameFixtures.FlatArena([(4, 3), (7, 7)]);
+                arena.Cells[4, 4] = CellDef.Pillar;
+                if (side != 0) arena.Cells[4 + side, 4] = CellDef.Pillar;
+                var stage = new StageLayout
+                {
+                    Id = arena.Id, Width = arena.Width, Height = arena.Height, Cells = arena.Cells, Spawns = arena.Spawns,
+                    SoftBlockDensity = 0, InitialItems = [(4, 3, "haste")]
+                };
+                var match = new LocalMatch(new MatchOptions { HumanPlayers = 2, BotPlayers = 0 }, stage);
+                GameFixtures.Fight(match);
+                Assert(P(match).GetProperty("statusEffect").GetString() == "haste", "The seam fixture failed to collect Haste.");
+                match.SetInput(0, new PlayerInput(side * .16f / .45f, 0));
+                Step(match, 2);
+                match.SetInput(0, new PlayerInput(0, .09f / .45f));
+                Step(match, 2);
+                float x = F(P(match), "x");
+                match.SetInput(0, new PlayerInput(0, 1));
+                Step(match, 10);
+                Assert(F(P(match), "x") == x && F(P(match), "z") <= 3.61f,
+                    "The player steered sideways or passed through a solid face: " + P(match));
+            }
+        });
+        Check("a nearly straight stick direction clears a pillar without perfect axis alignment", () =>
+        {
+            foreach (float cross in new[] { -.04f, .04f })
+            {
+                var arena = GameFixtures.FlatArena([(3, 3)]);
+                arena.Cells[4, 4] = CellDef.Pillar;
+                var match = new LocalMatch(new MatchOptions { HumanPlayers = 1, BotPlayers = 0, Practice = true }, arena);
+                GameFixtures.Fight(match);
+                match.SetInput(0, new PlayerInput(.13f / .30f, 0));
+                Step(match, 2);
+                match.SetInput(0, new PlayerInput(cross, 1));
+                Step(match, 4);
+                Assert(F(P(match), "z") > 4f, "Small cross-axis stick input stalled the player at the corner: " + P(match));
+                Step(match, 12);
+                Assert(F(P(match), "z") > 5.5f, "Small cross-axis stick input stopped the player passing the pillar: " + P(match));
+            }
+        });
         Check("walking off an upper ledge falls continuously and lands without stun",()=>{
             var m=Match(ledge:true);m.SetInput(0,new PlayerInput(-1,0));Step(m,5);var p=P(m);
             Assert(F(p,"x")<4,"Invisible boundary stopped the player walking down off a ledge.");

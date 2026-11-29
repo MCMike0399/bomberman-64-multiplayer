@@ -121,8 +121,8 @@ public sealed partial class BlastSession
         // This input persists until the next steering reaction. A one-tick
         // probe let recovery sidesteps walk off narrow stairs before replanning.
         float step=(PlayerSpeed*bot.StatusSpeed)*_aiSteeringInterval,x=bot.X,z=bot.Z;
-        if(!CollidesWithSolid(x+dx*step,z,bot.Tier,bot))x+=dx*step;
-        if(!CollidesWithSolid(x,z+dz*step,bot.Tier,bot))z+=dz*step;
+        if(!CollidesWithSolid(x+dx*step,z,bot))x+=dx*step;
+        if(!CollidesWithSolid(x,z+dz*step,bot))z+=dz*step;
         float minimumProgress=step*MathF.Sqrt(dx*dx+dz*dz)*.1f;
         if(Dist2(x,z,bot.X,bot.Z)<minimumProgress*minimumProgress)return false;
         foreach(var other in _players.Values)
