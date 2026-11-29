@@ -40,7 +40,7 @@ public partial class GameRoot : Node3D
     private string _lastName="Player",_lastCode="";
     private JsonElement? _lobby;
     private JsonElement? _result;
-    private string _screenName="Modes", _settingsReturn="Modes", _pauseReturn="Match", _menuRoute="Modes";
+    private string _screenName="Modes", _settingsReturn="Modes", _bindingsReturn="Controls", _pauseReturn="Match", _menuRoute="Modes";
     private readonly Stack<string> _menuHistory=[];
     private int _partyMatch=-1;
     private bool _postMatchSetup;
@@ -134,7 +134,7 @@ public partial class GameRoot : Node3D
             if(fixture is not null&&Path.IsPathFullyQualified(fixture))PreferencesPath=fixture;
             if(output is not null&&Path.IsPathFullyQualified(output))_smokeOutput=output;
         }
-        _preferences=PlayerPreferences.Load(PreferencesPath);_menu.ConfigurePreferences(_preferences);_menu.TutorialProgress(_preferences.CompletedTutorials);ApplyPreferences();
+        _preferences=PlayerPreferences.Load(PreferencesPath);ControllerHub.Current.Controls=_preferences.Controls;_menu.ConfigurePreferences(_preferences);_menu.TutorialProgress(_preferences.CompletedTutorials);ApplyPreferences();
         var savedPreferences=_preferences;string savedPath=PreferencesPath;
         ApplicationShutdown.Current.ConfigureSave(()=>
         {
@@ -227,7 +227,16 @@ public partial class GameRoot : Node3D
         }
         if(screen=="Settings")
         {
-            _settingsReturn=ScreenName=="Setup"?_menuRoute:ScreenName;ScreenName="Settings";_menu.SetOverlay(_session!=null&&LatestState!=null);_menu.Visible=true;_hud.Visible=false;_menu.ShowScreen("Settings");return;
+            // Returning from Button mapping keeps the original Settings return target and focus.
+            if(ScreenName!="Bindings")_settingsReturn=ScreenName=="Setup"?_menuRoute:ScreenName;
+            ScreenName="Settings";_menu.SetOverlay(_session!=null&&LatestState!=null);_menu.Visible=true;_hud.Visible=false;_menu.ShowScreen("Settings",restoreFocus);return;
+        }
+        if(screen=="Bindings")
+        {
+            // Opened from Controls or Settings (including the in-game menu); Back returns there.
+            if(ScreenName!="Bindings")_bindingsReturn=ScreenName;
+            ControllerHub.Current.TesterActive=false;
+            ScreenName="Bindings";_menu.SetOverlay(_session!=null&&LatestState!=null);_menu.Visible=true;_hud.Visible=false;_menu.ShowScreen("Bindings");return;
         }
         _editingRoom=false;
         _menu.SetOverlay(false);
@@ -260,6 +269,7 @@ public partial class GameRoot : Node3D
         if(_postMatchSetup&&ScreenName=="Setup"){ReleaseSession();Navigate("Online",restoreFocus:true);return;}
         if(_editingRoom&&ScreenName=="Setup"){_editingRoom=false;ShowPartyLobby(restoreFocus:true);return;}
         if(ScreenName=="Settings"){RestoreScreen(_settingsReturn);return;}
+        if(ScreenName=="Bindings"){RestoreScreen(_bindingsReturn);return;}
         if(ScreenName=="Pause"){ResumeGame();return;}
         if(_connecting){CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
         if(_session is LocalSession&&ScreenName=="Results"){ContinueAfterResults();return;}

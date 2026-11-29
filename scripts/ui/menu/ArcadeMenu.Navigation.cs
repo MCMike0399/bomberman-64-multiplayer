@@ -124,6 +124,7 @@ public partial class ArcadeMenu
             "Online"=>OnlinePrimary(),
             "Lobby"=>CanFocus(_startRoom)?_startRoom:CanFocus(_copyCode)?_copyCode:DefaultFocus("Lobby"),
             "Settings"=>_screens["Settings"].FindChild("SettingsBack",true,false) as Control,
+            "Bindings"=>_bindings.Back,
             "Pause"=>_screens["Pause"].FindChild("ResumeGame",true,false) as Control,
             "Results"=>_replay,
             _=>DefaultFocus(_screen)??Choices(_screens[_screen]).FirstOrDefault(CanFocus)

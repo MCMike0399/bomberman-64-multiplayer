@@ -77,6 +77,7 @@ public partial class ArcadeMenu : Control
     private AdvancedRules _advanced=new();
     private string _advancedReturn="Setup";
     private string _screen="Modes";
+    private BindingsPanel _bindings=null!;
     private readonly Dictionary<string,FocusLayout> _focusLayouts=[];
     private readonly Dictionary<string,Control> _savedFocus=[];
     private readonly Dictionary<string,int> _activeColumn=[];
@@ -108,7 +109,7 @@ public partial class ArcadeMenu : Control
         Theme=StudioTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _background=new ArcadeBackdrop();AddChild(_background);_background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _content=new Control();AddChild(_content);_content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildPause();
+        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildBindings();BuildPause();
         var footer=new HBoxContainer {AnchorTop=1,AnchorBottom=1,AnchorRight=1,OffsetTop=-58,OffsetBottom=-14,OffsetLeft=58,OffsetRight=-58,Alignment=BoxContainer.AlignmentMode.Center};AddChild(footer);
         // Prompts sit on a soft charcoal pill so they read over any part of the diorama.
         var prompts=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore,SizeFlagsVertical=SizeFlags.ShrinkCenter};
@@ -145,7 +146,8 @@ public partial class ArcadeMenu : Control
     }
     public void ShowScreen(string screen,bool restoreFocus=false)
     {
-        _background.Visible=screen is not ("Pause" or "Settings") || !_overlayBackground;
+        _background.Visible=screen is not ("Pause" or "Settings" or "Bindings") || !_overlayBackground;
+        if(screen=="Bindings"&&_screen!="Bindings")_bindings.Open();
         _background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();
         _page=screen;
         _screen=screen is "Practice" or "HostSetup" or "RematchSetup"?"Setup":screen;
@@ -178,6 +180,9 @@ public partial class ArcadeMenu : Control
         "Setup"=>_stageDial,
         "Results"=>_replay,
         "Settings"=>_volume,
+        "Bindings"=>_bindings.Profile,
+        // Controls keeps Back as its first focus (and Start target) though Change bindings sits before it.
+        "Controls"=>_screens["Controls"].FindChild("ControlsBack",true,false) as Control,
         "Online"=>_screens["Online"].FindChild("CancelConnect",true,false) is Control cancel&&CanFocus(cancel)?cancel:_onlineAppearanceButton,
         "Lobby"=>_startRoom.Visible&&!_startRoom.Disabled?_startRoom:!_copyCode.Disabled?_copyCode:_screens["Lobby"].FindChild("LobbySettings",true,false) as Control,
         _=>null
