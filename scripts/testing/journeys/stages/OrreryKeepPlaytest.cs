@@ -43,10 +43,23 @@ public partial class PlaytestDriver
                 Check(outward&&triangles>0,"actual owned orrery triangles are nondegenerate and clockwise: "+meshNode.Name);
             }
             Check(!AuditDescendants(terrain).Any(n=>n.Name.ToString().StartsWith("Cloud")),"Orrery Keep removes cumulus clouds from its cosmic setting");
+            var facade = terrain.GetNode<Node3D>("OrreryClockworkFacade");
+            var lunarFace = facade.GetNode<MeshInstance3D>("LunarDial/EnamelLunarFace");
+            var roseWindow = terrain.GetNode<MeshInstance3D>("ObservatoryRose");
+            var telescope = terrain.GetNode<Node3D>("FloatingIslet/ObservatoryTelescope");
+            var facadeCorners = AuditDescendants(facade).OfType<MeshInstance3D>()
+                .SelectMany(part => Enumerable.Range(0, 8)
+                    .Select(corner => terrain.ToLocal(part.ToGlobal(part.Mesh.GetAabb().GetEndpoint(corner)))))
+                .ToArray();
+            float frontCrown = terrain.AimObstacleHeight(terrain.Width / 2, terrain.Depth - 1) * TempleStageView.HeightScale;
+            Check(facadeCorners.All(point => point.Z > terrain.Depth - .25f && point.Y < frontCrown),
+                "the crescent housing and its rail supports stay on the outer face below the near crown");
             foreach(var preset in new[]{GraphicsPreset.Low,GraphicsPreset.Medium,GraphicsPreset.High})
             {
                 await SelectGraphics(preset);
                 Check(terrain.GetNode<MeshInstance3D>("FortressCrag").IsVisibleInTree()&&terrain.GetNode<MeshInstance3D>("OrreryBackdrop").IsVisibleInTree(),"core plinth and painted background survive "+preset);
+                Check(lunarFace.IsVisibleInTree() && roseWindow.IsVisibleInTree() && telescope.IsVisibleInTree(),
+                    "the crescent, observatory windows and telescope remain visible at " + preset);
                 Check(terrain.Scenery!.IsVisibleInTree()==(preset!=GraphicsPreset.Low),"orrery decoration follows scenery visibility at "+preset);
                 var turrets=terrain.GetChildren().OfType<Node3D>().Where(n=>n.Name.ToString().TrimStart('@').StartsWith("Turret",StringComparison.Ordinal)).ToArray();
                 Check(turrets.Length==4&&turrets.All(n=>n.IsVisibleInTree()),"four original corner turrets retain the core castle silhouette at "+preset);
@@ -62,15 +75,29 @@ public partial class PlaytestDriver
                 }
                 await Capture("orrery-keep-"+GraphicsQuality.ToWire(preset)+"-battle");
             }
+            var moth = terrain.Scenery!.GetNode<Node3D>("OrreryMoth");
+            var telescopePose = telescope.Basis;
+            var mothPosition = moth.Position;
+            await Frames(12);
+            Check(telescope.Basis != telescopePose && !moth.Position.IsEqualApprox(mothPosition),
+                "the telescope tracks and the clockwork moth drifts in real battle");
             await KeyPress(Key.Escape);await Frames(4);
             var pausedRing=terrain.GetNode<Node3D>("OrreryLowMoon").Transform;await Frames(14);
             Check(terrain.GetNode<Node3D>("OrreryLowMoon").Transform.IsEqualApprox(pausedRing),"ordinary pause freezes the complete core orrery mechanism");
+            telescopePose = telescope.Basis;
+            mothPosition = moth.Position;
+            await Frames(12);
+            Check(telescope.Basis == telescopePose && moth.Position.IsEqualApprox(mothPosition),
+                "ordinary pause freezes the telescope tracking and clockwork moth");
             await ActivateNamed("ResumeGame");
             await SelectLocalLighting(StageTime.Night);if(!_headless)CheckOrreryPlanets(terrain);
             else Event("orrery-headless-limit",new{projectionQualified=false,logicalCanvas=GetViewport().GetVisibleRect().Size.ToString()});
             await Capture("orrery-keep-high-night");
             if(!_headless)
             {
+                await SelectGraphics(GraphicsPreset.Low);
+                await Capture("orrery-keep-low-night");
+                await SelectGraphics(GraphicsPreset.High);
                 var camera=GetViewport().GetCamera3D()!;var pose=camera.Transform;float h=camera.HOffset,v=camera.VOffset;
                 camera.HOffset=0;camera.VOffset=0;camera.Position=new(31,21,34);camera.LookAt(new Vector3(9.5f,-1.8f,8.5f));
                 await Capture("orrery-keep-establishing-inspection");camera.Transform=pose;camera.HOffset=h;camera.VOffset=v;

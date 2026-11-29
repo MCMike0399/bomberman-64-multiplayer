@@ -28,15 +28,21 @@ public partial class TempleStageView
         var inset = _art.Color(new("6b6654"));
         var gold = _art.Color(new("a47e33"), .45f);
         var ivory = _art.Color(new("e6e4cd"));
-        var carpet = _art.Color(new("186642"));
-        var carpetLight = _art.Color(new("3c9a62"));
-        var crimson = _art.Color(new("7c1d2a"));
+        var carpet = _art.Color(new("215f54"));
+        var carpetLight = _art.Color(new("3c8b76"));
+        var crimson = _art.Color(new("691d35"));
         var ember = _art.Color(new("e69731"), .65f, true);
         float deck = 2 * HeightScale;
         Box(this, new(Width / 2f, -.49f, Depth / 2f), new(Width, .9f, Depth), stone).Name = "CastleFoundation";
-        if(IncludeScenery)BuildOrreryCore();
+        if (IncludeScenery)
+        {
+            BuildOrreryCore();
+            BuildTopRulesObservatory();
+        }
         BuildTopRulesCoreTurrets();
         BuildOrreryWallLamps();
+        BuildOrreryFacade(cap);
+        BuildTopRulesObservatoryWindows();
         // The red court is solid flooring. Its restrained checker pattern is drawn in world space.
         Box(this, new(Width / 2f, -.055f, Depth / 2f), new(Width - 2, .11f, Depth - 2),
             new ShaderMaterial { Shader = _castleFloorShader ??= new Shader { Code = CastleFloorShader } }).Name = "CastleCourt";
@@ -137,8 +143,8 @@ void fragment(){
     float pattern=mod(floor(p.x)+floor(p.y),2.0);
     vec2 edge=min(fract(p),1.0-fract(p));
     float seam=smoothstep(.015,.045,min(edge.x,edge.y));
-    vec3 red=mix(vec3(.24,.006,.010),vec3(.36,.012,.018),pattern);
-    ALBEDO=mix(vec3(.13,.022,.035),red,seam);
+    vec3 red=mix(vec3(.19,.014,.029),vec3(.24,.020,.039),pattern);
+    ALBEDO=mix(vec3(.115,.014,.024),red,seam);
     ROUGHNESS=.86; SPECULAR=.18;
 }
 """;

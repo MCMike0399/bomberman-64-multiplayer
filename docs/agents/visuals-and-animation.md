@@ -451,7 +451,7 @@ HUD-safe. Low hides exterior life and miniatures omit it.
 
 [TempleStageView.TopRules](../../scripts/arena/stages/TempleStageView.TopRules.cs)
 builds original gray masonry, brass-framed slate bridges, pale junctions,
-green stair treads and a patterned crimson court from the authority layout.
+teal stair treads and a patterned wine-red court from the authority layout.
 Bridge undersides are thin, with visible space below. Keep the red court above
 the foundation and deck paving above its structural slab; coplanar tops caused
 large gray patches on Low even when the High capture looked correct. Keep decorative banners,
@@ -469,6 +469,23 @@ this castle and playable geometry. Soft painted planetary bands and broad opaque
 annuli replace the bright regular stripes and thin luminous rings; a smaller
 blue world and restrained nebula keep attention on the court. Inspect ordinary
 battle captures as well as the full ring in an establishing view.
+
+The 2026-11-28 observatory pass mounts a brass-and-enamel crescent and engraved
+moon phases below the near coping, with round supports meeting the existing
+meridian. Three arched windows across the rear wall include a leaded star
+chart. Teal stair treads, warm bridges and the wine-red court distinguish
+the two stories. The crescent and windows belong to the core castle and appear
+in the menu miniature. A domed telescope station on the west island stays
+visible on Low. Its tracking and the moth in the east sky use pausable scene motion. Inspect
+`orrery-keep` and `top-rules` for the rail joins, the composed battle view,
+and Midday/Night contrast at both stories.
+
+Reference cues were the mechanical setting in [Bomberman 64's Black Fortress](https://www.gamesdatabase.org/Media/SYSTEM/Nintendo_N64/Manual/formated/Bomberman_64_-_1997_-_Nintendo.pdf),
+the dense but legible battle grids in [Konami's Super Bomberman 2 gallery](https://www.konami.com/games/bomberman/collection/us/en/),
+the single-theme arenas in [Super Bomberman R](https://www.konami.com/games/bomberman/r/asia/en/about/),
+and the use of perimeter architecture in [Super Bomberman R 2's Castle mode](https://www.konami.com/games/bomberman/r2/us/en/castle/).
+The setting as a place with a specific purpose draws on [Bomberman '94's Kura Kura Castle](https://dds.konami.com/games/manual/pcemini/jp_Bomber94.pdf)
+and [Saturn Bomberman's MeanieLand amusement park](https://manualzz.com/doc/23194932/sega-saturn-bomberman-video-game-instruction-manual).
 
 ### Up & Down suspended arena (2026-10-24)
 
