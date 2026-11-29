@@ -153,6 +153,41 @@ class PlaytestContracts(unittest.TestCase):
             result=json.loads(next((Path(d)/'out').glob('*/runner-summary.json')).read_text())
             self.assertFalse(result['passed']);self.assertTrue(result['errors'])
 
+    @staticmethod
+    def slow_start_godot(folder, startup, scenario):
+        # Attaches (opens trace.jsonl) after `startup` seconds, runs `scenario` seconds, then fails without a summary.
+        program=Path(folder)/'fake-godot'
+        program.write_text('#!'+sys.executable+'\nimport sys,time\nfrom pathlib import Path\n'
+                           'out=next(a.split("=",1)[1] for a in sys.argv if a.startswith("--playtest-output="))\n'
+                           f'time.sleep({startup});Path(out,"trace.jsonl").write_text("");time.sleep({scenario});sys.exit(1)\n')
+        program.chmod(0o755);return program
+
+    def test_slow_startup_does_not_consume_the_scenario_timeout(self):
+        # Hosted llvmpipe startup (engine boot plus graphics preparation) varies;
+        # it must not use up the budget of the scenario that follows it.
+        for startup_budget,expected in ((None,'timed out after 0.8 seconds'),('5','did not write summary.json')):
+            with self.subTest(startup_timeout=startup_budget),tempfile.TemporaryDirectory() as d:
+                command=[sys.executable,str(ROOT/'tools/playtest/run.py'),'--scenario','movement','--headless','--godot',
+                         str(self.slow_start_godot(d,1.0,.4)),'--timeout','.8','--output',str(Path(d)/'out')]
+                if startup_budget:command+=['--startup-timeout',startup_budget]
+                r=subprocess.run(command,capture_output=True,text=True,timeout=20)
+                self.assertNotEqual(0,r.returncode)
+                result=json.loads(next((Path(d)/'out').glob('*/runner-summary.json')).read_text())
+                self.assertTrue(any(expected in error for error in result['errors']),result['errors'])
+                if startup_budget:self.assertGreaterEqual(result['startupSeconds'],.9)
+
+    def test_startup_budget_and_scenario_budget_fail_separately(self):
+        from run import wait_for_runtime, stop
+        for startup,scenario,expected in ((30,0,'did not attach within the 0.3s startup budget'),
+                                          (0,30,'Scenario did not finish within 0.3s of the playtest driver attaching')):
+            with self.subTest(expected=expected),tempfile.TemporaryDirectory() as d:
+                out=Path(d)/'out';out.mkdir()
+                process=subprocess.Popen([str(self.slow_start_godot(d,startup,scenario)),'--playtest-output='+str(out)],start_new_session=True)
+                try:
+                    with self.assertRaisesRegex(RuntimeError,re.escape(expected)):
+                        wait_for_runtime(process,out/'trace.jsonl',.3,.3 if startup else 10,{})
+                finally:stop(process)
+
 class LinuxPopupTeardownAllowlist(unittest.TestCase):
     """Reviewer-approved exact allowlist; every other case must stay a runtime error."""
     FOCUS = "ERROR: Attempt to disconnect a nonexistent connection from 'root:<Window#31625053544>'. Signal: 'focus_entered', callable: ''."
