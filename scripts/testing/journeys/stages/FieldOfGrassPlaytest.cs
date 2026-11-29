@@ -183,7 +183,10 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(arena).OfType<TempleStageView>().Single();
             CheckHollowCapStorage(terrain);
             Check(AuditDescendants(terrain).OfType<MultiMeshInstance3D>().Any(n=>n.Name=="ConcealingMeadow"&&n.Multimesh.InstanceCount>500),"actual arena renders a dense opaque meadow");
-            Check(AuditDescendants(arena).OfType<Node3D>().Count(n=>n.Name.ToString().StartsWith("HollowStandingStone"))==28,"accepted battle cover renders as twenty-eight original mossy standing stones");
+            var acceptedCover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
+            int acceptedStones=acceptedCover.Sum(value=>System.Numerics.BitOperations.PopCount((uint)value));
+            Check(acceptedStones>0&&AuditDescendants(arena).OfType<Node3D>().Count(n=>n.Name.ToString().StartsWith("HollowStandingStone"))==acceptedStones,
+                "each accepted cover cell renders one mossy standing stone");
             CheckClockwiseMeshes(AuditDescendants(terrain).OfType<MeshInstance3D>()
                 .Where(n=>n.Name.ToString().StartsWith("MeadowBankSlope")||n.Name.ToString().StartsWith("ContinuousBankEdge")||n.Name.ToString().StartsWith("Hollow"))
                 .Select(n=>(n.Mesh,n.Name.ToString(),n.Name.ToString().StartsWith("MeadowBankSlope"))).Concat(AuditDescendants(terrain).OfType<MultiMeshInstance3D>()

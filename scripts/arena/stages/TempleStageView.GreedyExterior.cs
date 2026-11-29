@@ -173,6 +173,7 @@ void fragment(){
     private void BuildTreasuryWheelRace(float wheelZ)
     {
         _greedyRacePaint=new ShaderMaterial{Shader=StageShader(TreasuryRaceShader),RenderPriority=-12};
+        _greedyExteriorMaterials.Add(_greedyRacePaint);
         GutterWaterPlane(_greedyExterior!,"TreasuryWheelRace",-5.5f,-2.8f,wheelZ-.3f,wheelZ+4.2f,
             GreedyMoatHeight+.028f,_greedyRacePaint,8);
     }
@@ -181,15 +182,20 @@ void fragment(){
 shader_type spatial;
 render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
 uniform float race_clock=0.0;
+uniform float quality_detail=1.0;
+uniform float quality_premium=0.0;
 void fragment(){
     float travel=UV.y;
     float center=.60-.25*travel+.07*sin(travel*5.0);
     float crosswind=abs(UV.x-center);
     float width=mix(.12,.30,travel);
     float plume=(1.0-smoothstep(.24,1.0,crosswind/width))*(1.0-smoothstep(.53,1.0,travel));
-    float ridge=fract(travel*3.1-race_clock*.43+crosswind*1.1);
-    float run=smoothstep(.60,.82,ridge)*(1.0-smoothstep(.88,1.0,ridge));
-    float strand=.67+.33*sin(UV.x*39.0-travel*13.0);
+    float run=0.0;
+    if(quality_detail>.5){
+        float ridge=fract(travel*3.1-race_clock*.43+crosswind*1.1);
+        run=smoothstep(.60,.82,ridge)*(1.0-smoothstep(.88,1.0,ridge));
+    }
+    float strand=quality_premium>.5?.67+.33*sin(UV.x*39.0-travel*13.0):.67;
     ALBEDO=mix(vec3(.30,.48,.37),vec3(.59,.71,.55),run);
     ALPHA=plume*(.18+.39*run*strand);
 }
