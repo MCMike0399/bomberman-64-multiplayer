@@ -4521,7 +4521,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:Cylinder:1",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 38,
+      "line": 39,
       "call": "Cylinder(lee,new(0,.01f,0),2.1f,.04f,_art.Color(new(\"9fd3ea\"),.08f))",
       "callSha256": "2f95ea03e58a2fd3e977abe766b900f6fea63ab9a79645973ce10a03fc386c14",
       "domain": "owned-generator-or-helper"
@@ -4529,7 +4529,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:Cylinder:2",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 39,
+      "line": 40,
       "call": "Cylinder(lee,Vector3.Zero,2.35f,.035f,_art.Color(new(\"dbe6f0\"),.75f))",
       "callSha256": "a16ec403e639edf7405fc75df0452dc68e174c703097ec7f7eedf2e19927573e",
       "domain": "owned-generator-or-helper"
@@ -4537,7 +4537,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:RoundedBox:1",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 46,
+      "line": 47,
       "call": "RoundedBox(mast,new(0,1.2f,0),new(.16f,2.4f,.16f),wood,.5f)",
       "callSha256": "27395cf1dbdf61463879ed6b51d13a5f6d013b0b9412ca7817d27a43d152b743",
       "domain": "owned-generator-or-helper"
@@ -4545,7 +4545,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:Sphere:1",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 47,
+      "line": 48,
       "call": "Sphere(mast,new(0,2.48f,0),Vector3.One*.27f,brass)",
       "callSha256": "2890a13532c9166c7bf02c829f51ffd5aa9dbc4be42cde4df9c09b3dc70b3856",
       "domain": "owned-generator-or-helper"
@@ -4553,7 +4553,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:RoundedBox:2",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 52,
+      "line": 53,
       "call": "RoundedBox(lantern,new(0,.05f,0),new(.7f,.1f,.56f),brass,.4f)",
       "callSha256": "4e5241add4ca3fb07bbe5d7fc4fe007c0b3a17a7ec27c64db043eed962b0d48e",
       "domain": "owned-generator-or-helper"
@@ -4561,7 +4561,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:RoundedBox:3",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 53,
+      "line": 54,
       "call": "RoundedBox(lantern,new(0,.43f,0),new(.56f,.69f,.48f),wood,.19f)",
       "callSha256": "b722ff987954d111a8f8382a8eea51e6078f31710b5aed21dbfe7513689bbd49",
       "domain": "owned-generator-or-helper"
@@ -4569,7 +4569,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:Box:1",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 54,
+      "line": 55,
       "call": "Box(lantern,new(0,.44f,.255f),new(.41f,.49f,.035f),Glow(new(\"ffc279\"),1.5f),.045f)",
       "callSha256": "4f41cfe7296d5ce39a3d5566572d3e5c6e983139ecf962bb6bc45d1bccb6b1ae",
       "domain": "owned-generator-or-helper"
@@ -4577,7 +4577,7 @@
     {
       "id": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs:RoundedBox:4",
       "file": "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs",
-      "line": 55,
+      "line": 56,
       "call": "RoundedBox(lantern,new(0,.82f,0),new(.68f,.15f,.6f),brass,.5f)",
       "callSha256": "98b4cea527e5c6fcc2d928b11ce90dfc6bbd4eb2f778a4ae524bb7a3b8ff5f55",
       "domain": "owned-generator-or-helper"
@@ -11394,7 +11394,7 @@
     "scripts/arena/stages/TempleStageView.UpAndDown.cs": "d0cc81ada1113fe3c2a0e6c5fe4c0edd1a4b051c3658b3f56bb22789ef28a1f2",
     "scripts/arena/stages/TempleStageView.UpAndDownExterior.cs": "21956c9af53fbd3ef4278a4c744cd86c704d02e23e6b304c119972128c8a594e",
     "scripts/arena/stages/TempleStageView.cs": "203aeb087125a5d800ca78ebfcca7017f6ef8deab9e1f567581b6fd22880a654",
-    "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs": "22d5ca243a3ad35e2786aff315707f9de566414de12689ec1165b7f1e3bf4a7a",
+    "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs": "648fb59e5b6612939928861bd01b6aa3f74b9890d3e8d72a3de53a8aeb861e27",
     "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierGrottoMesh.cs": "77856c6a7d57ae559976a63a0c1ed2fff977ef5074c49cfd7590227ef6c73726",
     "scripts/arena/stages/field_of_grass/TempleStageView.CutawayHollow.cs": "ef3e83423ab59cdb1a20b1d414e0e10ee760b34b2f3193597b7a36e48c437b11",
     "scripts/arena/stages/field_of_grass/TempleStageView.FieldOfGrass.cs": "e659e5b319c55c0e1453bf30190ae0ac8a1c9a0666c8d8fde6dbd02924525ce1",

@@ -20,9 +20,6 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             var body=terrain.GetNode<MeshInstance3D>("GlacierBowlBody");var crown=terrain.GetNode<MeshInstance3D>("GlacierGrottoCrown");
             var battleIce=(ShaderMaterial)body.GetActiveMaterial(1);
-            var previewIce=_headless?null:(ShaderMaterial)AuditDescendants(_root).OfType<TempleStageView>()
-                .Single(t=>!t.IncludeScenery&&t.Layout.Id==BlastStages.BlizzardBattle).GetNode<MeshInstance3D>("GlacierBowlBody").GetActiveMaterial(1);
-            var previewSun=previewIce?.GetShaderParameter("sun_direction").AsVector3();
             Check(body.Mesh.GetSurfaceCount()==3&&terrain.GetNodeOrNull<Node3D>("GlacierArchShelf")==null&&terrain.GetNodeOrNull<Node3D>("GlacierArch")==null,
                 "one carved body owns snow, vault ice and seated icicles without the old slab or posts");
             var hero=new List<Vector3>();int triangles=0;
@@ -111,8 +108,6 @@ public partial class PlaytestDriver
             await SelectGraphics(GraphicsPreset.High);await SelectLocalLighting(StageTime.Night);await Frames(90);
             Check(battleIce.GetShaderParameter("sun_direction").AsVector3().IsEqualApprox(StageLighting.For(StageTime.Night).SunDirection),
                 "Night lights the battle's vault ice");
-            if(previewIce!=null)Check(previewIce.GetShaderParameter("sun_direction").AsVector3().IsEqualApprox(previewSun!.Value),
-                "the vault's battle lighting leaves the menu miniature's lighting intact");
             await Capture("grotto-high-night-combat");await SelectLocalLighting(StageTime.Midday);
             var actual=_root.GetViewport().GetCamera3D()!;var pose=actual.Transform;
             try

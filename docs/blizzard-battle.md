@@ -70,8 +70,8 @@ sparkles. Local pause freezes the snow clock and authoritative gust progression.
 Snow never changes collision. Between accepted closures the next snow bank
 creeps out from behind the packed snow and reaches its column as that column
 becomes lethal, then settles in place (2026-10-26; earlier banks popped in a
-whole column every three seconds). The menu miniature uses the same terrain and ice
-cones with its exterior cropped to the display plinth.
+whole column every three seconds). The menu miniature shows the ice court and
+cones with a narrow snow rim on the display plinth.
 
 ## Verification entrypoints
 

@@ -636,9 +636,9 @@ the new MSAA/environment policy and restoring the selected map. Only the
 selected miniature is visible and processing. Keep these resources alive so
 revisiting a map does not rebuild geometry or recreate its shader pipelines.
 Headless QA builds miniatures on demand without claiming render preparation.
-Blizzard Battle's miniature and battle terrain share the immutable grotto and
-crown meshes for their matching footprint. Each view owns its surface
-materials and lighting uniforms. The native `stage-entry-benchmark` measures
+Blizzard Battle's miniature primes the immutable battle grotto and crown mesh
+cache. The menu renders the court, cones, and cropped snow rim on the stand.
+The native `stage-entry-benchmark` measures
 full battle entry and cross-stage revisits separately from the preview journey.
 Battle camera fitting uses unique support points and reuses the projection
 matrix throughout a fit. A native `framing` comparison checked all ten maps at

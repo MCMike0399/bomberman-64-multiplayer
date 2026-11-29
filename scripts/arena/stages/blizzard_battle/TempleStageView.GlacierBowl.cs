@@ -13,11 +13,8 @@ public partial class TempleStageView
 
     private void BuildGlacierBowl(ShaderMaterial snowfield)
     {
-        var ice=new ShaderMaterial{Shader=StageShader(GrottoIceShader)};_frozenMaterials.Add(ice);
-        GraphicsQuality.ApplyShaderDetail(ice);
         float crownZ=(GrottoBack+GrottoFront)/2;
-        // The startup miniature already builds this geometry. Keep one footprint
-        // cached while each view owns its lighting and quality uniforms.
+        // Startup primes the battle geometry while the miniature uses its cropped snow rim.
         if(_grottoGeometry is not {} geometry||geometry.Width!=Width||geometry.Depth!=Depth)
         {
             var mesh=GlacierGrottoMesh(Width,Depth);
@@ -25,6 +22,10 @@ public partial class TempleStageView
             geometry=(Width,Depth,mesh,GrottoCrystalMesh(mesh,crownZ,crownY),crownY);
             _grottoGeometry=geometry;
         }
+        if(!IncludeScenery)return;
+
+        var ice=new ShaderMaterial{Shader=StageShader(GrottoIceShader)};_frozenMaterials.Add(ice);
+        GraphicsQuality.ApplyShaderDetail(ice);
         var body=new MeshInstance3D{Name="GlacierBowlBody",Mesh=geometry.Body};
         body.SetSurfaceOverrideMaterial(0,snowfield);
         body.SetSurfaceOverrideMaterial(1,ice);

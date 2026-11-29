@@ -22,6 +22,18 @@ public partial class PlaytestDriver
             for(int i=0;i<4;i++)await KeyPress(Key.Right);
             Check(menu.Settings.Stage==BlastStages.BlizzardBattle,"ordinary arena dial selects Blizzard Battle");
             await Capture("blizzard-menu-miniature");
+            var miniature=AuditDescendants(menu).OfType<TempleStageView>().Single(t=>t.IsVisibleInTree());
+            var footprint=new Rect2(-.4f,-.4f,miniature.Width+.8f,miniature.Depth+.8f).Grow(.01f);
+            var visibleMeshes=AuditDescendants(miniature).OfType<MeshInstance3D>()
+                .Where(mesh=>mesh.IsVisibleInTree()&&mesh.Mesh!=null).ToArray();
+            var worldToMiniature=miniature.GlobalTransform.AffineInverse();
+            var spills=visibleMeshes.Where(mesh=>
+            {
+                var bounds=(worldToMiniature*mesh.GlobalTransform)*mesh.Mesh.GetAabb();
+                return !footprint.Encloses(new Rect2(bounds.Position.X,bounds.Position.Z,bounds.Size.X,bounds.Size.Z));
+            }).Select(mesh=>mesh.Name.ToString()).ToArray();
+            Check(visibleMeshes.Length>0&&spills.Length==0,
+                "Blizzard Battle miniature fits its display footprint: "+string.Join(", ",spills));
             _root.StartLocal(new SessionSettings(Stage:BlastStages.BlizzardBattle,Bots:0,SuddenDeath:false),4);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"snowfield four-player opening reaches fight",150);
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
