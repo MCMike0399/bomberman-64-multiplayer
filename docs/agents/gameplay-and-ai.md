@@ -227,6 +227,7 @@ and the input guide; older iteration tables are historical.
 - Carry-held plus primary creates directly overhead. Further accepted primary edges
   queue a charge level on the carried bomb (maximum three). Normal charge takes
   .45 seconds per level; Focus takes .15. Throwing cancels incomplete levels.
+  Each completed level restarts a timed bomb's carried fuse (see fuse ownership below).
   Holding primary does not generate repeated requests; the HUD shows progress.
 - Primary-lifted bombs throw on a carry press; carry-held pickup/create throws on
   carry release. Preserve `CarryFromPrimary` and edge consumption for both paths.
@@ -274,8 +275,15 @@ and the input guide; older iteration tables are historical.
   `EndpointLabel` is diagnostic metadata, not visible text. Match/phase gating and
   explicit hide-before-QueueFree prevent a carrier's overlay surviving into Results.
   [Reticle diagnosis](../history/iteration17-reticle.md), [aim rules](../history/iteration16-aim.md).
-- Timed bombs pause their fuse while carried and resume afterward. Stopping a normal
-  bomb against a corner must retain its fuse; wall contact never grants remote mode.
+- Carried fuse (2026-11-29, supersedes the paused carried fuse): grabbing a timed
+  bomb (any lift, pickup or overhead creation) restarts its spawn fuse (2.5 s, Bouncing
+  3.5 s) and it keeps burning overhead. An incomplete charge level holds the fuse; each
+  completed level restarts it. After the third level it counts down, so a camping
+  carrier eventually detonates overhead. Throws keep the remaining fuse, and an
+  uncharged long lob can airburst where the fuse-aware advisory ends. Remote bombs are
+  the only exclusion. `--carried-fuse` (CarriedFuseChecks) owns this contract; bots do
+  not carry, and `TimedDangerField` still treats carried bombs as no timed threat.
+  Stopping a normal bomb against a corner must retain its fuse; wall contact never grants remote mode.
 - Blue remotes wait while their owner can command them. Losing owner/connection,
   living status or remote capability resumes the remaining ordinary fuse.
 - Remote command selects the oldest eligible owned remote, including moving bombs.

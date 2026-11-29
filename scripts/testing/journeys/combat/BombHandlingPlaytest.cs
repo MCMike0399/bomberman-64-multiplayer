@@ -28,7 +28,7 @@ public partial class PlaytestDriver
         await Frames(10);
         Check(Player.GetProperty("carrying").GetString()=="bomb"&&HandlingBomb.GetProperty("state").GetInt32()==2,"holding Nintendo A alone lifts its fresh near-foot bomb");
         Check(Cue("lift")==lifts+1,"A-only lift produces one accepted lift cue");
-        Check(HandlingBomb.GetProperty("fuse").GetSingle()<=fuse,"normal bomb retains its ordinary fuse metadata after lift");
+        Check(HandlingBomb.GetProperty("fuse").GetSingle()>fuse,"lifting a normal bomb restarts its spawn fuse");
         Input(0,default);await Frames(4);
         Check(Player.GetProperty("carrying").GetString()=="bomb","releasing Nintendo A leaves the bomb held overhead");
         Check(HandlingBomb.GetProperty("pumps").GetInt32()==0,"initial A hold lifts without silently pumping");

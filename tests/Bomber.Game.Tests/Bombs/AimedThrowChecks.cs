@@ -112,17 +112,31 @@ internal static class AimedThrowChecks
                     m.SetInput(0,new PlayerInput(0,0,B:true,Aim:true));Step(m,14);
                 }
                 var p=Player(m);var origin=new Vector3(N(p,"x"),N(p,"y")+BombThrowRules.LaunchHeight,N(p,"z"));
-                var projection=BombThrowRules.Project(origin,BombThrowRules.AimedVelocity(N(p,"aimX"),N(p,"aimZ"),N(p,"aimRange"),pumps:pumps),(x,z)=>0,_=>false,gravityScale:BombThrowRules.Weight(pumps));
-                var fuse=N(Bomb(m),"fuse");m.SetInput(0,default);Step(m,64);
+                // The carried fuse keeps burning (2026-11-29): an uncharged high lob can airburst, and the
+                // fuse-aware advisory must then end where the authority detonates it.
+                var fuse=N(Bomb(m),"fuse");
+                var projection=BombThrowRules.Project(origin,BombThrowRules.AimedVelocity(N(p,"aimX"),N(p,"aimZ"),N(p,"aimRange"),pumps:pumps),(x,z)=>0,_=>false,fuse,gravityScale:BombThrowRules.Weight(pumps));
+                m.SetInput(0,default);Step(m,2);
+                for(int tick=0;tick<62&&State(m).GetProperty("bombs").GetArrayLength()>0&&Bomb(m).GetProperty("state").GetInt32()!=0;tick+=2)Step(m,2);
+                Assert(!Player(m).GetProperty("aimSet").GetBoolean(),"Throw did not clear old intent.");
+                if(projection.End==ThrowProjectionEnd.Fuse)
+                {
+                    var blast=State(m).GetProperty("events").EnumerateArray().LastOrDefault(e=>e.GetProperty("kind").GetString()=="blast");
+                    Assert(State(m).GetProperty("bombs").GetArrayLength()==0&&blast.ValueKind==JsonValueKind.Object,"Advisory airburst did not detonate.");
+                    Assert(Math.Abs(N(blast,"x")-projection.Last.X)<.2f&&Math.Abs(N(blast,"z")-projection.Last.Z)<.2f,"Airburst left the retained aim line.");
+                    continue;
+                }
                 var actual=Bomb(m);
                 Assert(Math.Abs(N(actual,"x")-projection.Last.X)<.011f&&Math.Abs(N(actual,"z")-projection.Last.Z)<.011f,"Authority did not honor retained landing intent.");
-                Assert(N(actual,"fuse")<fuse&&!Player(m).GetProperty("aimSet").GetBoolean(),"Throw did not resume fuse or clear old intent.");
+                Assert(N(actual,"fuse")<fuse,"Throw did not keep the fuse burning.");
             }
         });
         Check("close aimed lobs retain real self-hit risk",()=>{
             var m=Match();Lift(m);m.SetInput(0,new PlayerInput(0,-1,B:true,Aim:true));
             for(int tick=0;tick<40&&N(Player(m),"aimRange")>.15f;tick++)m.Tick();
             Assert(N(Player(m),"aimRange")<.15f,"Fixture did not aim at the carrier's feet.");
+            // One charge restarts the carried fuse (2026-11-29) so the lob is tested for contact, not an airburst.
+            m.SetInput(0,new PlayerInput(0,0,A:true,B:true,Aim:true));Step(m,2);m.SetInput(0,new PlayerInput(0,0,B:true,Aim:true));Step(m,14);
             m.SetInput(0,default);bool hit=false;
             for(int i=0;i<65;i++){m.Tick();hit|=Player(m).GetProperty("stunned").GetBoolean();}
             Assert(hit,"An aimed self-lob granted contact immunity.");

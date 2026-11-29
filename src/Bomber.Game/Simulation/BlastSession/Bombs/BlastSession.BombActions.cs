@@ -46,7 +46,7 @@ public sealed partial class BlastSession
                 if(bomb is not null&&p.CarryingBombId is null&&p.CarryingPlayerId is null&&Math.Abs(BombY(bomb)-p.Y)<.6f&&
                     Dist2(bomb.X,bomb.Z,p.X,p.Z)<=1.05f*1.05f)
                 {
-                    bomb.State=BombState.Carried;p.CarryingBombId=bomb.Id;p.CarryFromPrimary=true;
+                    bomb.State=BombState.Carried;p.CarryingBombId=bomb.Id;p.CarryFromPrimary=true;RestartCarriedFuse(bomb);
                     UpdateCarriedBombPosition(bomb);PresentBomb("lift",bomb,p.Id);
                 }
                 p.PrimaryBombCandidateId=null;
@@ -141,7 +141,7 @@ public sealed partial class BlastSession
             CellX = cx, CellZ = cz, Tier = (int)MathF.Round(_stage.SurfaceAt(x, z,p.Y)), LandingY = _stage.SurfaceAt(x,z,p.Y),
             FireLevel = p.FireLevel,
             Mode = p.BombType,
-            FuseTimer = p.BombType=="bounce"?3.5f:BlastBomb.FuseSeconds,
+            FuseTimer = p.BombType=="bounce"?BlastBomb.BouncingFuseSeconds:BlastBomb.FuseSeconds,
         };
         _bombs.Add(bomb);
         if(p.IsBot&&BotEnemyInRange(bomb.X,BombY(bomb),bomb.Z,bomb.BlastRadius,p.Id,bomb.IsRed))_aiLastThreat[p.Id]=_roundTimer;
@@ -164,6 +164,7 @@ public sealed partial class BlastSession
         {
             bomb.State = BombState.Carried;
             p.CarryingBombId = bomb.Id;
+            RestartCarriedFuse(bomb);
             PresentBomb("lift", bomb, p.Id);
             return;
         }
@@ -192,6 +193,7 @@ public sealed partial class BlastSession
         {
             bomb.State = BombState.Carried;
             p.CarryingBombId = bomb.Id;
+            RestartCarriedFuse(bomb);
             PresentBomb("lift", bomb, p.Id);
         }
     }
@@ -251,6 +253,14 @@ public sealed partial class BlastSession
     }
 
     // ─── pumping ──────────────────────────────────────────────────────────────
+
+    /// <summary>Carried fuse: grabbing a timed bomb, or completing one of its charge levels,
+    /// restarts the spawn fuse so a carrier cannot camp overhead with a large bomb indefinitely.
+    /// Remote bombs keep waiting for their owner's command.</summary>
+    private static void RestartCarriedFuse(BlastBomb bomb)
+    {
+        if (!bomb.IsRemote) bomb.FuseTimer = bomb.SpawnFuseSeconds;
+    }
 
     private void PumpBomb(BlastPlayer p)
     {

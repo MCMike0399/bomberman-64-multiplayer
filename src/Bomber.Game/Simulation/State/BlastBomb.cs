@@ -45,6 +45,9 @@ public sealed class BlastBomb
     public bool Exploded { get; set; }
 
     public const float FuseSeconds = 2.5f;
+    public const float BouncingFuseSeconds = 3.5f;
+    /// <summary>The fuse a fresh bomb of this mode starts with; grabbing or charging it restarts this clock.</summary>
+    public float SpawnFuseSeconds => IsBouncy ? BouncingFuseSeconds : FuseSeconds;
     public const float RollSpeed = 12f;   // cells/sec while rolling
     public const float KickHopSeconds = .28f;
     public const float KickHopHeight = .18f;

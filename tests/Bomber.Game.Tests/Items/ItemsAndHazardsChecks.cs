@@ -65,10 +65,12 @@ internal static class ItemsAndHazardsChecks
             Assert(bomb.GetProperty("pumps").GetInt32()==3&&bomb.GetProperty("effectiveLevel").GetInt32()==6,"Mega bomb pump/range cap broken.");
             Assert(Player(match).GetProperty("pumpSerial").GetInt64()==3,"Pump animation signaled ineffective pumps.");
             Assert(bomb.GetProperty("carrierId").GetString()=="local-0"&&bomb.GetProperty("ownerId").GetString()=="local-0","Held bomb ownership missing.");
-            Step(match,100);Assert(State(match).GetProperty("bombs")[0].GetProperty("fuse").GetSingle()==fuse,"Carried bomb fuse advanced.");
+            // Carried fuse (2026-11-29): a maxed carried bomb keeps burning; CarriedFuseChecks owns its timing.
+            Step(match,10);Assert(State(match).GetProperty("bombs")[0].GetProperty("fuse").GetSingle()<fuse,"Maxed carried bomb fuse stopped.");
+            fuse=State(match).GetProperty("bombs")[0].GetProperty("fuse").GetSingle();
             match.SetInput(0,new PlayerInput(0,0));Step(match,2);
             bomb=State(match).GetProperty("bombs")[0];Assert(bomb.GetProperty("state").GetInt32()==3&&bomb.GetProperty("carrierId").ValueKind==JsonValueKind.Null,"Release did not throw and detach carrier.");
-            Assert(bomb.GetProperty("fuse").GetSingle()<fuse,"Thrown bomb fuse did not resume.");
+            Assert(bomb.GetProperty("fuse").GetSingle()<fuse,"Thrown bomb fuse stopped burning.");
             var exploded=false;match.Message+=json=>{var d=Data(json);if(d.TryGetProperty("hazards",out var h)&&h.GetArrayLength()>0)exploded=true;};
             Step(match,100);Assert(exploded,"Pumped thrown bomb never exploded.");
         });

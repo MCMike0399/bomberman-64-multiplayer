@@ -88,8 +88,10 @@ public partial class BombModel : Node3D
         _trail.Rotation=new(0,Mathf.Atan2(_shotDirection.X,_shotDirection.Z),0);
         _size=Mathf.Lerp(_size,_targetSize,1-Mathf.Exp(-13*dt));
         float spring=Mathf.Sin(_pulse*Mathf.Pi)*.16f;
-        float tension=CarrierId!=null?.018f+_charge*.06f:Mathf.Clamp(1-_fuse/2.5f,0,1)*.035f;
-        float breathing=1+Mathf.Sin(_clock*(CarrierId==null?16:5))*tension;
+        // Carried timed bombs keep burning (remotes wait), so overhead bombs show fuse urgency too.
+        float urgency=_remote?0:Mathf.Clamp(1-_fuse/2.5f,0,1);
+        float tension=CarrierId!=null?Mathf.Max(.018f+_charge*.06f,urgency*.035f):urgency*.035f;
+        float breathing=1+Mathf.Sin(_clock*(CarrierId==null||urgency>.5f?16:5))*tension;
         _shape.Scale=new Vector3(1+spring,1-spring*.65f,1+spring)*_size*breathing;
         _spark.Visible=!_remote;
         _spark.Scale=Vector3.One*.1f*(.8f+Mathf.Sin(_clock*30)*.22f);

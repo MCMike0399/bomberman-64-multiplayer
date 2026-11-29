@@ -1,3 +1,4 @@
+if(args.Contains("--carried-fuse")){Console.WriteLine($"Passed {CarriedFuseChecks.Run()} carried fuse integration checks.");return;}
 if(args.Contains("--field-of-grass")){int count=0;FieldOfGrassChecks.Run((name,check)=>{check();count++;Console.WriteLine("PASS "+name);});Console.WriteLine($"Passed {count} Field of Grass integration checks.");return;}
 if(args.Contains("--in-the-gutter")){InTheGutterChecks.Run();return;}
 if(args.Contains("--sea-sick")){int count=0;SeaSickChecks.Run((name,check)=>{check();count++;Console.WriteLine("PASS "+name);});Console.WriteLine($"Passed {count} Sea Sick integration checks.");return;}
@@ -47,7 +48,7 @@ if(args.Contains("--sandbox")){SandboxEquipmentChecks.Run();return;}
 
 if(args.Contains("--cover-layout")){RegionalCoverChecks.Run();return;}
 
-var passed = InTheGutterChecks.Run() + LedgeDropChecks.Run() + BlizzardBattleChecks.Run() + StageIntegrationChecks.Run() + TutorialChecks.Run() + TutorialChecks.ReviewRegressions() + TopRulesChecks.Run() + AdvancedRulesChecks.Run() + ItemExpirationChecks.Run() + RegionalCoverChecks.Run() + SandboxEquipmentChecks.Run() + PyramidLedgeChecks.Run() + PartyPolishChecks.Run() + PartySessionChecks.Run() + LootAvailabilityChecks.Run() + AimedThrowChecks.Run() + CarryChargeChecks.Run() + BombPlacementChecks.Run() + PowerUpModeChecks.Run() + BombTravelChecks.Run() + KickTimingChecks.Run() + BodyContactChecks.Run() + BombImpactChecks.Run() + TraversalAndGhostChecks.Run() + BombActionsChecks.Run() + GrappleChecks.Run();
+var passed = InTheGutterChecks.Run() + LedgeDropChecks.Run() + BlizzardBattleChecks.Run() + StageIntegrationChecks.Run() + TutorialChecks.Run() + TutorialChecks.ReviewRegressions() + TopRulesChecks.Run() + AdvancedRulesChecks.Run() + ItemExpirationChecks.Run() + RegionalCoverChecks.Run() + SandboxEquipmentChecks.Run() + PyramidLedgeChecks.Run() + PartyPolishChecks.Run() + PartySessionChecks.Run() + LootAvailabilityChecks.Run() + AimedThrowChecks.Run() + CarryChargeChecks.Run() + CarriedFuseChecks.Run() + BombPlacementChecks.Run() + PowerUpModeChecks.Run() + BombTravelChecks.Run() + KickTimingChecks.Run() + BodyContactChecks.Run() + BombImpactChecks.Run() + TraversalAndGhostChecks.Run() + BombActionsChecks.Run() + GrappleChecks.Run();
 passed+=StaleInputChecks.Run();
 passed+=ItemDensityChecks.Run();
 passed+=BlastHitboxChecks.Run();
