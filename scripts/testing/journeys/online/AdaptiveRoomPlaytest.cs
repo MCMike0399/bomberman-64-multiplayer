@@ -81,9 +81,15 @@ public partial class PlaytestDriver
             var affected = guests[dropGuest];
             int epoch = affected.Party!.Epoch, match = affected.Party.Match;
             affected.SendInput(0, new PlayerInput(0, 0, A: true));
-            await Until(() => dropped >= 2 && _root.LatestState is { } state && state.GetProperty("bombs").GetArrayLength() > 0 &&
-                states.TryGetValue(affected.PlayerId!, out var partial) && partial.GetProperty("bombs").GetArrayLength() > 0,
-                "reliable bomb input survives intentional snapshot loss on the native link");
+            // Carried timed bombs keep burning (2026-11-29), so the bomb may already have exploded when the
+            // second snapshot is dropped. Each view latches the bomb it actually received.
+            bool ownerSawBomb = false, affectedSawBomb = false;
+            await Until(() =>
+            {
+                ownerSawBomb |= _root.LatestState is { } state && state.GetProperty("bombs").GetArrayLength() > 0;
+                affectedSawBomb |= states.TryGetValue(affected.PlayerId!, out var partial) && partial.GetProperty("bombs").GetArrayLength() > 0;
+                return dropped >= 2 && ownerSawBomb && affectedSawBomb;
+            }, "reliable bomb input survives intentional snapshot loss on the native link");
             affected.ReleaseInputs(); dropGuest = -1;
             await affected.DisposeAsync(); guests.Remove(affected);
             await Until(() => _root.LatestState is { } state && state.GetProperty("players").GetArrayLength() == 7,

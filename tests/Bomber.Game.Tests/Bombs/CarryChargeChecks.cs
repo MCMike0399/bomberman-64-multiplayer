@@ -19,13 +19,14 @@ internal static class CarryChargeChecks
                 }
             }
         });
-        Check("holding and pumping never releases carry and keeps its original fuse",()=>{
-            var m=Match();Lift(m);var fuse=Number(Bomb(m),"fuse");Pump(m,3);
-            m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,100);
+        Check("holding and pumping never releases carry and the thrown fuse keeps burning",()=>{
+            // Carried fuse (2026-11-29) supersedes the paused carried fuse; CarriedFuseChecks owns its timing.
+            var m=Match();Lift(m);Pump(m,3);
+            m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,30);
             Assert(Player(m).GetProperty("carrying").GetString()=="bomb","Pumping released carry.");
-            Assert(Number(Bomb(m),"fuse")==fuse,"Carried fuse changed.");
+            var fuse=Number(Bomb(m),"fuse");
             m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);
-            Assert(Number(Bomb(m),"fuse")<fuse,"Thrown fuse did not resume.");
+            Assert(Number(Bomb(m),"fuse")<fuse,"Thrown fuse did not keep burning.");
             Step(m,90);Assert(State(m).GetProperty("bombs").GetArrayLength()==0,"Charged throw never exploded.");
         });
         Check("weighted charged throws still clear their owner with room to retreat",()=>{

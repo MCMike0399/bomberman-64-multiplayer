@@ -24,7 +24,7 @@ def write_crossplay(directory, revision=SHA, release=None):
             'downloadSha256': desktop.digest(directory / download_formats.FILES[target]),
             'serverArchiveSha256': desktop.digest(directory / 'Blast-Circuit-server-dotnet10.zip'),
             'crossplay': {'passed': True, 'role': target, 'lobbyId': 'shared-public-lobby', 'deadline': deadline, 'roster': roster,
-                'resetObserved': True, 'moved': roster, 'bombOwners': roster, 'hosting': 'cluster', 'snapshots': 80,
+                'resetObserved': True, 'moved': roster, 'bombOwners': roster, 'bombBlasts': roster, 'hosting': 'cluster', 'snapshots': 80,
                 'firstGameplayServerTime': deadline, 'firstServerTime': deadline + 3000, 'lastServerTime': deadline + 23000,
                 'lateExcluded': target == 'linux-x64', 'driver': {'windows-x64': 'vulkan', 'linux-x64': 'vulkan', 'macos-arm64': 'metal'}[target],
                 'method': 'forward_plus', 'adapter': 'Fixture GPU'}})
@@ -57,7 +57,7 @@ class CrossplayTests(unittest.TestCase):
             write_crossplay(root)
             original = json.loads((root / crossplay.RECEIPT).read_text())
             crossplay.inspect_summary(original, SHA, RELEASE, root)
-            for field, value in [('lobbyId', 'different-lobby'), ('deadline', 123), ('moved', []), ('bombOwners', []),
+            for field, value in [('lobbyId', 'different-lobby'), ('deadline', 123), ('moved', []), ('bombOwners', []), ('bombBlasts', ['actor-a', 'actor-b']),
                                  ('hosting', 'auto'), ('firstGameplayServerTime', 1), ('driver', 'opengl3')]:
                 broken = copy.deepcopy(original); broken['reports'][1]['crossplay'][field] = value
                 with self.subTest(field=field), self.assertRaises(RuntimeError): crossplay.inspect_summary(broken, SHA, RELEASE, root)

@@ -131,6 +131,7 @@ public sealed partial class BlastSession
             var b = _bombs[i];
             if (b.Exploded) { _bombs.RemoveAt(i); continue; }
             if(b.State!=BombState.Carried){b.RequestedPumps=0;b.ChargeRemaining=0;}
+            if(b.HoldFuseUntilLanding&&b.State!=BombState.Flying)b.HoldFuseUntilLanding=false;
             if(b.State!=BombState.Flying)b.HeadImpactPlayerId=null;
 
             if(b.OwnerMayLeave&&(b.State!=BombState.Resting||b.OwnerId is null||
@@ -148,10 +149,13 @@ public sealed partial class BlastSession
                 PresentBomb("remote-fuse",b,b.OwnerId,b.FuseTimer);
             }
 
-            // Fuse countdown (not while carried or commandable remote).
-            if (b.State != BombState.Carried && !b.IsRemote)
+            // Fuse countdown. Carried timed bombs keep burning; an incomplete charge level
+            // holds the fuse until it completes and restarts it. Commandable remotes wait.
+            if (!b.IsRemote && !(b.State == BombState.Carried && b.RequestedPumps > 0))
             {
                 b.FuseTimer -= dt;
+                // A late throw never airbursts: it keeps a short fuse until it touches down.
+                if (b.HoldFuseUntilLanding) b.FuseTimer = Math.Max(b.FuseTimer, BlastBomb.ThrownLandingFuseSeconds);
                 if (b.FuseTimer <= 0)
                 {
                     ExplodeBomb(context, b);
@@ -179,7 +183,7 @@ public sealed partial class BlastSession
                         b.ChargeRemaining-=dt;
                         if(b.ChargeRemaining<=.00001f)
                         {
-                            b.Pumps++;b.RequestedPumps--;
+                            b.Pumps++;b.RequestedPumps--;RestartCarriedFuse(b);
                             var carrier=_players.Values.FirstOrDefault(p=>p.CarryingBombId==b.Id);
                             if(carrier!=null){carrier.PumpSerial++;PresentBomb("pump",b,carrier.Id,b.Pumps);}
                             b.ChargeRemaining=b.RequestedPumps>0 ? b.ChargeDuration=carrier?.HasFocus==true?PowerUpRules.FocusPumpSeconds:PowerUpRules.NormalPumpSeconds : 0;
@@ -332,7 +336,7 @@ public sealed partial class BlastSession
             }
             else if(b.IsBouncy && b.Pumps>0 && BombThrowRules.CanBounce(b.Bounces,b.FlyVY))
             {
-                b.Bounces++; b.FlyVY=BombThrowRules.BounceVelocity(b.FlyVY);
+                b.Bounces++; b.FlyVY=BombThrowRules.BounceVelocity(b.FlyVY); b.HoldFuseUntilLanding=false;
                 PresentBomb("bounce",b,b.LastTouchedById);
             }
             else

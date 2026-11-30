@@ -54,15 +54,14 @@ public partial class PlaytestDriver
         var snapshot=JsonSerializer.SerializeToElement(capture());
         if(snapshot.GetProperty("hosting").GetString()!="cluster")throw new InvalidDataException("Completed witness did not use cluster authority");
         var roster=snapshot.GetProperty("roster").EnumerateArray().Select(x=>x.GetString()!).ToHashSet(StringComparer.Ordinal);
-        if(roster.Count!=3||!roster.SetEquals(snapshot.GetProperty("moved").EnumerateArray().Select(x=>x.GetString()!))||
-            !roster.SetEquals(snapshot.GetProperty("bombOwners").EnumerateArray().Select(x=>x.GetString()!)))
+        if(roster.Count!=3||!new[]{"moved","bombOwners","bombBlasts"}.All(field=>roster.SetEquals(snapshot.GetProperty(field).EnumerateArray().Select(x=>x.GetString()!))))
             throw new InvalidDataException("Completed witness lacks the same three actors/actions");
         return snapshot;
     }
     private Task CrossplayWitnessLifetime()
     {
         var actors=new[]{"a","b","c"};
-        var source=new Dictionary<string,object>{["hosting"]="cluster",["match"]=2,["epoch"]=6,["roster"]=actors,["moved"]=actors,["bombOwners"]=actors};
+        var source=new Dictionary<string,object>{["hosting"]="cluster",["match"]=2,["epoch"]=6,["roster"]=actors,["moved"]=actors,["bombOwners"]=actors,["bombBlasts"]=actors};
         var committed=CommitCrossplayWitness(()=>source);
         actors[0]="changed-after-commit";
         source["hosting"]="auto";source["match"]=99;source["epoch"]=100;source["roster"]=new[]{"c"};
@@ -143,28 +142,35 @@ public partial class PlaytestDriver
         long firstTime = State.GetProperty("serverTime").GetInt64();
         var positions = State.GetProperty("players").EnumerateArray().ToDictionary(p => p.GetProperty("id").GetString()!,
             p => new Vector2(p.GetProperty("x").GetSingle(), p.GetProperty("z").GetSingle()));
-        var moved = new HashSet<string>(); var bombOwners = new HashSet<string>();
+        var moved = new HashSet<string>();
+        // Carried timed bombs burn, so each actor's bomb lives about three seconds. A software
+        // renderer samples one superseding snapshot per multi-second frame; the authority repeats
+        // four seconds of accepted effects, so evidence accumulates from that history as well.
+        var bombs = new Dictionary<string,string>(); var bombBlasts = new HashSet<string>();
+        long effectBaseline=State.GetProperty("presentationSeq").GetInt64();
         var directions=State.GetProperty("players").EnumerateArray().ToDictionary(p=>p.GetProperty("id").GetString()!,SafeNetworkNudge);
         var firstAcks=State.GetProperty("players").EnumerateArray().ToDictionary(p=>p.GetProperty("id").GetString()!,p=>p.GetProperty("ack").GetInt64());
         int observedRound=State.GetProperty("round").GetInt32(),observedMatch=session.Party!.Match,observedEpoch=session.Party.Epoch;
         long actionAt = deadline + 14000;
         await ObserveUntil(() => State.GetProperty("serverTime").GetInt64() >= actionAt, 20);
-        // Establish a persistent accepted bomb before moving. Both the injected
-        // input and socket baseline retain carry until the final cohort barrier.
-        var carry=new PlayerInput(0,0,B:true);
-        await NetworkPulse(session,new PlayerInput(0,0,A:true,B:true),carry);
-        await ObserveUntil(()=>bombOwners.Contains(session.PlayerId!),15);
-        Check(true,"a healthy local actor owns and carries an accepted bomb");CrossplayMark("local-bomb");
+        // Move empty-handed first: a carried bomb's fuse now burns, so it is created
+        // only once the actor stands still and its clear landing has been planned.
         var direction=directions[session.PlayerId!];
-        long movementSequence=await NetworkNudge(session,new PlayerInput(direction.X,direction.Y,B:true),carry);
-        await ObserveUntil(()=>moved.Contains(session.PlayerId!)&&State.GetProperty("players").EnumerateArray()
-            .Single(p=>p.GetProperty("id").GetString()==session.PlayerId).GetProperty("ack").GetInt64()>movementSequence,15);
+        long movementSequence=await NetworkNudge(session,new PlayerInput(direction.X,direction.Y));
+        Observe();
+        await ObserveUntil(()=>moved.Contains(session.PlayerId!)&&LocalActor().GetProperty("ack").GetInt64()>movementSequence,15);
         Check(true,"ordinary local movement is accepted by the shared authority without leaving supported ground");CrossplayMark("local-movement");
-        await ObserveUntil(() => players.All(bombOwners.Contains) && players.All(moved.Contains), 20);
-        Check(true, "every platform observes movement and accepted bombs from all three players");
-        Check(State.GetProperty("players").EnumerateArray().All(HealthyNetworkActor)&&players.All(id=>
-            State.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==id&&b.GetProperty("carrierId").GetString()==id)),
-            "all three healthy actors retain their own carried bombs through the action barrier");
+        var landing=SafeCarriedThrow(LocalActor(),State.GetProperty("players").EnumerateArray().Where(p=>p.GetProperty("id").GetString()!=session.PlayerId)
+            .SelectMany(p=>new[]{positions[p.GetProperty("id").GetString()!],new Vector2(p.GetProperty("x").GetSingle(),p.GetProperty("z").GetSingle())}));
+        await NetworkCarryThrow(session,landing);
+        Observe();
+        await ObserveUntil(()=>bombs.ContainsKey(session.PlayerId!)&&bombBlasts.Contains(session.PlayerId!),15);
+        Check(true,"a healthy local actor carries an accepted bomb and throws it clear before its burning fuse ends");CrossplayMark("local-bomb");
+        await ObserveUntil(() => players.All(bombs.ContainsKey) && players.All(bombBlasts.Contains) && players.All(moved.Contains), 30);
+        Check(true, "every platform observes movement, accepted carried bombs and their blasts from all three players");
+        Check(State.GetProperty("players").EnumerateArray().All(HealthyNetworkActor)&&!State.GetProperty("bombs").EnumerateArray()
+            .Any(b=>bombs.ContainsValue(b.GetProperty("id").GetString()!)),
+            "all three actors stay healthy after their own carried fuses burst in the live round");
         Check(State.GetProperty("players").EnumerateArray().All(p=>positions[p.GetProperty("id").GetString()!].DistanceTo(
             new Vector2(p.GetProperty("x").GetSingle(),p.GetProperty("z").GetSingle()))<=NetworkNudgeDistance),
             "every actor finishes its movement inside the prevalidated clear corridor");
@@ -192,7 +198,8 @@ public partial class PlaytestDriver
         var backend=BlastCircuit.Rendering.RendererBackend.Observe();
         var committed=CommitCrossplayWitness(()=>new {
             passed = true, role, platform = OS.GetName(), lobbyId = lobby, roster, initialDeadline = initial,
-            deadline, resetObserved = deadline > initial + 2000, moved = moved.Order().ToArray(), bombOwners = bombOwners.Order().ToArray(),
+            deadline, resetObserved = deadline > initial + 2000, moved = moved.Order().ToArray(), bombOwners = bombs.Keys.Order().ToArray(),
+            bombBlasts = bombBlasts.Order().ToArray(),
             snapshots, firstServerTime = firstTime, firstGameplayServerTime = _root.FirstNetworkStateServerTime,
             lastServerTime = lastTime, lateExcluded,hosting=committedParty.Hosting,match=committedParty.Match,epoch=committedParty.Epoch,
             round=committedState.GetProperty("round").GetInt32(),authority=committedState,
@@ -235,13 +242,28 @@ public partial class PlaytestDriver
                     displacement.Dot(direction)>.12f&&displacement.Length()<=NetworkNudgeDistance&&Math.Abs(displacement.Cross(direction))<.2f)
                     moved.Add(id);
             }
+            var live=new HashSet<string>();
             foreach (var bomb in state.GetProperty("bombs").EnumerateArray())
+            {
+                live.Add(bomb.GetProperty("id").GetString()!);
                 if (bomb.TryGetProperty("ownerId",out var owner)&&owner.GetString() is {} id&&
                     bomb.TryGetProperty("carrierId",out var carrier)&&carrier.GetString()==id&&
-                    actors.TryGetValue(id,out var actor)&&HealthyNetworkActor(actor)&&actor.GetProperty("carrying").GetString()=="bomb")bombOwners.Add(id);
+                    actors.TryGetValue(id,out var actor)&&HealthyNetworkActor(actor)&&actor.GetProperty("carrying").GetString()=="bomb")bombs.TryAdd(id,bomb.GetProperty("id").GetString()!);
+            }
+            foreach (var effect in state.GetProperty("events").EnumerateArray().Where(e=>e.GetProperty("seq").GetInt64()>effectBaseline&&
+                e.GetProperty("round").GetInt32()==observedRound).OrderBy(e=>e.GetProperty("seq").GetInt64()))
+            {
+                string? kind=effect.GetProperty("kind").GetString(),id=effect.GetProperty("playerId").GetString(),bomb=effect.GetProperty("entityId").GetString();
+                if(kind=="death")throw new InvalidOperationException("Crossplay actor was eliminated during the action witness: "+id);
+                if(kind=="bomb-carry"&&id is not null&&bomb is not null&&positions.ContainsKey(id))bombs.TryAdd(id,bomb);
+                if(kind=="blast"&&id is not null&&bombs.TryGetValue(id,out var own)&&own==bomb)bombBlasts.Add(id);
+            }
+            // A bomb leaves authority state only by exploding; this covers a blast older than the effect history.
+            foreach (var (id,bomb) in bombs)if(!live.Contains(bomb))bombBlasts.Add(id);
         }
+        JsonElement LocalActor()=>State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==session.PlayerId);
         void RecordProgress()=>File.WriteAllText(Path.Combine(_output,"crossplay-progress.json"),JsonSerializer.Serialize(new{
-            role,deadline,observedRound,moved=moved.Order(),bombOwners=bombOwners.Order(),state=State,
+            role,deadline,observedRound,moved=moved.Order(),bombOwners=bombs.Keys.Order(),bombs,bombBlasts=bombBlasts.Order(),state=State,
             connection=session.ConnectionEvents},new JsonSerializerOptions{WriteIndented=true,NewLine="\n"}));
         async Task ObserveUntil(Func<bool> condition, double seconds)
         {

@@ -12,15 +12,17 @@ internal static class BombActionsChecks
         Check("A alone lifts a fresh bomb and latches carry until B throws",()=>{
             var m=Match();m.SetInput(0,new PlayerInput(0,0,true));Step(m,10);
             Assert(P(m).GetProperty("carrying").GetString()=="bomb","Holding A alone never lifted the fresh bomb.");
-            var fuse=F(B(m),"fuse");Step(m,100);
-            Assert(F(B(m),"fuse")==fuse&&B(m).GetProperty("pumps").GetInt32()==0,"Held A repeated pumping or advanced carried fuse.");
+            var lifted=F(B(m),"fuse");Step(m,30);
+            Assert(B(m).GetProperty("pumps").GetInt32()==0,"Held A repeated pumping.");
+            Assert(F(B(m),"fuse")<lifted,"Carried timed fuse stopped burning.");
             m.SetInput(0,default);Step(m,2);
             Assert(P(m).GetProperty("carrying").GetString()=="bomb","Releasing A unexpectedly threw the bomb.");
             m.SetInput(0,new PlayerInput(0,0,true));Step(m,16);
             Assert(B(m).GetProperty("pumps").GetInt32()==1,"Fresh A tap failed to inflate the carried bomb.");
+            var fuse=F(B(m),"fuse");
             m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);
             Assert(P(m).GetProperty("carrying").ValueKind==JsonValueKind.Null&&B(m).GetProperty("state").GetInt32()==3,"B press failed to throw latched carry.");
-            Assert(F(B(m),"fuse")<fuse,"Thrown bomb fuse failed to resume.");
+            Assert(F(B(m),"fuse")<fuse,"Thrown bomb fuse stopped burning.");
             Step(m,100);Assert(State(m).GetProperty("bombs").GetArrayLength()==0,"A-lifted thrown bomb never exploded.");
         });
         Check("bomb placement is near the feet with room to retreat and a running fuse",()=>{

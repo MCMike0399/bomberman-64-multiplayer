@@ -709,10 +709,27 @@ normal input queues, wire messages or send cadence. `network-input-pulse`
 is a diagnostic leaf outside release suites. The old frame controller moved
 4.23 cells for a short tap under a one-second stall. An earlier bounded-wall-time
 diagnostic moved 0.45 cells with a two-second stall; the observed-send controller
-moves 0.30 cells with a one-second stall and retains carry beyond a full fuse.
-Crossplay selects a short supported inward path from actual stage/cover/actor
-state, creates a carried bomb first, and only counts fresh healthy movement
-along that intent. It holds carry through the cohort barrier. Failure retains
+moves 0.30 cells with a one-second stall.
+Carried timed bombs keep burning (2.5 s from the grab), so no robot may hold one
+across rendered frames. `NetworkCarryThrow` creates, carries and releases a bomb
+on one wall-clock schedule (100 ms press, 600 ms carry) with a carrier-relative
+aim offset that is repeated on the release sample. `SafeCarriedThrow` picks that
+landing from actual stage/cover/actor state with the shared `BombThrowRules.Project`
+model: a flat open cell on the carrier's tier, clear of the carrier and of every
+other actor's remaining nudge corridor by the blast radius, under calm air and
+every full blizzard gust. It fails loudly where no such cell exists; Sunken
+Temple (the Quick Play default) passes from every spawn, while Up and Down,
+Blizzard Battle and In the Gutter corner spawns currently have none.
+Crossplay selects a short supported inward path, moves empty-handed and only
+counts fresh healthy movement along that intent, then throws its carried bomb
+to the planned landing. Software renderers sample one superseding snapshot per
+multi-second frame, so bomb evidence accumulates from the authority's
+four-second effect history (`bomb-carry`, `blast`) as well as live state; a
+recorded bomb that leaves authority state has exploded. Any `death` effect in the
+live round fails the witness. The cohort barrier requires `moved`, `bombOwners`
+and `bombBlasts` for all three actors, then healthy actors with no recorded bomb
+still live. `network-input-pulse` exercises the same carry/throw headless and
+checks the authority blast lands within 0.5 cells of the planned target. Failure retains
 `crossplay-progress.json`; deliberate frame-stall receipts remain unqualified.
 Personal Quick Play Settings is opened while alone; the second client joins
 while it is open, so the unchanged real minute starts immediately before the
