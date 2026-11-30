@@ -63,6 +63,21 @@ jobs:
             artifacts/crossplay-server/tunnel-*.log
           retention-days: 14
           if-no-files-found: warn
+      # Clients wait for this attempt's origin, so "Re-run failed jobs" must restage the server too.
+      # Clients upload their result even when they fail; a failed client therefore fails this job.
+      - name: Fail with any failed client so a rerun restages this server
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          python3 tools/ci/crossplay.py download --names crossplay-windows-x64-a${{ github.run_attempt }} --directory artifacts/client-results/windows-x64
+          python3 tools/ci/crossplay.py download --names crossplay-linux-x64-a${{ github.run_attempt }} --directory artifacts/client-results/linux-x64
+          python3 tools/ci/crossplay.py download --names crossplay-macos-arm64-a${{ github.run_attempt }} --directory artifacts/client-results/macos-arm64
+          failed=$(find artifacts/client-results -name crossplay-failure.json)
+          if [ -n "$failed" ]; then
+            printf 'Client failed this attempt:\n%s\n' "$failed" >&2
+            exit 1
+          fi
 
   clients:
     name: Client ${{ matrix.target }}
