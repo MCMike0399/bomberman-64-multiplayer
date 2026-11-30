@@ -500,7 +500,7 @@ public partial class GameRoot : Node3D
         var session=_session;if(session==null)return;
         if(session is NetworkSession reconnecting&&reconnecting.ConnectionGeneration!=_networkGeneration)
         {_networkGeneration=reconnecting.ConnectionGeneration;_fixtureInputPublication.Invalidate();session.ReleaseInputs();ControllerHub.Current.RearmControls();}
-        if(ScreenName=="Match" && !(_tutorialLessonId is not null && _tutorialHud.Finished))for(int i=0;i<session.LocalPlayerCount;i++)
+        if(ScreenName=="Match" && !_preparingStageForPlay && !(_tutorialLessonId is not null && _tutorialHud.Finished))for(int i=0;i<session.LocalPlayerCount;i++)
         {
             var playerId=session is NetworkSession network?network.PlayerId:$"local-{i}";
             var publication=_fixtureInputPublication.Capture(session,i);
@@ -514,7 +514,10 @@ public partial class GameRoot : Node3D
             if(!envelope.TryGetProperty("d",out var data))continue;
             switch(envelope.GetProperty("t").GetString())
             {
-                case "stage":LatestStage=data.Clone();_arena.Stage(data);_hud.Stage(data);break;
+                case "stage":
+                    LatestStage=data.Clone();_arena.Stage(data);_hud.Stage(data);
+                    if(session is NetworkSession&&ScreenName=="Match")HoldMatchInputUntilStageWarm(data.GetProperty("id").GetString()!);
+                    break;
                 case "state":
                     if(session is NetworkSession&&FirstNetworkStateServerTime is null&&data.TryGetProperty("serverTime",out var firstTime))
                         FirstNetworkStateServerTime=firstTime.GetInt64();
@@ -524,10 +527,14 @@ public partial class GameRoot : Node3D
                 case "party.status":
                     LatestParty=data.Clone();
                     var party=PartyStatus.Parse(data);_menu.ShowParty(data,(session as NetworkSession)?.PlayerId);
+                    string? partyStage=party.Settings is {} partyRules&&partyRules.TryGetValue("stage",out var rulesStage)?rulesStage:null;
+                    // The lobby already knows the arena; warm it while players wait (software rasterizers).
+                    if(partyStage is not null&&party.Phase is "lobby" or "starting")_=WarmStage(partyStage);
                     if(party.Phase=="playing"&&party.Match!=_partyMatch)
                     {
                         _partyMatch=party.Match;_arena.ResetMatch();_hud.Reset();LatestState=null;LatestStage=null;ControllerHub.Current.RearmControls();
                         EnterMatch();
+                        if(partyStage is not null)HoldMatchInputUntilStageWarm(partyStage);
                     }
                     else if(party.Phase=="lobby"&&ScreenName is "Match" or "Results")ShowMapSelection();
                     else if(_postMatchSetup)RefreshMapSelection();

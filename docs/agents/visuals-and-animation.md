@@ -680,7 +680,12 @@ pipeline compilation dominated startup, so startup skips them. The first page
 with the arena dial then prepares all ten behind “Getting ready…” before it
 accepts input (measured 2026-11-29: miniatures were about 55% of hosted
 llvmpipe startup; [details](../performance-research.md#software-renderer-startup-2026-11-29)).
-In both cases, choosing a map never compiles pipelines. Preset changes redraw the retained scenes behind “Applying graphics…”, using
+In both cases, choosing a map never compiles pipelines. Those miniatures also
+warmed gameplay pipelines, so a software rasterizer warms an arena's real
+terrain, scenery, covers, sky and lights (`ArenaView.PrepareStage`) before play.
+It does this once per arena and format: behind “Getting ready…” before a local
+match takes input, in the background while an online lobby shows its arena, or
+at the match intro if the arena changed too late. Never mid-round. Preset changes redraw the retained scenes behind “Applying graphics…”, using
 the new MSAA/environment policy and restoring the selected map. Only the
 selected miniature is visible and processing. Keep these resources alive so
 revisiting a map does not rebuild geometry or recreate its shader pipelines.

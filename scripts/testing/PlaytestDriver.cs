@@ -102,7 +102,7 @@ public partial class PlaytestDriver : Node
     private async Task KeyPress(Key key,bool alt=false)
     {
         int InputWindow(){int popup=DisplayServer.WindowGetActivePopup();return popup>=0?popup:GetWindow().GetWindowId();}
-        if(_root.ArenaPreviewsPreparing)await DeferredArenaPreviews();
+        if(_root.DeferredGraphicsPreparing)await DeferredGraphicsPreparation();
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=true});
         await Frames(1);
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=false});
@@ -220,7 +220,7 @@ public partial class PlaytestDriver : Node
     }
     private async Task Frames(int count)
     {
-        if(_root.ArenaPreviewsPreparing)await DeferredArenaPreviews();
+        if(_root.DeferredGraphicsPreparing)await DeferredGraphicsPreparation();
         for(var i=0;i<count;i++)
         {
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame); _frame++;
@@ -233,20 +233,25 @@ public partial class PlaytestDriver : Node
             }
         }
     }
-    // A software rasterizer prepares the arena miniatures when an arena-dial page first
-    // opens. Journeys use that page once it accepts input, so frames spent behind its
-    // "Getting ready" overlay are not counted. Hardware renderers never defer.
-    private async Task DeferredArenaPreviews()
+    // A software rasterizer defers graphics preparation: the arena miniatures until an
+    // arena-dial page first opens, and an arena's gameplay pipelines until a match on it
+    // starts. Journeys act once that page or match accepts input, so frames spent behind
+    // its "Getting ready" overlay are not counted. Hardware renderers never defer.
+    private async Task DeferredGraphicsPreparation()
     {
         var clock=Stopwatch.StartNew();ulong first=Engine.GetProcessFrames();
-        Event("deferred-arena-previews-start",new{screen=_root.ScreenName,software=SoftwareRenderer});
-        while(_root.ArenaPreviewsPreparing&&clock.Elapsed.TotalSeconds<900)
+        Event("deferred-graphics-preparation-start",new{screen=_root.ScreenName,software=SoftwareRenderer});
+        while(_root.DeferredGraphicsPreparing&&clock.Elapsed.TotalSeconds<900)
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
         var preparation=JsonSerializer.SerializeToElement(_root.GraphicsPreparationDiagnostics).GetProperty("miniatures");
-        Event("deferred-arena-previews",new{seconds=clock.Elapsed.TotalSeconds,frames=Engine.GetProcessFrames()-first,
-            planned=preparation.GetProperty("planned").GetInt32(),readbacks=preparation.GetProperty("readbacks").GetInt32()});
-        Check(!_root.ArenaPreviewsPreparing&&!_root.GraphicsPreparing,"deferred arena previews finish before the arena dial accepts input");
+        Event("deferred-graphics-preparation",new{seconds=clock.Elapsed.TotalSeconds,frames=Engine.GetProcessFrames()-first,screen=_root.ScreenName,
+            planned=preparation.GetProperty("planned").GetInt32(),readbacks=preparation.GetProperty("readbacks").GetInt32(),
+            warmedStages=_root.WarmedStages.Order().ToArray()});
+        Check(!_root.DeferredGraphicsPreparing&&!_root.GraphicsPreparing,"deferred graphics preparation finishes before the page or match accepts input");
     }
+    /// <summary>Synchronous (mesh, surface or draw) pipeline compilations so far; background
+    /// specialization and canvas compilations are excluded.</summary>
+    private static long SynchronousPipelineCompilations()=>GraphicsQuality.PipelineCompilations()[1..4].Sum();
     private async Task WaitState(Func<JsonElement,bool> predicate,string description,int maxFrames)
     {
         for(var i=0;i<maxFrames;i++)

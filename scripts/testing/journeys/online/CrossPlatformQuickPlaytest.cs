@@ -136,6 +136,7 @@ public partial class PlaytestDriver
         Check(State.GetProperty("serverTime").GetInt64() >= deadline, "automatic match starts after the shared authority deadline");
         Check(_root.FirstNetworkStateServerTime >= deadline, "the first received authoritative gameplay state does not precede the deadline");
         CrossplayMark("fight");
+        long compilesAtLive=SynchronousPipelineCompilations();
         Check(session.Party?.Hosting == "cluster", "three different operating systems share the staged server authority");
         var players = State.GetProperty("players").EnumerateArray().Select(p => p.GetProperty("id").GetString()!).Order().ToArray();
         Check(players.SequenceEqual(roster), "all three platform identities become the actual match actors");
@@ -170,6 +171,11 @@ public partial class PlaytestDriver
             "every actor finishes its movement inside the prevalidated clear corridor");
         Check(_root.SnapshotCount - firstSnapshots > 4 && State.GetProperty("serverTime").GetInt64() - firstTime > 5000,
             "all clients observe advancing authoritative gameplay");
+        long liveCompiles=SynchronousPipelineCompilations()-compilesAtLive;
+        Event("live-round-pipelines",new{synchronous=liveCompiles,software=SoftwareRenderer,warmedStages=_root.WarmedStages.Order().ToArray(),stageWarms=_root.StageWarmTimings});
+        // A software rasterizer warms the arena before play (lobby or match intro); its
+        // first draw inside a live round used to stall held inputs past their corridor.
+        if(SoftwareRenderer)Check(liveCompiles==0,"no synchronous pipeline compilation after the round becomes live on a software renderer: "+liveCompiles);
         CrossplayMark("cohort-actions");await Capture("crossplay-three-os-gameplay");
         bool lateExcluded = false;
         if (role == "linux-x64")

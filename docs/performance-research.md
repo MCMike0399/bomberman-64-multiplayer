@@ -463,7 +463,19 @@ choosing a map still needs no synchronous pipeline creation.
 | Local llvmpipe container, process launch to exit (`--smoke-menu`) | 100.7–103.6 s (4) | 51.4–62.4 s (3) |
 | M5 Metal, startup preparation (cold Godot cache, High) | 2.19–2.35 s (3) | unchanged path |
 
-The slowest “after” run overlapped native Metal journeys on the same host.
+Hosted, one CI run each: WARP startup preparation 103.7–117.4 s → 23.7–25.1 s
+and llvmpipe 28.4–81.2 s → 8.1–22.5 s across nine startup cases. The
+interruption journey's driver attach went from 134.9/173.4 s to 78.3 s.
+That first version regressed Cross-platform Quick Play. The miniatures had also
+been warming gameplay pipelines, so a WARP client compiled Sunken Temple inside
+the live round. Its post-input frame stall rose from 1396 ms to 2305 ms and the
+held move left its corridor. Software rasterizers now warm the arena itself
+before play (see the [rendering guide](agents/visuals-and-animation.md#first-use-effects)).
+On local llvmpipe, Rock Garden warms in 7.2 s cold and 1.7 s after a preset
+change. The live practice round then compiles zero synchronous pipelines at
+every preset.
+
+The slowest local “after” run overlapped native Metal journeys on the same host.
 On llvmpipe, the deferred preparation on the first Setup entry took 47.9 s
 (10/10 readbacks). `map-preview-loading` then passed on llvmpipe with zero
 synchronous pipeline creations on every page and preset (580 checks).

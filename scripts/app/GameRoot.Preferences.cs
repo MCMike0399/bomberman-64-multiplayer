@@ -13,9 +13,15 @@ public partial class GameRoot
 {
     private string _graphicsPreparationPhase="idle";
     private int _graphicsPreparationSerial,_activeGraphicsPreparations;
-    private bool _arenaPreviewsDeferred,_preparingArenaPreviews;
-    /// <summary>The deferred arena-preview preparation is hiding the menu.</summary>
-    public bool ArenaPreviewsPreparing=>_preparingArenaPreviews;
+    private bool _arenaPreviewsDeferred,_preparingArenaPreviews,_preparingStageForPlay;
+    /// <summary>Deferred software-rasterizer preparation (arena previews, or an arena before
+    /// play) is holding input behind the overlay.</summary>
+    public bool DeferredGraphicsPreparing=>_preparingArenaPreviews||_preparingStageForPlay;
+    // Software rasterizers: arenas whose gameplay pipelines are warm in the current format.
+    private readonly HashSet<string> _warmedStages=[];
+    private readonly Dictionary<string,Task> _stageWarms=[];
+    private Task _stageWarmTail=Task.CompletedTask;
+    public IReadOnlyCollection<string> WarmedStages=>_warmedStages;
     public object GraphicsPreparationDiagnostics=>new{phase=_graphicsPreparationPhase,serial=_graphicsPreparationSerial,
         active=_activeGraphicsPreparations,preparing=_preparingGraphics,screen=ScreenName,
         effects=EffectWarmup.DrawDiagnostics,miniatures=_menu.ArenaPreparationDiagnostics};
@@ -86,7 +92,74 @@ public partial class GameRoot
                 _graphicsPreparationPhase="effect-warmup";await _arena.PrepareEffects(batch);
                 _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(batch);
                 _arenaPreviewsDeferred=false;
+                // Arena warmups used the previous format; the next play warms again.
+                _warmedStages.Clear();
             },restoreFocus:null);
+    }
+
+    private bool WarmsStagesBeforePlay=>ArenaPreviewsDeferredAtStartup&&!_skipGraphicsPreparation;
+    private bool StageNeedsWarm(string stage)=>WarmsStagesBeforePlay&&!_warmedStages.Contains(stage);
+
+    /// <summary>Warm one arena's gameplay pipelines on a software rasterizer, once per format.
+    /// Warmups run one at a time; a request for a pending arena shares its task.</summary>
+    private Task WarmStage(string stage)
+    {
+        if(!StageNeedsWarm(stage))return Task.CompletedTask;
+        if(_stageWarms.TryGetValue(stage,out var pending))return pending;
+        var task=WarmStageAfter(_stageWarmTail,stage);
+        _stageWarms[stage]=task;_stageWarmTail=task;
+        return task;
+    }
+    private async Task WarmStageAfter(Task previous,string stage)
+    {
+        try {await previous;}
+        catch(Exception error)when(error is not OperationCanceledException){GD.PushWarning("Arena warmup failed: "+error.Message);}
+        try
+        {
+            if(!StageNeedsWarm(stage))return;
+            int revision=GraphicsQuality.Revision;var clock=System.Diagnostics.Stopwatch.StartNew();
+            using(var batch=new PreparationDrawBatch())await _arena.PrepareStage(stage,batch);
+            if(revision==GraphicsQuality.Revision)_warmedStages.Add(stage);
+            _stageWarmTimings.Add(new{stage,milliseconds=clock.Elapsed.TotalMilliseconds,current=revision==GraphicsQuality.Revision});
+        }
+        catch(OperationCanceledException)when(EffectWarmup.Stopping){}
+        finally {_stageWarms.Remove(stage);}
+    }
+    private readonly List<object> _stageWarmTimings=[];
+    public IReadOnlyList<object> StageWarmTimings=>_stageWarmTimings;
+
+    /// <summary>A local match takes input only on the Match screen, so warm its arena behind
+    /// the overlay first.</summary>
+    private async void EnterMatchAfterStageWarm(ISession session,string stage)
+    {
+        _preparingStageForPlay=true;
+        try
+        {
+            await RunGraphicsPreparation("Getting ready...",async batch=>
+            {
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="stage-warmup";await WarmStage(stage);
+            },restoreFocus:null);
+            if(!EffectWarmup.Stopping&&ReferenceEquals(_session,session)&&GodotObject.IsInstanceValid(this)&&IsInsideTree())EnterMatch();
+        }
+        finally {_preparingStageForPlay=false;}
+    }
+
+    /// <summary>Fallback when an online round starts before its arena finished warming in the
+    /// lobby: hold local input behind the overlay at the match intro until it is warm.</summary>
+    private async void HoldMatchInputUntilStageWarm(string stage)
+    {
+        if(!StageNeedsWarm(stage)||_preparingGraphics)return;
+        _preparingStageForPlay=true;
+        try
+        {
+            await RunGraphicsPreparation("Getting ready...",async batch=>
+            {
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="stage-warmup";await WarmStage(stage);
+            },restoreFocus:null);
+        }
+        finally {_preparingStageForPlay=false;}
     }
 
     /// <summary>Software rasterizers defer the arena miniatures from startup. The first page

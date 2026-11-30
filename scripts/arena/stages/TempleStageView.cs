@@ -229,6 +229,17 @@ public partial class TempleStageView : Node3D
         int index=z*Width+x;
         return index/8<cover.Length&&(cover[index/8]&(1<<(index%8)))!=0;
     }
+    /// <summary>Terrain data for a known layout in the shape Build reads, for presentation
+    /// that is built before (or without) the authority's stage message.</summary>
+    public static JsonElement LayoutData(StageLayout layout)
+    {
+        var cells=new List<object>();
+        for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
+        {
+            var c=layout.Cells[x,z];cells.Add(new {k=(int)c.Kind,t=c.Tier,oh=c.ObstacleHeight,rf=c.RampFromTier,rt=c.RampToTier,rx=c.RampDX,rz=c.RampDZ,below=c.Below is {} lower?new {k=(int)lower.Kind,t=lower.Tier,rf=lower.RampFromTier,rt=lower.RampToTier,rx=lower.RampDX,rz=lower.RampDZ}:null});
+        }
+        return JsonSerializer.SerializeToElement(new {id=layout.Id,width=layout.Width,height=layout.Height,coverHeight=layout.SoftBlockHeight,cells,underpasses=layout.Underpasses.Select(c=>c.Z*layout.Width+c.X).Order().ToArray()});
+    }
     public void Build(JsonElement data)
     {
         BuildTerrain(data);
