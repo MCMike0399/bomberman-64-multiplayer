@@ -6,6 +6,7 @@ public partial class BomberModel
 {
     private static readonly Vector3 GloveCenter = new(0, -.22f, .05f);
     private Transform3D _ghostHostHead;
+    private float _ghostHostScale = 1;
     private float _ghostGripBlend, _grippedNameLift, _grippedNameTarget;
     private bool? _ghostNameBeforeGrip;
 
@@ -14,6 +15,7 @@ public partial class BomberModel
 
     internal void ApplyGripNameOffset(float dt)
     {
+        if (_grippedNameLift == 0 && _grippedNameTarget == 0) return;
         _grippedNameLift = Mathf.MoveToward(_grippedNameLift, _grippedNameTarget, dt * 5);
         _grippedNameTarget = 0;
         _nameLabel.Position += Vector3.Up * _grippedNameLift;
@@ -28,7 +30,11 @@ public partial class BomberModel
             return;
         }
         var arena = GetParentNode3D();
-        if (host is not null) _ghostHostHead = arena.GlobalTransform.AffineInverse() * host._head.GlobalTransform;
+        if (host is not null)
+        {
+            _ghostHostHead = arena.GlobalTransform.AffineInverse() * host._head.GlobalTransform;
+            _ghostHostScale = host.StatusScale;
+        }
 
         _ghostGripBlend = Mathf.MoveToward(_ghostGripBlend, host is null ? 0 : 1, dt * (host is null ? 5 : 9));
         float grip = Mathf.SmoothStep(0, 1, _ghostGripBlend);
@@ -39,7 +45,8 @@ public partial class BomberModel
             Position = Position.Lerp(_ghostHostHead * new Vector3(0, -.37f, -.51f), grip) + _ghostHostHead.Basis * approach;
             Quaternion facing = Basis.Orthonormalized().GetRotationQuaternion();
             Quaternion headFacing = _ghostHostHead.Basis.Orthonormalized().GetRotationQuaternion();
-            Basis = new Basis(facing.Slerp(headFacing, grip)) * Basis.FromScale(Scale);
+            Vector3 gripScale = Scale * Mathf.Lerp(1, _ghostHostScale, grip);
+            Basis = new Basis(facing.Slerp(headFacing, grip)) * Basis.FromScale(gripScale);
         }
 
         float hover = Mathf.Sin(_time * 4);

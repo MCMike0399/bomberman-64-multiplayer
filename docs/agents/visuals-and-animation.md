@@ -218,9 +218,10 @@ ghost a forward hover with trailing boots. When the snapshot names a host,
 the ghost blends behind the host's rendered helmet. Its gloves reach opposite
 sides of the shell and its tucked boots wriggle clear of the crown. Apply this
 after movement interpolation, host animation and held-player placement so the
-hands follow the same helmet the player sees. On release the pose blends back
-to the ghost's own interpolated position. The `traversal` journey checks both
-gloves and captures the battle camera plus two inspection angles.
+hands follow the same helmet the player sees. The grip scales with Tiny and
+Big hosts. On release the pose blends back to the ghost's own size and
+interpolated position. `model-profile` checks glove contact at all three sizes.
+`traversal` captures the battle camera plus two inspection angles.
 
 ## Knockdown, held and blast-death poses (2026-10-27 source work)
 
