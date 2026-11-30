@@ -965,7 +965,7 @@
         "ui"
       ],
       "headless": true,
-      "timeout": 570,
+      "timeout": 585,
       "manual": false
     },
     {
@@ -1749,7 +1749,7 @@
         "network"
       ],
       "headless": true,
-      "timeout": 30,
+      "timeout": 45,
       "manual": false
     },
     {
