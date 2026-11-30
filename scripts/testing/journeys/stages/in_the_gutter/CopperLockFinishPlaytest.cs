@@ -65,10 +65,9 @@ public partial class PlaytestDriver
             await WaitState(s=>s.GetProperty("gutter").GetProperty("x").GetSingle()<-.5f,"accepted current initially flows west",120);
             await Frames(30);
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
-            var fish=AuditDescendants(terrain).OfType<Node3D>().Single(n=>n.Name=="GutterCurrentMarker");
+            // The central iris (2026-11-29 arenas) tracks a player, not the flow; the gear, leaves and wakes show the current.
             var gear=AuditDescendants(terrain).OfType<Node3D>().First(n=>n.Name=="CopperLockDriveGear");
             var leaf=AuditDescendants(terrain).OfType<Node3D>().Where(n=>n.Name.ToString().StartsWith("CopperLockDriftingLeaf")).Last();
-            Check(fish.Basis.X.X<-.8f,"fish weathervane visibly faces the accepted westward current");
             var beforeGear=gear.Basis;float before=State.GetProperty("gutter").GetProperty("x").GetSingle();
             await Frames(12);
             Check(beforeGear.X.Cross(gear.Basis.X).Z<-.025f,"drive gear turns continuously west while the accepted current runs west");
@@ -79,13 +78,12 @@ public partial class PlaytestDriver
             float after=State.GetProperty("gutter").GetProperty("x").GetSingle();
             var eastStart=gear.Basis;await Frames(12);
             Check(eastStart.X.Cross(gear.Basis.X).Z>.025f,"the same gear reverses continuously east with the accepted current");
-            Check(fish.Basis.X.X>.8f,"fish weathervane swings east after the accepted direction change");
             Check(!gear.Basis.IsEqualApprox(beforeGear),"the machine gear ticks in response to the real direction change");
             Check(leaf.Position.X>atChange+.15f,"sparse floating leaves advect east with the accepted current");
             Check(terrain.GutterWakeMaterial!.GetShaderParameter("current").AsSingle()>.5f,"soft wakes receive the new accepted flow");
             await Capture("copper-lock-current-east");
             Event("copper-lock-current-change",new{seed=64,before,after,weatherTime=State.GetProperty("gutter").GetProperty("time").GetSingle(),
-                fishX=fish.Basis.X.X,leafDrift=leaf.Position.X-atChange,ordinaryAuthority=true,stateMutation=false});
+                leafDrift=leaf.Position.X-atChange,ordinaryAuthority=true,stateMutation=false});
         }
         finally
         {
