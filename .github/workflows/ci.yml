@@ -81,7 +81,8 @@ jobs:
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # ~19 min on hosted runners since the 0.48 AI suite growth; it runs beside the ~58 min Mac tour.
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -459,6 +460,32 @@ jobs:
             artifacts/Blast-Circuit-${{ matrix.target }}-download.json
           retention-days: 14
           if-no-files-found: error
+
+  # The workstation GPU lanes need only the packages, player downloads and server, which exist about
+  # 12 minutes in. Starting them here instead of after every hosted lane removes ~60 minutes from a
+  # major/minor release; GPU finalization still requires this run to succeed.
+  gpu-start:
+    name: Start workstation GPU qualification
+    needs: [managed, desktop-download]
+    # Safe to rerun: it never dispatches while a qualification of this run is running or has passed.
+    # Not a gate itself: without a qualification, promotion of a major/minor fails closed.
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
+    continue-on-error: true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Start the qualification when this version requires real GPUs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFICATION_RUN: ${{ github.run_id }}
+          BLAST_RELEASE_KIND_OVERRIDE: ${{ vars.BLAST_RELEASE_KIND_OVERRIDE }}
+        run: python3 tools/ci/gpu_select.py --dispatch
 
   desktop-native:
     name: Exported ${{ matrix.target }} native checks

@@ -67,13 +67,15 @@ engine errors, missing captures and incorrect applied settings still fail.
    An existing draft can be promoted only when its immutable tag and source
    commit match exactly; published tags cannot be moved or reused.
 5. With `AUTO_RELEASE_ENABLED=true`, **Publish verified update** calls the same
-   workflow for eligible patches after successful trusted Verification. It skips
-   existing versions and GPU-required candidates before requesting the deployment
-   runner. When the [GPU qualification](workstation-ci.md#gpu-qualification)
-   succeeds, explicitly dispatch promotion with that run ID. Promotion requires
-   both `release-gate-gpu-windows-x64` and `release-gate-gpu-linux-x64` from that
-   one run, each target receipt bound to the shared workstation host receipt
-   (`Blast-Circuit-gpu-host.json`) that names both single-use runner jobs.
+   workflow when Verification or the [GPU qualification](workstation-ci.md#gpu-qualification)
+   completes on main. A patch promotes after its Verification. A major/minor
+   promotes when the second of its two runs succeeds: `tools/ci/automatic_release.py`
+   pairs the qualification with the exact Verification run named in its title,
+   whose bytes its receipts bind. Existing versions are skipped before requesting the
+   deployment runner. Promotion requires both `release-gate-gpu-windows-x64` and
+   `release-gate-gpu-linux-x64` from that one run, each target receipt bound to the
+   shared workstation host receipt (`Blast-Circuit-gpu-host.json`) that names both
+   single-use runner jobs. Manual dispatch with `--gpu-run-id` remains available.
 
 From a clean checkout of the verified commit:
 
@@ -119,6 +121,32 @@ keyed by OS, architecture, SDK and controller tools; their native initialization
 deployment target and exported-bundle checks still run after a cache hit.
 `python3 tools/ci/release.py status` shows elapsed durations for verification
 and publication jobs, including in-progress work.
+
+#### 2026-11-29 rework: one automatic pass for a minor release
+
+v0.47.0 needed Verification (69 min, critical path the 57.7 min Mac `all`
+tour), then GPU qualification (2h15m: Linux 134.5 min, Windows 68.8 min), then
+promotion, each started only after the previous one finished
+([Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46282710052),
+[GPU](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46296107981)).
+The Linux lane rendered the same 103k tour frames as Windows at about 20 fps
+(capped at 30) against Windows' 55 fps, serially, on a host shared with other
+CPU work, and tour-07/tour-21 hit hang guards smaller than the work they chain.
+
+| Change | Effect |
+| --- | --- |
+| Verification starts the GPU lanes once their inputs exist (~20 min) | GPU no longer waits for every hosted lane; finalization still requires that Verification to pass |
+| Linux remaining phase runs as parallel claim-queue workers | Same cases, fresh process each, same receipts; per-worker fps stayed at 17-28 in a 3-worker workstation trial |
+| Tour timeouts cover the children they chain (contract test) | Removes the v0.47.0 hang-guard failures; game time and assertions unchanged |
+| Publish verified update fires on either run | No manual promotion wait for majors/minors |
+| A newer qualification cancels an older one | The single workstation never spends an hour on a superseded candidate |
+
+Expected wall clock for a minor release: about 20 min to the GPU start (the
+managed lane publishes the tested server), then the longer of the Windows lane
+(about 70 min) and the rest of Verification, then finalization and promotion
+(about 10 min): roughly 95-100 min, against 3.5 h for v0.47.0 without failures. Compare the next run against these
+numbers with `python3 tools/ci/release.py status --sha FULL_SHA` before claiming
+the speedup.
 
 #### v0.46.0 timing and pipeline changes
 

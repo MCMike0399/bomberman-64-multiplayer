@@ -1,4 +1,9 @@
+import subprocess
+import tempfile
+import time
 import unittest
+from pathlib import Path
+from unittest.mock import patch
 
 import gpu_campaign
 
@@ -14,9 +19,6 @@ class QualificationBudgets(unittest.TestCase):
         # model whose Linux runs needed the 7200 s budget; the former 4800 s paid-window bound is gone.
         self.assertEqual(gpu_campaign.WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS, 7200)
         self.assertEqual(gpu_campaign.WORKSTATION_ADAPTER, 'RTX 2080 SUPER')
-        import inspect
-        self.assertIn('else WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS', inspect.getsource(gpu_campaign.run))
-        self.assertNotIn('else 1800', inspect.getsource(gpu_campaign.run))
 
     def test_linux_tour_09_repeats_fit_nine_measured_fresh_runs(self):
         # Run 44305798609: ~112-116 s per fresh tour-09; nine exceeded the former 900 s bound.
@@ -60,3 +62,42 @@ class QualificationBudgets(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ParallelLinuxPhase(unittest.TestCase):
+    def run_workers(self, fake, workers=3, limit=600):
+        report = {'source': 'a' * 40, 'steps': []}
+        with tempfile.TemporaryDirectory() as folder, patch.object(gpu_campaign, 'LINUX_WORKERS', workers), \
+                patch.object(gpu_campaign, 'LINUX_WORKER_STAGGER_SECONDS', 0), \
+                patch.object(gpu_campaign.subprocess, 'run', side_effect=fake):
+            gpu_campaign.run_linux_workers(Path(folder), report, limit, time.time() + 6 * 3600)
+        return report['steps']
+
+    def test_every_worker_joins_one_claim_queue_and_only_the_first_runs_the_diagnostics(self):
+        seen = []
+        def fake(command, **kwargs):
+            seen.append((command, kwargs['env']['TMPDIR']))
+            return subprocess.CompletedProcess(command, 0)
+        steps = self.run_workers(fake)
+        graphical = [command for command, _ in seen if '--claim-dir' in command]
+        self.assertEqual(len(graphical), 3)
+        self.assertEqual(len({command[command.index('--claim-dir') + 1] for command in graphical}), 1)
+        self.assertEqual(sorted(command[command.index('--part') + 1] for command in graphical), ['w1', 'w2', 'w3'])
+        repeats = [step for step in steps if step['name'].startswith('repeat-')]
+        self.assertEqual([(step['name'], step['worker']) for step in repeats],
+                         [('repeat-' + case, 1) for case, _, _ in gpu_campaign.LINUX_REPEATS])
+        self.assertEqual(sum(step['name'] == 'saved-startups' for step in steps), 1)
+        # Separate TMPDIRs keep concurrent AppImage extractions apart and out of artifacts/.
+        self.assertEqual(len({folder for _, folder in seen}), 3)
+        self.assertTrue(all('artifacts' not in folder for _, folder in seen))
+        self.assertTrue(all(step['exitCode'] == 0 for step in steps))
+
+    def test_a_worker_past_its_bound_is_a_failed_step_not_a_pass(self):
+        def fake(command, **kwargs):
+            if '--claim-dir' in command and command[-1] == 'w2':
+                raise subprocess.TimeoutExpired(command, kwargs['timeout'])
+            return subprocess.CompletedProcess(command, 0)
+        steps = self.run_workers(fake)
+        stuck = next(step for step in steps if step['name'] == 'graphical-worker-2')
+        self.assertEqual(stuck['exitCode'], 124)
+        self.assertFalse(all(step['exitCode'] == 0 for step in steps))

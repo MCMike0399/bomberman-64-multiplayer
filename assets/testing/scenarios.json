@@ -184,7 +184,7 @@
         "ui"
       ],
       "headless": false,
-      "timeout": 180,
+      "timeout": 360,
       "manual": false
     },
     {
@@ -769,7 +769,7 @@
         "ui"
       ],
       "headless": false,
-      "timeout": 180,
+      "timeout": 360,
       "manual": false
     },
     {
@@ -947,7 +947,7 @@
         "ui"
       ],
       "headless": false,
-      "timeout": 780,
+      "timeout": 960,
       "manual": false
     },
     {
@@ -1017,7 +1017,7 @@
         "models"
       ],
       "headless": true,
-      "timeout": 480,
+      "timeout": 900,
       "manual": false
     },
     {
@@ -1980,7 +1980,7 @@
         "ui"
       ],
       "headless": false,
-      "timeout": 240,
+      "timeout": 900,
       "manual": false
     },
     {
@@ -2104,7 +2104,7 @@
         "ai"
       ],
       "headless": true,
-      "timeout": 240,
+      "timeout": 330,
       "manual": false
     },
     {

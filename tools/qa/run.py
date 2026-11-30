@@ -340,7 +340,10 @@ def execute(suite, app=None):
                                        '-c', 'Release', '--self-contained', 'false', '-p:UseAppHost=false',
                                        '--nologo', '-m:1', '-o', str(published)])
         for project in projects[:-1]:
-            suite.step(project, ['dotnet', 'run', '--no-build', '--project', 'tests/' + project], footer=FOOTERS[project])
+            # The AI behavior suite plays full mixed-difficulty and play-quality matrices: 70 s on an
+            # M5 Mac, past the default 300 s on a hosted 2-vCPU runner after the 0.48 CPU agency work.
+            suite.step(project, ['dotnet', 'run', '--no-build', '--project', 'tests/' + project],
+                       timeout=600 if project == 'Bomber.Ai.Tests' else 300, footer=FOOTERS[project])
         soak = suite.output / 'ai-soak.json'
         suite.step('ai-soak', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.Ai.Tests', '--', '--soak', '--output=' + str(soak)],
                    timeout=600, validate=lambda: validate_soak(soak), footer=FOOTERS['ai-soak'])
