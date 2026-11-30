@@ -113,6 +113,9 @@ public partial class ArcadeMenu
         target?.GrabFocus();
     }
 
+    /// <summary>Focus the presented screen as ShowScreen would once it becomes visible again.</summary>
+    public void FocusPresentedScreen(bool restore){if(IsVisibleInTree())FocusScreen(restore);}
+
     public void FocusStart()
     {
         Control? target=_screen switch

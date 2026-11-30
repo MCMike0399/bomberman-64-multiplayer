@@ -28,6 +28,7 @@ public partial class PlaytestDriver
                 _root.Navigate("Modes");await SelectGraphics(preset);
                 _root.StartLocal(new SessionSettings(Stage:"rock-garden",Bots:0),1,practice:true);
                 await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"first-use practice reaches fight",180);
+                long compilesAtLive=SynchronousPipelineCompilations();
                 await Frames(30);
                 for(int trial=0;trial<2;trial++)
                 {
@@ -47,6 +48,11 @@ public partial class PlaytestDriver
                         worstFrameMs=frames.Max(),medianFrameMs=frames.Order().ElementAt(frames.Count/2),fixedStep=true});
                     Check(delta.Take(3).Sum()==0,"real explosion requires no synchronous pipeline creation: "+preset+" "+trial);
                 }
+                long liveCompiles=SynchronousPipelineCompilations()-compilesAtLive;
+                Event("live-round-pipelines",new{preset=preset.ToString(),synchronous=liveCompiles,software=SoftwareRenderer,
+                    warmedStages=_root.WarmedStages.Order().ToArray(),stageWarms=_root.StageWarmTimings});
+                // A software rasterizer warms the arena before the match takes input.
+                if(SoftwareRenderer)Check(liveCompiles==0,"no synchronous pipeline compilation after the round becomes live on a software renderer: "+preset+" "+liveCompiles);
                 await Capture("first-use-after-"+GraphicsQuality.ToWire(preset));
                 _root.Back();await Frames(3);
             }

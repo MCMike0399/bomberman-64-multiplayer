@@ -672,9 +672,23 @@ layout, at the minimum target size and after normal sizing resumes.
 
 ### First-use effects
 
-Arena selection retains one real miniature per battle map. Startup builds and
-draws them sequentially behind “Getting ready…” before enabling menu input;
-preset changes redraw the retained scenes behind “Applying graphics…”, using
+Arena selection retains one real miniature per battle map. On a GPU, startup
+builds and draws them sequentially behind “Getting ready…” before enabling menu
+input. On a verified software rasterizer (`RendererBackend.SoftwareRasterizer`:
+llvmpipe/lavapipe or WARP), the first screen shows no miniature and their
+pipeline compilation dominated startup, so startup skips them. The first page
+with the arena dial then prepares all ten behind “Getting ready…” before it
+accepts input (measured 2026-11-29: miniatures were about 55% of hosted
+llvmpipe startup; [details](../performance-research.md#software-renderer-startup-2026-11-29)).
+In both cases, choosing a map never compiles pipelines. Those miniatures also
+warmed gameplay pipelines, so a software rasterizer warms an arena's real
+terrain, scenery, covers, sky and lights (`ArenaView.PrepareStage`) before play.
+It does this once per arena and format: behind “Getting ready…” before a local
+match takes input, in the background while an online lobby shows its arena, or
+at the match intro if the arena changed too late. Never mid-round. The carried-bomb
+arc owns its material, so freeing the last arc releases its shader and pipelines.
+During the intro, a software client draws one small arc in the lit arena, then
+hides it without freeing it. Preset changes redraw the retained scenes behind “Applying graphics…”, using
 the new MSAA/environment policy and restoring the selected map. Only the
 selected miniature is visible and processing. Keep these resources alive so
 revisiting a map does not rebuild geometry or recreate its shader pipelines.
@@ -688,7 +702,9 @@ matrix throughout a fit. A native `framing` comparison checked all ten maps at
 two aspects. [Load timings and framing evidence](../performance-research.md#camera-fitting-across-all-ten-arenas-2026-11-28)
 
 `map-preview-loading` cycles every map in both directions through Setup,
-Practice and room settings at every preset, checks actual scene reuse and
+Practice and room settings at every preset. It checks that every preview is
+prepared before the dial accepts input (at startup on a GPU, deferred on a
+software rasterizer), actual scene reuse and
 inactive processing, and rejects synchronous Mesh/Surface/Draw compilations.
 Frame intervals in its fixed-step receipt are stall diagnostics, not a native
 GPU throughput benchmark. `setup` retains the miniature bounds and subsequent

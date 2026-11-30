@@ -69,6 +69,11 @@ public static class GraphicsQuality
         RenderingServer.CameraAttributesSetDofBlurBokehShape(RenderingServer.DofBokehShape.Circle);
     }
 
+    /// <summary>Canvas, mesh, surface, draw and background-specialization pipeline compilations so far.</summary>
+    public static long[] PipelineCompilations()=>new[]{RenderingServer.RenderingInfo.PipelineCompilationsCanvas,
+        RenderingServer.RenderingInfo.PipelineCompilationsMesh,RenderingServer.RenderingInfo.PipelineCompilationsSurface,
+        RenderingServer.RenderingInfo.PipelineCompilationsDraw,RenderingServer.RenderingInfo.PipelineCompilationsSpecialization}
+        .Select(info=>(long)RenderingServer.GetRenderingInfo(info)).ToArray();
     public static void ApplyViewport(Viewport viewport)
     {
         viewport.Msaa3D=Antialiasing;

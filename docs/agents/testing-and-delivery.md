@@ -184,7 +184,16 @@ For map-picker freezes, run `map-preview-loading` in a fresh graphical process.
 It cycles all maps forward/backward through Setup, Practice and room settings
 at every preset, verifies retained scenes and paused inactive previews, and
 rejects synchronous pipeline creation during selection. Inspect its actual
-miniature captures alongside the timing/pipeline trace. `setup` also checks
+miniature captures alongside the timing/pipeline trace. On a software
+rasterizer the first arena-dial page prepares the deferred previews, and a
+local match warms its arena before taking input. The driver's `Frames` and
+`KeyPress` wait out that overlay without counting its frames and record a
+`deferred-graphics-preparation` event. `first-use-rendering` and
+`cross-platform-quick-play` record `live-round-pipelines` and, on a software
+rasterizer, assert no synchronous pipeline compilation after the round is live. Startup receipts
+(`*-startup.json` cases) and the playtest `begin` event record
+`graphicsWarmupMilliseconds` with per-phase and per-arena timings and pipeline
+compilation counts. `setup` also checks
 miniature bounds and starts ordinary gameplay after preview selection.
 
 Arena geometry assertions must inspect the active `ArenaView`, rather than

@@ -68,7 +68,7 @@ public partial class PlaytestDriver : Node
                 bool fullscreen=args.Contains("--playtest-restore-display")?_root.Preferences.Fullscreen:!_windowedRequested;
                 await WindowMode(fullscreen?Window.ModeEnum.Fullscreen:Window.ModeEnum.Windowed,"launch reaches requested display mode");
             }
-            Event("begin",new { scenario=_scenario,display=DisplayServer.GetName(),deterministicSeed=64,graphicsWarmupMilliseconds=_root.GraphicsWarmupMilliseconds });
+            Event("begin",new { scenario=_scenario,display=DisplayServer.GetName(),deterministicSeed=64,graphicsWarmupMilliseconds=_root.GraphicsWarmupMilliseconds,graphicsWarmupPhases=_root.GraphicsWarmupPhases });
             _catalogHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Godot.FileAccess.GetFileAsBytes("res://assets/testing/scenarios.json"))).ToLowerInvariant();
             var file=Arg("--playtest-file","");
             if(file.Length>0){int before=_checks.Count;await Script(file);if(_checks.Count==before)throw new InvalidOperationException("Script produced no checks");_completedScenarios.Add("script");}
@@ -102,6 +102,7 @@ public partial class PlaytestDriver : Node
     private async Task KeyPress(Key key,bool alt=false)
     {
         int InputWindow(){int popup=DisplayServer.WindowGetActivePopup();return popup>=0?popup:GetWindow().GetWindowId();}
+        if(_root.DeferredGraphicsPreparing)await DeferredGraphicsPreparation();
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=true});
         await Frames(1);
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=false});
@@ -219,6 +220,7 @@ public partial class PlaytestDriver : Node
     }
     private async Task Frames(int count)
     {
+        if(_root.DeferredGraphicsPreparing)await DeferredGraphicsPreparation();
         for(var i=0;i<count;i++)
         {
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame); _frame++;
@@ -231,6 +233,25 @@ public partial class PlaytestDriver : Node
             }
         }
     }
+    // A software rasterizer defers graphics preparation: the arena miniatures until an
+    // arena-dial page first opens, and an arena's gameplay pipelines until a match on it
+    // starts. Journeys act once that page or match accepts input, so frames spent behind
+    // its "Getting ready" overlay are not counted. Hardware renderers never defer.
+    private async Task DeferredGraphicsPreparation()
+    {
+        var clock=Stopwatch.StartNew();ulong first=Engine.GetProcessFrames();
+        Event("deferred-graphics-preparation-start",new{screen=_root.ScreenName,software=SoftwareRenderer});
+        while(_root.DeferredGraphicsPreparing&&clock.Elapsed.TotalSeconds<900)
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        var preparation=JsonSerializer.SerializeToElement(_root.GraphicsPreparationDiagnostics).GetProperty("miniatures");
+        Event("deferred-graphics-preparation",new{seconds=clock.Elapsed.TotalSeconds,frames=Engine.GetProcessFrames()-first,screen=_root.ScreenName,
+            planned=preparation.GetProperty("planned").GetInt32(),readbacks=preparation.GetProperty("readbacks").GetInt32(),
+            warmedStages=_root.WarmedStages.Order().ToArray()});
+        Check(!_root.DeferredGraphicsPreparing&&!_root.GraphicsPreparing,"deferred graphics preparation finishes before the page or match accepts input");
+    }
+    /// <summary>Synchronous (mesh, surface or draw) pipeline compilations so far; background
+    /// specialization and canvas compilations are excluded.</summary>
+    private static long SynchronousPipelineCompilations()=>GraphicsQuality.PipelineCompilations()[1..4].Sum();
     private async Task WaitState(Func<JsonElement,bool> predicate,string description,int maxFrames)
     {
         for(var i=0;i<maxFrames;i++)
@@ -289,11 +310,7 @@ public partial class PlaytestDriver : Node
         _checks.Add(new { description,passed,frame=_frame }); Event("assert",new {description,passed});
         if(!passed)throw new InvalidOperationException("Assertion failed: "+description);
     }
-    // Verified software rasterizers: Mesa's CPU device, or Windows WARP, which
-    // Godot's D3D12 driver reports as IntegratedGpu under this exact name.
-    private static bool SoftwareRenderer=>RenderingServer.GetVideoAdapterType()==RenderingDevice.DeviceType.Cpu||
-        OS.GetName()=="Windows"&&RenderingServer.GetCurrentRenderingDriverName()=="d3d12"&&
-        RenderingServer.GetVideoAdapterName()=="Microsoft Basic Render Driver";
+    private static bool SoftwareRenderer=>RendererBackend.SoftwareRasterizer;
     // Deadline for "wait until" loops. Hardware keeps the wall-clock deadline.
     // Hosted WARP can draw about one frame per second, so a software renderer
     // also gets the frames a 30 FPS machine would draw in that time. A wedged

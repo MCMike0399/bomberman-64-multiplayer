@@ -103,7 +103,9 @@ def main():
                 raise RuntimeError('Startup selected an unrecorded or unsupported renderer: '+name)
             cases.append({'id': name, 'passed': True, 'preset': preset, 'display': display, 'kind': kind,
                           'driver':renderer['driver'],'requestedDriver':renderer['requestedDriver'],'fallbackReason':renderer.get('fallbackReason'),'method':renderer['method'],
-                          'adapter': smoke[0][6], 'snapshots': int(smoke[0][1]), 'seconds': time.monotonic() - started})
+                          'adapter': smoke[0][6], 'snapshots': int(smoke[0][1]), 'seconds': time.monotonic() - started,
+                          'graphicsWarmupMilliseconds': renderer.get('graphicsWarmupMilliseconds'),
+                          'graphicsWarmupPhases': renderer.get('graphicsWarmupPhases')})
             print('PASS saved ' + name, flush=True)
     (directory / (item['root'] + '-startup.json')).write_text(json.dumps({'schemaVersion': 1, 'passed': True,
         'target': args.target, 'revision': metadata['revision'], 'release': metadata['release'],

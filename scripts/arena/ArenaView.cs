@@ -93,6 +93,50 @@ public partial class ArenaView : Node3D
     public object PresentationState=>new {sequence=_presentation.Sequence,audio=_audio.Counts,voicePlays=_audio.VoicePlayCount,droppedCues=_audio.DroppedCueCount,effects=_effectCounts,explosions=_explosions.Values.Where(GodotObject.IsInstanceValid).Select(v=>new {tier=v.Tier,radius=v.Radius,age=v.Age,phase=v.Phase,bodyAspect=v.BodyAspect,geometry=v.GeometryCount,flares=v.FlareCount,powerWave=v.PowerWaveVisible,hazard=v.HazardActive,extent=v.VisualExtent}).ToArray()};
     public void ResetPresentationBaseline()=>_presentation.Reset();
     public Task PrepareEffects(PreparationDrawBatch batch)=>EffectWarmup.Run(GetParent(),_art,_environment,_keyLight,_fillLight,batch);
+
+    /// <summary>Render one arena's real terrain, scenery, sky and lights in a scratch viewport
+    /// with the live format. A software rasterizer compiles pipelines on first draw; doing it
+    /// here, before play, keeps that compilation out of a live round.</summary>
+    public async Task PrepareStage(string id,PreparationDrawBatch batch)
+    {
+        if(DisplayServer.GetName()=="headless")return;
+        var owner=GetParent();
+        var viewport=new SubViewport {Name="StageWarmup",OwnWorld3D=true,Size=new(128,128),RenderTargetUpdateMode=SubViewport.UpdateMode.Always};
+        GraphicsQuality.ApplyViewport(viewport);
+        owner.AddChild(viewport);
+        try
+        {
+            var world=new Node3D();viewport.AddChild(world);
+            var look=(Godot.Environment)_environment.Duplicate();ApplyStageBackground(look,id);
+            world.AddChild(new WorldEnvironment {Environment=look});
+            world.AddChild((DirectionalLight3D)_keyLight.Duplicate());world.AddChild((DirectionalLight3D)_fillLight.Duplicate());
+            var layout=BlastStages.Get(id);
+            var terrain=new TempleStageView(_art);world.AddChild(terrain);
+            terrain.Build(TempleStageView.LayoutData(layout));
+            terrain.SetLighting(StageLighting.For(TimeOfDay));terrain.WeatherActive=true;
+            // Cover variants depend on the cell, so sample the authority's soft-block candidates.
+            var covers=new List<int>();
+            for(int x=1;x<layout.Width-1;x++)for(int z=1;z<layout.Height-1;z++)
+                if(layout.At(x,z).Kind==CellKind.Floor&&!layout.ClearCells.Contains((x,z)))covers.Add(z*layout.Width+x);
+            for(int i=0;i<Math.Min(32,covers.Count);i++)terrain.AddChild(terrain.CreateCover(covers[i*covers.Count/Math.Min(32,covers.Count)]));
+            var center=new Vector3(terrain.Width/2f,0,terrain.Depth/2f);float span=Math.Max(terrain.Width,terrain.Depth);
+            var camera=new Camera3D {Position=center+new Vector3(0,span*.9f,span*.75f),Current=true};world.AddChild(camera);camera.LookAt(center);
+            for(int frame=0;frame<3;frame++)await EffectWarmup.Draw(owner,batch);
+            using var pixels=viewport.GetTexture().GetImage();
+            if(pixels.IsEmpty())throw new InvalidOperationException("Arena warmup viewport did not render: "+id);
+        }
+        finally
+        {
+            if(GodotObject.IsInstanceValid(owner)&&GodotObject.IsInstanceValid(viewport))
+            {if(viewport.GetParent()==owner)owner.RemoveChild(viewport);viewport.QueueFree();}
+        }
+    }
+    private static void ApplyStageBackground(Godot.Environment environment,string id)
+    {
+        environment.BackgroundMode=id==BlastStages.TopRules?Godot.Environment.BGMode.Color:Godot.Environment.BGMode.Sky;
+        environment.BackgroundColor=new Color("18162e");
+        environment.FogSkyAffect=id==BlastStages.TopRules?0:1;
+    }
     public void ApplyGraphicsQuality()
     {
         GraphicsQuality.ApplyArena(_environment,_cameraAttributes);
@@ -188,9 +232,7 @@ public partial class ArenaView : Node3D
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
         ApplySunShadowFilter();
         _softBlockEncoding=null;_softBlockBits=[];
-        _environment.BackgroundMode=id==BlastStages.TopRules?Godot.Environment.BGMode.Color:Godot.Environment.BGMode.Sky;
-        _environment.BackgroundColor=new Color("18162e");
-        _environment.FogSkyAffect=id==BlastStages.TopRules?0:1;
+        ApplyStageBackground(_environment,id);
         _playerMotion.Clear();_facings.Clear();_ghostHosts.Clear();_holders.Clear();_lastLooks.Clear();
         _terrain?.QueueFree();_terrain=new TempleStageView(_art);_stageAssembly.AddChild(_terrain);
         long buildStart=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -206,6 +248,31 @@ public partial class ArenaView : Node3D
         ApplyDepthCues();
         StageCameraMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(cameraStart).TotalMilliseconds;
     }
+
+    /// <summary>Software rasterizers: draw first-use gameplay geometry in the arena world once
+    /// its lit match state arrives, during the round intro. Each throw arc owns its material,
+    /// so freeing the last arc releases the generated shader and its pipelines; the primed arc
+    /// is therefore hidden, never freed, to keep them for the round's first real arc.</summary>
+    public bool PrimeFirstUseGeometry {get;set;}
+    private BombThrowPreview? _primeProbe;
+    private int _primeFrames,_primedRevision=-1;
+    internal void PrimeInArena()
+    {
+        bool alive=_primeProbe!=null&&GodotObject.IsInstanceValid(_primeProbe);
+        if(_terrain==null||alive&&_primedRevision==GraphicsQuality.Revision)return;
+        var previous=alive?_primeProbe:null;
+        _primedRevision=GraphicsQuality.Revision;
+        // Small, at the arena centre, for two intro frames: drawn and shadow-casting like a real arc.
+        _primeProbe=new BombThrowPreview {Name="FirstUsePrime",Position=new(_terrain.Width/2f,.6f,_terrain.Depth/2f),Scale=Vector3.One*.3f};
+        _effects.AddChild(_primeProbe);_primeFrames=2;
+        previous?.QueueFree();
+    }
+    private void AdvancePrime()
+    {
+        if(_primeFrames<=0||_primeProbe==null||!GodotObject.IsInstanceValid(_primeProbe)||--_primeFrames>0)return;
+        _primeProbe.HidePreview();
+    }
+
     private void FitCamera(){_cameraRig.Fit();ApplyDepthCues();}
     /// <summary>Nearest/farthest playable view depth used to keep blur and haze off the arena.</summary>
     public Vector2 PlayableDepth=>_cameraRig.PlayableDepth;
@@ -223,6 +290,7 @@ public partial class ArenaView : Node3D
     public override void _Process(double delta)
     {
         _clock+=delta;float dt=(float)delta;
+        AdvancePrime();
         AdvanceShipMotion(dt);
         _cameraRig.MapTransform=_stageAssembly.GlobalTransform;
         float positionBlend=1-Mathf.Exp(-20*dt),facingBlend=1-Mathf.Exp(-18*dt),carryBlend=1-Mathf.Exp(-24*dt);

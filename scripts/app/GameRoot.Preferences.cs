@@ -13,6 +13,15 @@ public partial class GameRoot
 {
     private string _graphicsPreparationPhase="idle";
     private int _graphicsPreparationSerial,_activeGraphicsPreparations;
+    private bool _arenaPreviewsDeferred,_preparingArenaPreviews,_preparingStageForPlay;
+    /// <summary>Deferred software-rasterizer preparation (arena previews, or an arena before
+    /// play) is holding input behind the overlay.</summary>
+    public bool DeferredGraphicsPreparing=>_preparingArenaPreviews||_preparingStageForPlay;
+    // Software rasterizers: arenas whose gameplay pipelines are warm in the current format.
+    private readonly HashSet<string> _warmedStages=[];
+    private readonly Dictionary<string,Task> _stageWarms=[];
+    private Task _stageWarmTail=Task.CompletedTask;
+    public IReadOnlyCollection<string> WarmedStages=>_warmedStages;
     public object GraphicsPreparationDiagnostics=>new{phase=_graphicsPreparationPhase,serial=_graphicsPreparationSerial,
         active=_activeGraphicsPreparations,preparing=_preparingGraphics,screen=ScreenName,
         effects=EffectWarmup.DrawDiagnostics,miniatures=_menu.ArenaPreparationDiagnostics};
@@ -77,32 +86,125 @@ public partial class GameRoot
         _preferences.Vibration=_menu.VibrationEnabled;_preferences.Volume=_menu.SoundVolume;ApplyPreferences();
         if(_preferences.Save(PreferencesPath)!=Error.Ok)_menu.SettingsNotice("Could not save settings on this device.");
         if(graphicsChanged&&!_skipGraphicsPreparation)
+            await RunGraphicsPreparation("Applying graphics...",async batch=>
+            {
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="effect-warmup";await _arena.PrepareEffects(batch);
+                _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(batch);
+                _arenaPreviewsDeferred=false;
+                // Arena warmups used the previous format; the next play warms again.
+                _warmedStages.Clear();
+            },restoreFocus:null);
+    }
+
+    private bool WarmsStagesBeforePlay=>ArenaPreviewsDeferredAtStartup&&!_skipGraphicsPreparation;
+    private bool StageNeedsWarm(string stage)=>WarmsStagesBeforePlay&&!_warmedStages.Contains(stage);
+
+    /// <summary>Warm one arena's gameplay pipelines on a software rasterizer, once per format.
+    /// Warmups run one at a time; a request for a pending arena shares its task.</summary>
+    private Task WarmStage(string stage)
+    {
+        if(!StageNeedsWarm(stage))return Task.CompletedTask;
+        if(_stageWarms.TryGetValue(stage,out var pending))return pending;
+        var task=WarmStageAfter(_stageWarmTail,stage);
+        _stageWarms[stage]=task;_stageWarmTail=task;
+        return task;
+    }
+    private async Task WarmStageAfter(Task previous,string stage)
+    {
+        try {await previous;}
+        catch(Exception error)when(error is not OperationCanceledException){GD.PushWarning("Arena warmup failed: "+error.Message);}
+        try
         {
-            string screen=ScreenName;bool menuVisible=_menu.Visible;var focus=GetViewport().GuiGetFocusOwner();
-            _preparingGraphics=true;_menu.Visible=false;ControllerHub.Current.MenuNavigationEnabled=false;
-            _graphicsPreparationSerial++;_activeGraphicsPreparations++;
-            using var drawBatch=new PreparationDrawBatch();
-            var loading=PreparationOverlay("Applying graphics...");
-            try
+            if(!StageNeedsWarm(stage))return;
+            int revision=GraphicsQuality.Revision;var clock=System.Diagnostics.Stopwatch.StartNew();
+            using(var batch=new PreparationDrawBatch())await _arena.PrepareStage(stage,batch);
+            if(revision==GraphicsQuality.Revision)_warmedStages.Add(stage);
+            _stageWarmTimings.Add(new{stage,milliseconds=clock.Elapsed.TotalMilliseconds,current=revision==GraphicsQuality.Revision});
+        }
+        catch(OperationCanceledException)when(EffectWarmup.Stopping){}
+        finally {_stageWarms.Remove(stage);}
+    }
+    private readonly List<object> _stageWarmTimings=[];
+    public IReadOnlyList<object> StageWarmTimings=>_stageWarmTimings;
+
+    /// <summary>A local match takes input only on the Match screen, so warm its arena behind
+    /// the overlay first.</summary>
+    private async void EnterMatchAfterStageWarm(ISession session,string stage)
+    {
+        _preparingStageForPlay=true;
+        try
+        {
+            await RunGraphicsPreparation("Getting ready...",async batch=>
             {
-                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,drawBatch);
-                _graphicsPreparationPhase="effect-warmup";await _arena.PrepareEffects(drawBatch);
-                _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(drawBatch);
-            }
-            catch(OperationCanceledException)when(EffectWarmup.Stopping){}
-            finally
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="stage-warmup";await WarmStage(stage);
+            },restoreFocus:null);
+            if(!EffectWarmup.Stopping&&ReferenceEquals(_session,session)&&GodotObject.IsInstanceValid(this)&&IsInsideTree())EnterMatch();
+        }
+        finally {_preparingStageForPlay=false;}
+    }
+
+    /// <summary>Fallback when an online round starts before its arena finished warming in the
+    /// lobby: hold local input behind the overlay at the match intro until it is warm.</summary>
+    private async void HoldMatchInputUntilStageWarm(string stage)
+    {
+        if(!StageNeedsWarm(stage)||_preparingGraphics)return;
+        _preparingStageForPlay=true;
+        try
+        {
+            await RunGraphicsPreparation("Getting ready...",async batch=>
             {
-                _activeGraphicsPreparations--;_graphicsPreparationPhase="idle";
-                if(GodotObject.IsInstanceValid(loading))loading.QueueFree();_preparingGraphics=false;
-                if(!EffectWarmup.Stopping&&GodotObject.IsInstanceValid(this)&&IsInsideTree())
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="stage-warmup";await WarmStage(stage);
+            },restoreFocus:null);
+        }
+        finally {_preparingStageForPlay=false;}
+    }
+
+    /// <summary>Software rasterizers defer the arena miniatures from startup. The first page
+    /// with the arena dial prepares all of them before it accepts input, so choosing a
+    /// map never compiles pipelines on any renderer.</summary>
+    private async void PrepareDeferredArenaPreviews(bool restoreFocus)
+    {
+        if(!_arenaPreviewsDeferred||_preparingGraphics||_skipGraphicsPreparation)return;
+        _preparingArenaPreviews=true;
+        try
+        {
+            await RunGraphicsPreparation("Getting ready...",async batch=>
+            {
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(batch);
+                _arenaPreviewsDeferred=false;
+            },restoreFocus);
+        }
+        finally {_preparingArenaPreviews=false;}
+    }
+
+    /// <summary>Hide the menu behind a preparation overlay, then restore the screen and focus.
+    /// A null restoreFocus returns focus to the control that had it before.</summary>
+    private async Task RunGraphicsPreparation(string message,Func<PreparationDrawBatch,Task> steps,bool? restoreFocus)
+    {
+        string screen=ScreenName;bool menuVisible=_menu.Visible;var focus=GetViewport().GuiGetFocusOwner();
+        _preparingGraphics=true;_menu.Visible=false;ControllerHub.Current.MenuNavigationEnabled=false;
+        _graphicsPreparationSerial++;_activeGraphicsPreparations++;
+        using var drawBatch=new PreparationDrawBatch();
+        var loading=PreparationOverlay(message);
+        try {await steps(drawBatch);}
+        catch(OperationCanceledException)when(EffectWarmup.Stopping){}
+        finally
+        {
+            _activeGraphicsPreparations--;_graphicsPreparationPhase="idle";
+            if(GodotObject.IsInstanceValid(loading))loading.QueueFree();_preparingGraphics=false;
+            if(!EffectWarmup.Stopping&&GodotObject.IsInstanceValid(this)&&IsInsideTree())
+            {
+                if(ScreenName==screen)_menu.Visible=menuVisible;
+                ControllerHub.Current.MenuNavigationEnabled=ScreenName is not ("Match" or "Controls");
+                if(_menu.Visible)
                 {
-                    if(ScreenName==screen)_menu.Visible=menuVisible;
-                    ControllerHub.Current.MenuNavigationEnabled=ScreenName is not ("Match" or "Controls");
-                    if(_menu.Visible)
-                    {
-                        if(GodotObject.IsInstanceValid(focus)&&focus.IsVisibleInTree())focus.GrabFocus();
-                        else _menu.FocusStart();
-                    }
+                    if(restoreFocus is {} restore)_menu.FocusPresentedScreen(restore);
+                    else if(GodotObject.IsInstanceValid(focus)&&focus.IsVisibleInTree())focus.GrabFocus();
+                    else _menu.FocusStart();
                 }
             }
         }

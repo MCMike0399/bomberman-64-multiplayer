@@ -62,6 +62,8 @@ public partial class GameRoot : Node3D
     public PlayerPreferences Preferences=>_preferences;
     internal string AppliedGraphicsPreset=>_appliedGraphics is {} preset?GraphicsQuality.ToWire(preset):"none";
     public double GraphicsWarmupMilliseconds {get;private set;}
+    public object? GraphicsWarmupPhases {get;private set;}
+    public bool ArenaPreviewsDeferredAtStartup {get;private set;}
     public string ScreenName
     {
         get=>_screenName;
@@ -151,6 +153,7 @@ public partial class GameRoot : Node3D
         DisplayModeController.Current.Configure(_preferences.Fullscreen,_preferences.Resolution,startup:true);
         DisplayModeController.Current.Changed+=SaveDisplayShortcut;
         _menu.IdentityChanged+=SavePreferences;
+        _menu.ArenaDialShown+=PrepareDeferredArenaPreviews;
         _arena.PlayerFeedback+=PlayerFeedback;
         _updater=new BlastCircuit.Updates.GameUpdater();AddChild(_updater);
         _menu.CheckUpdatesRequested+=()=>{_ = _updater.Check();};
@@ -167,8 +170,20 @@ public partial class GameRoot : Node3D
             try
             {
                 await EffectWarmup.Draw(this,drawBatch);
+                double overlayMs=warmupClock.Elapsed.TotalMilliseconds;var overlayPipelines=GraphicsQuality.PipelineCompilations();
                 await _arena.PrepareEffects(drawBatch);
-                await _menu.PrepareArenas(drawBatch);
+                double effectsMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs;var effectPipelines=GraphicsQuality.PipelineCompilations();
+                // The first screen shows no arena miniature. On a software rasterizer their
+                // pipeline compilation dominates startup, so the first arena-dial page
+                // prepares them instead (PrepareDeferredArenaPreviews).
+                _arenaPreviewsDeferred=ArenaPreviewsDeferredAtStartup=RendererBackend.SoftwareRasterizer;
+                _arena.PrimeFirstUseGeometry=ArenaPreviewsDeferredAtStartup;
+                if(!_arenaPreviewsDeferred)await _menu.PrepareArenas(drawBatch);
+                GraphicsWarmupPhases=new{overlayMs,effectsMs,miniaturesMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs-effectsMs,
+                    miniaturesDeferred=_arenaPreviewsDeferred,
+                    pipelines=new{afterOverlay=overlayPipelines,afterEffects=effectPipelines,afterMiniatures=GraphicsQuality.PipelineCompilations()},
+                    adapter=RenderingServer.GetVideoAdapterName(),adapterType=RenderingServer.GetVideoAdapterType().ToString(),
+                    preparation=_menu.ArenaPreparationDiagnostics};
             }
             catch(OperationCanceledException)when(EffectWarmup.Stopping){return;}
             finally
@@ -476,7 +491,8 @@ public partial class GameRoot : Node3D
                     File.WriteAllText(Path.Combine(_smokeOutput,"renderer-selection.json"),JsonSerializer.Serialize(new {
                         driver=backend.Driver,requestedDriver=backend.RequestedDriver,fallbackReason=backend.FallbackReason,
                         method=RenderingServer.GetCurrentRenderingMethod(),rendererState=RendererBackend.State,adapter=RenderingServer.GetVideoAdapterName(),
-                        sourceRevision=Bomber.Game.Online.OnlineProtocol.SourceRevision}));
+                        sourceRevision=Bomber.Game.Online.OnlineProtocol.SourceRevision,
+                        graphicsWarmupMilliseconds=GraphicsWarmupMilliseconds,graphicsWarmupPhases=GraphicsWarmupPhases}));
                 }
                 bool passed=captured&&(_capture is "menu" or "roster"||SnapshotCount>0);GD.Print($"{(passed?"GODOT_SMOKE_OK":"GODOT_SMOKE_FAILED")} {_capture} snapshots={SnapshotCount} {SmokeSettings()}");RequestQuit(passed?0:1);return;
             }
@@ -485,7 +501,7 @@ public partial class GameRoot : Node3D
         var session=_session;if(session==null)return;
         if(session is NetworkSession reconnecting&&reconnecting.ConnectionGeneration!=_networkGeneration)
         {_networkGeneration=reconnecting.ConnectionGeneration;_fixtureInputPublication.Invalidate();session.ReleaseInputs();ControllerHub.Current.RearmControls();}
-        if(ScreenName=="Match" && !(_tutorialLessonId is not null && _tutorialHud.Finished))for(int i=0;i<session.LocalPlayerCount;i++)
+        if(ScreenName=="Match" && !_preparingStageForPlay && !(_tutorialLessonId is not null && _tutorialHud.Finished))for(int i=0;i<session.LocalPlayerCount;i++)
         {
             var playerId=session is NetworkSession network?network.PlayerId:$"local-{i}";
             var publication=_fixtureInputPublication.Capture(session,i);
@@ -499,7 +515,10 @@ public partial class GameRoot : Node3D
             if(!envelope.TryGetProperty("d",out var data))continue;
             switch(envelope.GetProperty("t").GetString())
             {
-                case "stage":LatestStage=data.Clone();_arena.Stage(data);_hud.Stage(data);break;
+                case "stage":
+                    LatestStage=data.Clone();_arena.Stage(data);_hud.Stage(data);
+                    if(session is NetworkSession&&ScreenName=="Match")HoldMatchInputUntilStageWarm(data.GetProperty("id").GetString()!);
+                    break;
                 case "state":
                     if(session is NetworkSession&&FirstNetworkStateServerTime is null&&data.TryGetProperty("serverTime",out var firstTime))
                         FirstNetworkStateServerTime=firstTime.GetInt64();
@@ -509,10 +528,14 @@ public partial class GameRoot : Node3D
                 case "party.status":
                     LatestParty=data.Clone();
                     var party=PartyStatus.Parse(data);_menu.ShowParty(data,(session as NetworkSession)?.PlayerId);
+                    string? partyStage=party.Settings is {} partyRules&&partyRules.TryGetValue("stage",out var rulesStage)?rulesStage:null;
+                    // The lobby already knows the arena; warm it while players wait (software rasterizers).
+                    if(partyStage is not null&&party.Phase is "lobby" or "starting")_=WarmStage(partyStage);
                     if(party.Phase=="playing"&&party.Match!=_partyMatch)
                     {
                         _partyMatch=party.Match;_arena.ResetMatch();_hud.Reset();LatestState=null;LatestStage=null;ControllerHub.Current.RearmControls();
                         EnterMatch();
+                        if(partyStage is not null)HoldMatchInputUntilStageWarm(partyStage);
                     }
                     else if(party.Phase=="lobby"&&ScreenName is "Match" or "Results")ShowMapSelection();
                     else if(_postMatchSetup)RefreshMapSelection();

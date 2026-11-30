@@ -530,7 +530,8 @@ The native arena dial cycles Sunken Temple, Rock Garden, Up & Down, Top Rules,
 Blizzard Battle, Greedy Trap, Field of Grass, In the Gutter, Sea Sick and Lost at
 Sea. Circuit Garden remains the additional tutorial arena. The real miniatures are built and rendered
 during startup preparation, then retained so cycling the dial only changes
-visibility. Graphics-preset preparation redraws every retained miniature and
+visibility. A software rasterizer defers that preparation to the first page
+showing the dial, behind “Getting ready…”, before the page accepts input. Graphics-preset preparation redraws every retained miniature and
 restores the selection before returning focus. See the
 [rendering guide](visuals-and-animation.md#first-use-effects).
 Use `StageIds.Length` for wraparound. Local battle, Practice and waiting-room

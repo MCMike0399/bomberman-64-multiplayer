@@ -30,6 +30,8 @@ public partial class ArcadeMenu : Control
     private Button _startRoom=null!,_copyCode=null!,_roomRules=null!;
     private string? _roomCode;
     public event Action? IdentityChanged;
+    /// <summary>A page showing the arena dial and its miniature was presented; true restores saved focus.</summary>
+    public event Action<bool>? ArenaDialShown;
     private ArcadeModeButton _replay=null!;
     private Label _partyHint=null!,_pauseHint=null!,_settingsNotice=null!,_volumeLabel=null!;
     private CheckButton _vibration=null!;
@@ -174,6 +176,7 @@ public partial class ArcadeMenu : Control
         int focusRevision=++_focusRevision;
         Callable.From(()=>{if(IsVisibleInTree()&&_focusRevision==focusRevision)FocusScreen(restoreFocus);}).CallDeferred();
         UpdateInputFooter();
+        if(screen is "Setup" or "Practice" or "HostSetup" or "RematchSetup")ArenaDialShown?.Invoke(restoreFocus);
     }
     /// <summary>Screens whose first button in tree order is Back/Leave start on their first real choice instead.</summary>
     private Control? DefaultFocus(string screen)=>screen switch
