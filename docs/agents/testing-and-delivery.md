@@ -1140,6 +1140,29 @@ cannot pass or extend the required predicate. The first-failure and follow-up
 JSONs are included in the existing native artifact. Pure managed
 `--retained-failure-evidence` checks cover this policy and endpoint sanitization.
 
+Replacement after a native SCTP stall (2026-11-30): hosted Windows
+`windows-2025` intermittently left the first pair Connecting forever. Seven
+retained failures (four CI jobs, three reproductions) show every signal delivered,
+gathering complete, neither side Failed, and no change for 15 seconds. Verbose
+native logs from the reproductions show ICE completed and the DTLS handshake
+finished on both peers. Both SCTP transports then began connecting but never
+associated until disposal. More time cannot help. A standalone harness with the same pinned
+libdatachannel and signalling order never stalled in 4,400 attempts. Those runs
+covered MinGW-posix and MSVC builds, CPU load and fresh processes. The packaged
+game reproduced 3 stalls in 200 runs after the CI job's preceding steps. The
+native trigger is unresolved. Players already get the same remedy: the offerer replaces a link
+still Connecting after 15 seconds (see [smart multiplayer](../smart-multiplayer.md)).
+For exactly this signature, which requires all signals delivered, both sides
+gathered and neither side connected nor Failed, the case records no failed check. It keeps the
+original receipts and ten-second follow-up, emits
+`peer-ice-order-native-stall-replaced`, and replaces the pair once. The
+replacement repeats the same candidate-free, early-ICE order. It must pass every
+original predicate, including the five-second connection deadline, no substituted
+signals and actual data. Its receipts use the
+`peer-ice-order-replacement-` prefix. Any other failure, or a second stall, fails as
+before. An adapter that mishandles early ICE stalls every pair and still fails.
+The catalog bound is 45 seconds so a failing replacement still writes its receipts.
+
 ### Eight-peer native signalling observations
 
 Playtest-only link observations retain SDP fingerprints, candidate endpoints,

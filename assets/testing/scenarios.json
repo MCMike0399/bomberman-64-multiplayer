@@ -1749,7 +1749,7 @@
         "network"
       ],
       "headless": true,
-      "timeout": 30,
+      "timeout": 45,
       "manual": false
     },
     {
