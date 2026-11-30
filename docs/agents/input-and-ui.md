@@ -365,6 +365,21 @@ For popup tests, reach a known endpoint with real keys before testing the next
 movement: prior mouse hover can leave the last item selected. See the
 [native focus guidance](../../tools/playtest/README.md#native-focus-interruptions).
 
+## Free Camera
+
+Open **Free camera** from the in-match menu once the arena and players are
+visible. The camera opens on the arena. Tab or D-pad left/right cycles through
+living players and back to the arena. Shift+Tab cycles in reverse. Drag with
+the left mouse button, use the arrow keys, or move the right stick to orbit.
+WASD or the left stick pans and releases player follow. Scroll, Q/E, or the
+triggers zoom. R or D-pad down resets to the arena. H or D-pad up hides or
+restores the controls. Esc or Start returns to Pause with Free Camera focused.
+
+Camera controls apply only in this view. Local authority stays paused.
+Online play continues while the viewer's bomber receives neutral input.
+Results or a room transition return the client to its standard view and
+navigation.
+
 ## Post-match map selection (2026-10-27 source work)
 
 Local Results → Map Select opens Match Setup with the same roster, suits and

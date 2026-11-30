@@ -104,10 +104,11 @@ public partial class ArcadeMenu
 
     private void BuildPause()
     {
-        var screen=Screen("Pause");var box=Card(screen,new(420,150),new(600,520));
+        var screen=Screen("Pause");var box=Card(screen,new(420,150),new(600,0));
         StudioTheme.Heading(box,"Game menu",42);
         _pauseHint=Copy(box,"",18);
         StudioTheme.Button(box,"Resume game",()=>ResumeRequested?.Invoke(),true).Name="ResumeGame";
+        _pauseFreeCamera=StudioTheme.Button(box,"Free camera",()=>FreeCameraRequested?.Invoke());_pauseFreeCamera.Name="OpenFreeCamera";
         _retryLesson=StudioTheme.Button(box,"Retry lesson",()=>{if(_pausedTutorial is {} id)TutorialRequested?.Invoke(id);});_retryLesson.Name="PauseRetryLesson";_retryLesson.Visible=false;
         StudioTheme.Button(box,"Settings",()=>Navigation?.Invoke("Settings")).Name="PauseSettings";
         _pauseLeave=StudioTheme.Button(box,"Leave game",()=>LeaveRequested?.Invoke());_pauseLeave.Name="LeaveGame";
@@ -179,8 +180,19 @@ public partial class ArcadeMenu
 
     public void SettingsNotice(string text)=>_settingsNotice.Text=text;
 
-    public void ShowPause(bool online,bool training=false,string? lesson=null,bool restoreFocus=false)
+    public bool PauseFreeCameraAvailable
     {
+        set
+        {
+            if(_pauseFreeCamera.Visible==value)return;
+            _pauseFreeCamera.Visible=value;
+            if(_screen=="Pause")RefreshNavigation();
+        }
+    }
+
+    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? lesson=null,bool restoreFocus=false)
+    {
+        PauseFreeCameraAvailable=allowFreeCamera;
         _pausedTutorial=training?lesson??"free":null;_retryLesson.Visible=training;
         _pauseLeave.Text=training?"Back to lessons":online?"Leave room":"Leave game";
         _pauseHint.Text=online?"The online match continues while this menu is open.":training?"Your lesson is paused. Retry at any time.":"The local game is paused.";ShowScreen("Pause",restoreFocus);

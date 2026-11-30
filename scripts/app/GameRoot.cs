@@ -69,11 +69,13 @@ public partial class GameRoot : Node3D
         get=>_screenName;
         private set
         {
+            if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
             _screenName=value;
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
-            _arena?.SetBattleActive(value=="Match");
+            _arena?.SetBattleActive(value=="Match",value==FreeCameraScreen&&_session is NetworkSession);
+            if(_performanceBar!=null)_performanceBar.Visible=_preferences.PerformanceMetrics&&value!=FreeCameraScreen;
             // Input role follows the visible screen; lobby/results retain match bindings.
-            if(ControllerHub.Current is {} hub)hub.MenuNavigationEnabled=!_preparingGraphics&&value is not ("Match" or "Controls");
+            if(ControllerHub.Current is {} hub)hub.MenuNavigationEnabled=!_preparingGraphics&&value is not ("Match" or "Controls" or FreeCameraScreen);
         }
     }
     public int SnapshotCount { get; private set; }
@@ -111,6 +113,7 @@ public partial class GameRoot : Node3D
         _menu=new ArcadeMenu();layer.AddChild(_menu);
         _hud=new BattleHud {Visible=false};layer.AddChild(_hud);
         BuildTutorialHud(layer);
+        BuildFreeCameraGuide(layer);
         var metricsLayer=new CanvasLayer {Layer=90};AddChild(metricsLayer);
         _performanceBar=new PerformanceBar {Name="PerformanceBar",Visible=false};metricsLayer.AddChild(_performanceBar);
         _menu.AppearanceChanged+=index=>{if(_session is NetworkSession network)network.SetAppearance(index);};
@@ -124,6 +127,7 @@ public partial class GameRoot : Node3D
         _hud.LeaveRequested+=OpenGameMenu;_hud.RestartRequested+=Replay;
         _menu.StartRoomRequested+=()=>{if(_session is NetworkSession network)network.RequestStart();};
         _menu.ResumeRequested+=ResumeGame;
+        _menu.FreeCameraRequested+=OpenFreeCamera;
         _menu.SettingsChanged+=SavePreferences;
         _menu.TestVibrationRequested+=()=>_menu.SettingsNotice(ControllerHub.Current.TestVibration()?"Vibration sent to your controller.":_preferences.Vibration?"Connect a controller that supports vibration.":"Enable controller vibration first.");
         if(args.Any(a=>a.StartsWith("--playtest=")))
@@ -343,6 +347,7 @@ public partial class GameRoot : Node3D
             _menu.ConfigurePerformanceMetrics(!_preferences.PerformanceMetrics);SavePreferences();
             GetViewport().SetInputAsHandled();return;
         }
+        if(ScreenName==FreeCameraScreen){FreeCameraInput(@event);return;}
         // LineEdit consumes Escape itself. Back still leaves one menu in a single press.
         if(!_preparingGraphics&&!_menu.HasOpenPopup&&GetViewport().GuiGetFocusOwner() is LineEdit
             &&@event.IsActionPressed("ui_cancel"))
@@ -386,7 +391,7 @@ public partial class GameRoot : Node3D
     }
     public override void _UnhandledInput(InputEvent @event)
     {
-        if(_preparingGraphics||_menu.HasOpenPopup)return;
+        if(_preparingGraphics||ScreenName==FreeCameraScreen||_menu.HasOpenPopup)return;
         bool start=@event is InputEventJoypadButton {Pressed:true,ButtonIndex:JoyButton.Start};
         bool cancel=@event is InputEventKey {Pressed:true,Echo:false,Keycode:Key.Escape}
             || (ScreenName!="Controls"&&(ScreenName!="Match"||_tutorialLessonId is not null&&_tutorialHud.Finished)&&@event.IsActionPressed("ui_cancel"));
@@ -417,7 +422,7 @@ public partial class GameRoot : Node3D
     private void ShowPauseMenu(bool restoreFocus)
     {
         ScreenName="Pause";_hud.Visible=false;_menu.SetOverlay(LatestState!=null);_menu.Visible=true;
-        _menu.ShowPause(_session is NetworkSession,_trainingSession,_tutorialLessonId,restoreFocus);
+        _menu.ShowPause(_session is NetworkSession,_trainingSession,CanOpenFreeCamera,_tutorialLessonId,restoreFocus);
     }
     private void ResumeGame(){_session?.ReleaseInputs();ControllerHub.Current.RearmControls();Present(_router.Dismiss("Pause"));}
     private void ShowPartyLobby(bool restoreFocus=false)
@@ -444,7 +449,9 @@ public partial class GameRoot : Node3D
     {
         bool match=ScreenName=="Match"&&_session!=null;
         if(match!=_matchCursor){_matchCursor=match;Input.SetDefaultCursorShape(match?Input.CursorShape.Cross:Input.CursorShape.Arrow);}
-        var mode=match&&ControllerHub.Current.HasApplicationFocus&&ControllerHub.Current.MouseIdleSeconds>2?Input.MouseModeEnum.Hidden:Input.MouseModeEnum.Visible;
+        bool hidePointer=ScreenName==FreeCameraScreen&&!_freeCameraGuide.Visible
+            || match&&ControllerHub.Current.MouseIdleSeconds>2;
+        var mode=hidePointer&&ControllerHub.Current.HasApplicationFocus?Input.MouseModeEnum.Hidden:Input.MouseModeEnum.Visible;
         if(Input.MouseMode!=mode)Input.MouseMode=mode;
     }
     private void PlayerFeedback(string kind,string? player)
@@ -537,7 +544,7 @@ public partial class GameRoot : Node3D
                         EnterMatch();
                         if(partyStage is not null)HoldMatchInputUntilStageWarm(partyStage);
                     }
-                    else if(party.Phase=="lobby"&&ScreenName is "Match" or "Results")ShowMapSelection();
+                    else if(party.Phase=="lobby"&&ScreenName is "Match" or "Results" or FreeCameraScreen)ShowMapSelection();
                     else if(_postMatchSetup)RefreshMapSelection();
                     else if(party.Phase=="lobby"&&_router.Top.Layer==RouteLayer.Overlay&&_router.Session=="Match")_router.RetargetSession("Lobby");
                     if(_startAfterSettings is {} pending&&party.Phase=="lobby"&&party.Settings is {} accepted&&SessionSettings.FromWire(accepted)==pending)
@@ -567,6 +574,8 @@ public partial class GameRoot : Node3D
         _hud.Connection(connection,session.JoinCode,_practice);_menu.UpdateConnection(session.Status);
         if(session.IsEnded&&session.Status.StartsWith("Error",StringComparison.Ordinal)&&ScreenName!="Results")
         {_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,JsonSerializer.SerializeToElement(new {reason=session.Status}));}
+        if(ScreenName==FreeCameraScreen)UpdateFreeCamera((float)delta);
+        if(ScreenName=="Pause")_menu.PauseFreeCameraAvailable=CanOpenFreeCamera;
     }
     public void RequestQuit(int exitCode=0)=>ApplicationShutdown.Current.RequestQuit(exitCode);
     public override void _ExitTree(){DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}

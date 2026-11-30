@@ -17,15 +17,17 @@ public partial class ArenaView : Node3D
     private readonly ArtMaterials _art=new();
     private readonly Dictionary<string,PlayerInput> _localInputs=[];
     private readonly Dictionary<string,BombThrowPreview> _throwPreviews=[];
-    private bool _battleActive;
+    private bool _battleActive, _watchingLive;
+    private bool BattleMotionActive => _battleActive || _watchingLive;
     private MeshInstance3D? _tutorialTarget;
-    public void SetBattleActive(bool active)
+    public void SetBattleActive(bool active,bool watchingLive=false)
     {
         _battleActive=active;
-        if(_terrain!=null){_terrain.WeatherActive=active;if(_terrain.Weather!=null)_terrain.Weather.Active=active;}
+        _watchingLive=watchingLive;
+        if(_terrain!=null){_terrain.WeatherActive=BattleMotionActive;if(_terrain.Weather!=null)_terrain.Weather.Active=BattleMotionActive;}
         if(!active && _tutorialTarget!=null)_tutorialTarget.Visible=false;
         if(!active)ClearThrowPreviews();
-        foreach(var meteor in _entities.Values.OfType<MeteorView>())meteor.SetProcess(active);
+        foreach(var meteor in _entities.Values.OfType<MeteorView>())meteor.SetProcess(BattleMotionActive);
     }
     public IReadOnlyList<ThrowPreviewState> ThrowPreviews {get;private set;}=[];
     public void SetLocalInput(string playerId,PlayerInput input)=>_localInputs[playerId]=input;
@@ -239,13 +241,14 @@ public partial class ArenaView : Node3D
         _terrain.Build(data);
         TerrainBuildMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(buildStart).TotalMilliseconds;
         _terrain.SetLighting(StageLighting.For(TimeOfDay));
-        _terrain.WeatherActive=_battleActive;
+        _terrain.WeatherActive=BattleMotionActive;
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
         _entities.Clear();_livingBombers.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
         long cameraStart=System.Diagnostics.Stopwatch.GetTimestamp();
         _cameraRig.SetStage(data);
         ApplyDepthCues();
+        if(_freeCamera?.Current==true)ResetFreeCamera();
         StageCameraMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(cameraStart).TotalMilliseconds;
     }
 
@@ -322,9 +325,10 @@ public partial class ArenaView : Node3D
         foreach(var id in _expiredExplosions)_explosions.Remove(id);
         _expiredExplosions.Clear();
         AdvanceClosure(dt);
+        if(_freeCamera?.Current==true)UpdateFreeCamera();
         _shake=Mathf.MoveToward(_shake,0,dt*.6f);_cameraRig.Shake((float)_clock,_shake);
         if (_stage == BlastStages.TopRules)
-            _terrain?.UpdateTopRulesCutaways(_camera, _livingBombers);
+            _terrain?.UpdateTopRulesCutaways(_freeCamera?.Current==true?_freeCamera:_camera, _livingBombers);
         foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }
     public override void _ExitTree(){if(_cameraRig!=null)GetViewport().SizeChanged-=FitCamera;VisibilityChanged-=UpdateProcessing;}
