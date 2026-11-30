@@ -62,6 +62,7 @@ public partial class GameRoot : Node3D
     public PlayerPreferences Preferences=>_preferences;
     internal string AppliedGraphicsPreset=>_appliedGraphics is {} preset?GraphicsQuality.ToWire(preset):"none";
     public double GraphicsWarmupMilliseconds {get;private set;}
+    public object? GraphicsWarmupPhases {get;private set;}
     public string ScreenName
     {
         get=>_screenName;
@@ -167,8 +168,13 @@ public partial class GameRoot : Node3D
             try
             {
                 await EffectWarmup.Draw(this,drawBatch);
+                double overlayMs=warmupClock.Elapsed.TotalMilliseconds;
                 await _arena.PrepareEffects(drawBatch);
+                double effectsMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs;
                 await _menu.PrepareArenas(drawBatch);
+                GraphicsWarmupPhases=new{overlayMs,effectsMs,miniaturesMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs-effectsMs,
+                    adapter=RenderingServer.GetVideoAdapterName(),adapterType=RenderingServer.GetVideoAdapterType().ToString(),
+                    preparation=_menu.ArenaPreparationDiagnostics};
             }
             catch(OperationCanceledException)when(EffectWarmup.Stopping){return;}
             finally
@@ -476,7 +482,8 @@ public partial class GameRoot : Node3D
                     File.WriteAllText(Path.Combine(_smokeOutput,"renderer-selection.json"),JsonSerializer.Serialize(new {
                         driver=backend.Driver,requestedDriver=backend.RequestedDriver,fallbackReason=backend.FallbackReason,
                         method=RenderingServer.GetCurrentRenderingMethod(),rendererState=RendererBackend.State,adapter=RenderingServer.GetVideoAdapterName(),
-                        sourceRevision=Bomber.Game.Online.OnlineProtocol.SourceRevision}));
+                        sourceRevision=Bomber.Game.Online.OnlineProtocol.SourceRevision,
+                        graphicsWarmupMilliseconds=GraphicsWarmupMilliseconds,graphicsWarmupPhases=GraphicsWarmupPhases}));
                 }
                 bool passed=captured&&(_capture is "menu" or "roster"||SnapshotCount>0);GD.Print($"{(passed?"GODOT_SMOKE_OK":"GODOT_SMOKE_FAILED")} {_capture} snapshots={SnapshotCount} {SmokeSettings()}");RequestQuit(passed?0:1);return;
             }

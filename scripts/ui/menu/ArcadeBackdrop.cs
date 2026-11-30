@@ -171,13 +171,14 @@ public partial class ArcadeBackdrop : RenderSurface
     /// <summary>Retain and draw the real miniatures behind the loading overlay, in the current render format.</summary>
     private string _preparationStep="idle",_preparationArena="";
     private int _preparationReadbacks,_preparationPlanned;
+    private readonly List<object> _preparationTimings=[];
     public object PreparationDiagnostics=>new{step=_preparationStep,arena=_preparationArena,
-        readbacks=_preparationReadbacks,planned=_preparationPlanned,
+        readbacks=_preparationReadbacks,planned=_preparationPlanned,timings=_preparationTimings.ToArray(),
         visible=IsVisibleInTree(),viewportUpdate=_viewport.RenderTargetUpdateMode.ToString(),viewportSize=_viewport.Size.ToString()};
     public async Task PrepareArenas(IEnumerable<string> ids,PreparationDrawBatch batch)
     {
         string selected=_arenaId;bool visible=_arenaMount.Visible;
-        var planned=ids.ToArray();_preparationPlanned=planned.Length;_preparationReadbacks=0;
+        var planned=ids.ToArray();_preparationPlanned=planned.Length;_preparationReadbacks=0;_preparationTimings.Clear();
         GraphicsQuality.ApplyViewport(_viewport);
         ApplyGraphics();
         try
@@ -186,19 +187,26 @@ public partial class ArcadeBackdrop : RenderSurface
             foreach(string id in planned)
             {
                 _preparationArena=id;_preparationStep="before-build-draw";
+                var clock=System.Diagnostics.Stopwatch.StartNew();
                 // Yield before each procedural build so the loading screen can draw.
                 await EffectWarmup.Draw(this,batch);
+                double loadingMs=clock.Elapsed.TotalMilliseconds;clock.Restart();
                 _preparationStep="select-arena";SelectArena(id);
+                double buildMs=clock.Elapsed.TotalMilliseconds;var drawMs=new double[3];
                 for(int frame=0;frame<3;frame++)
                 {
+                    clock.Restart();
                     _preparationStep="miniature-draw-"+frame;
                     _viewport.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
                     await EffectWarmup.Draw(this,batch);
+                    drawMs[frame]=clock.Elapsed.TotalMilliseconds;
                 }
+                clock.Restart();
                 _preparationStep="readback";
                 using var pixels=_viewport.GetTexture().GetImage();
                 if(pixels.IsEmpty())throw new InvalidOperationException("Arena preview did not render: "+id);
                 _preparationReadbacks++;
+                _preparationTimings.Add(new{arena=id,loadingMs,buildMs,drawMs,readbackMs=clock.Elapsed.TotalMilliseconds});
             }
         }
         finally
