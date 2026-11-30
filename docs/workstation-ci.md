@@ -22,7 +22,7 @@ live in private operator documentation, not here.
 | Linux real-GPU qualification | Paid AWS campaign | Workstation `blast-gpu` Linux runner (container on GPU0), no per-run cost |
 | Windows real-GPU qualification | Paid AWS campaign (retired 2026-11-29) | Workstation `blast-gpu` Windows runner (VM `blast-wingpu` on GPU1), no per-run cost |
 | Hosted functional, Mac regression and crossplay lanes | GitHub-hosted | GitHub-hosted |
-| Trusted main Apple Silicon package | GitHub-hosted | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
+| Trusted main Apple Silicon package and saved-settings startup | GitHub-hosted | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
 
 The Pi and DiveMac game containers and relays are stopped, not deleted; their
 configuration and images remain for rollback. The edge gateway now has one
@@ -38,10 +38,11 @@ topology. The Linux x64 Vulkan lane uses the workstation GPU.
 ## DiveMac package runner
 
 The Verification package job can start on DiveMac while the hosted Windows,
-Linux and server jobs run. It uses the existing package commands, uploads the
-same ZIP, DMG and receipts, and gives the hosted Mac regression, startup,
-signed update, replay and crossplay jobs those exact artifacts. Same-repository
-PRs and reruns use `macos-15`.
+Linux and server jobs run. It uses the existing package commands and uploads
+the same ZIP, DMG and receipts. A second disposable guest runs the saved-settings
+startup gate on those exact bytes. Hosted Mac regression, signed update, replay
+and crossplay consume that same package. Same-repository PRs and reruns use
+`macos-15`.
 
 The controller in [divemac_runner.py](../tools/ci/divemac_runner.py) needs a
 stopped Apple Silicon Tart guest with the macOS SDK and Python 3 available,
@@ -65,7 +66,7 @@ discarded when the job exits. The controller refreshes `BLAST_DIVEMAC_READY_AT`
 while the host is available (one 4-vCPU, 8 GiB guest). If the controller stops
 advertising readiness, newly scoped runs select hosted macOS after two
 minutes. To return to hosted immediately, stop the controller and set the
-variable to `0`. If a DiveMac package job failed after picking up the work,
+variable to `0`. If a DiveMac job failed after picking up the work,
 rerun failed jobs. If it is still queued without a runner, cancel that
 Verification run and dispatch a fresh one after clearing the heartbeat.
 

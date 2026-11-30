@@ -10,7 +10,7 @@ import time
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def divemac_package_ready(environment, now):
+def divemac_ready(environment, now):
     if environment.get('GITHUB_REF') != 'refs/heads/main' or environment.get('GITHUB_EVENT_NAME') not in (
             'push', 'workflow_dispatch'):
         return False
@@ -42,7 +42,7 @@ def main():
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write('runtime=' + str(required).lower() + '\n')
-            stream.write('divemac-package=' + str(divemac_package_ready(os.environ, int(time.time()))).lower() + '\n')
+            stream.write('divemac-ready=' + str(divemac_ready(os.environ, int(time.time()))).lower() + '\n')
     print('Trusted runtime verification: ' + ('required' if required else 'skipped (documentation-only push; public contracts still run)'))
 
 

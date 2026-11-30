@@ -22,7 +22,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
-      divemac-package: ${{ steps.scope.outputs.divemac-package }}
+      divemac-ready: ${{ steps.scope.outputs.divemac-ready }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -249,7 +249,7 @@ jobs:
       needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
-    runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-package == 'true' && format('blast-divemac-package-{0}', github.run_id) || 'macos-15' }}
+    runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-ready == 'true' && format('blast-divemac-package-{0}', github.run_id) || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -318,19 +318,25 @@ jobs:
           retention-days: 7
           if-no-files-found: warn
 
-  # Release gates launch the archived bytes players receive on a hosted macOS VM's
-  # real Metal renderer, in parallel. Deployment and publication require both
+  # Release gates launch the archived bytes players receive on a disposable macOS
+  # VM's real Metal renderer. Deployment and publication require both
   # jobs and re-validate their receipts (tools/ci/release_gates.py).
   startup-gate:
     name: 'Release gate: saved-settings startup'
-    needs: package
+    needs: [package, scope]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
-    runs-on: macos-15
+    runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-ready == 'true' && format('blast-divemac-startup-gate-{0}', github.run_id) || 'macos-15' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-macos-arm64-ad-hoc

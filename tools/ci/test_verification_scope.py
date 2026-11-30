@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 import unittest
 
-from verification_scope import divemac_package_ready, runtime_required
+from verification_scope import divemac_ready, runtime_required
 
 
 class DiveMacRoutingTests(unittest.TestCase):
@@ -13,12 +13,12 @@ class DiveMacRoutingTests(unittest.TestCase):
         main = {'GITHUB_REF': 'refs/heads/main', 'GITHUB_EVENT_NAME': 'push'}
         for age, expected in ((0, True), (120, True), (121, False), (-1, False)):
             env = {**main, 'DIVEMAC_READY_AT': str(now - age)}
-            self.assertEqual(divemac_package_ready(env, now), expected)
-        self.assertFalse(divemac_package_ready(main, now))
+            self.assertEqual(divemac_ready(env, now), expected)
+        self.assertFalse(divemac_ready(main, now))
         fresh = {**main, 'DIVEMAC_READY_AT': str(now)}
-        self.assertTrue(divemac_package_ready({**fresh, 'GITHUB_EVENT_NAME': 'workflow_dispatch'}, now))
-        self.assertFalse(divemac_package_ready({**fresh, 'GITHUB_EVENT_NAME': 'pull_request'}, now))
-        self.assertFalse(divemac_package_ready({**fresh, 'GITHUB_REF': 'refs/heads/topic'}, now))
+        self.assertTrue(divemac_ready({**fresh, 'GITHUB_EVENT_NAME': 'workflow_dispatch'}, now))
+        self.assertFalse(divemac_ready({**fresh, 'GITHUB_EVENT_NAME': 'pull_request'}, now))
+        self.assertFalse(divemac_ready({**fresh, 'GITHUB_REF': 'refs/heads/topic'}, now))
 
 
 class VerificationScopeTests(unittest.TestCase):

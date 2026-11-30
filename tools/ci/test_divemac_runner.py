@@ -14,8 +14,10 @@ from divemac_egress import destination, public_connection
 SHA = 'a' * 40
 RUN = {'id': 123, 'path': mac.WORKFLOW, 'head_branch': 'main', 'head_sha': SHA,
        'head_repository': {'full_name': mac.REPO}, 'event': 'push', 'run_attempt': 1}
-JOB = {'id': 456, 'name': mac.JOB, 'head_sha': SHA, 'status': 'in_progress',
-       'runner_name': 'owned-guest', 'labels': [mac.LABEL + '123']}
+JOB = {'id': 456, 'name': mac.JOBS['package'], 'head_sha': SHA, 'status': 'in_progress',
+       'runner_name': 'owned-guest', 'labels': [mac.job_label(RUN, 'package')]}
+STARTUP = {'id': 457, 'name': mac.JOBS['startup-gate'], 'head_sha': SHA, 'status': 'queued',
+           'runner_name': None, 'labels': [mac.job_label(RUN, 'startup-gate')]}
 
 
 class DiveMacRunnerTests(unittest.TestCase):
@@ -42,14 +44,14 @@ class DiveMacRunnerTests(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertFalse(mac.eligible({**RUN, **changed}, SHA))
 
-    def test_lookup_requires_unique_exact_package_job(self):
-        with patch.object(mac, 'fetch', return_value={'jobs': [JOB]}) as fetch:
-            self.assertEqual(mac.package_job(RUN), JOB)
+    def test_lookup_requires_unique_exact_jobs(self):
+        with patch.object(mac, 'fetch', return_value={'jobs': [JOB, STARTUP]}) as fetch:
+            self.assertEqual(mac.workflow_jobs(RUN), {'package': JOB, 'startup-gate': STARTUP})
             fetch.assert_called_once_with('/actions/runs/123/attempts/1/jobs?per_page=100')
         for jobs in ([JOB, JOB], [{**JOB, 'name': 'Another job'}],
                      [{**JOB, 'head_sha': 'b' * 40}], [{**JOB, 'labels': ['macos-15']}]):
             with patch.object(mac, 'fetch', return_value={'jobs': jobs}):
-                self.assertIsNone(mac.package_job(RUN))
+                self.assertEqual(mac.workflow_jobs(RUN), {})
 
     def test_permit_requires_exact_assignment_and_current_main(self):
         class Running:
@@ -57,15 +59,15 @@ class DiveMacRunnerTests(unittest.TestCase):
                 return None
 
         for branch_sha, permit in ((SHA, True), ('b' * 40, False)):
-            with (patch.object(mac, 'package_job', return_value=JOB),
+            with (patch.object(mac, 'workflow_jobs', return_value={'package': JOB}),
                   patch.object(mac, 'fetch', side_effect=[RUN, {'object': {'sha': branch_sha}}]),
                   patch.object(mac, 'guest_command') as guest):
                 if permit:
-                    mac.await_assignment('tart', 'guest', Running(), 'owned-guest', RUN, JOB)
+                    mac.await_assignment('tart', 'guest', Running(), 'owned-guest', RUN, 'package', JOB)
                     guest.assert_called_once_with('tart', 'guest', '/usr/bin/touch', mac.RUNNER_HOME + '/permit')
                 else:
                     with self.assertRaises(RuntimeError):
-                        mac.await_assignment('tart', 'guest', Running(), 'owned-guest', RUN, JOB)
+                        mac.await_assignment('tart', 'guest', Running(), 'owned-guest', RUN, 'package', JOB)
                     guest.assert_not_called()
 
     @unittest.skipUnless(Path('/bin/bash').is_file(), 'Requires Bash to exercise the guest hook')
@@ -74,7 +76,7 @@ class DiveMacRunnerTests(unittest.TestCase):
                        'GITHUB_SHA': SHA, 'GITHUB_RUN_ID': '123', 'GITHUB_RUN_ATTEMPT': '1',
                        'GITHUB_WORKFLOW_REF': mac.REPO + '/' + mac.WORKFLOW + '@refs/heads/main',
                        'GITHUB_JOB': 'other', 'GITHUB_EVENT_NAME': 'push'}
-        hook = mac.guest_hook(RUN).replace('/usr/bin/pkill -KILL -x Runner.Worker', 'echo denied')
+        hook = mac.guest_hook(RUN, 'startup-gate').replace('/usr/bin/pkill -KILL -x Runner.Worker', 'echo denied')
         result = subprocess.run(['/bin/bash', '-c', hook], env=environment, timeout=2, capture_output=True)
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, b'denied\n')

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve trusted Apple Silicon package jobs on one disposable Tart guest."""
+"""Serve trusted Apple Silicon package and startup jobs in disposable Tart guests."""
 
 import argparse
 import json
@@ -19,15 +19,15 @@ from divemac_egress import PROXY, PROXY_PORT, guest_egress
 REPO = 'MCMike0399/bomberman-64-multiplayer'
 API = 'repos/' + REPO
 WORKFLOW = '.github/workflows/ci.yml'
-JOB = 'Trusted Apple Silicon package'
-LABEL = 'blast-divemac-package-'
+JOBS = {'package': 'Trusted Apple Silicon package',
+        'startup-gate': 'Release gate: saved-settings startup'}
 READY = 'BLAST_DIVEMAC_READY_AT'
 RUNNER_HOME = '/Users/admin/blast-ci-runner'
 RUNNER_TOOLS = RUNNER_HOME + '/network-tools'
 PROVISION_SECONDS = 240
 PICKUP_SECONDS = 90
 PERMIT_SECONDS = 40
-PACKAGE_SECONDS = 26 * 60
+JOB_SECONDS = 26 * 60
 
 
 def gh(*args, payload=None):
@@ -52,12 +52,19 @@ def eligible(run, source):
             and (run.get('head_repository') or {}).get('full_name') == REPO)
 
 
-def package_job(run):
-    expected_label = LABEL + str(run['id'])
+def job_label(run, stage):
+    return f"blast-divemac-{stage}-{run['id']}"
+
+
+def workflow_jobs(run):
     jobs = fetch(f"/actions/runs/{run['id']}/attempts/1/jobs?per_page=100")['jobs']
-    matches = [job for job in jobs if job.get('name') == JOB and job.get('labels') == [expected_label]
-               and job.get('head_sha') == run['head_sha']]
-    return matches[0] if len(matches) == 1 else None
+    result = {}
+    for stage, name in JOBS.items():
+        matches = [job for job in jobs if job.get('name') == name and job.get('labels') == [job_label(run, stage)]
+                   and job.get('head_sha') == run['head_sha']]
+        if len(matches) == 1:
+            result[stage] = matches[0]
+    return result
 
 
 def next_job():
@@ -65,13 +72,13 @@ def next_job():
     runs = fetch(f'/actions/workflows/ci.yml/runs?branch=main&head_sha={source}')['workflow_runs']
     for run in runs:
         if run.get('status') in ('queued', 'in_progress') and eligible(run, source):
-            job = package_job(run)
-            if job and job['status'] == 'queued':
-                return run, job
+            for stage, job in workflow_jobs(run).items():
+                if job['status'] == 'queued':
+                    return run, stage, job
     return None
 
 
-def guest_hook(run):
+def guest_hook(run, stage):
     return f"""#!/bin/bash
 set -euo pipefail
 # An ordinary hook failure can still leave always() steps eligible.
@@ -81,7 +88,7 @@ deny() {{
 }}
 [[ "${{GITHUB_REPOSITORY-}}" == {REPO} && "${{GITHUB_REF-}}" == refs/heads/main &&
    "${{GITHUB_SHA-}}" == {run['head_sha']} && "${{GITHUB_RUN_ID-}}" == {run['id']} &&
-   "${{GITHUB_RUN_ATTEMPT-}}" == 1 && "${{GITHUB_JOB-}}" == package &&
+   "${{GITHUB_RUN_ATTEMPT-}}" == 1 && "${{GITHUB_JOB-}}" == {stage} &&
    "${{GITHUB_WORKFLOW_REF-}}" == {REPO}/{WORKFLOW}@refs/heads/main &&
    ( "${{GITHUB_EVENT_NAME-}}" == push || "${{GITHUB_EVENT_NAME-}}" == workflow_dispatch ) ]] || deny
 for ((i=0; i<{PERMIT_SECONDS}; i++)); do
@@ -108,10 +115,10 @@ def await_guest(tart, vm, machine, deadline):
     raise RuntimeError('Tart guest did not become ready')
 
 
-def await_assignment(tart, vm, runner, name, run, job):
+def await_assignment(tart, vm, runner, name, run, stage, job):
     deadline = time.monotonic() + PICKUP_SECONDS
     while runner.poll() is None and time.monotonic() < deadline:
-        current = package_job(run)
+        current = workflow_jobs(run).get(stage)
         if not current or current['id'] != job['id'] or current['status'] == 'completed':
             break
         if current['status'] == 'in_progress' and current.get('runner_name'):
@@ -121,7 +128,7 @@ def await_assignment(tart, vm, runner, name, run, job):
             guest_command(tart, vm, '/usr/bin/touch', RUNNER_HOME + '/permit')
             return
         time.sleep(2)
-    raise RuntimeError('GitHub did not assign the selected main package job to this guest')
+    raise RuntimeError('GitHub did not assign the selected main job to this guest')
 
 
 def start_runner(tart, vm, encoded):
@@ -139,7 +146,7 @@ IFS= read -r config && exec ./run.sh --jitconfig "$config"
     return runner
 
 
-def serve(args, run, job):
+def serve(args, run, stage, job):
     name = f"blast-divemac-{run['id']}-{uuid.uuid4().hex[:8]}"
     machine = runner = registration = None
     subprocess.run([args.tart, 'clone', args.base_vm, name], check=True, timeout=60)
@@ -152,7 +159,7 @@ def serve(args, run, job):
                           f'mkdir -m 700 {RUNNER_HOME} && tar -xzf - -C {RUNNER_HOME}',
                           stdin=archive, timeout=120)
         with tempfile.TemporaryFile() as hook:
-            hook.write(guest_hook(run).encode())
+            hook.write(guest_hook(run, stage).encode())
             hook.seek(0)
             guest_command(args.tart, name, '/bin/bash', '-c',
                           f'cd {RUNNER_HOME} && cat > job-started.sh && chmod 700 job-started.sh && '
@@ -174,11 +181,11 @@ chmod 700 {RUNNER_TOOLS}/ssh
                 raise RuntimeError('Main moved while the guest was booting')
             registration = json.loads(gh('--method', 'POST', API + '/actions/runners/generate-jitconfig',
                                          '--input', '-', payload={'name': name, 'runner_group_id': 1,
-                                                                  'labels': [LABEL + str(run['id'])]}))
+                                                                  'labels': [job_label(run, stage)]}))
             runner = start_runner(args.tart, name, registration['encoded_jit_config'])
-            await_assignment(args.tart, name, runner, name, run, job)
-            print(f"Assigned package job {job['id']} to {name}", flush=True)
-            if runner.wait(timeout=PACKAGE_SECONDS):
+            await_assignment(args.tart, name, runner, name, run, stage, job)
+            print(f"Assigned {stage} job {job['id']} to {name}", flush=True)
+            if runner.wait(timeout=JOB_SECONDS):
                 raise RuntimeError('GitHub runner exited unsuccessfully')
     finally:
         if machine and machine.poll() is None:
@@ -234,8 +241,8 @@ def main(argv=None):
                     if ready(args.tart, args.base_vm):
                         selected = next_job()
                         if selected:
-                            if selected[1]['id'] != attempted_job:
-                                attempted_job = selected[1]['id']
+                            if selected[2]['id'] != attempted_job:
+                                attempted_job = selected[2]['id']
                                 launches = 0
                             # Retry a launch only while GitHub still reports that exact job queued.
                             if launches < 2:
@@ -250,7 +257,7 @@ def main(argv=None):
                     pass
                 except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
                     message = str(error) if isinstance(error, RuntimeError) else type(error).__name__
-                    print(f'DiveMac package runner: {message}', flush=True)
+                    print(f'DiveMac runner: {message}', flush=True)
                 finally:
                     fcntl.flock(lock, fcntl.LOCK_UN)
                 time.sleep(10)
