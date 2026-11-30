@@ -1256,16 +1256,23 @@ Native HUD/menu evidence is a separate rendered journey, not a managed claim.
 Its protocol witness uses advancing authority time, fixed ACK and advancing
 successfully-sent outstanding input, combined with the visible interrupted
 footer. Rendered drain counts are diagnostic only: slow renderers coalesce state.
-The 240 s whole-journey budget includes measured ~93 s cold llvmpipe startup and
-two independent 30 s terminal/menu trials; the per-outage deadlines stay fixed.
+The journey keeps its 240 s catalog ceiling (two independent 30 s terminal/menu
+trials; per-outage deadlines stay fixed), measured from the playtest driver's
+attachment. Startup runs before that point: engine boot plus the "Getting ready"
+graphics preparation that renders every arena miniature. The workflow bounds it
+separately with `--startup-timeout 420`. Hosted llvmpipe startup was ~93 s on
+2026-11-02 but 102–206 s across 2026-11-17..29 runs. Runs at about 190 s or more
+exhausted the former combined 240 s budget within seconds of the long dead path,
+which looked like a frozen frame loop (see `runner-summary.json` `startupSeconds`
+and the trace's `begin` `graphicsWarmupMilliseconds`).
 The PR #104 timing witness records `network-phase` events for waits,
 captures, body completion and each owned fixture's disposal. All UI/fixture cleanup
 shares one 30 s aggregate budget; a timeout fails the journey and retains its phase
 trace. Elapsed checks after each disposal and at scope exit also reject synchronous
 overruns; a blocked synchronous call still needs the outer process ceiling.
 The separately retained 360 s diagnostic is not normal native qualification. The
-normal workflow retains its 240 s ceiling and requires the final complete summary,
-even when every trace assertion and capture exists. Preserve original failures.
+normal workflow retains its 240 s journey ceiling and requires the final complete
+summary, even when every trace assertion and capture exists. Preserve original failures.
 Frame waits retain each predicate result for its assertion: a stateful fresh-sample
 predicate must not be evaluated twice against the same observation.
 Capture metadata is sampled after the draw fence and checked against the expected

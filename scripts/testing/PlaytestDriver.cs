@@ -68,7 +68,7 @@ public partial class PlaytestDriver : Node
                 bool fullscreen=args.Contains("--playtest-restore-display")?_root.Preferences.Fullscreen:!_windowedRequested;
                 await WindowMode(fullscreen?Window.ModeEnum.Fullscreen:Window.ModeEnum.Windowed,"launch reaches requested display mode");
             }
-            Event("begin",new { scenario=_scenario,display=DisplayServer.GetName(),deterministicSeed=64 });
+            Event("begin",new { scenario=_scenario,display=DisplayServer.GetName(),deterministicSeed=64,graphicsWarmupMilliseconds=_root.GraphicsWarmupMilliseconds });
             _catalogHash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Godot.FileAccess.GetFileAsBytes("res://assets/testing/scenarios.json"))).ToLowerInvariant();
             var file=Arg("--playtest-file","");
             if(file.Length>0){int before=_checks.Count;await Script(file);if(_checks.Count==before)throw new InvalidOperationException("Script produced no checks");_completedScenarios.Add("script");}
