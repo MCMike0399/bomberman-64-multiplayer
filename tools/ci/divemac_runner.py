@@ -23,6 +23,7 @@ JOB = 'Trusted Apple Silicon package'
 LABEL = 'blast-divemac-package-'
 READY = 'BLAST_DIVEMAC_READY_AT'
 RUNNER_HOME = '/Users/admin/blast-ci-runner'
+RUNNER_TOOLS = RUNNER_HOME + '/network-tools'
 PROVISION_SECONDS = 240
 PICKUP_SECONDS = 90
 PERMIT_SECONDS = 40
@@ -126,7 +127,7 @@ def await_assignment(tart, vm, runner, name, run, job):
 def start_runner(tart, vm, encoded):
     command = f"""
 cd {RUNNER_HOME} || exit 1
-export PATH={RUNNER_HOME}/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+export PATH={RUNNER_TOOLS}:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
 export http_proxy={PROXY} https_proxy={PROXY}
 export HTTP_PROXY={PROXY} HTTPS_PROXY={PROXY}
 export no_proxy=localhost,127.0.0.1,::1 NO_PROXY=localhost,127.0.0.1,::1
@@ -159,12 +160,12 @@ def serve(args, run, job):
                           stdin=hook)
         guest_command(args.tart, name, '/bin/bash', '-c', f"""
 set -eo pipefail
-mkdir {RUNNER_HOME}/bin
-cat > {RUNNER_HOME}/bin/ssh <<'EOF'
+mkdir {RUNNER_TOOLS}
+cat > {RUNNER_TOOLS}/ssh <<'EOF'
 #!/bin/bash
 exec /usr/bin/ssh -o 'ProxyCommand=/usr/bin/nc -X connect -x 127.0.0.1:{PROXY_PORT} %h %p' "$@"
 EOF
-chmod 700 {RUNNER_HOME}/bin/ssh
+chmod 700 {RUNNER_TOOLS}/ssh
 """)
         with guest_egress(args.tart, name):
             if fetch('/actions/permissions/fork-pr-contributor-approval')['approval_policy'] != 'all_external_contributors':
@@ -224,6 +225,7 @@ def main(argv=None):
     lock_path = Path(tempfile.gettempdir()) / f'blast-circuit-gpu-{os.getuid()}.lock'
     last_beat = 0
     attempted_job = None
+    launches = 0
     try:
         with lock_path.open('a') as lock:
             while True:
@@ -231,11 +233,16 @@ def main(argv=None):
                     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     if ready(args.tart, args.base_vm):
                         selected = next_job()
-                        if selected and selected[1]['id'] != attempted_job:
-                            attempted_job = selected[1]['id']
-                            heartbeat(0)
-                            last_beat = 0
-                            serve(args, *selected)
+                        if selected:
+                            if selected[1]['id'] != attempted_job:
+                                attempted_job = selected[1]['id']
+                                launches = 0
+                            # Retry a launch only while GitHub still reports that exact job queued.
+                            if launches < 2:
+                                launches += 1
+                                heartbeat(0)
+                                last_beat = 0
+                                serve(args, *selected)
                         elif not selected and time.monotonic() - last_beat >= 45:
                             heartbeat(int(time.time()))
                             last_beat = time.monotonic()
