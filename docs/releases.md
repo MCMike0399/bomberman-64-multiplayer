@@ -144,7 +144,9 @@ CPU work, and tour-07/tour-21 hit hang guards smaller than the work they chain.
 Expected wall clock for a minor release: about 20 min to the GPU start (the
 managed lane publishes the tested server), then the longer of the Windows lane
 (about 70 min) and the rest of Verification, then finalization and promotion
-(about 10 min): roughly 95-100 min, against 3.5 h for v0.47.0 without failures. Compare the next run against these
+(about 10 min): roughly 95-100 min, against 3.5 h for v0.47.0 without failures. Measured: v0.48.0 took
+1 h 32 min from merge to publication (one deploy retry), with Verification
+75 min and GPU qualification 60 min starting 15 min in. Compare the next run against these
 numbers with `python3 tools/ci/release.py status --sha FULL_SHA` before claiming
 the speedup.
 

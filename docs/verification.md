@@ -1,3 +1,48 @@
+# v0.48.1 delivered
+
+Published **2026-11-30 08:55:38 UTC**: [v0.48.1 / signed downloads](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.48.1).
+Identity: **v0.48.1/build 61/protocol 8**, source
+`484b1427`, token `8/0.48.1/61`. A patch release, so release policy
+requires no new real-GPU campaign.
+[PR #152](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/152) keeps a carried timed bomb's fuse burning, so a carrier
+cannot camp with it. [PR #158](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/158) gives the interruption lane an explicit
+startup budget; [PR #162](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/162) replaces a stalled native peer pair once;
+[PR #163](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/163) waits a bounded 90 s for deployed servers to listen and
+retries quick-tunnel rate limits.
+
+- [Exact-main Verification 46368459230](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46368459230) passed on attempt two
+  (attempt one: a trycloudflare 429 and a cold Mac 20.2 s graphics preparation;
+  the failed jobs re-ran unchanged).
+- [Protected deployment and publication 46384902442](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46384902442) passed
+  on its first attempt, including the post-publication anonymous verification
+  of all 39 assets; v0.48.1 is the latest stable release.
+- Merge-to-publish wall clock: 2 h 11 min including the one re-run.
+
+# v0.48.0 delivered
+
+Published **2026-11-30 05:26:28 UTC**: [v0.48.0 / signed downloads](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.48.0).
+Identity: **v0.48.0/build 60/protocol 8**, source
+`ba593fa5`, token `8/0.48.0/60`.
+Gameplay and presentation: [#149](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/149) richer arena surroundings,
+[#150](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/150) sliding past shallow terrain contacts, [#151](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/151) dusk
+paper-countryside menus, [#153](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/153) key and button remapping,
+[#154](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/154) one layered menu trail with a quit prompt, [#155](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/155)
+more decisive CPUs. Pipeline: [#156](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/156) starts GPU qualification from
+Verification and runs the Linux lane as three parallel workers;
+[#160](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/160) and [#161](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/161) fix a crossplay re-run gap and two stale
+test witnesses.
+
+- [Exact-main Verification 46349925191](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46349925191) passed on attempt one
+  (75 min). [GPU qualification 46351469990](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46351469990) started 15 min into
+  Verification and passed in 60 min; the Linux lane took about 53 min against
+  134.5 min for v0.47.0.
+- [Protected deployment and publication 46357736325](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46357736325) passed on
+  attempt two. Attempt one probed the new server about 4 s after the adapter
+  returned, before it listened, and rolled back cleanly; production stayed on
+  v0.47.0 throughout. PR #163 makes the readiness wait permanent.
+- Merge-to-publish wall clock: 1 h 32 min including the deploy retry, against
+  3.5 h for v0.47.0.
+
 # v0.45.1 delivered
 
 Published **2026-11-04 13:39:34 UTC**: [v0.45.1 / signed downloads](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.45.1).
