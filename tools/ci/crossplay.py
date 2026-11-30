@@ -142,11 +142,19 @@ def fresh_artifacts(assets, since):
     return chosen
 
 
+LISTING_ATTEMPTS = 7
+
+
 def download_artifact(name, destination, since, run=subprocess.run, attempts=3, pause=time.sleep):
     """Download this attempt's artifact by exact ID, never by (possibly stale) name."""
     repository, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
-    assets = json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100'))['artifacts']
-    item = fresh_artifacts(assets, since).get(name)
+    # The listing is eventually consistent: Verification 46468343884 listed crossplay-origin-a1 to the
+    # preceding wait and omitted it two seconds later. Ask again before treating it as absent.
+    for listing in range(LISTING_ATTEMPTS):
+        assets = json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100'))['artifacts']
+        item = fresh_artifacts(assets, since).get(name)
+        if item is not None: break
+        if listing < LISTING_ATTEMPTS - 1: pause(5)
     if item is None: raise RuntimeError(f'No {name} artifact from this run attempt')
     for attempt in range(attempts):
         result = run(['gh', 'api', f'repos/{repository}/actions/artifacts/{item["id"]}/zip'], capture_output=True, timeout=120)

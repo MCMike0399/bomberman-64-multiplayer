@@ -3,6 +3,7 @@
 import argparse
 import contextlib
 import datetime
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -14,9 +15,10 @@ import sys
 import time
 import urllib.request
 import xml.etree.ElementTree as ET
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-PROFILES = ('public', 'managed', 'headless', 'graphical', 'package')
+PROFILES = ('public', 'server', 'managed', 'headless', 'graphical', 'package')
 CONTROLLER_FILES = ('libSDL3.dylib', 'libusb-1.0.dylib', 'SDL-LICENSE.txt', 'libusb-LICENSE.txt')
 FOOTERS = {
     'Bomber.Game.Tests': r'^Passed (?P<count>\d+) game integration checks\.$',
@@ -314,7 +316,64 @@ def ensure_controller_backend(suite):
         suite.steps.append({'name': 'controller-backend-reuse', 'passed': True, 'seconds': 0, 'evidence': evidence})
 
 
-def execute(suite, app=None):
+SERVER_ARCHIVE = 'Blast-Circuit-server-dotnet10.zip'
+
+
+def admit_server(suite, origin):
+    suite.require('release-admission', [sys.executable, 'tools/ci/verify_deployment.py',
+                  '--targets', json.dumps({'staged': origin}), '--expected-sha', suite.provenance['revision'],
+                  '--output', str(suite.output / 'release-admission.json')])
+    suite.require('release-connection', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.Release.Probe', '--', origin],
+                  footer=FOOTERS['release-probe'])
+
+
+def package_server(suite):
+    """Publish, stage and archive the server and its plugins once it boots and admits this release."""
+    suite.build('tests/Bomber.Release.Probe')
+    suite.require('publish-server', ['dotnet', 'publish', 'src/Bomber.Server/Bomber.Server.csproj',
+                                   '-c', 'Release', '--self-contained', 'false', '-p:UseAppHost=false',
+                                   '--nologo', '-m:1', '-o', str(ROOT / 'artifacts/server-release')])
+    suite.require('stage-server-delivery', [sys.executable, 'tools/ci/package_server.py', '--stage-only'])
+    for project, folder in (('src/Bomber.Cluster', 'Blast.Cluster'),
+                            ('burbuja-kernel/plugins/Burbuja.Plugins.Realtime.Redis', 'Realtime.Redis')):
+        suite.require('publish-' + folder, ['dotnet', 'publish', project, '-c', 'Release', '-m:1',
+                      '-o', str(ROOT / 'artifacts/cluster-plugins' / folder)])
+    suite.require('stage-cluster-plugins', [sys.executable, 'tools/ci/package_server.py', '--stage-plugins'])
+    with suite.server(dll=ROOT / 'artifacts/server-staged/Bomber.Server.dll') as origin:
+        admit_server(suite, origin)
+    suite.require('package-server', [sys.executable, 'tools/ci/package_server.py'])
+
+
+def extract_server(suite, archive):
+    """Unpack the checksum-verified server archive; returns the delivered runtime folder."""
+    record = {'name': 'extract-server-archive', 'passed': False, 'archive': str(archive), 'seconds': 0}
+    suite.steps.append(record)
+    started = time.monotonic()
+    try:
+        expected = re.fullmatch(r'([0-9a-f]{64})\s+\*?' + re.escape(SERVER_ARCHIVE),
+                                archive.with_name(archive.name + '.sha256').read_text().strip())
+        with archive.open('rb') as stream:
+            digest = hashlib.file_digest(stream, 'sha256').hexdigest()
+        if archive.name != SERVER_ARCHIVE or not expected or expected.group(1) != digest:
+            raise RuntimeError('Server archive does not match its SHA-256 receipt')
+        destination = suite.output / 'server-archive'
+        with zipfile.ZipFile(archive) as bundle:
+            if any(((item.external_attr >> 16) & 0o170000) == 0o120000 for item in bundle.infolist()):
+                raise RuntimeError('Server archive contains a symbolic link')
+            bundle.extractall(destination)
+        delivered = destination / SERVER_ARCHIVE.removesuffix('.zip')
+        if not (delivered / 'Bomber.Server.dll').is_file() or not (delivered / 'plugins').is_dir():
+            raise RuntimeError('Server archive is missing its runtime or plugins')
+        record.update(passed=True, evidence={'sha256': digest})
+        return delivered
+    except Exception as error:
+        record['error'] = str(error)
+        raise RuntimeError('Required step failed: extract-server-archive') from error
+    finally:
+        record['seconds'] = round(time.monotonic() - started, 3)
+
+
+def execute(suite, app=None, server_archive=None):
     if suite.profile == 'public':
         suite.step('public-boundaries', [sys.executable, 'tools/ci/public_checks.py'])
         suite.step('canonical-bomber-geometry', [sys.executable, 'tools/ci/bomber_mesh_library.py'])
@@ -330,15 +389,19 @@ def execute(suite, app=None):
         suite.build('tests/Bomber.DesktopUpdate.Tests')
         suite.step('desktop-update', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.DesktopUpdate.Tests'], footer=FOOTERS['Bomber.DesktopUpdate.Tests'])
         return
+    if suite.profile == 'server':
+        package_server(suite)
+        return
     if suite.profile == 'managed':
         projects = ['Bomber.Game.Tests', 'Bomber.Client.Tests', 'Bomber.Ai.Tests', 'Bomber.Audio.Tests', 'Bomber.Cluster.Tests', 'Bomber.Startup.Tests', 'Bomber.DesktopUpdate.Tests', 'Bomber.Server.Tests', 'Bomber.Smoke']
         for project in projects:
             suite.build('tests/' + project)
         suite.build('tests/Bomber.Release.Probe')
-        published = ROOT / 'artifacts/server-release'
-        suite.require('publish-server', ['dotnet', 'publish', 'src/Bomber.Server/Bomber.Server.csproj',
-                                       '-c', 'Release', '--self-contained', 'false', '-p:UseAppHost=false',
-                                       '--nologo', '-m:1', '-o', str(published)])
+        # CI passes the archive its server job already published, so every other lane starts
+        # without waiting for these suites; a local run builds the same archive first.
+        if server_archive is None:
+            package_server(suite)
+            server_archive = ROOT / 'artifacts' / SERVER_ARCHIVE
         for project in projects[:-1]:
             # The AI behavior suite plays full mixed-difficulty and play-quality matrices: 70 s on an
             # M5 Mac, past the default 300 s on a hosted 2-vCPU runner after the 0.48 CPU agency work.
@@ -347,28 +410,18 @@ def execute(suite, app=None):
         soak = suite.output / 'ai-soak.json'
         suite.step('ai-soak', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.Ai.Tests', '--', '--soak', '--output=' + str(soak)],
                    timeout=600, validate=lambda: validate_soak(soak), footer=FOOTERS['ai-soak'])
-        suite.require('stage-server-delivery', [sys.executable, 'tools/ci/package_server.py', '--stage-only'])
-        with suite.server(dll=ROOT / 'artifacts/server-staged/Bomber.Server.dll') as origin:
-            suite.require('release-admission', [sys.executable, 'tools/ci/verify_deployment.py',
-                          '--targets', json.dumps({'staged': origin}), '--expected-sha', suite.provenance['revision'],
-                          '--output', str(suite.output / 'release-admission.json')])
-            suite.require('release-connection', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.Release.Probe', '--', origin],
-                          footer=FOOTERS['release-probe'])
+        # Every network check below runs the bytes inside the archive that ships, not a build tree.
+        delivered = extract_server(suite, Path(server_archive))
+        with suite.server(dll=delivered / 'Bomber.Server.dll') as origin:
+            admit_server(suite, origin)
             suite.require('network-smoke', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.Smoke', '--', origin],
                           footer=FOOTERS['network-smoke'])
-        with suite.server(dll=ROOT / 'artifacts/server-staged/Bomber.Server.dll', simulation_capacity=0) as origin:
+        with suite.server(dll=delivered / 'Bomber.Server.dll', simulation_capacity=0) as origin:
             suite.require('network-adaptive-relay', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.Smoke', '--', origin, '--adaptive-peer-only'],
                           footer=FOOTERS['adaptive-network'])
-        for project, folder in (('src/Bomber.Cluster', 'Blast.Cluster'),
-                                ('burbuja-kernel/plugins/Burbuja.Plugins.Realtime.Redis', 'Realtime.Redis')):
-            suite.require('publish-' + folder, ['dotnet', 'publish', project, '-c', 'Release', '-m:1',
-                          '-o', str(ROOT / 'artifacts/cluster-plugins' / folder)])
-        suite.require('stage-cluster-plugins', [sys.executable, 'tools/ci/package_server.py', '--stage-plugins'])
         suite.require('network-fleet', ['dotnet', 'run', '--no-build', '--project', 'tests/Bomber.Cluster.Tests', '--',
-                      '--fleet', str(ROOT / 'artifacts/server-staged/Bomber.Server.dll'), str(ROOT / 'artifacts/server-staged/plugins'), str(suite.output / 'fleet')],
+                      '--fleet', str(delivered / 'Bomber.Server.dll'), str(delivered / 'plugins'), str(suite.output / 'fleet')],
                       timeout=360, footer=FOOTERS['fleet-network'])
-        if all(step['passed'] for step in suite.steps):
-            suite.require('package-tested-server', [sys.executable, 'tools/ci/package_server.py'])
         return
     suite.require('webrtc-backend', [sys.executable, 'tools/networking/bootstrap_webrtc.py'], timeout=180)
     suite.build('Bomberman64Multiplayer.csproj')
@@ -409,7 +462,11 @@ def main(argv=None):
     parser.add_argument('--desktop', choices=('isolated', 'shared'),
                         help='macOS graphical QA defaults to an isolated VM; shared explicitly takes the host desktop')
     parser.add_argument('--vm', help='Dedicated stopped Tart VM (default: BLAST_QA_VM or blast-circuit-qa)')
+    parser.add_argument('--server-archive', type=Path,
+                        help='managed only: test this already packaged server archive instead of building one')
     args = parser.parse_args(argv)
+    if args.server_archive and args.profile != 'managed':
+        parser.error('--server-archive applies to the managed profile')
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
     output = (args.output or ROOT / 'artifacts/qa' / (stamp + '-' + args.profile)).resolve()
     fatal = None
@@ -422,7 +479,8 @@ def main(argv=None):
     suite = Suite(args.profile, output, args.godot, args.desktop, args.vm)
     try:
         if not fatal:
-            execute(suite, app=args.app.resolve() if args.app else None)
+            execute(suite, app=args.app.resolve() if args.app else None,
+                    server_archive=args.server_archive.resolve() if args.server_archive else None)
     except (Exception, KeyboardInterrupt) as error:
         fatal = str(error) or type(error).__name__
     return suite.finish(fatal)

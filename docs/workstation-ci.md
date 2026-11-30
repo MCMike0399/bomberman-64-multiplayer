@@ -70,8 +70,9 @@ It is ARM64 and cannot replace the Linux x64 Vulkan lane.
 
 Since 2026-11-29 trusted main Verification starts `gpu-qualification.yml` itself
 (job `Start workstation GPU qualification`, `early=true`) as soon as both desktop
-packages, both player downloads and the server exist (about 20 minutes in, after
-the managed lane publishes the tested server), when
+packages, both player downloads and the server exist (about 6 minutes in since
+2026-11-30, when the server package moved to its own short job; the managed lane
+tests that archive in parallel and finalization still requires it to pass), when
 the release policy requires real GPUs (major/minor versions). Both lanes then run
 beside the hosted lanes instead of after them. `finalize` binds receipts only
 after that same Verification run has succeeded; it waits up to 90 minutes, so a

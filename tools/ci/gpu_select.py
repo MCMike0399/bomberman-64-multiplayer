@@ -37,7 +37,7 @@ REQUIRED_ARTIFACTS = {'Blast-Circuit-server-dotnet10', 'Blast-Circuit-macos-arm6
                       'managed-receipts', 'headless-receipts', 'release-gate-startup', 'release-gate-update', 'release-gate-crossplay',
                       'native-contract-comparison',
                       *(f'Blast-Circuit-{target}' + suffix for target in ('windows-x64', 'linux-x64') for suffix in ('', '-download', '-native', '-smoke'))}
-# What the two workstation lanes actually consume; Verification uploads these by about minute 12.
+# What the two workstation lanes actually consume; Verification uploads these by about minute 6.
 GPU_INPUTS = {'Blast-Circuit-server-dotnet10', *(f'Blast-Circuit-{target}' + suffix for target in ('windows-x64', 'linux-x64') for suffix in ('', '-download'))}
 RUNNING = ('queued', 'in_progress', 'waiting', 'requested', 'pending')
 

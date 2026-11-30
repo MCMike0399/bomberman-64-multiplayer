@@ -96,7 +96,7 @@ def inspect_run(repository, run_id):
         raise RuntimeError('Promotion requires a successful completed Verification run from this repository main branch')
     # Overall success can include skipped jobs: require the actual package gate.
     jobs = json.loads(gh('api', f'repos/{repository}/actions/runs/{run_id}/jobs?per_page=100'))['jobs']
-    required = {'Public contracts and audio', 'Trusted managed and network', 'Trusted Godot headless', 'Trusted Apple Silicon package',
+    required = {'Public contracts and audio', 'Trusted server package', 'Trusted managed and network', 'Trusted Godot headless', 'Trusted Apple Silicon package',
                 release_gates.STARTUP_JOB, release_gates.UPDATE_JOB}
     required |= desktop_packages.jobs()
     passed = {item['name'] for item in jobs if item.get('conclusion') == 'success'}

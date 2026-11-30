@@ -27,6 +27,25 @@ class DesktopValidationTests(unittest.TestCase):
                     self.assertEqual([case for case in cases if case in tours], list(tours))
                     self.assertTrue(all(isinstance(case, str) for case in cases))
 
+    def test_pull_request_tour_parts_cover_every_tour_once_in_order_and_never_merge_into_a_release(self):
+        parts = validation.MAC_PR_TOUR_PARTS
+        self.assertEqual(['tours-1', 'tours-2'], list(parts))
+        self.assertEqual(validation.TOURS, tuple(tour for part in parts.values() for tour in part))
+        budgets = [sum(validation.catalog()[tour]['timeout'] for tour in part) for part in parts.values()]
+        self.assertLess(max(budgets) / min(budgets), 1.25)
+        # The release receipt is still built only from the one-process tour and the other cases.
+        self.assertEqual({'all-tour', 'other-cases'}, set(validation.MAC_MAIN_PARTS))
+        self.assertEqual(('all',), validation.MAC_MAIN_PARTS['all-tour'])
+        with self.assertRaisesRegex(RuntimeError, 'both Mac regression parts'):
+            validation.merge_mac_main({name: {} for name in ('other-cases', *parts)}, SHA, RELEASE)
+        for count in range(2, 40):
+            tours = tuple('tour-%02d' % i for i in range(1, count + 1))
+            for width in (2, 3):
+                split = validation.tour_parts(tours, {tour: 60 + 45 * (index % 7) for index, tour in enumerate(tours)}, width)
+                with self.subTest(tours=count, parts=width):
+                    self.assertEqual(tours, tuple(tour for part in split for tour in part))
+                    if count >= 2 * width: self.assertTrue(all(split))
+
     def test_graphics_and_saved_startup_cannot_be_omitted_from_promotion(self):
         with tempfile.TemporaryDirectory() as temporary:
             directory = Path(temporary)

@@ -351,7 +351,7 @@ class DesktopPackageTests(unittest.TestCase):
         run = {'head_repository': {'full_name': 'example/game'}, 'head_branch': 'main',
                'status': 'completed', 'conclusion': 'success', 'event': 'push',
                'path': '.github/workflows/ci.yml', 'head_sha': SHA}
-        jobs = {'Public contracts and audio', 'Trusted managed and network', 'Trusted Godot headless',
+        jobs = {'Public contracts and audio', 'Trusted server package', 'Trusted managed and network', 'Trusted Godot headless',
                 'Trusted Apple Silicon package', promote_release.release_gates.STARTUP_JOB, promote_release.release_gates.UPDATE_JOB}
         artifacts = [promote_release.ARTIFACT, promote_release.SERVER_ARTIFACT,
                      promote_release.release_gates.STARTUP_ARTIFACT, promote_release.release_gates.UPDATE_ARTIFACT]
