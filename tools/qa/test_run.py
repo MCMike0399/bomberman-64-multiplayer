@@ -134,28 +134,88 @@ class HarnessTests(unittest.TestCase):
             self.assertEqual(0, suite.steps[0]['exitCode'])
             self.assertFalse(suite.steps[0]['passed'])
 
-    def test_managed_smoke_selects_release_delivery_instead_of_debug_server(self):
+    def server_archive(self, root, *, digest=None):
+        import hashlib, zipfile
+        archive = root / 'artifacts' / qa.SERVER_ARCHIVE
+        archive.parent.mkdir(parents=True, exist_ok=True)
+        with zipfile.ZipFile(archive, 'w') as bundle:
+            bundle.writestr('Blast-Circuit-server-dotnet10/Bomber.Server.dll', 'fixture runtime')
+            bundle.writestr('Blast-Circuit-server-dotnet10/plugins/Blast.Cluster/plugin.json', '{}')
+        archive.with_name(archive.name + '.sha256').write_text(
+            (digest or hashlib.sha256(archive.read_bytes()).hexdigest()) + '  ' + qa.SERVER_ARCHIVE + '\n')
+        return archive
+
+    def test_server_profile_archives_only_a_booted_admitted_release_build(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
-            suite = Mock(profile='managed', output=root / 'qa', steps=[], provenance={'revision': 'a' * 40})
+            suite = Mock(profile='server', output=root / 'qa', steps=[], provenance={'revision': 'a' * 40})
             suite.server.return_value = contextlib.nullcontext('http://127.0.0.1:12345')
             with patch.object(qa, 'ROOT', root):
                 qa.execute(suite)
-            self.assertEqual(2, suite.server.call_count)
-            self.assertEqual({'dll':root / 'artifacts/server-staged/Bomber.Server.dll'},suite.server.call_args_list[0].kwargs)
-            self.assertEqual({'dll':root / 'artifacts/server-staged/Bomber.Server.dll','simulation_capacity':0},suite.server.call_args_list[1].kwargs)
+            order = [call.args[0] for call in suite.require.call_args_list]
+            self.assertEqual(['publish-server', 'stage-server-delivery', 'publish-Blast.Cluster', 'publish-Realtime.Redis',
+                              'stage-cluster-plugins', 'release-admission', 'release-connection', 'package-server'], order)
             calls = {call.args[0]: call.args[1] for call in suite.require.call_args_list}
             self.assertIn('Release', calls['publish-server'])
             self.assertIn('-p:UseAppHost=false', calls['publish-server'])
             self.assertIn('--stage-only', calls['stage-server-delivery'])
             self.assertIn('--stage-plugins', calls['stage-cluster-plugins'])
-            self.assertIn(str(root / 'artifacts/server-staged/plugins'), calls['network-fleet'])
+            self.assertEqual({'dll': root / 'artifacts/server-staged/Bomber.Server.dll'}, suite.server.call_args.kwargs)
+            # The fast lane never runs the long suites that the managed lane owns.
+            self.assertEqual([], suite.step.call_args_list)
+
+    def test_managed_network_checks_run_the_published_archive_bytes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'qa').mkdir()
+            suite = Mock(profile='managed', output=root / 'qa', steps=[], provenance={'revision': 'a' * 40})
+            suite.server.return_value = contextlib.nullcontext('http://127.0.0.1:12345')
+            with patch.object(qa, 'ROOT', root):
+                qa.execute(suite, server_archive=self.server_archive(root))
+            delivered = root / 'qa/server-archive/Blast-Circuit-server-dotnet10'
+            self.assertEqual('fixture runtime', (delivered / 'Bomber.Server.dll').read_text())
+            self.assertEqual(2, suite.server.call_count)
+            self.assertEqual({'dll': delivered / 'Bomber.Server.dll'}, suite.server.call_args_list[0].kwargs)
+            self.assertEqual({'dll': delivered / 'Bomber.Server.dll', 'simulation_capacity': 0}, suite.server.call_args_list[1].kwargs)
+            calls = {call.args[0]: call.args[1] for call in suite.require.call_args_list}
+            # A supplied archive is tested as delivered: nothing is rebuilt or repackaged beside it.
+            for rebuilt in ('publish-server', 'stage-server-delivery', 'stage-cluster-plugins', 'package-server'):
+                self.assertNotIn(rebuilt, calls)
             self.assertIn('tools/ci/verify_deployment.py', calls['release-admission'])
-            self.assertIn('package-tested-server', calls)
             self.assertIn('--adaptive-peer-only', calls['network-adaptive-relay'])
             self.assertIn('--fleet', calls['network-fleet'])
-            self.assertIn(str(root / 'artifacts/server-staged/Bomber.Server.dll'), calls['network-fleet'])
-            self.assertIn('publish-Realtime.Redis', calls)
+            self.assertIn(str(delivered / 'Bomber.Server.dll'), calls['network-fleet'])
+            self.assertIn(str(delivered / 'plugins'), calls['network-fleet'])
+            self.assertTrue(suite.steps[0]['passed'])
+            self.assertIn('Bomber.Ai.Tests', [call.args[0] for call in suite.step.call_args_list])
+
+    def test_managed_refuses_an_archive_that_differs_from_its_checksum(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'qa').mkdir()
+            suite = Mock(profile='managed', output=root / 'qa', steps=[], provenance={'revision': 'a' * 40})
+            with patch.object(qa, 'ROOT', root), self.assertRaisesRegex(RuntimeError, 'extract-server-archive'):
+                qa.execute(suite, server_archive=self.server_archive(root, digest='0' * 64))
+            self.assertFalse(suite.steps[0]['passed'])
+            self.assertEqual(0, suite.server.call_count)
+            self.assertFalse((root / 'qa/server-archive').exists())
+
+    def test_local_managed_run_builds_the_archive_it_then_tests(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'qa').mkdir()
+            suite = Mock(profile='managed', output=root / 'qa', steps=[], provenance={'revision': 'a' * 40})
+            suite.server.return_value = contextlib.nullcontext('http://127.0.0.1:12345')
+            def fake_require(name, command, **kwargs):
+                if name == 'package-server':
+                    self.server_archive(root)
+            suite.require.side_effect = fake_require
+            with patch.object(qa, 'ROOT', root):
+                qa.execute(suite)
+            order = [call.args[0] for call in suite.require.call_args_list]
+            self.assertLess(order.index('package-server'), order.index('network-smoke'))
+            self.assertEqual({'dll': root / 'qa/server-archive/Blast-Circuit-server-dotnet10/Bomber.Server.dll'},
+                             suite.server.call_args_list[1].kwargs)
 
     def test_package_builds_missing_controller_backend_before_export(self):
         with tempfile.TemporaryDirectory() as temporary:

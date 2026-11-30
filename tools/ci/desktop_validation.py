@@ -45,6 +45,24 @@ MAC_MAIN_PARTS = {
 }
 
 
+def tour_parts(tours, budgets, count=2):
+    """Contiguous tour groups of similar catalog budget, one per parallel runner."""
+    groups, total, spent = [[] for _ in range(count)], sum(budgets[tour] for tour in tours), 0
+    for tour in tours:
+        # A tour joins the group in which its midpoint falls, so no group can be empty for a real roster.
+        groups[min(count - 1, int((spent + budgets[tour] / 2) * count / total))].append(tour)
+        spent += budgets[tour]
+    return tuple(tuple(group) for group in groups)
+
+
+# Pull-request feedback only: the same tours as `all`, each in a fresh process (as on Windows and
+# Linux), so a stale tour check shows before merge. Never a release receipt; main still runs the
+# one-process `all`, which also covers cross-tour sequencing.
+MAC_PR_TOUR_PARTS = {'tours-%d' % index: part for index, part in enumerate(
+    tour_parts(TOURS, {tour: entry['timeout'] for tour, entry in catalog().items()}), 1)}
+MAC_CI_PARTS = {**MAC_MAIN_PARTS, **MAC_PR_TOUR_PARTS}
+
+
 def catalog_digest():
     return hashlib.sha256((ROOT / 'assets/testing/scenarios.json').read_bytes()).hexdigest()
 

@@ -14,10 +14,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  public:
-    name: Public contracts and audio
+  # Seconds long. The trusted lanes wait only for this, not for the public contracts, so one run
+  # reports every failing lane instead of hiding the rest behind the first red contract.
+  scope:
+    name: Verification scope
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
     steps:
@@ -30,6 +32,15 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.before }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"
+
+  public:
+    name: Public contracts and audio
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
       - name: Validate release and verification workflows
         run: |
           GOBIN="$RUNNER_TEMP/actionlint" go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
@@ -73,15 +84,61 @@ jobs:
             echo 'Private functional builds run only for same-repository PRs or main. Fork PRs and self-hosted graphical PR jobs remain excluded.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-  managed:
-    name: Trusted managed and network
-    needs: public
+  # Builds the server archive every native lane and the workstation GPU lanes consume, in about two
+  # minutes. The managed lane then tests these exact bytes while the other lanes already run.
+  server:
+    name: Trusted server package
+    needs: scope
     if: >-
-      needs.public.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
-    # ~19 min on hosted runners since the 0.48 AI suite growth; it runs beside the ~58 min Mac tour.
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Fetch pinned private dependency
+        env:
+          KERNEL_REPOSITORY: ${{ secrets.KERNEL_REPOSITORY }}
+          KERNEL_READ_TOKEN: ${{ secrets.KERNEL_READ_TOKEN }}
+          KERNEL_DEPLOY_KEY: ${{ secrets.KERNEL_DEPLOY_KEY }}
+          GITHUB_METADATA_TOKEN: ${{ github.token }}
+        run: python3 tools/ci/bootstrap_kernel.py
+      - run: python3 tools/qa/run.py --profile server
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: Blast-Circuit-server-dotnet10
+          path: |
+            artifacts/Blast-Circuit-server-dotnet10.zip
+            artifacts/Blast-Circuit-server-dotnet10.zip.sha256
+            artifacts/server-build-metadata.json
+          retention-days: 14
+          if-no-files-found: error
+      - if: always()
+        run: python3 tools/ci/stage_reports.py
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: server-receipts
+          path: artifacts/ci-reports
+          retention-days: 7
+          if-no-files-found: warn
+
+  managed:
+    name: Trusted managed and network
+    needs: [scope, server]
+    if: >-
+      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
+       (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
+    runs-on: ubuntu-24.04
+    # 12-20 min on hosted runners since the 0.48 AI suite growth. Nothing waits for it: it runs beside
+    # the native lanes and tests the archive they use. Promotion still requires it to pass.
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -97,16 +154,12 @@ jobs:
           KERNEL_DEPLOY_KEY: ${{ secrets.KERNEL_DEPLOY_KEY }}
           GITHUB_METADATA_TOKEN: ${{ github.token }}
         run: python3 tools/ci/bootstrap_kernel.py
-      - run: python3 tools/qa/run.py --profile managed
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-server-dotnet10
-          path: |
-            artifacts/Blast-Circuit-server-dotnet10.zip
-            artifacts/Blast-Circuit-server-dotnet10.zip.sha256
-            artifacts/server-build-metadata.json
-          retention-days: 14
-          if-no-files-found: error
+          path: artifacts
+      - name: Run the managed suites and every network check against the published server archive
+        run: python3 tools/qa/run.py --profile managed --server-archive artifacts/Blast-Circuit-server-dotnet10.zip
       - if: always()
         run: python3 tools/ci/stage_reports.py
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -119,9 +172,9 @@ jobs:
 
   headless:
     name: Trusted Godot headless
-    needs: public
+    needs: scope
     if: >-
-      needs.public.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
@@ -154,8 +207,8 @@ jobs:
 
   graphical:
     name: Trusted macOS Metal journey
-    needs: public
-    if: needs.public.outputs.runtime == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true' && vars.MACOS_QA_ENABLED == 'true'
+    needs: scope
+    if: needs.scope.outputs.runtime == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true' && vars.MACOS_QA_ENABLED == 'true'
     runs-on: [self-hosted, macOS, ARM64, blast-metal]
     timeout-minutes: 30
     steps:
@@ -188,9 +241,9 @@ jobs:
   package:
     name: Trusted Apple Silicon package
     # Runs beside managed/headless; promotion still requires every trusted job to pass.
-    needs: public
+    needs: scope
     if: >-
-      needs.public.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: macos-15
@@ -291,7 +344,9 @@ jobs:
 
   update-gate:
     name: 'Release gate: update from published'
-    needs: package
+    # After the startup gate, not beside it: hosted macOS runs five jobs at once, and the long
+    # regression parts, crossplay and replay lanes now become ready at the same moment.
+    needs: [package, startup-gate]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
     runs-on: macos-15
     timeout-minutes: 40
@@ -328,9 +383,9 @@ jobs:
 
   windows-package:
     name: Trusted windows-x64 package
-    needs: public
+    needs: scope
     if: >-
-      needs.public.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
@@ -373,9 +428,9 @@ jobs:
 
   linux-package:
     name: Trusted linux-x64 package
-    needs: public
+    needs: scope
     if: >-
-      needs.public.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
@@ -462,11 +517,11 @@ jobs:
           if-no-files-found: error
 
   # The workstation GPU lanes need only the packages, player downloads and server, which exist about
-  # 12 minutes in. Starting them here instead of after every hosted lane removes ~60 minutes from a
-  # major/minor release; GPU finalization still requires this run to succeed.
+  # 6 minutes in. Starting them here instead of after every hosted lane removes over an hour from a
+  # major/minor release; GPU finalization still requires this whole run to succeed.
   gpu-start:
     name: Start workstation GPU qualification
-    needs: [managed, desktop-download]
+    needs: [server, desktop-download]
     # Safe to rerun: it never dispatches while a qualification of this run is running or has passed.
     # Not a gate itself: without a qualification, promotion of a major/minor fails closed.
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
@@ -489,7 +544,7 @@ jobs:
 
   desktop-native:
     name: Exported ${{ matrix.target }} native checks
-    needs: [desktop-download, managed]
+    needs: [desktop-download, server]
     strategy:
       fail-fast: false
       matrix:
@@ -548,11 +603,9 @@ jobs:
           if [ "$TARGET" = linux-x64 ]; then
             python tools/packaging/package-download.py --target "$TARGET" --directory artifacts/update-fixture
             python tools/packaging/linux-desktop.py -- python tools/packaging/verify-desktop-update.py --target "$TARGET"
-            python tools/packaging/linux-desktop.py -- python tools/packaging/startup-desktop.py --target "$TARGET"
           else
             python tools/packaging/verify-desktop-update.py --target "$TARGET"
             python tools/ci/startup_guard.py --expected-revision "$GITHUB_SHA" --output artifacts/windows-startup-guard
-            python tools/packaging/startup-desktop.py --target "$TARGET"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
@@ -593,9 +646,63 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+  # The nine saved preset/display launches are over half of the hosted Windows native time (14 of
+  # 26 min, software-rendered). They need only the package, so they run beside the native checks.
+  desktop-startup:
+    name: Exported ${{ matrix.target }} saved startups
+    needs: desktop-download
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: windows-x64
+            runner: windows-2025
+          - target: linux-x64
+            runner: ubuntu-24.04
+    runs-on: ${{ matrix.runner }}
+    env:
+      BLAST_QA_WINDOWS_DRIVER: ${{ matrix.target == 'windows-x64' && 'd3d12' || '' }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Blast-Circuit-${{ matrix.target }}
+          path: artifacts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Blast-Circuit-${{ matrix.target }}-download
+          path: artifacts
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 squashfs-tools fuse3 xvfb xauth openbox pulseaudio mesa-vulkan-drivers
+      - if: runner.os == 'Windows'
+        run: ./tools/packaging/windows-test-desktop.ps1
+      - name: Launch every saved graphics preset and display mode
+        env:
+          TARGET: ${{ matrix.target }}
+        shell: bash
+        run: |
+          if [ "$TARGET" = linux-x64 ]; then
+            python tools/packaging/linux-desktop.py -- python tools/packaging/startup-desktop.py --target "$TARGET"
+          else
+            python tools/packaging/startup-desktop.py --target "$TARGET"
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: Blast-Circuit-${{ matrix.target }}-startup
+          path: |
+            artifacts/Blast-Circuit-${{ matrix.target }}-startup.json
+            artifacts/*-startup-details/**/runtime.log
+            artifacts/*-startup-details/**/*.png
+          retention-days: 14
+          if-no-files-found: warn
+
   desktop-smoke:
     name: Exported ${{ matrix.target }} smoke
-    needs: [desktop-download, desktop-native]
+    needs: [desktop-download, desktop-native, desktop-startup]
     strategy:
       fail-fast: false
       matrix:
@@ -621,6 +728,10 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-${{ matrix.target }}-native
+          path: artifacts
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: Blast-Circuit-${{ matrix.target }}-startup
           path: artifacts
       - env:
           TARGET: ${{ matrix.target }}
@@ -671,13 +782,17 @@ jobs:
 
   mac-regression-parts:
     name: Exported macos-arm64 regression (${{ matrix.part }})
-    needs: [package, managed]
+    needs: [package, server]
     runs-on: macos-15
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(github.event_name == 'pull_request' && '["functional"]' || '["all-tour","other-cases"]') }}
+        # main: the one-process tour plus every other case. Pull requests: every other case (the
+        # main part, so a setup/menu/water regression shows before merge) and, with the `ci:tours`
+        # label, all 25 tours as two parallel parts of fresh processes. The label is read when the
+        # run starts: add it, then push (or close and reopen) to start the tours.
+        part: ${{ fromJSON(github.event_name != 'pull_request' && '["all-tour","other-cases"]' || contains(github.event.pull_request.labels.*.name, 'ci:tours') && '["other-cases","tours-1","tours-2"]' || '["other-cases"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -699,10 +814,7 @@ jobs:
           PART: ${{ matrix.part }}
         shell: bash
         run: |
-          if [ "$PART" = functional ]; then args=(--functional-only)
-          else args=(--ci-part "$PART")
-          fi
-          python3 tools/packaging/verify-mac-archive.py "${args[@]}"
+          python3 tools/packaging/verify-mac-archive.py --ci-part "$PART"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
@@ -750,7 +862,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: github.event_name == 'pull_request'
         with:
-          name: Blast-Circuit-macos-arm64-regression-functional
+          name: Blast-Circuit-macos-arm64-regression-other-cases
           path: artifacts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: github.event_name != 'pull_request'
@@ -773,7 +885,7 @@ jobs:
 
   crossplay:
     name: Cross-platform Quick Play
-    needs: [package, desktop-download, managed]
+    needs: [package, desktop-download, server]
     permissions:
       contents: read
       actions: read

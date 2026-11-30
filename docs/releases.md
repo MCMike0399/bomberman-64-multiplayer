@@ -150,6 +150,31 @@ managed lane publishes the tested server), then the longer of the Windows lane
 numbers with `python3 tools/ci/release.py status --sha FULL_SHA` before claiming
 the speedup.
 
+#### 2026-11-30: lanes stop waiting for each other
+
+Review of the v0.48.0/v0.48.1 night: v0.48.0 was published 4 h 29 min after its
+release commit merged, not 1 h 32 min; the shorter figure counts only the third
+candidate. Two candidates (2 h 35 min) died on a stale tour check and an
+on-threshold menu pixel check that pull requests never ran, and on a crossplay
+lane that could not be rerun. A pull-request cycle took 53-72 min, and a red
+public contract skipped every other lane, so one branch needed a cycle per defect.
+
+| Change | Effect |
+| --- | --- |
+| `Trusted server package` builds the server ZIP in its own short job; the managed lane tests that ZIP in parallel | Native lanes, Mac regression, crossplay and the GPU start no longer wait 12-20 min for the managed suites |
+| `Verification scope` replaces the public contracts as the gate of the trusted lanes | One run reports every failing lane; public contracts are still required for promotion |
+| Saved startups run in `Exported <target> saved startups`, beside the native checks | The hosted Windows lane (26-44 min, software rendered) splits into two parallel jobs |
+| Pull requests run the Mac `other-cases` part instead of the headless-only subset | Setup miniature, menu preview and water checks fail before merge |
+| `ci:tours` pull-request label runs all 25 tours on hosted Metal as two parallel parts | A stale tour check is found on the pull request; the one-process `all` remains the main-only release receipt |
+| The update gate starts after the startup gate | At most five hosted Mac jobs are ready at once, so the hour-long tour never queues behind a short gate |
+
+Expected, not yet measured on a release: lanes and the GPU start about 6 min in,
+Verification bounded by the Mac `all` tour (about 60 min) at roughly 67 min, and a
+minor release at roughly 75-80 min including promotion. The Mac tour and both GPU
+lanes are each close to an hour; a release cannot get meaningfully shorter until
+those three are shortened together. A failed job can still be rerun only after
+its whole attempt finishes (GitHub rule).
+
 #### v0.46.0 timing and pipeline changes
 
 The final candidate took **9h49m18s** from Verification creation to publication,

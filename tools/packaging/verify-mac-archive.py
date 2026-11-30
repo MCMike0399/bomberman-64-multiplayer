@@ -24,7 +24,7 @@ def main():
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--functional-only',action='store_true',help='Installed headless/native network journeys only; never graphical qualification')
-    modes.add_argument('--ci-part', choices=validation.MAC_MAIN_PARTS, help='One part of the main CI archive regression')
+    modes.add_argument('--ci-part', choices=validation.MAC_CI_PARTS, help='One part of the CI archive regression; tours-N parts are pull-request feedback, never a release receipt')
     modes.add_argument('--merge-ci-parts', action='store_true', help='Validate and join both exact-source main CI receipts')
     parser.add_argument('--peer-room-repeats', type=int, choices=range(1, 4), default=3, help='Three fresh native peer processes are required for qualification; lower counts cannot produce an accepted receipt')
     args = parser.parse_args()
@@ -50,7 +50,7 @@ def main():
     verifier_spec = importlib.util.spec_from_file_location('verifier', ROOT / 'tools/packaging/verify-desktop.py')
     verifier = importlib.util.module_from_spec(verifier_spec); verifier_spec.loader.exec_module(verifier)
     cases = []; native_repeats = []
-    scenarios = (validation.MAC_MAIN_PARTS[args.ci_part] if args.ci_part else
+    scenarios = (validation.MAC_CI_PARTS[args.ci_part] if args.ci_part else
                  validation.HEADLESS if args.functional_only else (*validation.HEADLESS, *validation.GRAPHICAL))
     try:
         executable = crossplay_runtime.install(directory, 'macos-arm64', output)
@@ -61,7 +61,7 @@ def main():
             for scenario in scenarios:
                 for repeat in range(args.peer_room_repeats if scenario == 'peer-rooms' else 1):
                     previous = set(output.iterdir())
-                    graphical = scenario in validation.GRAPHICAL
+                    graphical = scenario in validation.GRAPHICAL or scenario in validation.TOURS
                     command = [sys.executable, str(ROOT / 'tools/playtest/run.py'), '--app', str(app),
                                '--scenario', scenario, '--server', origin, '--desktop', 'shared', '--output', str(output)]
                     command += ['--rendering-driver', 'metal'] if graphical else ['--headless']

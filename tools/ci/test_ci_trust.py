@@ -28,15 +28,63 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         download=re.search(r'^  desktop-download:\n(.*?)(?=^  [a-zA-Z0-9_-]+:)',text,re.M|re.S)[1]
         self.assertNotIn('name: Blast-Circuit-server-dotnet10',download)
         native=re.search(r'^  desktop-native:\n(.*?)(?=^  [a-zA-Z0-9_-]+:)',text,re.M|re.S)[1]
-        self.assertIn('needs: [desktop-download, managed]',native)
+        self.assertIn('needs: [desktop-download, server]',native)
         self.assertIn('name: Blast-Circuit-server-dotnet10',native)
+
+    def job(self,name):
+        match=re.search(r'^  '+re.escape(name)+r':\n(.*?)(?=^  [a-zA-Z0-9_-]+:|\Z)',WORKFLOW.read_text(),re.M|re.S)
+        if not match:raise AssertionError('Missing workflow job '+name)
+        return match[1]
+
+    def needs(self,name):
+        found=re.search(r'^    needs: (.+)$',self.job(name),re.M)
+        return set(re.findall(r'[A-Za-z0-9_-]+',found[1])) if found else set()
+
+    def test_no_lane_waits_for_the_managed_suites_or_the_public_contracts(self):
+        # One run must report every failing lane; a red contract or a slow suite hides nothing.
+        jobs=re.findall(r'^  ([a-zA-Z0-9_-]+):\n',WORKFLOW.read_text().split('\njobs:\n',1)[1],re.M)
+        for name in jobs:
+            with self.subTest(job=name):self.assertFalse(self.needs(name)&{'managed','public'})
+        self.assertEqual({'scope'},self.needs('server'))
+        for name in ('desktop-native','mac-regression-parts','crossplay','gpu-start'):
+            with self.subTest(job=name):self.assertIn('server',self.needs(name))
+
+    def test_one_job_publishes_the_server_and_the_managed_lane_tests_that_archive(self):
+        text=WORKFLOW.read_text()
+        self.assertEqual(1,len(re.findall(r'upload-artifact@[^\n]+\n(?:.*\n)??\s+name: Blast-Circuit-server-dotnet10\n',text)))
+        server=self.job('server')
+        self.assertIn('tools/qa/run.py --profile server',server)
+        self.assertRegex(server,r'upload-artifact@[^\n]+\n +with:\n +name: Blast-Circuit-server-dotnet10\n')
+        managed=self.job('managed')
+        self.assertEqual({'scope','server'},self.needs('managed'))
+        self.assertRegex(managed,r'download-artifact@[^\n]+\n +with:\n +name: Blast-Circuit-server-dotnet10\n +path: artifacts\n')
+        self.assertIn('--profile managed --server-archive artifacts/Blast-Circuit-server-dotnet10.zip',managed)
+        self.assertNotIn('upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4\n        with:\n          name: Blast-Circuit-server',managed)
+
+    def test_saved_startups_run_beside_the_native_checks_and_smoke_requires_both(self):
+        native,startup=self.job('desktop-native'),self.job('desktop-startup')
+        self.assertNotIn('startup-desktop.py',native)
+        self.assertIn('startup_guard.py',native)
+        self.assertEqual(2,startup.count('startup-desktop.py --target "$TARGET"'))
+        self.assertIn('linux-desktop.py -- python tools/packaging/startup-desktop.py',startup)
+        self.assertIn("BLAST_QA_WINDOWS_DRIVER: ${{ matrix.target == 'windows-x64' && 'd3d12' || '' }}",startup)
+        self.assertEqual({'desktop-download'},self.needs('desktop-startup'))
+        self.assertEqual({'desktop-download','desktop-native','desktop-startup'},self.needs('desktop-smoke'))
+        smoke=self.job('desktop-smoke')
+        for artifact in ('native','startup'):
+            self.assertIn('name: Blast-Circuit-${{ matrix.target }}-'+artifact+'\n          path: artifacts',smoke)
+
+    def test_five_hosted_mac_runners_start_the_long_regression_parts_first(self):
+        # package, then at most: startup gate, replay, crossplay client and both regression parts.
+        self.assertEqual({'package','startup-gate'},self.needs('update-gate'))
+        self.assertEqual({'package','server'},self.needs('mac-regression-parts'))
 
     def test_all_private_functional_builds_allow_only_main_or_same_repo_prs(self):
         text=WORKFLOW.read_text()
-        expected="""needs.public.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+        expected="""needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
           ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
            (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))"""
-        for job in ('managed','headless','package','windows-package','linux-package'):
+        for job in ('server','managed','headless','package','windows-package','linux-package'):
             with self.subTest(job=job):self.assertEqual(condition(text,job),''.join(expected.split()))
         self.assertNotRegex(text,re.compile(r'^  pull_request_target:',re.M))
 
@@ -51,13 +99,17 @@ class FunctionalWorkflowTrust(unittest.TestCase):
 
     def test_three_os_crossplay_waits_for_the_actual_native_artifacts(self):
         text=WORKFLOW.read_text()
-        self.assertRegex(text,r'(?s)\n  crossplay:\n.*?needs: \[package, desktop-download, managed\].*?uses: \./\.github/workflows/crossplay.yml\n +with:\n +mode: verification')
+        self.assertRegex(text,r'(?s)\n  crossplay:\n.*?needs: \[package, desktop-download, server\].*?uses: \./\.github/workflows/crossplay.yml\n +with:\n +mode: verification')
         crossplay = WORKFLOW.with_name('crossplay.yml').read_text()
         self.assertIn("inputs.mode == 'verification' && format('Blast-Circuit-{0}-download', matrix.target)", crossplay)
         self.assertIn("format('Blast-Circuit-{0}-smoke', matrix.target)", crossplay)
         self.assertIn('name: Exported macos-arm64 regression', text)
         self.assertIn('name: Exported ${{ matrix.target }} smoke', text)
-        self.assertIn("""fromJSON(github.event_name == 'pull_request' && '["functional"]' || '["all-tour","other-cases"]')""", text)
+        # Pull requests run the main other-cases part; the one-process tour stays main-only and the
+        # labelled tour parts never produce the release receipt.
+        self.assertIn("""fromJSON(github.event_name != 'pull_request' && '["all-tour","other-cases"]' || contains(github.event.pull_request.labels.*.name, 'ci:tours') && '["other-cases","tours-1","tours-2"]' || '["other-cases"]')""", text)
+        self.assertNotIn('--functional-only', text)
+        self.assertRegex(text, r"if: github.event_name != 'pull_request'\n +run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts")
         self.assertIn('needs: mac-regression-parts', text)
         self.assertIn('--merge-ci-parts', text)
         self.assertIn("needs.mac-regression-parts.result != 'skipped'", text)

@@ -226,7 +226,7 @@ class PromotionTests(unittest.TestCase):
     def test_run_without_both_gate_jobs_is_not_promotable(self):
         valid = {'head_repository': {'full_name': REPO}, 'head_branch': 'main', 'status': 'completed',
                  'conclusion': 'success', 'event': 'push', 'path': '.github/workflows/ci.yml', 'head_sha': SHA}
-        jobs = [{'name': name, 'conclusion': 'success'} for name in ('Public contracts and audio', 'Trusted managed and network',
+        jobs = [{'name': name, 'conclusion': 'success'} for name in ('Public contracts and audio', 'Trusted server package', 'Trusted managed and network',
                 'Trusted Godot headless', 'Trusted Apple Silicon package', promotion.release_gates.STARTUP_JOB)]
         jobs.append({'name': promotion.release_gates.UPDATE_JOB, 'conclusion': 'skipped'})
         with patch.object(promotion, 'gh', side_effect=[json.dumps(valid), json.dumps({'jobs': jobs})]):

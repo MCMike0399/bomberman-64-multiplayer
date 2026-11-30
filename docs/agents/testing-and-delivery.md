@@ -401,6 +401,23 @@ cycle. Retry a failed publication with the same run; the durable successful
 deployment is rechecked without reapplying it. Preserve the archived startup/update
 gates and record actual hosted timings before claiming delivery-time gains.
 
+**Pull-request feedback and merging (2026-11-30).** A same-repository pull
+request now starts every lane about six minutes in, and no lane hides another:
+read the whole run once and fix every red lane in one push instead of one per
+cycle. Before calling a red job a flake, check whether it has ever passed on that
+branch; a job that an earlier failure used to skip has no history. The Mac job
+runs the main `other-cases` part. Add the `ci:tours` label to any pull request
+that changes stages, scenery, menus, tour scripts or scenario checks, then push
+(the label is read when a run starts; closing and reopening also works): all 25
+tours then run on hosted Metal in two parallel parts. That is feedback, not the
+release receipt. Use it sparingly on a train of many branches, because hosted
+macOS runs five jobs at once for the whole repository, release candidate
+included. Whoever merges owns the fixes that integration exposes, so merge only
+a green run of the head being merged, and after merging one branch of a train
+update the others from main so their runs test the combination. A release
+candidate on main should confirm what pull requests already showed, not be the
+first run of the main-only suites. [What changed and why](../releases.md#2026-11-30-lanes-stop-waiting-for-each-other).
+
 Read [CI](../ci.md) for trusted-job configuration and artifact validation. Public
 Fork PR checks use no private dependency credentials. Private functional builds
 run on trusted main and user-authorized same-repository PRs; self-hosted graphics
