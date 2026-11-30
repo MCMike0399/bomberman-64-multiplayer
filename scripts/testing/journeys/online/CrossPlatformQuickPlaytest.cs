@@ -104,7 +104,10 @@ public partial class PlaytestDriver
             Check(session.LobbyId == lobby, "departed Windows player rejoins the same waiting public lobby");
         }
         await Until(() => Roster().Length == 3 && !Roster().Contains(oldWindows) && PartyDeadline() > initial + 2000,
-            "departure and rejoin produce a fresh common minute", 45);
+            // Hang guard, not a speed claim: each observer starts this clock ~4.5 s before Windows, whose scripted
+            // departure/rejoin is frame-paced on the hosted Basic Render Driver (~3 s/frame, 40-42 s observed).
+            // A rejoin slower than the 60 s public countdown still fails on the roster condition.
+            "departure and rejoin produce a fresh common minute", 90);
         long deadline = PartyDeadline()!.Value;
         var roster = Roster();
         _crossplayDeadline=deadline;CrossplayMark("reset-cohort");

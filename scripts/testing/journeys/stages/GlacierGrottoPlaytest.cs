@@ -19,6 +19,11 @@ public partial class PlaytestDriver
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"grotto witness enters a real eight-player battle",180);
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             var body=terrain.GetNode<MeshInstance3D>("GlacierBowlBody");var crown=terrain.GetNode<MeshInstance3D>("GlacierGrottoCrown");
+            var snowfield=terrain.GetNode<MeshInstance3D>("FrozenExterior");
+            var door=terrain.GetNode<MeshInstance3D>("SnowfieldShelter/SnowfieldShelterDoor");
+            Check((door.GlobalTransform*door.Mesh.GetAabb()).Position.Y>
+                (snowfield.GlobalTransform*snowfield.Mesh.GetAabb()).End.Y+.17f,
+                "the igloo doorway clears the snowfield and remains above its packed step");
             var battleIce=(ShaderMaterial)body.GetActiveMaterial(1);
             Check(body.Mesh.GetSurfaceCount()==3&&terrain.GetNodeOrNull<Node3D>("GlacierArchShelf")==null&&terrain.GetNodeOrNull<Node3D>("GlacierArch")==null,
                 "one carved body owns snow, vault ice and seated icicles without the old slab or posts");

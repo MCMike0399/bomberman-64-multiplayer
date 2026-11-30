@@ -44,7 +44,10 @@ public static class PeerFrameRules
                         (!d.TryGetProperty("gutter",out var current)||current.ValueKind==JsonValueKind.Null||
                             Fields(current,"n:time i:round n:x")&&current.GetProperty("time").GetSingle()>=0&&
                             current.TryGetProperty("seed",out var flowSeed)&&flowSeed.TryGetInt32(out _)&&
-                            Math.Abs(current.GetProperty("x").GetSingle())<=GutterRules.CurrentSpeed) &&
+                            Math.Abs(current.GetProperty("x").GetSingle())<=GutterRules.CurrentSpeed&&
+                            (!current.TryGetProperty("eye",out var eye)||eye.ValueKind==JsonValueKind.Null||
+                                Fields(eye,"n:x n:y n:z b:locked")&&eye.GetProperty("x").GetSingle() is >=0 and <32&&
+                                eye.GetProperty("z").GetSingle() is >=0 and <32&&eye.GetProperty("y").GetSingle() is >=0 and <=12)) &&
                         Array(d,"hazards",1024,h=>Fields(h,"s:id n:x n:z n:y n:r n:age n:life b:red")) &&
                         Array(d,"items",512,i=>Fields(i,"s:id i:cx i:cz s:type n:life b:dropped n:y")) &&
                         Array(d,"events",128,e=>Fields(e,"l:seq i:tick i:round s:kind ?s:entityId ?s:playerId n:x n:y n:z n:magnitude n:radius ?s:reason ?s:causedBy"));

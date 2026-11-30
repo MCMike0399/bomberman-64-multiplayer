@@ -71,6 +71,18 @@ public partial class TempleStageView
         }
         Box(colonnade,new(0,1.98f,-1.6f),new(.95f,.2f,.95f),pale,.03f);
         var drum=Cylinder(colonnade,new(-1.2f,-.05f,.9f),.34f,1.1f,weathered);drum.Rotation=new(Mathf.Pi/2,.6f,0);
+        var relic=Prop(this,"BuriedProcessionalLintel",new(-3.5f,sea-.10f,Depth-6.1f),-.52f);
+        Box(relic,new(0,-.20f,0),new(3.1f,.86f,1.1f),wetSand,.20f);
+        PresentationMath.Orient(Box(relic,new(-.24f,.15f,0),new(2.62f,.65f,.64f),weathered,.13f),new(0,0,-.18f));
+        var relief=Prop(relic,"LintelRelief",new(-.24f,.16f,.326f));
+        PresentationMath.Orient(relief,new(0,0,-.18f));
+        Box(relief,Vector3.Zero,new(2.32f,.33f,.04f),sandstone,.018f);
+        for(int i=-2;i<=2;i++)
+        {
+            var recess=Box(relief,new(i*.42f,0,.026f),new(.16f,.16f,.024f),moss,.012f);
+            PresentationMath.Orient(recess,new(0,0,Mathf.Pi/4));
+        }
+        PresentationMath.Orient(Box(relic,new(1.28f,-.17f,.18f),new(.58f,.41f,.62f),sandstone,.08f),new(.20f,.43f,-.28f));
 
         // One cheap gateway/islet is core identity on Low. It is still authored
         // only for the full layout, omitted from miniatures and outside play.
@@ -108,7 +120,6 @@ public partial class TempleStageView
         Rock(scenery,new(Width+2.3f,sea-.25f,Depth-8),new(.8f,.55f,.8f),rock,0,2.1f);
 
         Sailboat(scenery,new(Width+5.6f,sea,8.5f),.35f,new("2f7fb8"),new("f7f1e3"),0);
-        Rowboat(scenery,new(-4.6f,sea,19),-.5f,new("d0603f"),1.3f);
 
         Gull(scenery,new(-6.5f,6.2f,3),2.6f,.55f,0);
         Gull(scenery,new(-6.5f,6.9f,3),2.1f,.62f,2.4f);

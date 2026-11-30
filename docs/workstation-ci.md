@@ -68,29 +68,49 @@ It is ARM64 and cannot replace the Linux x64 Vulkan lane.
 
 ## GPU qualification
 
-`gpu-qualification.yml` runs automatically after a successful trusted main
-Verification when the release policy requires real GPUs (major/minor versions),
-and on manual dispatch for any complete current-main Verification run:
+Since 2026-11-29 trusted main Verification starts `gpu-qualification.yml` itself
+(job `Start workstation GPU qualification`, `early=true`) as soon as both desktop
+packages, both player downloads and the server exist (about 20 minutes in, after
+the managed lane publishes the tested server), when
+the release policy requires real GPUs (major/minor versions). Both lanes then run
+beside the hosted lanes instead of after them. `finalize` binds receipts only
+after that same Verification run has succeeded; it waits up to 90 minutes, so a
+rerun of failed hosted jobs still counts. Manual dispatch remains available for any
+complete, successful current-main Verification run:
 
 ```sh
 gh workflow run gpu-qualification.yml -f verification-run-id=<Verification run>
 ```
 
 `select` runs `tools/ci/gpu_select.py` once for both lanes: current main only,
-the exact successful Verification with a complete native artifact set, the
-major/minor policy for automatic runs, and dedupe. Each selected run keeps a
-`gpu-qualification-key` artifact (version, render fingerprint, source). A passing
-key is not requalified for the same source, a running one blocks another, and a
-failed or cancelled attempt is never retried automatically: after diagnosis,
-dispatch again with `-f diagnosed-failure-run=<that run>`.
+the exact Verification (still running is allowed only for an early start, which
+needs just the GPU inputs), the major/minor policy for early starts, and dedupe.
+Each run is titled `GPU qualification of Verification <run>` and keeps a
+`gpu-qualification-key` artifact (version, render fingerprint, source, Verification
+run). Only attempts on the same source count, because promotion needs exact-source
+receipts: a passing attempt is not requalified, a running one blocks another, and a
+failed attempt is never retried automatically. A cancelled attempt tied to another
+Verification run (superseded, or replaced by a rerun) does not block. After
+diagnosis, dispatch again with `-f diagnosed-failure-run=<that run>`. An early run
+cancels an in-progress qualification (one workstation; an older main can no longer
+be promoted); a manual dispatch queues instead. `gpu-start` never dispatches twice
+for one Verification run and does not fail Verification if dispatch fails;
+promotion of a major/minor then fails closed until a qualification passes.
+Finalization stops waiting if main moves past the source.
 
 Both lanes then run in parallel on their own GPU, each from the exact
 Verification artifacts, with `EXPECTED_ADAPTER=RTX 2080 SUPER` (never llvmpipe,
 WARP or the basic display adapter):
 
 - **Linux** (`native`, container): Vulkan device check, original-High core
-  captures, 2x resources, all-stage strict repeats, then the complete graphical
-  tours, saved startups and diagnostic repeats.
+  captures, 2x resources, all-stage strict repeats, then the remaining phase as
+  parallel workers on GPU0 (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
+  variable of that name overrides it, `1` serializes). Each worker owns its Xvfb
+  display, PulseAudio sink, server and TMPDIR and starts 90 s after the previous
+  one. Workers claim graphical cases from one queue (`verify-desktop.py
+  --claim-dir`), so every case still runs once in a fresh process; worker 1 first
+  runs the package replay, saved startups and diagnostic repeats. The part
+  receipts are merged into the one graphical receipt promotion checks.
 - **Windows** (`native-windows`, VM): runner-side recheck of the Verification run,
   interactive-session/WDDM preflight that records every display adapter
   (`gpu_windows_desktop.py`), display and virtual-audio verification without

@@ -22,6 +22,26 @@ Medium/Low, Night, joins from behind/below, motion and menu miniatures. A mesh
 census or passing geometry test cannot establish that a landmark is visible,
 well seated or free of distracting intersections.
 
+## Arena surroundings and material pass (2026-11-29)
+
+The [reference study](../stage-expansion-research.md) pairs original gameplay
+footage with publisher guides and later games. The new scenery is original
+to Blast Circuit. Use the normal eight-seat camera at Midday and Night when
+judging how much of it survives play.
+
+| Arena | Current design |
+| --- | --- |
+| Rock Garden | Dry mineral mottling, broken pale veins and patchy lichen on the boulders. The orchard proportions carry the familiar silhouette. |
+| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. The igloo entrance clears the snow above a packed step. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
+| Sunken Temple | A broken processional lintel with recessed relief sits in the west shallows. |
+| Up & Down | Open water separates the middle piers and low deck between flights. All four outer rails are open to the sea. |
+| Greedy Trap | A brackish olive moat, dry terracotta chamber, treasury crane and cargo barge distinguish the lock from the open coast. Turning paddles feed a short pale race. The hoist moves on Medium and High. |
+| Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
+| Sea Sick | A world-fixed lighthouse and basalt shoal sit outside the rolling cutter. Swell breaks on the rock while a porpoise surfaces by the outer reef. |
+| In the Gutter | An enamel eye aims from the center post and sends a pressure puff to the accepted aim point. The lockkeeper's service pipe pulses vertically and the spillway aerates the outboard channel. |
+| Lost at Sea | A salvage tender and tethered diving bell frame the submerged reef and wreck ribs outside the violet observation deck. A school and bubble plume stay outboard. |
+| Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
+
 ## Field of Grass (2026-11-15 source work)
 
 [Stage contract and inspected references](../field-of-grass.md) own the grassy valley,

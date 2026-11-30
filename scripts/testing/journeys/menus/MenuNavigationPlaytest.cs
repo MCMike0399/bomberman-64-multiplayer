@@ -183,8 +183,64 @@ public partial class PlaytestDriver
             Check(_root.ScreenName=="Pause"&&NamedButton("PauseSettings").HasFocus(),"settings returns to its pause opener");
             await Start("ResumeGame","Resume game");await Capture("navigation-pause");
             await KeyPress(Key.Escape);Check(_root.ScreenName=="Match"&&ReferenceEquals(session,_root.ActiveSession),"Esc resumes the same match");
+            // Quitting from a match is confirmed on a card above pause; Keep playing returns to pause.
+            await KeyPress(Key.Escape);await ActivateNamed("PauseQuit");
+            Check(_root.ScreenName=="Quit"&&ReferenceEquals(session,_root.ActiveSession),"Quit to desktop from pause asks first and keeps the match");
+            await Focused("QuitCancel","the quit prompt starts on Keep playing");
+            Event("menu-router-trail",new {step="pause-quit",trail=_root.Router.ToString()});await Capture("navigation-pause-quit");
+            await KeyPress(Key.Escape);
+            Check(_root.ScreenName=="Pause"&&NamedButton("PauseQuit").HasFocus()&&ReferenceEquals(session,_root.ActiveSession),"Esc from the quit prompt returns to its pause opener");
+            await KeyPress(Key.Escape);Check(_root.ScreenName=="Match"&&ReferenceEquals(session,_root.ActiveSession),"the same match resumes after declining to quit");
             _root.Back();await ControllerFrames(3);
-            foreach(string page in new[]{"Modes","Roster","Setup","Practice","HostSetup","Tutorial","Online","Lobby","Settings","Controls","Results"})
+            Check(_root.ScreenName=="Modes"&&_root.ActiveSession==null,"a match started from Mode Select leaves to Mode Select");
+
+            // Playtesters had no exit but Alt+F4: Back at Mode Select now asks to quit.
+            FindButton("Local Battle").GrabFocus();await ControllerFrames(1);
+            await KeyPress(Key.Escape);Check(_root.ScreenName=="Quit","Esc at Mode Select opens the quit prompt");
+            await Focused("QuitCancel","a stray Back never lands on Quit to desktop");
+            await Capture("navigation-quit");
+            await KeyPress(Key.Escape);
+            Check(_root.ScreenName=="Modes"&&FindButton("Local Battle").HasFocus(),"Esc from the quit prompt restores Mode Select focus");
+            foreach(var pad in QaPads)
+            {
+                // Nintendo pads swap the printed confirm/back positions; press what is printed.
+                var family=ControllerProfile.Family(pad.Name);
+                await Pad(ControllerProfile.CancelButton(family),pad.RuntimeId);Check(_root.ScreenName=="Quit",pad.Name+": printed Back at Mode Select opens the quit prompt");
+                await Pad(ControllerProfile.ConfirmButton(family),pad.RuntimeId);Check(_root.ScreenName=="Modes",pad.Name+": confirming the default choice keeps playing");
+            }
+            int quits=0;_root.QuitInterceptForPlaytest=()=>{quits++;return true;};
+            try
+            {
+                await ActivateNamed("OpenQuit");Check(_root.ScreenName=="Quit","the visible Quit key on Mode Select opens the prompt");
+                await KeyPress(Key.Right);await Focused("QuitConfirm","right reaches Quit to desktop");
+                await KeyPress(Key.Enter);Check(quits==1,"confirming Quit to desktop requests application quit once");
+            }
+            finally {_root.QuitInterceptForPlaytest=null;}
+            await KeyPress(Key.Escape);Check(_root.ScreenName=="Modes"&&NamedButton("OpenQuit").HasFocus(),"the Quit key is restored after the prompt closes");
+            await KeyPress(Key.Escape);await KeyPress(Key.Right);await KeyPress(Key.Escape);await KeyPress(Key.Escape);
+            await Focused("QuitCancel","reopening the quit prompt never remembers Quit to desktop");
+            await KeyPress(Key.Escape);
+            await Capture("navigation-modes-quit-key");
+
+            // Leaving a battle returns to the setup that launched it, not Mode Select.
+            await Click("Local Battle");await Start("RosterContinue","Continue to rules");await KeyPress(Key.Enter);
+            Check(_root.ScreenName=="Setup"&&!menu.Practice,"real controls reach local match setup");
+            await Start("LaunchMatch","Start battle");await KeyPress(Key.Enter);
+            await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"a battle launched from setup starts",150);
+            await KeyPress(Key.Escape);Check(_root.ScreenName=="Pause"&&NamedButton("LeaveGame").Text=="Leave game","Esc opens pause in a local battle");
+            Event("menu-router-trail",new {step="battle-pause",trail=_root.Router.ToString()});
+            await ActivateNamed("LeaveGame");
+            Check(_root.ScreenName=="Setup"&&_root.ActiveSession==null&&!menu.Practice,"Leave game returns to the match setup that launched the battle");
+            await Focused("LaunchMatch","leaving restores focus on Start battle for a quick rematch");
+            await Capture("navigation-leave-to-setup");
+            await KeyPress(Key.Escape);Check(_root.ScreenName=="Roster","Back after leaving continues through the menu trail");
+            await KeyPress(Key.Escape);Check(_root.ScreenName=="Modes","and reaches Mode Select");
+            await Click("Practice");await Start("LaunchMatch","Start practice");await KeyPress(Key.Enter);
+            await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"practice launched from setup starts",150);
+            await KeyPress(Key.Escape);await ActivateNamed("LeaveGame");
+            Check(_root.ScreenName=="Setup"&&menu.Practice&&_root.ActiveSession==null,"Leave game from practice returns to Practice setup");
+            await KeyPress(Key.Escape);Check(_root.ScreenName=="Modes","Practice setup backs out to Mode Select");
+            foreach(string page in new[]{"Modes","Roster","Setup","Practice","HostSetup","Tutorial","Online","Lobby","Settings","Controls","Results","Quit"})
             {
                 _root.Navigate("Modes");await ControllerFrames(2);_root.Navigate(page);await ControllerFrames(4);
                 await TabCycle(page);

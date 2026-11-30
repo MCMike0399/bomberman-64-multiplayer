@@ -8,12 +8,82 @@ public partial class TempleStageView
 {
     private StandardMaterial3D? _hollowLanternPaint;
     private Node3D? _hollowMole;
-    // Blocked vignette only. No copied garden buildings or radial prop scatter.
-    // Butterfly and fine surface finishing follow the bank shape review.
+    private Node3D? _meadowWindwheel;
+
+    private void BuildMeadowReserve()
+    {
+        BuildWoodlandBorder();
+        var bark=_art.Color(new("6c5645"),.95f);
+        var umber=_art.Color(new("8b634d"),.85f);
+        var chalk=_art.Color(new("bfaf8e"),.94f);
+        var leaves=_art.Color(new("4e6b43"),.96f);
+        var tips=_art.Color(new("71894e"),.93f);
+        var roof=_art.Color(new("6e4435"),.91f);
+        var foliage=new Vector3(1.48f,1.00f,1.40f);
+        foreach(var (x,z,scale) in new[]{(-3.9f,5.2f,1.06f),(-3.2f,7.4f,.86f),(-4.45f,9.6f,1.18f),
+            (Width+2.8f,11.5f,1.05f),(Width+3.2f,14.0f,.93f),(Width+4.45f,16.6f,1.21f)})
+        {
+            var tree=PresentationMath.Orient(Prop(this,"MeadowPollard",new(x,HollowLandscapeHeight(x,z),z),scale:scale),new(0,x*.38f,0));
+            PresentationMath.Orient(Box(tree,new(0,.53f,0),new(.34f,1.12f,.37f),bark,.081f),new(0,0,-.13f));
+            foreach(float side in new[]{-1,1})
+            {
+                PresentationMath.Orient(Box(tree,new(side*.24f,.98f,side*.06f),new(.19f,.71f,.20f),bark,.047f),new(0,0,side*-.57f));
+                Bead(tree,new(side*.47f,1.27f,side*.15f),foliage,leaves);
+                Bead(tree,new(side*.32f,1.64f,.13f),foliage*.80f,tips);
+            }
+            Bead(tree,new(0,1.80f,-.21f),foliage*.87f,leaves);
+        }
+
+        var pump=PresentationMath.Orient(Prop(this,"MeadowWindPump",new(Width+2.95f,HollowLandscapeHeight(Width+2.95f,6.3f),6.3f)),new(0,-.18f,0));
+        Box(pump,new(0,.11f,0),new(2.12f,.23f,1.91f),chalk,.13f);
+        Box(pump,new(0,.70f,0),new(1.71f,1.10f,1.49f),umber,.10f);
+        Box(pump,new(0,.62f,.761f),new(.48f,.89f,.046f),bark,.03f);
+        foreach(int side in new[]{-1,1})
+        {
+            PresentationMath.Orient(Box(pump,new(side*.44f,1.35f,0),new(1.11f,.17f,1.80f),roof,.031f),new(0,0,-side*.44f));
+            PresentationMath.Orient(Box(pump,new(side*.56f,1.84f,-.22f),new(.135f,1.26f,.15f),bark,.035f),new(.14f,0,side*.29f));
+        }
+        Box(pump,new(0,2.39f,-.22f),new(.76f,.24f,.67f),chalk,.05f);
+        _meadowWindwheel=Prop(pump,"MeadowPumpWheel",new(0,2.42f,.14f));
+        Bead(_meadowWindwheel,Vector3.Zero,new(.48f,.48f,.25f),umber);
+        for(int i=0;i<6;i++)
+        {
+            var blade=Prop(_meadowWindwheel,"PumpVane",Vector3.Zero);
+            PresentationMath.Orient(blade,new(0,0,i*Mathf.Tau/6));
+            Box(blade,new(0,.72f,0),new(.10f,1.38f,.1f),bark);
+            Box(blade,new(.095f,1.00f,.03f),new(.27f,.66f,.10f),chalk,.036f);
+        }
+
+        var flower=_art.Color(new("c4ac74"),.90f);
+        var seed=_art.Color(new("9c8666"),.94f);
+        foreach(int side in new[]{-1,1})
+        for(int i=0;i<16;i++)
+        {
+            float z=3.8f+i*.77f;
+            float x=(side<0?0:Width)+side*(1.88f+.58f*PresentationMath.Sin(i*.61f));
+            float y=HollowLandscapeHeight(x,z);
+            Bead(this,new(x,y+.07f,z),new(.48f,.28f,.56f),leaves);
+            Bead(this,new(x-.12f,y+.21f,z+.08f),new(.13f,.13f,.14f),i%3==0?seed:flower);
+            Bead(this,new(x+.15f,y+.23f,z-.11f),new(.13f,.13f,.14f),flower);
+        }
+        var track=Prop(this,"MeadowServiceTrack",Vector3.Zero);
+        for(int step=0;step<12;step++)
+        {
+            float z=3.7f+step*.74f;
+            float x=-2.75f+.29f*PresentationMath.Sin(z*.56f);
+            var stone=Bead(track,new(x,HollowLandscapeHeight(x,z)+.015f,z),new(.56f,.11f,.44f),chalk);
+            PresentationMath.Orient(stone,new(0,step*2.4f,0));
+        }
+        var gate=PresentationMath.Orient(Prop(this,"MeadowReserveGate",new(-2.85f,HollowLandscapeHeight(-2.85f,5.0f),5.0f)),new(0,-.36f,0));
+        foreach(float x in new[]{-.65f,.65f})
+            Box(gate,new(x,.52f,0),new(.12f,1.04f,.14f),bark,.035f);
+        foreach(float y in new[]{.29f,.58f,.86f})
+            Box(gate,new(0,y,0),new(1.27f,.12f,.11f),umber,.023f);
+        PresentationMath.Orient(Box(gate,new(0,.55f,.055f),new(1.25f,.10f,.075f),bark,.019f),new(0,0,.44f));
+    }
+
     private void BuildFieldOfGrassExterior()
     {
-        var soil=_art.HollowSurface(0);_fieldMaterials.Add(soil);
-
         var hay=new Node3D{Name="HayRick",Position=new(-.95f,HollowLandscapeHeight(-.95f,10.2f),10.2f)};_scenery!.AddChild(hay);
         var mesh=new SurfaceTool();mesh.Begin(Mesh.PrimitiveType.Triangles);
         const int sides=12;var rings=new Vector3[4,sides];
@@ -32,6 +102,10 @@ public partial class TempleStageView
             HollowTriangle(mesh,new(0,.02f,0),rings[0,j],rings[0,i],Vector3.Down);
         }
         mesh.Index();hay.AddChild(new MeshInstance3D{Name="HollowHayRickMesh",Mesh=mesh.Commit(),MaterialOverride=_art.Color(new("b2a15c"),.98f)});
+        const float x=-2.9f,z=12.4f;
+        float ground=HollowLandscapeHeight(x,z);
+        Butterfly(_scenery,new(x,ground,z),.71f,new("b29869"),.4f,1.4f);
+        Butterfly(_scenery,new(x-.47f,ground,z+1.23f),.57f,new("a89574"),2.9f,1.25f);
     }
 
     private void BuildHollowStile()
@@ -57,8 +131,9 @@ public partial class TempleStageView
     private void BuildHollowBurrowPeek()
     {
         if(!IncludeScenery)return;
-        Bead(this,new(10.8f,-1.45f,Depth+.28f),new(1.10f,.34f,.68f),_art.Color(new("9b6a45"),.98f)).Name="HollowBurrowMound";
-        _hollowMole=new Node3D{Name="HollowBurrowMole",Position=new(10.8f,-.89f,Depth+.40f)};AddChild(_hollowMole);
+        float burrow=Width/2f+.3f;
+        Bead(this,new(burrow,-1.45f,Depth+.28f),new(1.10f,.34f,.68f),_art.Color(new("9b6a45"),.98f)).Name="HollowBurrowMound";
+        _hollowMole=new Node3D{Name="HollowBurrowMole",Position=new(burrow,-.89f,Depth+.40f)};AddChild(_hollowMole);
         var fur=_art.Toy(new("79563e"),.92f);var cream=_art.Toy(new("d2b68c"),.94f);
         Bead(_hollowMole,Vector3.Zero,new(.72f,.58f,.56f),fur).Name="HollowMoleHead";
         Bead(_hollowMole,new(0,-.045f,.26f),new(.31f,.20f,.20f),cream).Name="HollowMoleMuzzle";
@@ -78,7 +153,7 @@ public partial class TempleStageView
         float peek=Math.Clamp(1-HollowSmooth(6,8,phase)+HollowSmooth(22,24,phase),0,1);
         // Retraction passes behind the existing opaque cut face. The whole
         // creature stays below the lowest gameplay plane and has no collision.
-        _hollowMole.Position=new(10.8f+PresentationMath.Sin(_fieldClock*.65f)*.025f,-.94f+peek*.05f,Depth-.30f+peek*.70f);
+        _hollowMole.Position=new(Width/2f+.3f+PresentationMath.Sin(_fieldClock*.65f)*.025f,-.94f+peek*.05f,Depth-.30f+peek*.70f);
         _hollowMole.Basis=PresentationMath.Rotation(new(0,PresentationMath.Sin(_fieldClock*.45f)*.10f,0));
     }
 }

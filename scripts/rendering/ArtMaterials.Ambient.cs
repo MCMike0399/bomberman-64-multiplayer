@@ -116,6 +116,12 @@ render_mode unshaded, fog_disabled, cull_disabled;
 uniform float ambient_clock=0.0;
 uniform vec2 stage_center=vec2(9.5);
 varying vec3 world;
+"""+"\n"+IntegerNoiseHash+"\n"+"""
+float dust(vec2 p){
+ vec2 cell=floor(p),f=fract(p);
+ f=f*f*(3.0-2.0*f);
+ return mix(mix(hash(cell),hash(cell+vec2(1,0)),f.x),mix(hash(cell+vec2(0,1)),hash(cell+vec2(1)),f.x),f.y);
+}
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 void fragment(){
  vec2 p=(world.xz-stage_center)*.018;
@@ -123,8 +129,19 @@ void fragment(){
  vec3 indigo=vec3(.018,.014,.052),violet=vec3(.071,.033,.105);
  float brush=.5+.5*sin(p.x*.8+p.y*.65+sin(p.y*1.7)*.35);
  vec3 paint=mix(indigo,violet,vertical*.75+brush*.12);
+ vec2 drift=(world.xz-stage_center)*vec2(.060,.043);
+ float plume=abs(drift.y+.43*drift.x+.48*sin(drift.x*.92)-1.2);
+ float cloud=dust(drift*1.7)*.74+dust(drift*3.8)*.26;
+ float nebula=(1.0-smoothstep(.21,1.40,plume))*smoothstep(.24,.76,cloud);
+ paint+=mix(vec3(.016,.061,.112),vec3(.074,.025,.091),dust(drift+vec2(9.0,3.0)))*nebula;
  float envelope=1.0-smoothstep(70.0,93.0,length(world.xz-stage_center));
- ALBEDO=mix(vec3(.009,.008,.027),paint,envelope);
+ vec2 star_cell=floor(drift*5.4);
+ float rarity=hash(star_cell+6.3);
+ vec2 center=vec2(hash(star_cell+1.7),hash(star_cell+11.9))*.62+.19;
+ float star=length(fract(drift*5.4)-center);
+ float aa=max(fwidth(star),.02);
+ float pin=(1.0-smoothstep(.017,.017+aa,star))*step(.965,rarity);
+ ALBEDO=mix(vec3(.009,.008,.027),paint,envelope)+vec3(.42,.39,.51)*pin;
 }
 """;
 }

@@ -31,10 +31,9 @@ public partial class GameRoot
         }
         if(_setupForHost)
         {
-            // Save advances to Online even when the editor was opened directly.
-            // Drop its history entry so the next Back cannot reopen the editor.
-            while(_menuHistory.TryPop(out var previous)&&previous!="Online"){}
-            Navigate("Online",restoreFocus:true);return;
+            // Save advances to Online even when the editor was opened directly,
+            // replacing the editor so the next Back cannot reopen it.
+            _router.Open("Online",replace:true);ShowPage("Online",restoreFocus:true,back:false);return;
         }
         int humans=_menu.HumanCount;
         if(humans>LocalControllerLayout.Capacity(ControllerHub.Current.PlayableCount))
@@ -65,7 +64,7 @@ public partial class GameRoot
     public async Task StartOnlineAsync(Uri server,string name,SessionSettings settings,NetworkMode mode,string? code=null,int appearance=0)
     {
         if(_connecting)throw new InvalidOperationException("A connection is already in progress.");
-        ReleaseSession();_menu.SetOnlineAppearance(appearance);_connecting=true;_practice=false;
+        ReleaseSession();_router.Open("Online");_menu.SetOnlineAppearance(appearance);_connecting=true;_practice=false;
         var cancellation=new CancellationTokenSource(TimeSpan.FromSeconds(120));_connectCancel=cancellation;
         ScreenName="Online";_menu.Visible=true;_arena.Visible=false;_hud.Visible=false;_menu.ShowScreen("Online");_menu.SetBusy(true,mode==NetworkMode.QuickPlay?"Searching for players... Cancel to leave the queue.":"Connecting to your battle room...");
         try
@@ -77,7 +76,7 @@ public partial class GameRoot
                 () => new GodotPeerLink(useStun:!server.IsLoopback),diagnosticsDirectory:diagnosticDirectory);
             if(cancellation.IsCancellationRequested||!IsInsideTree()){await session.DisposeAsync();return;}
             _lastSettings=settings;_lastHumans=1;_lastServer=server;_lastName=name;_lastOnlineAppearance=appearance;_lastMode=mode;_lastCode=code??"";
-            Begin(session,true);
+            Begin(session,true,origin:"Online");
         }
         catch(OperationCanceledException) when(cancellation.IsCancellationRequested){if(IsInsideTree())_menu.Notice("Connection cancelled. Choose a mode to try again.");}
         catch(Exception error){if(IsInsideTree())_menu.Notice("Could not connect: "+error.Message);throw;}
@@ -88,11 +87,13 @@ public partial class GameRoot
         }
     }
 
-    private void Begin(ISession session,bool online)
+    /// <summary>Starts presenting a session. Leaving returns to <paramref name="origin"/>, or to the page it was started from.</summary>
+    private void Begin(ISession session,bool online,string? origin=null)
     {
         _uiAudio.MenuConfirm();
         ReleaseSession();_arena.ResetMatch();_session=session;_fixtureInputPublication.Invalidate();LatestStage=null;LatestState=null;LatestParty=null;FirstNetworkStateServerTime=null;_result=null;_lobby=null;SnapshotCount=0;_injected.Clear();_hud.Reset();_hud.Practice=_practice;_menu.ResetLobby();_partyMatch=-1;_networkGeneration=0;
         ControllerHub.Current.BeginMatch(session.LocalPlayerCount);
+        _router.BeginSession(online?"Lobby":"Match",origin);
         ApplyStageLighting();
         if(online)
         {ScreenName="Lobby";_menu.ShowScreen("Lobby");_menu.ShowLobby(null,session.JoinCode,session.Status);_menu.Visible=true;_hud.Visible=false;_arena.Visible=false;}
@@ -102,6 +103,7 @@ public partial class GameRoot
 
     private void EnterMatch()
     {
+        _router.EnterSession("Match");
         _postMatchSetup=false;_startAfterSettings=null;_editingRoom=false;ScreenName="Match";_menu.Visible=false;_arena.Visible=true;_hud.Visible=true;GetViewport().GuiReleaseFocus();ShowTutorialHud();
     }
 
@@ -140,6 +142,7 @@ public partial class GameRoot
         _session.ReleaseInputs();ControllerHub.Current.StopVibration();ControllerHub.Current.RearmControls();
         _postMatchSetup=true;_editingRoom=true;_setupForHost=true;
         _menu.Configure(SessionSettings.FromWire(rules));
+        _router.EnterSession("RematchSetup");
         ScreenName="Setup";_arena.Visible=false;_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;
         _menu.ShowScreen("RematchSetup");RefreshMapSelection();
     }

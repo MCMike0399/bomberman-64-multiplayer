@@ -29,7 +29,8 @@ public partial class ArcadeMenu
         var practice=Extra("Practice","OpenPractice","Practice");
         var controls=Extra("Controls","OpenControls","Controls");
         _settingsButton=Extra("Settings","OpenSettings","Settings");
-        RegisterNavigation("Modes",[],[practice,controls,_settingsButton],[local,online,tutorial]);
+        var quit=StudioTheme.Quiet(StudioTheme.Button(screen,"Quit",()=>Navigation?.Invoke("Quit")));quit.Name="OpenQuit";quit.Position=new(1215,62);quit.Size=new(140,48);
+        RegisterNavigation("Modes",[quit],[practice,controls,_settingsButton],[local,online,tutorial]);
     }
 
     private void BuildControls()

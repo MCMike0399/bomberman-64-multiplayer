@@ -9,6 +9,7 @@ public partial class TempleStageView
     private ShaderMaterial? _glacierPennantPaint;
     private OmniLight3D? _glacierWarmLight;
     private Node3D? _glacierLeeExtras;
+    private Node3D? _glacierSkater;
     private static (int Width,int Depth,ArrayMesh Body,ArrayMesh Crown,float CrownY)? _grottoGeometry;
 
     private void BuildGlacierBowl(ShaderMaterial snowfield)
@@ -40,7 +41,9 @@ public partial class TempleStageView
         Cylinder(lee,Vector3.Zero,2.35f,.035f,_art.Color(new("dbe6f0"),.75f));
         Penguin(lee,new(-.6f,0,-2.6f),0);
         _glacierLeeExtras=Prop(lee,"PenguinCompanions",Vector3.Zero);
-        Penguin(_glacierLeeExtras,new(.5f,0,-2.4f),1.3f);Penguin(_glacierLeeExtras,new(1.9f,0,1.9f),2.6f);
+        Penguin(_glacierLeeExtras,new(.5f,0,-2.4f),1.3f);
+        _glacierSkater=Penguin(_glacierLeeExtras,new(-1.52f,0,-.74f),2.6f);
+        if(IncludeScenery)BuildSnowfieldCamp();
 
         var mast=Prop(this,"GlacierWindLantern",new(Width+1.35f,.48f,Depth-3.4f));
         var wood=_art.Color(new("786478"),.87f);var brass=_art.Color(new("bc995c"),.58f);
@@ -69,6 +72,17 @@ public partial class TempleStageView
         if(_glacierWarmLight!=null)
         {_glacierWarmLight.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;_glacierWarmLight.LightEnergy=_lighting?.Label=="Night"?1.2f:.05f;}
         if(_glacierLeeExtras!=null)_glacierLeeExtras.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
+        if(_glacierSkater!=null&&_glacierLeeExtras is {Visible:true})
+        {
+            float age=(_blizzardClock+.65f)%12.5f;
+            float slide=Mathf.SmoothStep(1.45f,3.18f,age);
+            float stroll=Mathf.SmoothStep(4.5f,8.3f,age);
+            float travel=slide-stroll;
+            float glide=Mathf.SmoothStep(1.32f,1.72f,age)*(1-Mathf.SmoothStep(2.94f,3.48f,age));
+            _glacierSkater.Position=new(-1.52f+travel*.48f,glide*.15f,-.74f+travel*2.06f);
+            _glacierSkater.Basis=PresentationMath.Rotation(new(glide*.87f,Mathf.SmoothStep(3.4f,4.4f,age)*Mathf.Pi
+                +Mathf.SmoothStep(8.3f,9.6f,age)*Mathf.Pi,glide*.12f));
+        }
     }
 
     private const string GlacierBowlShader="""

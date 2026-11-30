@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Bounded GPU collection in two stages; raw technical verdicts remain separate."""
-import argparse,datetime,hashlib,json,os,platform,re,subprocess,sys,time
+import argparse,datetime,hashlib,json,os,platform,re,subprocess,sys,tempfile,time
 from pathlib import Path
 import crossplay_runtime,download_formats
 import visual_parity
@@ -9,7 +9,7 @@ ROOT=Path(__file__).resolve().parents[2]
 
 # Linux diagnostic repeats after runs 41285894565 and 41304300722 (tour-09 SIGSEGV in NVIDIA's driver while a
 # native Roster role popup opened). roster-popup-stress opens/closes every role popup 56 times per run.
-# (case, count, step limit seconds); sized to the 180-minute campaign window.
+# (case, count, step limit seconds); the limit also bounds the repeat inside the parallel Linux phase.
 # Run 44305798609: each fresh tour-09 took ~112-116 s plus launch, so nine needed more than the
 # former 900 s bound; 1,800 s holds nine with headroom inside the 330-minute workstation job.
 LINUX_REPEATS=(('roster-popup-stress',3,600),('tour-09',9,1800))
@@ -20,6 +20,15 @@ LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS=7200
 # passed-through RTX 2080 SUPER), with no paid campaign window, so it gets the Linux budget. The
 # step headroom check below still needs E-now >= 20 min + this budget before the suite starts.
 WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS=LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS
+# Linux runs its remaining phase as parallel workers on the one host GPU, each with its own Xvfb display,
+# PulseAudio sink, owned server and TMPDIR (AppImage extraction). The graphical cases go through one
+# claim queue, so every case runs exactly once in a fresh process; the first worker runs the saved startups,
+# package replay and diagnostic repeats before joining the queue. Run 46296107981 spent 114.5 min doing all
+# of this serially (tours 87 min, repeats 24.5 min) while the host GPU stayed mostly idle.
+LINUX_WORKERS=int(os.environ.get('BLAST_GPU_LINUX_WORKERS')or 3)
+# Worker N starts N*stagger seconds after the first. A same-instant start (three AppImage extractions, servers
+# and cold pipeline compiles at once) failed the in-game 20 s graphics-preparation check on the workstation.
+LINUX_WORKER_STAGGER_SECONDS=90
 # Default physical adapter fragment; both workstation lanes also set EXPECTED_ADAPTER explicitly.
 WORKSTATION_ADAPTER='RTX 2080 SUPER'
 
@@ -82,6 +91,45 @@ def collect_stage_captures(directory,output,target,revision,provenance,expiry,dr
             except subprocess.SubprocessError as error:report['collectionComplete']=False;report['errors'].append('Owned uninstall failed: '+str(error))
         (output/'stage-captures.json').write_text(json.dumps(report,indent=2)+'\n')
     return report
+
+def run_linux_workers(output,step_record,limit,expiry):
+    """Linux remaining phase: LINUX_WORKERS concurrent workers; returns once all have stopped."""
+    import threading
+    if not 1<=LINUX_WORKERS<=6:raise ValueError('BLAST_GPU_LINUX_WORKERS must be 1-6')
+    if expiry-time.time()<20*60+limit:raise RuntimeError('Insufficient fixed-lifetime headroom for parallel Linux remaining phase')
+    desktop=[sys.executable,'tools/packaging/linux-desktop.py','--']
+    verify=[sys.executable,'tools/packaging/verify-desktop.py','--target','linux-x64','--graphical','--disposable-desktop']
+    queue=output/'graphical-claims'
+    deadline=time.monotonic()+limit
+    plans=[]
+    for index in range(LINUX_WORKERS):
+        commands=[]
+        if index==0:
+            commands+=[('actual-package-replay',[sys.executable,'tools/ci/authority_replay.py','run','--target','linux-x64','--expected-revision',step_record['source'],'--output',str(output/'replay')],300),
+                       ('saved-startups',[*desktop,sys.executable,'tools/packaging/startup-desktop.py','--target','linux-x64'],600)]
+            # Fresh-process repeats with crash capture. Diagnostic: they cannot qualify anything, and any
+            # crash or failure makes the step, and therefore the target, fail.
+            commands+=[('repeat-'+case,[*desktop,*verify,'--repeat',case+':'+str(count)],bound)for case,count,bound in LINUX_REPEATS]
+        commands.append(('graphical-worker-'+str(index+1),[*desktop,*verify,'--claim-dir',str(queue),'--part','w'+str(index+1)],limit))
+        plans.append(commands)
+    def work(index,commands):
+        time.sleep(index*LINUX_WORKER_STAGGER_SECONDS)
+        # Outside artifacts/: extracted AppImages must never reach the uploaded diagnostics.
+        environment=dict(os.environ,TMPDIR=tempfile.mkdtemp(prefix='blast-linux-w'+str(index+1)+'-'))
+        for name,command,bound in commands:
+            record={'name':name,'worker':index+1,'command':command,'completed':False};step_record['steps'].append(record)
+            start=time.monotonic();allowed=max(1,min(bound,deadline-start))
+            try:
+                with (output/(name+'.log')).open('w')as log:
+                    result=subprocess.run(command,cwd=ROOT,stdout=log,stderr=subprocess.STDOUT,env=environment,timeout=allowed)
+                record.update(exitCode=result.returncode,completed=True)
+            except subprocess.TimeoutExpired:
+                record.update(exitCode=124,error=f'{name} exceeded its {round(allowed)} s bound')
+            record['seconds']=round(time.monotonic()-start,3)
+    threads=[threading.Thread(target=work,args=(index,commands))for index,commands in enumerate(plans)]
+    for thread in threads:thread.start()
+    for thread in threads:thread.join()
+
 
 def run(args):
     target=args.target;output=ROOT/'artifacts'/('gpu-campaign-'+target+'-'+args.phase);output.mkdir(exist_ok=False)
@@ -156,23 +204,22 @@ def run(args):
                     step('bisect-'+control,[sys.executable,'tools/ci/frozen_effect_control.py','--target',target,'--expected-revision',args.expected_revision,'--driver','d3d12','--control',control,'--output',str(output/('bisect-'+control))],600,diagnostic=True)
             if target=='windows-x64' and args.skip_bisection:
                 report['bisectionNotRunReason']='User-directed: Vulkan repeats exactly; use remaining time for tours, no product API change'
-            step('actual-package-replay',[sys.executable,'tools/ci/authority_replay.py','run','--target',target,'--expected-revision',args.expected_revision,'--output',str(output/'replay')],300,diagnostic=True)
-            if target=='linux-x64':step('saved-startups',[sys.executable,'tools/packaging/startup-desktop.py','--target',target],600,diagnostic=True)
-            # Tours are last. A headroom failure is explicit partial coverage, never a pass.
-            graphical_budget=LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS if target=='linux-x64'else WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS
-            # verify-desktop bounds each scenario process separately; the previous
-            # 1,800s campaign wrapper expired while later tours still had to run.
-            step('complete-native-graphical',[sys.executable,'tools/packaging/verify-desktop.py','--target',target,'--graphical','--disposable-desktop',*(['--default-renderer']if target=='windows-x64'else[])],graphical_budget,diagnostic=True)
             if target=='linux-x64':
-                # Fresh-process repeats with crash capture. Diagnostic: they cannot qualify anything, and any
-                # crash or failure makes the step, and therefore the target, fail.
-                report['diagnosticRepeats']={}
-                for case,count,limit in LINUX_REPEATS:
-                    try:step('repeat-'+case,[sys.executable,'tools/packaging/verify-desktop.py','--target',target,'--graphical','--disposable-desktop',
-                                             '--repeat',case+':'+str(count)],limit,diagnostic=True)
-                    finally:
+                report['linuxWorkers']=LINUX_WORKERS
+                try:run_linux_workers(output,report,LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS,expiry)
+                finally:
+                    report['diagnosticRepeats']={}
+                    for case,_,_ in LINUX_REPEATS:
                         receipt=ROOT/'artifacts'/('Blast-Circuit-linux-x64-repeat-'+case+'.json')
                         report['diagnosticRepeats'][case]=json.loads(receipt.read_text())if receipt.is_file()else{'error':'repeat receipt missing'}
+                # Joins the workers' part receipts; fails unless every graphical case ran once and passed on these bytes.
+                step('merge-native-graphical',[sys.executable,'tools/packaging/verify-desktop.py','--target',target,'--graphical','--merge'],300,diagnostic=True)
+            else:
+                step('actual-package-replay',[sys.executable,'tools/ci/authority_replay.py','run','--target',target,'--expected-revision',args.expected_revision,'--output',str(output/'replay')],300,diagnostic=True)
+                # Tours are last. A headroom failure is explicit partial coverage, never a pass.
+                # verify-desktop bounds each scenario process separately; the previous
+                # 1,800s campaign wrapper expired while later tours still had to run.
+                step('complete-native-graphical',[sys.executable,'tools/packaging/verify-desktop.py','--target',target,'--graphical','--disposable-desktop','--default-renderer'],WINDOWS_GRAPHICAL_SUITE_BUDGET_SECONDS,diagnostic=True)
             report['collectionComplete']=True;report['passed']=all(r['exitCode']==0 for r in report['steps'])
     except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError)as error:report['errors'].append(str(error))
     finally:(output/'campaign-result.json').write_text(json.dumps(report,indent=2)+'\n')

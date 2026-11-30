@@ -1,10 +1,15 @@
 name: Release GPU qualification
+# The title ties each run to the Verification it qualifies; early dispatch and release pairing match on it.
+run-name: GPU qualification of Verification ${{ inputs.verification-run-id }}
 
 # Real-GPU release qualification on the owned workstation only (owner decision 2026-11-29; the paid
 # AWS builder is retired). One run qualifies both targets on single-use JIT runners, guarded to this
 # workflow on trusted main: Windows in the VM `blast-wingpu` (GPU1, an RTX 2080 SUPER reserved for
 # the VM from boot via vfio-pci) and Linux in a fresh Ubuntu container on the host RTX 2080 SUPER.
 # Finalization binds both receipts to this run's two runner jobs in one host receipt.
+#
+# Verification starts it (early=true) for major/minor versions as soon as the GPU inputs exist, so both
+# lanes run beside the hosted lanes; finalization then waits for that Verification run to succeed.
 
 on:
   workflow_dispatch:
@@ -16,24 +21,24 @@ on:
       diagnosed-failure-run:
         description: Retry only; the exact earlier failed qualification run already diagnosed
         type: string
-  workflow_run:
-    workflows: [Verification]
-    branches: [main]
-    types: [completed]
+      early:
+        description: Started by Verification itself; it may still be running (finalization waits for its success)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
   actions: read
 
+# One workstation, one qualification. An early run (a newer main's Verification) supersedes an older
+# candidate, which could no longer be promoted; a manual dispatch queues instead of cancelling.
 concurrency:
   group: gpu-qualification
-  cancel-in-progress: false
+  cancel-in-progress: ${{ inputs.early }}
 
 jobs:
   select:
-    if: >-
-      github.repository == 'MCMike0399/bomberman-64-multiplayer' && github.ref == 'refs/heads/main' &&
-      (github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success')
+    if: github.repository == 'MCMike0399/bomberman-64-multiplayer' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
@@ -49,7 +54,8 @@ jobs:
         id: workstation
         env:
           GH_TOKEN: ${{ github.token }}
-          VERIFICATION_RUN: ${{ github.event.workflow_run.id || inputs.verification-run-id }}
+          VERIFICATION_RUN: ${{ inputs.verification-run-id }}
+          EARLY: ${{ inputs.early }}
           BLAST_RELEASE_KIND_OVERRIDE: ${{ vars.BLAST_RELEASE_KIND_OVERRIDE }}
           DIAGNOSED_FAILURE_RUN: ${{ inputs.diagnosed-failure-run }}
         run: python3 tools/ci/gpu_select.py
@@ -74,8 +80,11 @@ jobs:
       PAYLOAD: ${{ needs.select.outputs.source }}
       GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
       VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
+      EARLY: ${{ inputs.early }}
       EXPECTED_ADAPTER: RTX 2080 SUPER
       BLAST_GPU_HOST: workstation
+      # Concurrent remaining-phase workers on GPU0 (default 3); set the repository variable to 1 to serialize.
+      BLAST_GPU_LINUX_WORKERS: ${{ vars.BLAST_GPU_LINUX_WORKERS }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -89,22 +98,19 @@ jobs:
           DOTNET_INSTALL_DIR: ${{ runner.temp }}/dotnet
         with:
           dotnet-version: 10.0.400
+      - name: Recheck the exact trusted main Verification run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python tools/ci/gpu_select.py --verify-inputs
       - name: Download exact trusted main artifacts without rebuilding containers
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         shell: bash
         run: |
-          python - <<'PYMAIN'
-          import json,os,re,subprocess
-          run=os.environ['VERIFICATION_RUN'];assert re.fullmatch('[1-9][0-9]*',run)
-          info=json.loads(subprocess.check_output(['gh','api',f'repos/{os.environ["GITHUB_REPOSITORY"]}/actions/runs/{run}']))
-          assert info['head_repository']['full_name']==os.environ['GITHUB_REPOSITORY'] and info['event'] in ('push','workflow_dispatch')
-          assert info['head_sha']==os.environ['PAYLOAD'] and info['head_branch']=='main' and info['path']=='.github/workflows/ci.yml' and info['status']=='completed' and info['conclusion']=='success'
-          target=os.environ['TARGET']
-          for name in ['Blast-Circuit-'+target,'Blast-Circuit-'+target+'-download','Blast-Circuit-server-dotnet10']:
-              subprocess.run(['gh','run','download',run,'--name',name,'--dir','artifacts'],check=True)
-          PYMAIN
+          for name in "Blast-Circuit-$TARGET" "Blast-Circuit-$TARGET-download" Blast-Circuit-server-dotnet10; do
+            gh run download "$VERIFICATION_RUN" --name "$name" --dir artifacts
+          done
       - name: Record the Linux container's physical Vulkan device
         shell: bash
         run: |
@@ -183,6 +189,7 @@ jobs:
       PAYLOAD: ${{ needs.select.outputs.source }}
       GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
       VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
+      EARLY: ${{ inputs.early }}
       EXPECTED_ADAPTER: RTX 2080 SUPER
       BLAST_GPU_HOST: workstation
     steps:
@@ -308,12 +315,20 @@ jobs:
     needs: [select, native, native-windows]
     if: needs.select.outputs.run == 'true' && needs.native.result == 'success' && needs.native-windows.result == 'success'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ needs.select.outputs.source }}
           persist-credentials: false
+      # An early qualification is never bound before its Verification succeeds; a rerun of failed hosted
+      # jobs within the wait still counts. A manual qualification already selected a successful run.
+      - name: Wait for the exact Verification run to succeed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
+          PAYLOAD: ${{ needs.select.outputs.source }}
+        run: python3 tools/ci/gpu_select.py --await-verification 90
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: gpu-staged-windows-x64

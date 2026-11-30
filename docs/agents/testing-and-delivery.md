@@ -824,7 +824,14 @@ USB publication bridge through every menu. It checks Start focus without
 activation, row-preserving grid movement, remembered shoulder column switches,
 text editing, popup Back, focus restoration, nested Practice/room setup returns,
 Continue/Save Back-loop prevention, pause session continuity and full Tab cycles
-through enabled controls. `--headless` is the fast logic loop; it cannot prove
+through enabled controls. Since the 2026-11-29 router it also walks the quit
+prompt (Esc and each pad's printed Back at Mode Select, Keep playing default,
+the visible Quit key, Pause → Quit to desktop → Keep playing) and leaves real
+UI-launched battles and practice back to their setup pages. A playtest-only
+`QuitInterceptForPlaytest` records the confirmed quit so the QA process keeps
+running; it does not replace the ordinary shutdown path. `trace.jsonl` holds
+`menu-router-trail` events with the live trail. Pure router rules run in
+`dotnet run --project tests/Bomber.Client.Tests -- --menu-router`. `--headless` is the fast logic loop; it cannot prove
 native focus or appearance.
 
 `python3 tools/playtest/run.py --scenario menu-ux` runs the windowed graphical

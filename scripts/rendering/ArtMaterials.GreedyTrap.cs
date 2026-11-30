@@ -19,7 +19,7 @@ shader_type spatial;
 render_mode diffuse_burley;
 uniform int surface_style=0;
 uniform float quality_detail=1.0;
-// High only: joints with depth, cavity shading toward them and a glaze on the pool tiles.
+// High only: joints with depth and cavity shading toward them.
 uniform float quality_premium=0.0;
 uniform float compression=0.0;
 varying vec3 world;
@@ -75,10 +75,9 @@ void fragment(){
         paint=mix(surface_style==1?vec3(.09,.035,.041):vec3(.13,.22,.21),brick,relief);
         paint*=mix(.77,1.0,smoothstep(-.2,1.5,world.y));
     }else if(surface_style==2){
-        // Glazed teal flagstones, emphatically opaque: this chamber is a floor.
-        vec3 tile=mix(vec3(.075,.29,.31),vec3(.19,.46,.46),hash(owner));
-        tile+=vec3(.028,.036,.025)*(noise(p*4.0)-.5);
-        paint=mix(vec3(.07,.16,.17),tile,relief);rough=.42;shine=.4;
+        vec3 tile=mix(vec3(.27,.147,.091),vec3(.53,.338,.192),hash(owner));
+        tile+=vec3(.044,.035,.016)*(noise(p*4.0)-.5);
+        paint=mix(vec3(.115,.076,.051),tile,relief);rough=.81;shine=.19;
     }else if(surface_style==4){
         paint=mix(vec3(.33,.34,.29),mix(vec3(.62,.61,.49),vec3(.77,.76,.64),hash(owner)),relief);
     }else{
@@ -90,14 +89,13 @@ void fragment(){
     if(quality_premium>.5&&surface_style<5){
         // High: joints have depth. A view ray reaching a joint's floor under the
         // neighbouring stone met that stone's side wall instead, and each face
-        // darkens slightly toward its joints like a cavity. The pool tiles get a glaze.
+        // darkens slightly toward its joints like a cavity.
         vec3 view_world=normalize((INV_VIEW_MATRIX*vec4(VIEW,0.0)).xyz);
         vec2 view_plane=top?view_world.xz:(abs(world_normal.x)>.6?view_world.zy:view_world.xy);
         vec2 floor_owner;
         vec2 floor_joint=relief_at(p-view_plane*(.008/max(abs(dot(view_world,world_normal)),.25)),floor_owner);
         paint=mix(paint,paint*.55,(1.0-relief)*floor_joint.x);
         paint*=mix(.82,1.0,smoothstep(0.0,.14,joint.y));
-        if(surface_style==2){CLEARCOAT=.6;CLEARCOAT_ROUGHNESS=.12;}
     }
     ALBEDO=paint+grain;ROUGHNESS=rough;SPECULAR=shine;
     if(quality_detail>.5){NORMAL_MAP=vec3(.5+dFdx(relief)*.12,.5-dFdy(relief)*.12,1.0);NORMAL_MAP_DEPTH=.24;}

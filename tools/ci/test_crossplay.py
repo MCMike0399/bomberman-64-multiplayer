@@ -400,6 +400,18 @@ class CrossplayRerunIsolationTests(unittest.TestCase):
         self.assertIn('crossplay.py download --names crossplay-origin-a${{ github.run_attempt }}', text)
 
 
+class CrossplayServerRerunTests(unittest.TestCase):
+    def test_server_job_fails_with_any_failed_client_so_failed_job_reruns_restage_it(self):
+        # v0.48.0 run 46331968950 attempt 2: only the clients re-ran, waited for crossplay-origin-a2 that
+        # no re-run server produced, and timed out. The server must fail whenever a client fails.
+        text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
+        server = text[text.index('\n  server:'):text.index('\n  clients:')]
+        for target in crossplay.TARGETS:
+            self.assertIn(f'crossplay.py download --names crossplay-{target}-a${{{{ github.run_attempt }}}}', server)
+        self.assertIn('-name crossplay-failure.json', server)
+        self.assertIn('exit 1', server.split('-name crossplay-failure.json', 1)[1])
+
+
 class CrossplayLifetimeContractTests(unittest.TestCase):
     def test_every_nested_crossplay_wait_fits_inside_its_enclosing_lifetime(self):
         import re

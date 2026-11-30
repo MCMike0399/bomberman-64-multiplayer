@@ -8,6 +8,11 @@ public static class GutterRules
     public const float CycleSeconds=8;
     public const float CurrentSpeed=1.5f;
     public const float PlayerScale=.75f;
+    public const float IrisCycleSeconds=9;
+    public const float IrisChargeAt=5;
+    public const float IrisShotAt=5.75f;
+    public const float IrisShotSeconds=.42f;
+    public const float IrisSplashSeconds=.28f;
     public static float Current(float seconds,int seed,int round)
     {
         int cycle=(int)(Math.Max(0,seconds)/CycleSeconds);

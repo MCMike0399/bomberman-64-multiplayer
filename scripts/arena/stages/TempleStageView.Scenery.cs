@@ -261,9 +261,9 @@ public partial class TempleStageView
         });
     }
 
-    private void Butterfly(Node3D parent,Vector3 center,float radius,Color color,float phase)
+    private void Butterfly(Node3D parent,Vector3 center,float radius,Color color,float phase,float scale=1)
     {
-        var root=Prop(parent,"Butterfly",center);
+        var root=Prop(parent,"Butterfly",center,scale:scale);
         var body=new Node3D();root.AddChild(body);
         var paint=_art.Color(color,.6f);
         Bead(body,Vector3.Zero,new(.03f,.03f,.12f),_art.Color(new("2f2a2a")));
@@ -281,8 +281,8 @@ public partial class TempleStageView
             var at=new Vector3(Mathf.Sin(u)*radius,.55f+Mathf.Sin(u*2.3f)*.18f,Mathf.Sin(u*1.7f)*radius*.7f);
             var ahead=new Vector3(Mathf.Cos(u)*radius,0,Mathf.Cos(u*1.7f)*radius*1.19f);
             body.Position=at;body.Rotation=new(0,Mathf.Atan2(-ahead.X,-ahead.Z),0);
-            float flap=Mathf.Abs(Mathf.Sin(t*14+phase))*1.1f;
-            hinges[0].Rotation=new(0,0,-flap);hinges[1].Rotation=new(0,0,flap);
+            float flap=Mathf.Abs(PresentationMath.Sin(t*14+phase))*1.1f;
+            PresentationMath.Orient(hinges[0],new(0,0,-flap));PresentationMath.Orient(hinges[1],new(0,0,flap));
         });
     }
 

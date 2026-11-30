@@ -13,16 +13,16 @@ public static partial class BlastStages
 
     private static StageLayout BuildFieldOfGrass()
     {
-        const int width=21,depth=19;
+        const int width=25,depth=19;
         var cells=Fill(width,depth,CellDef.Floor0);
         for(int x=1;x<width-1;x++)for(int z=1;z<depth-1;z++)
             cells[x,z]=x switch
             {
-                <=2 or >=18=>CellDef.Floor2,
+                <=2 or >=width-3=>CellDef.Floor2,
                 3=>CellDef.Ramp(1,2,-1,0),
                 4=>CellDef.Ramp(0,1,-1,0),
-                16=>CellDef.Ramp(0,1,1,0),
-                17=>CellDef.Ramp(1,2,1,0),
+                width-5=>CellDef.Ramp(0,1,1,0),
+                width-4=>CellDef.Ramp(1,2,1,0),
                 _=>CellDef.Floor0
             };
         for(int x=0;x<width;x++)foreach(int z in new[]{0,depth-1})
@@ -36,12 +36,12 @@ public static partial class BlastStages
         return new StageLayout
         {
             Id=FieldOfGrass,Name="Field of Grass",Width=width,Height=depth,Cells=cells,
-            Spawns=[(2,3),(18,3),(2,15),(18,15),(2,7),(18,7),(2,11),(18,11)],
-            SoftBlockDensity=1,MaxSoftBlocks=28,OpeningCoverPerSpawn=0,SoftBlockHeight=1.05f,
-            CoverAreas=[new("north-meadow",.5,6,14,2,8),new("south-meadow",.5,6,14,10,16)],
+            Spawns=[(2,3),(width-3,3),(2,15),(width-3,15),(2,7),(width-3,7),(2,11),(width-3,11)],
+            SoftBlockDensity=1,MaxSoftBlocks=32,OpeningCoverPerSpawn=0,SoftBlockHeight=1.05f,
+            CoverAreas=[new("north-meadow",.5,6,width-7,2,8),new("south-meadow",.5,6,width-7,10,16)],
             // The central crossing and bank approaches remain readable escape routes.
-            ClearCells=Enumerable.Range(1,17).SelectMany(z=>new[]{(5,z),(15,z)})
-                .Concat(Enumerable.Range(1,19).Select(x=>(x,9))).ToHashSet()
+            ClearCells=Enumerable.Range(1,depth-2).SelectMany(z=>new[]{(5,z),(width-6,z)})
+                .Concat(Enumerable.Range(1,width-2).Select(x=>(x,9))).ToHashSet()
         };
     }
 }

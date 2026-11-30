@@ -99,6 +99,7 @@ public partial class TempleStageView
                 MaterialOverride=new ShaderMaterial{Shader=ArtMaterials.SeaWaterShaderFor(GraphicsQuality.Current),RenderPriority=-16},Position=new(Width/2f,-2.1f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
             AddChild(new MeshInstance3D{Name="Seabed",TopLevel=true,Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),
                 MaterialOverride=_art.Color(new("0f3a46"),.95f),Position=new(Width/2f,-4.5f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+            BuildShipSignalCoast();
         }
     }
 

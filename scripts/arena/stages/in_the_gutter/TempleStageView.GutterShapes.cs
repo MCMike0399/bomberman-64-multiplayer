@@ -248,25 +248,6 @@ public partial class TempleStageView
         AddGutterFoam(post,new(0,.074f,0),2.15f);
     }
 
-    private void GutterFishVane(Material brick,Material cream,Material brass,Material dark)
-    {
-        float x=10.5f,z=10.5f,top=1.1f*HeightScale;
-        var post=Prop(this,"CopperLockCenterBollard",new(x,0,z));
-        RoundedBox(post,new(0,.28f,0),new(.98f,.56f,.98f),brick,.35f);
-        const float poleTop=2.55f;
-        for(int band=0;band<7;band++)
-            RoundedBox(post,new(0,.62f+band*.29f,0),new(.25f,.3f,.25f),band%2==0?cream:brass,.75f);
-        RoundedBox(post,new(0,top-.07f,0),new(.83f,.14f,.83f),cream,.5f);
-        _gutterArrow=Prop(post,"GutterCurrentMarker",new(0,poleTop+.25f,0));
-        Sphere(_gutterArrow,new(.06f,0,0),new(.92f,.48f,.25f),brass).Name="CopperLockFishBody";
-        Plate(_gutterArrow,new(-.47f,0,0),[new(-.19f,-.23f),new(.15f,0),new(-.19f,.23f)],.17f,brass);
-        Plate(_gutterArrow,new(.02f,.21f,0),[new(-.2f,0),new(.17f,0),new(-.08f,.22f)],.12f,brass);
-        foreach(int face in new[]{-1,1})
-            Sphere(_gutterArrow,new(.35f,.07f,face*.126f),Vector3.One*.085f,dark);
-        AddGutterWake(post,new(0,.07f,0),1);
-        AddGutterFoam(post,new(0,.074f,0),1.1f);
-    }
-
     private void GutterWorkLantern(Vector3 position,Material verdigris,Material brass)
     {
         var lamp=Prop(this,position.X<Width/2f?"CopperLockWestLantern":"CopperLockEastLantern",position);

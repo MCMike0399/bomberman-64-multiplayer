@@ -79,6 +79,7 @@ its owner's inputs/results may stay beside it (`ThrowProjection` in
 | `Bomber.Client/Sessions/` | `Bomber.Client.Sessions` | `ISession`, `LocalSession`, `NetworkSession` (`Http`/`Socket`/`Peer` partials), settings, lobby/party status, `LocalRoster`, `PresentationCursor` |
 | `Bomber.Client/Peer/` | `Bomber.Client.Peer` | `IPeerLink`, `PeerRoomClient`, frame rules and packet codec |
 | `Bomber.Client/Controls/` | `Bomber.Client.Controls` | Input policies, controller seat bindings, local layouts, menu stick navigation |
+| `Bomber.Client/Navigation/` | `Bomber.Client.Navigation` | `MenuRouter`: the layered page/session/overlay trail behind every Back, Leave and Quit |
 | `Bomber.Client/Updates/` | `Bomber.Client.Updates` | Signed update checks and the macOS installer |
 
 `Controls` deliberately avoids an `Input` namespace segment, for the same

@@ -22,6 +22,8 @@ public partial class ArcadeMenu : Control
     private readonly Dictionary<string,int> _lobbyAppearances=[];
     private readonly Dictionary<string,CharacterPreview> _lobbyPreviews=[];
     public event Action? RoomSettingsChanged;
+    /// <summary>Pause → Leave ends the session; the composition root decides which page it returns to.</summary>
+    public event Action? LeaveRequested, QuitRequested;
     public event Action? LocalRequested, ReplayRequested, BackRequested, StartRoomRequested, ResumeRequested, SettingsChanged, TestVibrationRequested, CheckUpdatesRequested, InstallUpdateRequested;
     private Button _retryLesson=null!,_pauseLeave=null!;
     private string? _pausedTutorial;
@@ -109,7 +111,7 @@ public partial class ArcadeMenu : Control
         Theme=StudioTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _background=new ArcadeBackdrop();AddChild(_background);_background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _content=new Control();AddChild(_content);_content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildBindings();BuildPause();
+        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildBindings();BuildPause();BuildQuit();
         var footer=new HBoxContainer {AnchorTop=1,AnchorBottom=1,AnchorRight=1,OffsetTop=-58,OffsetBottom=-14,OffsetLeft=58,OffsetRight=-58,Alignment=BoxContainer.AlignmentMode.Center};AddChild(footer);
         // Prompts sit on a soft charcoal pill so they read over any part of the diorama.
         var prompts=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore,SizeFlagsVertical=SizeFlags.ShrinkCenter};
@@ -146,9 +148,10 @@ public partial class ArcadeMenu : Control
     }
     public void ShowScreen(string screen,bool restoreFocus=false)
     {
-        _background.Visible=screen is not ("Pause" or "Settings" or "Bindings") || !_overlayBackground;
+        _background.Visible=screen is not ("Pause" or "Settings" or "Bindings" or "Quit") || !_overlayBackground;
         if(screen=="Bindings"&&_screen!="Bindings")_bindings.Open();
-        _background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();
+        // The quit prompt keeps whatever diorama framing was behind it.
+        if(screen!="Quit")_background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();
         _page=screen;
         _screen=screen is "Practice" or "HostSetup" or "RematchSetup"?"Setup":screen;
         if(screen!="Advanced")_practice=screen=="Practice";
@@ -180,6 +183,7 @@ public partial class ArcadeMenu : Control
         "Setup"=>_stageDial,
         "Results"=>_replay,
         "Settings"=>_volume,
+        "Quit"=>_screens["Quit"].FindChild("QuitCancel",true,false) as Control,
         "Bindings"=>_bindings.Profile,
         // Controls keeps Back as its first focus (and Start target) though Change bindings sits before it.
         "Controls"=>_screens["Controls"].FindChild("ControlsBack",true,false) as Control,
