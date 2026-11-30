@@ -21,7 +21,8 @@ live in private operator documentation, not here.
 | Deployment runner (`blast-deploy`) | DiveMac autoscaler | Workstation autoscaler, single-use runners |
 | Linux real-GPU qualification | Paid AWS campaign | Workstation `blast-gpu` Linux runner (container on GPU0), no per-run cost |
 | Windows real-GPU qualification | Paid AWS campaign (retired 2026-11-29) | Workstation `blast-gpu` Windows runner (VM `blast-wingpu` on GPU1), no per-run cost |
-| Hosted functional, package, Mac and crossplay lanes | GitHub-hosted | Unchanged |
+| Hosted functional, Mac regression and crossplay lanes | GitHub-hosted | GitHub-hosted |
+| Trusted main Apple Silicon package | GitHub-hosted | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
 
 The Pi and DiveMac game containers and relays are stopped, not deleted; their
 configuration and images remain for rollback. The edge gateway now has one
@@ -31,13 +32,42 @@ the previous two-node total (9 rooms, 3 simulations, 1 peer relay) with a 2-CPU,
 workstation limit; run the [capacity probe](cluster-hosting.md#capacity-and-failure-checks)
 before raising it.
 
-DiveMac remains available for isolated Mac QA. The controlled first use for
-release CI would be a dedicated, disposable desktop running the exact archived
-Mac candidate and producing the same validated regression receipts as the
-hosted lane. It needs the [graphical runner isolation](ci.md#graphical-runner-requirements)
-and a comparable timing trial before it carries a required gate. Keep Raspberry
-Pi available for its existing services and the documented rollback topology.
-It is ARM64 and cannot replace the Linux x64 Vulkan lane.
+Keep Raspberry Pi available for its existing services and the documented rollback
+topology. The Linux x64 Vulkan lane uses the workstation GPU.
+
+## DiveMac package runner
+
+The Verification package job can start on DiveMac while the hosted Windows,
+Linux and server jobs run. It uses the existing package commands, uploads the
+same ZIP, DMG and receipts, and gives the hosted Mac regression, startup,
+signed update, replay and crossplay jobs those exact artifacts. Same-repository
+PRs and reruns use `macos-15`.
+
+The controller in [divemac_runner.py](../tools/ci/divemac_runner.py) needs a
+stopped Apple Silicon Tart guest with the macOS SDK and Python 3 available,
+the checksum-verified GitHub Actions ARM64 runner archive, and a Softnet
+launcher blocking the guest's host bridge. With DiveMac's VPN active, virtual
+NAT can time out on public internet requests. [divemac_egress.py](../tools/ci/divemac_egress.py)
+carries the guest's allowlisted HTTPS and GitHub SSH through Tart's control
+channel. It uses a per-job SSH key, a guest loopback listener, and a private
+host Unix socket. Verify public GitHub connectivity and denied host, LAN and
+tailnet access before enabling the controller. The guest has no host shares,
+clipboards, USB devices, operator credentials or data. Install both controller
+modules outside the workflow checkout. The controller needs repository Actions read,
+Administration write for JIT registration, and Variables write for the
+heartbeat. Host API credentials stay on the host. All outside-contributor
+workflows must require approval.
+
+One guest serves one job. Before the GitHub runner starts a step, the guest
+hook verifies the workflow identity and waits for the operator controller to
+confirm the exact main job is assigned to that guest. The runner and guest are
+discarded when the job exits. The controller refreshes `BLAST_DIVEMAC_READY_AT`
+while the host is available (one 4-vCPU, 8 GiB guest). If the controller stops
+advertising readiness, newly scoped runs select hosted macOS after two
+minutes. To return to hosted immediately, stop the controller and set the
+variable to `0`. If a DiveMac package job failed after picking up the work,
+rerun failed jobs. If it is still queued without a runner, cancel that
+Verification run and dispatch a fresh one after clearing the heartbeat.
 
 ## Isolation boundaries
 
@@ -121,6 +151,13 @@ WARP or the basic display adapter):
   diagnostic control, all-stage strict repeats), the installed-launcher
   first-frame crash/recovery guard, then the remaining phase (package replay and
   the complete graphical suite with the default renderer).
+
+Both GPU jobs use a sparse checkout of the selected revision. It omits the
+documentation screenshots and videos in `docs/images`, `docs/media` and
+`docs/videos`, while keeping game source, test inputs, and packaging licenses.
+In the R11 checkout trial the sparse fetch and checkout took 2 seconds and
+stored 4.2 MiB of Git pack data. Qualification still consumes the same
+Verification artifacts and runs every native check.
 
 Each lane stages an exact-source receipt with `gpu_release_gates.py --target`.
 A hosted `finalize` job waits for both, then binds both receipts to this run's two

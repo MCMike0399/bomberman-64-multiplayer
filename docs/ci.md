@@ -14,8 +14,8 @@ The canonical entry point is `python3 tools/qa/run.py --profile PROFILE`. CI cal
 | `managed` | Main and same-repository runtime PRs, hosted Ubuntu, beside the native lanes | Managed gameplay/client/AI/audio checks, then real HTTP/WebSocket smoke, adaptive relay and the fleet drill against the extracted server ZIP from `server` (`--server-archive`). Run locally without that option, it builds the same ZIP first. |
 | `headless` | Main and same-repository runtime PRs, hosted Ubuntu, Godot .NET | Resource import/build and simulation scenarios. No screenshot/rendering claim. |
 | `graphical` | Trusted main, isolated macOS ARM64 Metal runner | Windowed real Godot journeys and actual viewport captures. No physical-controller claim. |
-| `package` | Main and same-repository runtime PRs, hosted macOS ARM64, beside managed/headless | Self-contained Apple Silicon export, bundle/signature checks and exported-app headless smoke. Artifact is ad-hoc signed. |
-| Release gates | Trusted main after `package`, two parallel hosted macOS ARM64 VMs | The archived app on paravirtual Metal: saved-settings startup for every preset/display mode, and an actual signed update from the latest published release. Required for deployment/publication; see [release gates](releases.md#release-gates). |
+| `package` | Hosted macOS ARM64 on PRs and retries. Trusted main can use [DiveMac](workstation-ci.md#divemac-package-runner). | Self-contained Apple Silicon export, bundle/signature checks and exported-app headless smoke. Artifact is ad-hoc signed. |
+| Release gates | Trusted main after `package`, hosted macOS ARM64 VMs | The archived app on paravirtual Metal: saved-settings startup for every preset/display mode, then an actual signed update from the latest published release. Required for deployment/publication. See [release gates](releases.md#release-gates). |
 
 ## Enabling trusted builds
 
@@ -29,6 +29,7 @@ An administrator must configure these repository Actions settings:
 | `KERNEL_DEPLOY_KEY` | Secret | Preferred: a repository-scoped read-only SSH deploy key, without a passphrase. |
 | `KERNEL_READ_TOKEN` | Secret | Alternative: fine-grained token with **Contents: read** only on that dependency repository, or equivalent short-lived GitHub App installation token. |
 | `KERNEL_CI_ENABLED` | Variable | `true` after the repository and one authentication secret exist. |
+| `BLAST_DIVEMAC_READY_AT` | Variable | Unix time refreshed by the owner-operated DiveMac package controller. An absent, stale or zero value selects hosted macOS. |
 | `MACOS_QA_ENABLED` | Variable | `true` only after the graphical runner meets the isolation and session requirements below. |
 
 The pinned dependency revision is `8c861a941c6619b8719ad5658ba6bd921cf47ff5`, matching `tools/dev/bootstrap-kernel.sh`. This immutable development commit adds bounded session resource claims, per-pool game eligibility, dynamic admission and opt-in control-preserving transport. Existing WebSocket compression remains opt-in. Kernel unit, real-socket negotiation and independent HTTP consumer checks validate the transport change. `tools/ci/bootstrap_kernel.py` fetches that exact revision into the ignored `burbuja-kernel/` directory. It prefers the scoped SSH deploy key and uses GitHub host keys obtained over HTTPS from the official metadata API. Alternatively, its temporary askpass helper reads the token from the environment; it never writes the token into a URL or Git config, and it suppresses private-origin diagnostics. Temporary deploy-key/known-hosts/askpass files are removed on exit. Credentials are scoped to that bootstrap step, with no credential cache. There is no private-checkout cache or workspace artifact.

@@ -90,6 +90,12 @@ jobs:
         with:
           ref: ${{ needs.select.outputs.source }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.13'
@@ -197,6 +203,12 @@ jobs:
         with:
           ref: ${{ needs.select.outputs.source }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.13'

@@ -1,0 +1,261 @@
+#!/usr/bin/env python3
+"""Serve trusted Apple Silicon package jobs on one disposable Tart guest."""
+
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+import uuid
+
+from divemac_egress import PROXY, PROXY_PORT, guest_egress
+
+
+REPO = 'MCMike0399/bomberman-64-multiplayer'
+API = 'repos/' + REPO
+WORKFLOW = '.github/workflows/ci.yml'
+JOB = 'Trusted Apple Silicon package'
+LABEL = 'blast-divemac-package-'
+READY = 'BLAST_DIVEMAC_READY_AT'
+RUNNER_HOME = '/Users/admin/blast-ci-runner'
+PROVISION_SECONDS = 240
+PICKUP_SECONDS = 90
+PERMIT_SECONDS = 40
+PACKAGE_SECONDS = 26 * 60
+
+
+def gh(*args, payload=None):
+    return subprocess.check_output(['gh', 'api', *args], text=True, timeout=20,
+                                   input=None if payload is None else json.dumps(payload))
+
+
+def fetch(path):
+    return json.loads(gh(API + path))
+
+
+def heartbeat(stamp):
+    gh('--method', 'PATCH', API + '/actions/variables/' + READY, '--input', '-',
+       payload={'value': str(stamp)})
+
+
+def eligible(run, source):
+    return (re.fullmatch(r'[0-9a-f]{40}', source) is not None
+            and run.get('path') == WORKFLOW and run.get('head_sha') == source
+            and run.get('head_branch') == 'main' and run.get('run_attempt') == 1
+            and run.get('event') in ('push', 'workflow_dispatch')
+            and (run.get('head_repository') or {}).get('full_name') == REPO)
+
+
+def package_job(run):
+    expected_label = LABEL + str(run['id'])
+    jobs = fetch(f"/actions/runs/{run['id']}/attempts/1/jobs?per_page=100")['jobs']
+    matches = [job for job in jobs if job.get('name') == JOB and job.get('labels') == [expected_label]
+               and job.get('head_sha') == run['head_sha']]
+    return matches[0] if len(matches) == 1 else None
+
+
+def next_job():
+    source = fetch('/git/ref/heads/main')['object']['sha']
+    runs = fetch(f'/actions/workflows/ci.yml/runs?branch=main&head_sha={source}')['workflow_runs']
+    for run in runs:
+        if run.get('status') in ('queued', 'in_progress') and eligible(run, source):
+            job = package_job(run)
+            if job and job['status'] == 'queued':
+                return run, job
+    return None
+
+
+def guest_hook(run):
+    return f"""#!/bin/bash
+set -euo pipefail
+# An ordinary hook failure can still leave always() steps eligible.
+deny() {{
+  /usr/bin/pkill -KILL -x Runner.Worker
+  exit 1
+}}
+[[ "${{GITHUB_REPOSITORY-}}" == {REPO} && "${{GITHUB_REF-}}" == refs/heads/main &&
+   "${{GITHUB_SHA-}}" == {run['head_sha']} && "${{GITHUB_RUN_ID-}}" == {run['id']} &&
+   "${{GITHUB_RUN_ATTEMPT-}}" == 1 && "${{GITHUB_JOB-}}" == package &&
+   "${{GITHUB_WORKFLOW_REF-}}" == {REPO}/{WORKFLOW}@refs/heads/main &&
+   ( "${{GITHUB_EVENT_NAME-}}" == push || "${{GITHUB_EVENT_NAME-}}" == workflow_dispatch ) ]] || deny
+for ((i=0; i<{PERMIT_SECONDS}; i++)); do
+  [[ ! -f {RUNNER_HOME}/permit ]] || exit 0
+  sleep 1
+done
+deny
+"""
+
+
+def guest_command(tart, vm, *command, stdin=None, timeout=30):
+    subprocess.run([tart, 'exec', '-i', vm, *command], stdin=stdin, check=True, timeout=timeout)
+
+
+def await_guest(tart, vm, machine, deadline):
+    while machine.poll() is None and time.monotonic() < deadline:
+        try:
+            if subprocess.run([tart, 'exec', vm, '/usr/bin/true'], timeout=5,
+                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0:
+                return
+        except subprocess.TimeoutExpired:
+            pass
+        time.sleep(2)
+    raise RuntimeError('Tart guest did not become ready')
+
+
+def await_assignment(tart, vm, runner, name, run, job):
+    deadline = time.monotonic() + PICKUP_SECONDS
+    while runner.poll() is None and time.monotonic() < deadline:
+        current = package_job(run)
+        if not current or current['id'] != job['id'] or current['status'] == 'completed':
+            break
+        if current['status'] == 'in_progress' and current.get('runner_name'):
+            if current['runner_name'] != name or not eligible(
+                    fetch(f"/actions/runs/{run['id']}"), fetch('/git/ref/heads/main')['object']['sha']):
+                break
+            guest_command(tart, vm, '/usr/bin/touch', RUNNER_HOME + '/permit')
+            return
+        time.sleep(2)
+    raise RuntimeError('GitHub did not assign the selected main package job to this guest')
+
+
+def start_runner(tart, vm, encoded):
+    command = f"""
+cd {RUNNER_HOME} || exit 1
+export PATH={RUNNER_HOME}/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+export http_proxy={PROXY} https_proxy={PROXY}
+export HTTP_PROXY={PROXY} HTTPS_PROXY={PROXY}
+export no_proxy=localhost,127.0.0.1,::1 NO_PROXY=localhost,127.0.0.1,::1
+IFS= read -r config && exec ./run.sh --jitconfig "$config"
+"""
+    runner = subprocess.Popen([tart, 'exec', '-i', vm, '/bin/bash', '-c', command], stdin=subprocess.PIPE)
+    with runner.stdin:
+        runner.stdin.write((encoded + '\n').encode())
+    return runner
+
+
+def serve(args, run, job):
+    name = f"blast-divemac-{run['id']}-{uuid.uuid4().hex[:8]}"
+    machine = runner = registration = None
+    subprocess.run([args.tart, 'clone', args.base_vm, name], check=True, timeout=60)
+    try:
+        machine = subprocess.Popen([args.tart, 'run', '--no-graphics', '--no-audio', '--no-clipboard',
+                                    '--no-usb-accessories', '--net-softnet-block', '@host', name])
+        await_guest(args.tart, name, machine, time.monotonic() + PROVISION_SECONDS)
+        with args.runner_archive.open('rb') as archive:
+            guest_command(args.tart, name, '/bin/bash', '-c',
+                          f'mkdir -m 700 {RUNNER_HOME} && tar -xzf - -C {RUNNER_HOME}',
+                          stdin=archive, timeout=120)
+        with tempfile.TemporaryFile() as hook:
+            hook.write(guest_hook(run).encode())
+            hook.seek(0)
+            guest_command(args.tart, name, '/bin/bash', '-c',
+                          f'cd {RUNNER_HOME} && cat > job-started.sh && chmod 700 job-started.sh && '
+                          f'printf "ACTIONS_RUNNER_HOOK_JOB_STARTED={RUNNER_HOME}/job-started.sh\n" > .env',
+                          stdin=hook)
+        guest_command(args.tart, name, '/bin/bash', '-c', f"""
+set -eo pipefail
+mkdir {RUNNER_HOME}/bin
+cat > {RUNNER_HOME}/bin/ssh <<'EOF'
+#!/bin/bash
+exec /usr/bin/ssh -o 'ProxyCommand=/usr/bin/nc -X connect -x 127.0.0.1:{PROXY_PORT} %h %p' "$@"
+EOF
+chmod 700 {RUNNER_HOME}/bin/ssh
+""")
+        with guest_egress(args.tart, name):
+            if fetch('/actions/permissions/fork-pr-contributor-approval')['approval_policy'] != 'all_external_contributors':
+                raise RuntimeError('Public fork workflows must require outside-contributor approval')
+            if not eligible(fetch(f"/actions/runs/{run['id']}"), fetch('/git/ref/heads/main')['object']['sha']):
+                raise RuntimeError('Main moved while the guest was booting')
+            registration = json.loads(gh('--method', 'POST', API + '/actions/runners/generate-jitconfig',
+                                         '--input', '-', payload={'name': name, 'runner_group_id': 1,
+                                                                  'labels': [LABEL + str(run['id'])]}))
+            runner = start_runner(args.tart, name, registration['encoded_jit_config'])
+            await_assignment(args.tart, name, runner, name, run, job)
+            print(f"Assigned package job {job['id']} to {name}", flush=True)
+            if runner.wait(timeout=PACKAGE_SECONDS):
+                raise RuntimeError('GitHub runner exited unsuccessfully')
+    finally:
+        if machine and machine.poll() is None:
+            machine.terminate()
+            try:
+                machine.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                machine.kill()
+                machine.wait(timeout=10)
+        if runner and runner.poll() is None:
+            runner.terminate()
+            runner.wait(timeout=10)
+        try:
+            if registration:
+                # A JIT runner deregisters after a completed job. Delete any abandoned registration.
+                current = fetch('/actions/runners?per_page=100')['runners']
+                if any(entry['id'] == registration['runner']['id'] and entry['name'] == name for entry in current):
+                    gh('--method', 'DELETE', API + f"/actions/runners/{registration['runner']['id']}")
+        finally:
+            subprocess.run([args.tart, 'delete', name], check=True, timeout=30)
+
+
+def ready(tart, base_vm):
+    pressure = subprocess.check_output(
+        ['/usr/sbin/sysctl', '-n', 'kern.memorystatus_vm_pressure_level'], text=True, timeout=10)
+    if pressure.strip() != '1':
+        return False
+    guests = json.loads(subprocess.check_output([tart, 'list', '--format', 'json'], text=True, timeout=15))
+    local = [vm for vm in guests if vm['Source'] == 'local']
+    return (any(vm['Name'] == base_vm and vm['State'] == 'stopped' for vm in local)
+            and not any(vm['State'] == 'running' for vm in local))
+
+
+def main(argv=None):
+    import fcntl
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--tart', required=True)
+    parser.add_argument('--base-vm', required=True)
+    parser.add_argument('--runner-archive', type=Path, required=True)
+    args = parser.parse_args(argv)
+    if not args.runner_archive.is_file() or not shutil.which('softnet'):
+        parser.error('Install the verified runner archive and isolated Softnet launcher first')
+    lock_path = Path(tempfile.gettempdir()) / f'blast-circuit-gpu-{os.getuid()}.lock'
+    last_beat = 0
+    attempted_job = None
+    try:
+        with lock_path.open('a') as lock:
+            while True:
+                try:
+                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    if ready(args.tart, args.base_vm):
+                        selected = next_job()
+                        if selected and selected[1]['id'] != attempted_job:
+                            attempted_job = selected[1]['id']
+                            heartbeat(0)
+                            last_beat = 0
+                            serve(args, *selected)
+                        elif not selected and time.monotonic() - last_beat >= 45:
+                            heartbeat(int(time.time()))
+                            last_beat = time.monotonic()
+                except BlockingIOError:
+                    pass
+                except (OSError, ValueError, KeyError, RuntimeError, subprocess.SubprocessError) as error:
+                    message = str(error) if isinstance(error, RuntimeError) else type(error).__name__
+                    print(f'DiveMac package runner: {message}', flush=True)
+                finally:
+                    fcntl.flock(lock, fcntl.LOCK_UN)
+                time.sleep(10)
+    finally:
+        if last_beat:
+            heartbeat(0)
+
+
+def shutdown(_signum, _frame):
+    raise SystemExit(0)
+
+
+if __name__ == '__main__':
+    signal.signal(signal.SIGTERM, shutdown)
+    main()

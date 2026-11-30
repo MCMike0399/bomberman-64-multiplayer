@@ -5,8 +5,17 @@ import os
 from pathlib import Path, PurePosixPath
 import re
 import subprocess
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+def divemac_package_ready(environment, now):
+    if environment.get('GITHUB_REF') != 'refs/heads/main' or environment.get('GITHUB_EVENT_NAME') not in (
+            'push', 'workflow_dispatch'):
+        return False
+    stamp = environment.get('DIVEMAC_READY_AT', '')
+    return bool(re.fullmatch(r'[0-9]{10}', stamp)) and 0 <= now - int(stamp) <= 120
 
 
 def runtime_required(base, root=ROOT):
@@ -33,6 +42,7 @@ def main():
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write('runtime=' + str(required).lower() + '\n')
+            stream.write('divemac-package=' + str(divemac_package_ready(os.environ, int(time.time()))).lower() + '\n')
     print('Trusted runtime verification: ' + ('required' if required else 'skipped (documentation-only push; public contracts still run)'))
 
 

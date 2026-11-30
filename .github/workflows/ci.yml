@@ -22,6 +22,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
+      divemac-package: ${{ steps.scope.outputs.divemac-package }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -31,6 +32,7 @@ jobs:
         id: scope
         env:
           BASE_SHA: ${{ github.event.before }}
+          DIVEMAC_READY_AT: ${{ vars.BLAST_DIVEMAC_READY_AT }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"
 
   public:
@@ -241,18 +243,27 @@ jobs:
   package:
     name: Trusted Apple Silicon package
     # Runs beside managed/headless; promotion still requires every trusted job to pass.
+    # A failed-job rerun can reuse earlier scope outputs. Always use hosted for retries.
     needs: scope
     if: >-
       needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
-    runs-on: macos-15
+    runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-package == 'true' && format('blast-divemac-package-{0}', github.run_id) || 'macos-15' }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        env:
+          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.temp) || '' }}
         with:
           dotnet-version: 10.0.x
       - name: Fetch pinned private dependency
