@@ -75,6 +75,8 @@ def main():
             executable = temporary / item['root'] / settings['executable']
         else:
             executable = directory / (item['root'] + '.AppImage')
+            # Artifact downloads drop the mode; this job no longer runs after verify-desktop set it.
+            executable.chmod(0o755)
         for preset, display, kind in [(p, d, 'menu') for p in ('low', 'medium', 'high') for d in ('fullscreen', 'windowed')] + [(p, 'fullscreen', 'gameplay') for p in ('low', 'medium', 'high')]:
             name = '-'.join((preset, display, kind))
             folder = output / name; folder.mkdir()
