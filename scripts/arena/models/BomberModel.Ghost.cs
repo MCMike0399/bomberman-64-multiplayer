@@ -7,6 +7,7 @@ public partial class BomberModel
     private static readonly Vector3 GloveCenter = new(0, -.22f, .05f);
     private Transform3D _ghostHostHead;
     private float _ghostHostScale = 1;
+    private float _ghostGripFloor;
     private float _ghostGripBlend, _grippedNameLift, _grippedNameTarget;
     private bool? _ghostNameBeforeGrip;
 
@@ -34,6 +35,17 @@ public partial class BomberModel
         {
             _ghostHostHead = arena.GlobalTransform.AffineInverse() * host._head.GlobalTransform;
             _ghostHostScale = host.StatusScale;
+            _ghostGripFloor = float.NegativeInfinity;
+            if (host.KnockdownPose > 0)
+            {
+                // A flopped helmet turns its rear grip points into the floor.
+                // Keep the contact frame near the visible sides as the host tumbles.
+                Basis helmet = _ghostHostHead.Basis;
+                Quaternion facing = helmet.Orthonormalized().GetRotationQuaternion()
+                    .Slerp(host.Quaternion, host.KnockdownPose);
+                _ghostHostHead.Basis = new Basis(facing) * Basis.FromScale(helmet.Scale);
+                _ghostGripFloor = host.Position.Y;
+            }
         }
 
         _ghostGripBlend = Mathf.MoveToward(_ghostGripBlend, host is null ? 0 : 1, dt * (host is null ? 5 : 9));
@@ -42,7 +54,9 @@ public partial class BomberModel
         {
             // The socket rides the rendered helmet, including its bob, turns and hit reactions.
             var approach = new Vector3(0, .19f, -.30f) * Mathf.Sin(grip * Mathf.Pi);
-            Position = Position.Lerp(_ghostHostHead * new Vector3(0, -.37f, -.51f), grip) + _ghostHostHead.Basis * approach;
+            Vector3 gripPosition = _ghostHostHead * new Vector3(0, -.37f, -.51f);
+            gripPosition.Y = Mathf.Max(gripPosition.Y, _ghostGripFloor);
+            Position = Position.Lerp(gripPosition, grip) + _ghostHostHead.Basis * approach;
             Quaternion facing = Basis.Orthonormalized().GetRotationQuaternion();
             Quaternion headFacing = _ghostHostHead.Basis.Orthonormalized().GetRotationQuaternion();
             Vector3 gripScale = Scale * Mathf.Lerp(1, _ghostHostScale, grip);

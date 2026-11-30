@@ -16,10 +16,14 @@ public sealed partial class BlastSession
     private static bool WithinGrip(BlastPlayer ghost, BlastPlayer host, float radius) =>
         Math.Abs(ghost.Y - host.Y) < GripHeight && Dist2(ghost.X, ghost.Z, host.X, host.Z) <= radius * radius;
 
-    private bool CanTargetHost(BlastPlayer ghost, BlastPlayer host) =>
-        host.Alive && !host.Ghost && !host.PendingRoundStart && !host.Airborne && host.CarriedById is null &&
-        host.Id != ghost.ReleasedHostId &&
-        !_players.Values.Any(g => g.Alive && g.Ghost && g.LatchedToId == host.Id);
+    private bool CanTargetHost(BlastPlayer ghost, BlastPlayer host)
+    {
+        if (!host.Alive || host.Ghost || host.PendingRoundStart || host.Airborne ||
+            host.CarriedById is not null || host.Id == ghost.ReleasedHostId) return false;
+        foreach (var rider in _players.Values)
+            if (rider.Alive && rider.Ghost && rider.LatchedToId == host.Id) return false;
+        return true;
+    }
 
     private void TryLatch(BlastPlayer ghost)
     {

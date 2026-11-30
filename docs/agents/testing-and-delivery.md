@@ -544,6 +544,9 @@ and the rendered climb, grip and release. `TraversalAndGhostChecks` covers
 sideways pull, voluntary release, re-approach, expiry and shake-off.
 `dotnet run --project tests/Bomber.Ai.Tests -- --ghost-checks` verifies a CPU
 comes back from a blast, routes around a wall, and drags a host toward a lit bomb.
+Run `--soak --ghosts --stage=greedy-trap` for a mixed-difficulty CPU match
+matrix with ghost comeback enabled. The receipt counts the ticks CPUs spent
+gripping living hosts.
 
 ## Up & Down verification
 

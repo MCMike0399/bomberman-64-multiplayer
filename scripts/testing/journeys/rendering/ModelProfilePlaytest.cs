@@ -46,7 +46,7 @@ public partial class PlaytestDriver
             sound&=cross.LengthSquared()>1e-12f&&cross.Dot(normals[a]+normals[b]+normals[c])<0;
         }
         Check(sound,"actual curved face mesh has nondegenerate outward clockwise triangles");
-        CheckScaledGhostGrip();
+        await CheckGhostGripProfile(player);
         Event("model-profile-dimensions",new {helmet=headSize.ToString(),torso=bodySize.ToString()});
         var arenaCamera=_root.GetViewport().GetCamera3D()!;
         var closeup=new Camera3D {Fov=32,Near=.05f,Far=100};_root.AddChild(closeup);closeup.MakeCurrent();
@@ -68,10 +68,11 @@ public partial class PlaytestDriver
         }
     }
 
-    private void CheckScaledGhostGrip()
+    private async Task CheckGhostGripProfile(BomberModel reference)
     {
         var poseFixture = new Node3D();
         AddChild(poseFixture);
+        poseFixture.GlobalPosition = reference.GlobalPosition + new Vector3(7f, 0, 1.2f);
         try
         {
             var art = new ArtMaterials();
@@ -80,6 +81,7 @@ public partial class PlaytestDriver
             poseFixture.AddChild(host);
             poseFixture.AddChild(ghost);
             ghost.Pose(false, false, true);
+            ghost.Animate(1.6f, 0);
             var shell = (MeshInstance3D)host.FindChild("HelmetShell", true, false);
             var bounds = shell.Mesh.GetAabb();
             foreach (float scale in new[] { .65f, 1f, 1.4f })
@@ -96,6 +98,37 @@ public partial class PlaytestDriver
                 Check(left.X < -.7f * radii.X && right.X > .7f * radii.X &&
                     leftShell is > 1f and < 1.4f && rightShell is > 1f and < 1.4f,
                     $"both ghost gloves reach the helmet sides at host scale {scale}");
+            }
+            host.StatusScale = 1;
+            host.Pose(false, true, false);
+            for (int frame = 0; frame < 15; frame++)
+            {
+                host.Animate(1f / 30, 0);
+                ghost.Position = host.Position;
+                ghost.Rotation = Vector3.Zero;
+                ghost.Animate(1f / 30, 0);
+                ghost.ApplyGhostPose(host, 1f / 30);
+            }
+            Check(host.DizzyEyes, "the host rig is visibly knocked down");
+            Check(ghost.BodyLowestPoint >= host.GlobalPosition.Y - .02f,
+                "the ghost grip stays above the floor when the host is knocked down");
+            if (!_headless)
+            {
+                var battle = GetViewport().GetCamera3D()!;
+                var inspection = new Camera3D { Fov = 38, Near = .05f };
+                AddChild(inspection);
+                try
+                {
+                    var target = host.GlobalPosition + new Vector3(0, .68f, -.65f);
+                    inspection.LookAtFromPosition(target + new Vector3(2.8f, 1.5f, 1.4f), target);
+                    inspection.MakeCurrent();
+                    await Capture("ghost-grip-knocked-down-inspection", 0);
+                }
+                finally
+                {
+                    battle.MakeCurrent();
+                    inspection.QueueFree();
+                }
             }
         }
         finally { poseFixture.Free(); }
