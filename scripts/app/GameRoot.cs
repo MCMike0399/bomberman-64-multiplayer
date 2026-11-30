@@ -522,7 +522,7 @@ public partial class GameRoot : Node3D
                 case "state":
                     if(session is NetworkSession&&FirstNetworkStateServerTime is null&&data.TryGetProperty("serverTime",out var firstTime))
                         FirstNetworkStateServerTime=firstTime.GetInt64();
-                    LatestState=data.Clone();SnapshotCount++;ApplyStageLighting();_arena.State(data,envelope.TryGetProperty("k",out var stateTick)&&stateTick.ValueKind==JsonValueKind.Number?stateTick.GetInt64():-1);_hud.State(data);TutorialState(data);
+                    LatestState=data.Clone();SnapshotCount++;ApplyStageLighting();_arena.State(data,envelope.TryGetProperty("k",out var stateTick)&&stateTick.ValueKind==JsonValueKind.Number?stateTick.GetInt64():-1);_hud.State(data,(session as NetworkSession)?.PlayerId);TutorialState(data);
                     if(ScreenName=="Lobby")EnterMatch();
                     break;
                 case "party.status":

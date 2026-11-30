@@ -96,6 +96,7 @@ public sealed class BlastPlayer
 
     // Ghost mechanics (latching onto a living player).
     public string? LatchedToId { get; set; }
+    internal string? ReleasedHostId;
     public float LatchTimer { get; set; }
     public int LatchReverseCount { get; set; }
     public float LatchReverseCooldown { get; set; }

@@ -8,45 +8,64 @@ namespace Bomber.Game.Simulation;
 /// <summary>Ghost latches that ride and steer a living victim.</summary>
 public sealed partial class BlastSession
 {
-    // ─── ghost latch ─────────────────────────────────────────────────────────
+    private const float GhostSteering = .55f;
+    private const float GripRadius = PlayerRadius * 2;
+    private const float GripHeight = .45f;
+    private const float RegripDistance = GripRadius + .15f;
+
+    private static bool WithinGrip(BlastPlayer ghost, BlastPlayer host, float radius) =>
+        Math.Abs(ghost.Y - host.Y) < GripHeight && Dist2(ghost.X, ghost.Z, host.X, host.Z) <= radius * radius;
+
+    private bool CanTargetHost(BlastPlayer ghost, BlastPlayer host) =>
+        host.Alive && !host.Ghost && !host.PendingRoundStart && !host.Airborne && host.CarriedById is null &&
+        host.Id != ghost.ReleasedHostId &&
+        !_players.Values.Any(g => g.Alive && g.Ghost && g.LatchedToId == host.Id);
 
     private void TryLatch(BlastPlayer ghost)
     {
-        if(ghost.Airborne)return;
-        foreach (var p in _players.Values)
+        if (ghost.Airborne || ghost.StunTimer > 0) return;
+        BlastPlayer? host = null;
+        float closest = float.PositiveInfinity;
+        foreach (var candidate in _players.Values)
         {
-            if (p.Ghost || !p.Alive || p.LatchedToId is not null) continue;
-            if (p.Tier != ghost.Tier) continue;
-            if (Dist2(ghost.X, ghost.Z, p.X, p.Z) > (PlayerRadius * 2) * (PlayerRadius * 2)) continue;
-
-            // Already claimed by another ghost?
-            if (_players.Values.Any(g => g.Ghost && g.LatchedToId == p.Id)) continue;
-
-            ghost.LatchedToId = p.Id;
-            ghost.LatchTimer = 4f;
-            ghost.LatchReverseCount = 0;
-            ghost.LatchPrevDX = p.FacingX;
-            ghost.LatchPrevDZ = p.FacingZ;
-            Present("ghost-latch",ghost.Id,p.Id,p.X,p.Y,p.Z);
-            break;
+            if (!WithinGrip(ghost, candidate, GripRadius) || !CanTargetHost(ghost, candidate)) continue;
+            float distance = Dist2(ghost.X, ghost.Z, candidate.X, candidate.Z);
+            if (distance >= closest) continue;
+            host = candidate;
+            closest = distance;
         }
+        if (host is null) return;
+
+        ghost.LatchedToId = host.Id;
+        ghost.LatchTimer = 4f;
+        ghost.LatchReverseCount = 0;
+        ghost.LatchReverseCooldown = 0;
+        ghost.LatchPrevDX = host.FacingX;
+        ghost.LatchPrevDZ = host.FacingZ;
+        Present("ghost-latch", ghost.Id, host.Id, host.X, host.Y, host.Z);
     }
 
-    private void SynchronizeLatchedGhosts()
+    private void UpdateGhostContacts()
     {
-        foreach(var ghost in _players.Values)
-            if(ghost.LatchedToId is {} id&&_players.TryGetValue(id,out var victim))
-            {ghost.X=victim.X;ghost.Z=victim.Z;ghost.SurfaceY=victim.Y;ghost.Tier=victim.Tier;}
+        foreach (var ghost in _players.Values)
+        {
+            if (!ghost.Alive || !ghost.Ghost || ghost.PendingRoundStart) continue;
+            if (ghost.ReleasedHostId is { } released &&
+                (!_players.TryGetValue(released, out var previous) || !WithinGrip(ghost, previous, RegripDistance)))
+                ghost.ReleasedHostId = null;
+            if (_ghostsEnabled && ghost.LatchedToId is null) TryLatch(ghost);
+            if (ghost.LatchedToId is { } id && _players.TryGetValue(id, out var host))
+            {
+                ghost.X = host.X;
+                ghost.Z = host.Z;
+                ghost.SurfaceY = host.Y;
+                ghost.Tier = host.Tier;
+            }
+        }
     }
 
     private void TrackLatch(BlastPlayer ghost, BlastPlayer victim, float dt)
     {
-        // Ghost moves with the victim.
-        ghost.X = victim.X;
-        ghost.Z = victim.Z;
-        ghost.Tier = victim.Tier;
-        ghost.SurfaceY = victim.Y;
-
         ghost.LatchTimer -= dt;
 
         // Track direction reversals for shake-off.
@@ -64,19 +83,18 @@ public sealed partial class BlastSession
             ghost.LatchPrevDZ = vdz;
         }
 
-        // Shake-off: 6 reversals or 4 seconds elapsed.
-        if (ghost.LatchReverseCount >= 6 || ghost.LatchTimer <= 0)
-            DetachGhost(ghost);
+        if (ghost.LatchReverseCount >= 6) DetachGhost(ghost, "shaken-off");
+        else if (ghost.LatchTimer <= 0) DetachGhost(ghost);
     }
 
-    private void DetachGhost(BlastPlayer ghost)
+    private void DetachGhost(BlastPlayer ghost, string reason = "expired")
     {
-        string reason=ghost.LatchReverseCount>=6?"shaken-off":"expired";
         var victim=ghost.LatchedToId;
+        ghost.ReleasedHostId = victim;
         ghost.LatchedToId = null;
         ghost.LatchTimer = 0;
         ghost.LatchReverseCount = 0;
-        ghost.StunTimer = 0.5f; // give the victim time to move away before another latch
+        if (reason != "released") ghost.StunTimer = .5f;
         Present("ghost-detach",ghost.Id,victim,ghost.X,ghost.Y,ghost.Z,reason:reason);
     }
 

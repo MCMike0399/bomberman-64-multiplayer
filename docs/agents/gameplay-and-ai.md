@@ -384,8 +384,12 @@ and the input guide; older iteration tables are historical.
 - A carrier may lift a downed opponent, move, then throw. Hold relationships are paired;
   escape, expiry, death, disconnect and reset must detach both sides safely.
   Recovery consumes its action edges even on the get-up tick.
-- Ghost latching is finite, follows its victim and supports shake-off reversals.
-  Keep ghost nuisance/expiry authoritative; ghost contact can destroy a pickup.
+- Ghosts grab the nearest available living player in reach after movement resolves.
+  Their input adds up to 55% stick strength to the host's movement. A full stick
+  can push back and the host keeps their action buttons. A grip ends after four
+  seconds, six quick host reversals, or a fresh ghost primary press. The ghost
+  must separate before grabbing the same host again. Authority owns the grip
+  and ghost contact can destroy a pickup.
   Unlatched ghosts use ordinary gravity, air correction and unstunned landings
   when leaving dry ledges; they cannot latch during the fall. Their water/void
   boundary remains solid, including while airborne.
@@ -645,6 +649,9 @@ and full-type assertions when integrating that change.
   route, a second field ignoring cover guides demolition; it grants no movement
   permission. Tactical search still enforces bodies, bombs, cover and timed safety.
   Reverse edges must preserve drops and separate bridge/underpass nodes.
+- Eliminated CPUs switch to ghost pursuit. They use directed terrain and steer
+  around cover toward available hosts, ignoring bomb and body blockers. While
+  gripping, they push along their approach or toward a nearby visible lit bomb.
 - Remote opportunity checks force the oldest eligible remote to time zero in a
   separate danger field before approving its trigger, including visible chains
   back to the owner. This strengthens the opportunity boundary independently of
@@ -715,6 +722,7 @@ and full-type assertions when integrating that change.
 | Aim misses or guide disappears | BombThrowRules, ThrowAim, ArenaView | AimedThrowChecks; `precision-aim`, `aim-inputs`, `reticle` |
 | Missing upgrade/icon | Loot, PowerUpRules, PowerupModel | LootAvailabilityChecks; `loot-opening`, `asset-audit` |
 | Bot freeze | BotNavigation, body collision, timed search | NavigationLivenessChecks; `--liveness`, `--soak` |
+| Ghost CPU stalls or fails to pull a host | BotObjectives, Ghosts, Input | `Bomber.Ai.Tests -- --ghost-checks`; `TraversalAndGhostChecks` |
 | Bot retreats forever or never threatens | BotGoalScore, commitment, blast geometry | `--pressure`, `--stock-human-pressure`, `--tactics`; `ai-play` |
 | Bot shuffles one cell back and forth, mirrors a rival, or stalls in wind | Goal hysteresis, BotNavigation reversals/steering | `--agency-checks`; `--agency --trace=stage,level,seed` |
 | CPUs dither in CPU-versus-CPU fights, kill themselves, or never finish rounds | RestHorizon, escapes, remote layer | `--play-quality-checks`; `--play-quality [--compare=old.json]`; `--play-quality --deep-trace=stage,level,seed,bots\|idle,cpu-N,from,to[,x:z...]` |
