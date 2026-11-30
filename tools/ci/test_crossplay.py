@@ -377,9 +377,17 @@ class CrossplayRerunIsolationTests(unittest.TestCase):
                 crossplay.download_artifact('crossplay-origin', Path(directory), self.SINCE, run=run)
                 self.assertEqual(json.loads((Path(directory) / 'origin.json').read_text()), {'origin': 'https://fresh'})
             self.assertEqual(requested, ['repos/o/r/actions/artifacts/12345/zip'])
-            with patch.object(crossplay, 'github', return_value=json.dumps({'artifacts': [stale]})):
+            pauses = []
+            with patch.object(crossplay, 'github', return_value=json.dumps({'artifacts': [stale]})) as listed:
                 with self.assertRaisesRegex(RuntimeError, 'No crossplay-origin artifact from this run attempt'):
-                    crossplay.download_artifact('crossplay-origin', Path(directory), self.SINCE, run=run)
+                    crossplay.download_artifact('crossplay-origin', Path(directory), self.SINCE, run=run, pause=pauses.append)
+            self.assertEqual((crossplay.LISTING_ATTEMPTS, [5] * (crossplay.LISTING_ATTEMPTS - 1)), (listed.call_count, pauses))
+            # A listing that omits the artifact its wait just saw is asked again, not trusted.
+            requested.clear(); pauses.clear()
+            lagging = [json.dumps({'artifacts': [stale]}), json.dumps({'artifacts': [stale, current]})]
+            with patch.object(crossplay, 'github', side_effect=lagging):
+                crossplay.download_artifact('crossplay-origin', Path(directory), self.SINCE, run=run, pause=pauses.append)
+            self.assertEqual((['repos/o/r/actions/artifacts/12345/zip'], [5]), (requested, pauses))
 
     def test_attempt_start_comes_from_this_attempt(self):
         with patch.dict(crossplay.os.environ, self.ENV), patch.object(crossplay, 'github', return_value=json.dumps({'run_started_at': self.SINCE})) as api:
