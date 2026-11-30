@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ('windows-x64', 'linux-x64', 'macos-arm64')
 ARTIFACT = 'release-gate-crossplay'
 RECEIPT = 'Blast-Circuit-crossplay.json'
+# Every platform must see each actor move, carry an accepted bomb and that carried fuse burst in the live round.
+ACTION_FIELDS = ('moved', 'bombOwners', 'bombBlasts')
 CLOUDFLARED = 'https://github.com/cloudflare/cloudflared/releases/download/2026.10.5/cloudflared-linux-amd64'
 CLOUDFLARED_SHA = 'e1bc0cf084fd9e590554fe769a86b1db46701c3f847a43d902f7b974a4e16298'
 
@@ -35,9 +37,12 @@ def clean_environment():
 PEER_START_SECONDS = 1800      # clients wait for every peer runner to start
 SERVER_LIFETIME_SECONDS = 4800 # staging server/tunnel self-stop
 TUNNEL_ATTEMPTS = 3
+# trycloudflare rate-limits bursts (HTTP 429): three immediate attempts all failed within one second
+# (PR #163, run 46358953103). Wait before each replacement tunnel instead.
+TUNNEL_BACKOFF_SECONDS = (15, 45)
 TUNNEL_ATTEMPT_SECONDS = 90
 # server-start waits for the owned server (<= 30 s), cloudflared download and every tunnel attempt.
-SERVER_START_SECONDS = 60 + TUNNEL_ATTEMPTS * TUNNEL_ATTEMPT_SECONDS + 60
+SERVER_START_SECONDS = 60 + TUNNEL_ATTEMPTS * TUNNEL_ATTEMPT_SECONDS + sum(TUNNEL_BACKOFF_SECONDS) + 60
 ARTIFACT_CAP_SECONDS = SERVER_LIFETIME_SECONDS - 300  # server-side wait ends before the server
 CLIENT_SETUP_SECONDS = 600     # checkout, downloads, display/audio fixture, origin
 CLIENT_READINESS_SECONDS = 300
@@ -197,7 +202,7 @@ def inspect_summary(receipt, revision, release, directory=None):
         if (report.get('passed') is not True or report.get('revision') != revision or report.get('release') != release or
                 report.get('runtimeErrors') != [] or type(report.get('assertions')) is not int or report['assertions'] <= 0 or not report.get('captures') or
                 state.get('lobbyId') != receipt['lobbyId'] or state.get('deadline') != receipt['deadline'] or set(state.get('roster', [])) != expected or
-                set(state.get('moved', [])) != expected or set(state.get('bombOwners', [])) != expected or state.get('resetObserved') is not True or
+                any(set(state.get(field, [])) != expected for field in ACTION_FIELDS) or state.get('resetObserved') is not True or
                 state.get('hosting') != 'cluster' or state.get('firstGameplayServerTime', 0) < receipt['deadline'] or
                 state.get('snapshots', 0) <= 4 or state.get('lastServerTime', 0) - state.get('firstServerTime', 0) < 5000 or
                 not report_matches(target,state,'driver') or
@@ -265,6 +270,7 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
     """
     read = read or read_json; stop = stop or stop_child
     for attempt in range(1, TUNNEL_ATTEMPTS + 1):
+        if attempt > 1: pause(TUNNEL_BACKOFF_SECONDS[attempt - 2])
         log_path = output / f'tunnel-{attempt}.log'
         with log_path.open('w') as log:
             tunnel = popen([str(binary), 'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', local],
@@ -372,8 +378,8 @@ def main():
         for field in ('lobbyId', 'deadline', 'roster'):
             if any(state[field] != states[0][field] for state in states[1:]): raise RuntimeError('Three platform clients disagree on ' + field)
         expected = set(states[0]['roster'])
-        if len(expected) != 3 or any(set(state['moved']) != expected or set(state['bombOwners']) != expected or not state['resetObserved'] for state in states):
-            raise RuntimeError('Missing cross-platform accepted movement/bomb/countdown witnesses')
+        if len(expected) != 3 or any(any(set(state.get(field, [])) != expected for field in ACTION_FIELDS) or not state['resetObserved'] for state in states):
+            raise RuntimeError('Missing cross-platform accepted movement/bomb/blast/countdown witnesses')
         if not next(state for state in states if state['role'] == 'linux-x64')['lateExcluded']:
             raise RuntimeError('Mixed-platform public gameplay admitted a late stranger')
         receipt = {'schemaVersion': 1, 'passed': True, 'targets': TARGETS,
@@ -383,7 +389,7 @@ def main():
             raise RuntimeError('Crossplay clients used different staged server archives')
         inspect_summary(receipt, receipt['revision'], receipt['release'])
         (directory / RECEIPT).write_text(json.dumps(receipt, indent=2) + '\n')
-        print('PASS real Windows/Linux/Mac Quick Play: roster reset, real minute, shared match and accepted movement/bombs')
+        print('PASS real Windows/Linux/Mac Quick Play: roster reset, real minute, shared match, accepted movement and carried bombs burst safely')
 
 
 if __name__ == '__main__': main()

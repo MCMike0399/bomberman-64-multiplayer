@@ -29,7 +29,8 @@ internal static class NetworkAimChecks
         host.SendInput(0,new PlayerInput(0,0,B:true,Aim:true));
         var stable=await Wait(observer,frame=>Tick(frame)>=Tick(adjusted)+6,frame=>AssertPlanted(frame,id,x,z));
         var stablePlayer=Player(stable,id);
-        Check(F(Bomb(stable,id),"fuse")==heldFuse,"network carry keeps the original paused fuse");
+        // Carried timed bombs keep burning (2026-11-29); the lift restarted the fuse, so this throw has ~1 s of margin.
+        Check(F(Bomb(stable,id),"fuse")<heldFuse,"network carry keeps the timed fuse burning");
         Check(float.IsFinite(F(stablePlayer,"aimX"))&&float.IsFinite(F(stablePlayer,"aimZ")),"network accepts finite deliberate direction");
 
         // Leaving the stance keeps intent. A fresh tick barrier excludes buffered earlier snapshots.
@@ -37,10 +38,6 @@ internal static class NetworkAimChecks
         var releasedAim=await Wait(observer,frame=>Tick(frame)>Tick(stable)&&!Player(frame,id).GetProperty("aiming").GetBoolean());
         var persisted=Player(releasedAim,id);
         Check(persisted.GetProperty("aimSet").GetBoolean()&&SameAim(stablePlayer,persisted),"network aim direction and range persist after modifier release");
-        var local=await LocalAcceptance(settings);
-        foreach(var property in new[]{"aiming","aimSet","aimX","aimZ","aimRange"})
-            Check(local.GetProperty(property).ValueKind==persisted.GetProperty(property).ValueKind,"local/network aim snapshot contract agrees: "+property);
-        Check(Math.Abs(F(local,"aimRange")-F(persisted,"aimRange"))<.001f,"local and encoded network input reach the same bounded range");
 
         host.SendInput(0,default);
         var thrown=await Wait(observer,frame=>{
@@ -61,6 +58,11 @@ internal static class NetworkAimChecks
             return crossedHead&&bomb.GetProperty("state").GetInt32()==0;
         });
         Check(aboveHead&&crossedHead,"network throw crosses descending head height before resting");
+        // The local comparison runs after the throw: the network bomb's fuse would expire while it ran.
+        var local=await LocalAcceptance(settings);
+        foreach(var property in new[]{"aiming","aimSet","aimX","aimZ","aimRange"})
+            Check(local.GetProperty(property).ValueKind==persisted.GetProperty(property).ValueKind,"local/network aim snapshot contract agrees: "+property);
+        Check(Math.Abs(F(local,"aimRange")-F(persisted,"aimRange"))<.001f,"local and encoded network input reach the same bounded range");
 
         // A pointer (mouse or right stick) target uses the same encoder and steers without planting.
         await Wait(observer,frame=>FindBomb(frame,id) is null);

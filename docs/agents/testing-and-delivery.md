@@ -718,10 +718,27 @@ normal input queues, wire messages or send cadence. `network-input-pulse`
 is a diagnostic leaf outside release suites. The old frame controller moved
 4.23 cells for a short tap under a one-second stall. An earlier bounded-wall-time
 diagnostic moved 0.45 cells with a two-second stall; the observed-send controller
-moves 0.30 cells with a one-second stall and retains carry beyond a full fuse.
-Crossplay selects a short supported inward path from actual stage/cover/actor
-state, creates a carried bomb first, and only counts fresh healthy movement
-along that intent. It holds carry through the cohort barrier. Failure retains
+moves 0.30 cells with a one-second stall.
+Carried timed bombs keep burning (2.5 s from the grab), so no robot may hold one
+across rendered frames. `NetworkCarryThrow` creates, carries and releases a bomb
+on one wall-clock schedule (100 ms press, 600 ms carry) with a carrier-relative
+aim offset that is repeated on the release sample. `SafeCarriedThrow` picks that
+landing from actual stage/cover/actor state with the shared `BombThrowRules.Project`
+model: a flat open cell on the carrier's tier, clear of the carrier and of every
+other actor's remaining nudge corridor by the blast radius, under calm air and
+every full blizzard gust. It fails loudly where no such cell exists; Sunken
+Temple (the Quick Play default) passes from every spawn, while Up and Down,
+Blizzard Battle and In the Gutter corner spawns currently have none.
+Crossplay selects a short supported inward path, moves empty-handed and only
+counts fresh healthy movement along that intent, then throws its carried bomb
+to the planned landing. Software renderers sample one superseding snapshot per
+multi-second frame, so bomb evidence accumulates from the authority's
+four-second effect history (`bomb-carry`, `blast`) as well as live state; a
+recorded bomb that leaves authority state has exploded. Any `death` effect in the
+live round fails the witness. The cohort barrier requires `moved`, `bombOwners`
+and `bombBlasts` for all three actors, then healthy actors with no recorded bomb
+still live. `network-input-pulse` exercises the same carry/throw headless and
+checks the authority blast lands within 0.5 cells of the planned target. Failure retains
 `crossplay-progress.json`; deliberate frame-stall receipts remain unqualified.
 Personal Quick Play Settings is opened while alone; the second client joins
 while it is open, so the unchanged real minute starts immediately before the
@@ -1148,6 +1165,29 @@ error or a stuck observer always rethrows the original failure; this follow-up
 cannot pass or extend the required predicate. The first-failure and follow-up
 JSONs are included in the existing native artifact. Pure managed
 `--retained-failure-evidence` checks cover this policy and endpoint sanitization.
+
+Replacement after a native SCTP stall (2026-11-30): hosted Windows
+`windows-2025` intermittently left the first pair Connecting forever. Seven
+retained failures (four CI jobs, three reproductions) show every signal delivered,
+gathering complete, neither side Failed, and no change for 15 seconds. Verbose
+native logs from the reproductions show ICE completed and the DTLS handshake
+finished on both peers. Both SCTP transports then began connecting but never
+associated until disposal. More time cannot help. A standalone harness with the same pinned
+libdatachannel and signalling order never stalled in 4,400 attempts. Those runs
+covered MinGW-posix and MSVC builds, CPU load and fresh processes. The packaged
+game reproduced 3 stalls in 200 runs after the CI job's preceding steps. The
+native trigger is unresolved. Players already get the same remedy: the offerer replaces a link
+still Connecting after 15 seconds (see [smart multiplayer](../smart-multiplayer.md)).
+For exactly this signature, which requires all signals delivered, both sides
+gathered and neither side connected nor Failed, the case records no failed check. It keeps the
+original receipts and ten-second follow-up, emits
+`peer-ice-order-native-stall-replaced`, and replaces the pair once. The
+replacement repeats the same candidate-free, early-ICE order. It must pass every
+original predicate, including the five-second connection deadline, no substituted
+signals and actual data. Its receipts use the
+`peer-ice-order-replacement-` prefix. Any other failure, or a second stall, fails as
+before. An adapter that mishandles early ICE stalls every pair and still fails.
+The catalog bound is 45 seconds so a failing replacement still writes its receipts.
 
 ### Eight-peer native signalling observations
 

@@ -50,7 +50,9 @@ public partial class PlaytestDriver
                     if(color.G>color.R*.97f&&color.B<color.G*.77f&&color.G>.5f)green++;
                 }
             Event("miniature-summit-visibility",new {green});
-            Check(green>=40,"Up & Down green summit remains visible in the rendered setup miniature");
+            // Dusk menus (2026-11-29) light the summit yellow-green: a visible summit measured 39-43 here on
+            // hosted Macs, while the purple sky, teal sea and dark hills around it score none.
+            Check(green>=20,"Up & Down green summit remains visible in the rendered setup miniature");
         }
         await Adjust("StageSelector",Key.Right);Check(menu.Settings.Stage=="top-rules","right selects authority Top Rules");await Capture("setup-top-rules");
         await Adjust("StageSelector",Key.Right);Check(menu.Settings.Stage=="blizzard-battle","right selects Blizzard Battle");await Capture("setup-blizzard-battle");

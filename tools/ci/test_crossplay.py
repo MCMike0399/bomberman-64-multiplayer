@@ -24,7 +24,7 @@ def write_crossplay(directory, revision=SHA, release=None):
             'downloadSha256': desktop.digest(directory / download_formats.FILES[target]),
             'serverArchiveSha256': desktop.digest(directory / 'Blast-Circuit-server-dotnet10.zip'),
             'crossplay': {'passed': True, 'role': target, 'lobbyId': 'shared-public-lobby', 'deadline': deadline, 'roster': roster,
-                'resetObserved': True, 'moved': roster, 'bombOwners': roster, 'hosting': 'cluster', 'snapshots': 80,
+                'resetObserved': True, 'moved': roster, 'bombOwners': roster, 'bombBlasts': roster, 'hosting': 'cluster', 'snapshots': 80,
                 'firstGameplayServerTime': deadline, 'firstServerTime': deadline + 3000, 'lastServerTime': deadline + 23000,
                 'lateExcluded': target == 'linux-x64', 'driver': {'windows-x64': 'vulkan', 'linux-x64': 'vulkan', 'macos-arm64': 'metal'}[target],
                 'method': 'forward_plus', 'adapter': 'Fixture GPU'}})
@@ -57,7 +57,7 @@ class CrossplayTests(unittest.TestCase):
             write_crossplay(root)
             original = json.loads((root / crossplay.RECEIPT).read_text())
             crossplay.inspect_summary(original, SHA, RELEASE, root)
-            for field, value in [('lobbyId', 'different-lobby'), ('deadline', 123), ('moved', []), ('bombOwners', []),
+            for field, value in [('lobbyId', 'different-lobby'), ('deadline', 123), ('moved', []), ('bombOwners', []), ('bombBlasts', ['actor-a', 'actor-b']),
                                  ('hosting', 'auto'), ('firstGameplayServerTime', 1), ('driver', 'opengl3')]:
                 broken = copy.deepcopy(original); broken['reports'][1]['crossplay'][field] = value
                 with self.subTest(field=field), self.assertRaises(RuntimeError): crossplay.inspect_summary(broken, SHA, RELEASE, root)
@@ -398,6 +398,34 @@ class CrossplayRerunIsolationTests(unittest.TestCase):
             self.assertTrue(all(part.startswith('crossplay-') and ' ' not in part for part in parts[:-1]), listed)
         self.assertNotIn('gh run download', text)
         self.assertIn('crossplay.py download --names crossplay-origin-a${{ github.run_attempt }}', text)
+
+
+class TunnelBackoffTests(unittest.TestCase):
+    def test_replacement_tunnels_wait_out_quick_tunnel_rate_limits(self):
+        # Run 46358953103: three immediate attempts were all rejected with HTTP 429 within one second.
+        import tempfile
+        class Exited:
+            def poll(self): return 1
+        pauses = []
+        class Alive:
+            def poll(self): return None
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(RuntimeError, 'did not become ready'):
+                crossplay.open_tunnel(Path('cloudflared'), 'http://127.0.0.1:1', Path(folder), {}, Alive(),
+                                      popen=lambda *a, **k: Exited(), pause=pauses.append, stop=lambda child: None)
+        self.assertEqual(pauses, list(crossplay.TUNNEL_BACKOFF_SECONDS))
+
+
+class CrossplayServerRerunTests(unittest.TestCase):
+    def test_server_job_fails_with_any_failed_client_so_failed_job_reruns_restage_it(self):
+        # v0.48.0 run 46331968950 attempt 2: only the clients re-ran, waited for crossplay-origin-a2 that
+        # no re-run server produced, and timed out. The server must fail whenever a client fails.
+        text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
+        server = text[text.index('\n  server:'):text.index('\n  clients:')]
+        for target in crossplay.TARGETS:
+            self.assertIn(f'crossplay.py download --names crossplay-{target}-a${{{{ github.run_attempt }}}}', server)
+        self.assertIn('-name crossplay-failure.json', server)
+        self.assertIn('exit 1', server.split('-name crossplay-failure.json', 1)[1])
 
 
 class CrossplayLifetimeContractTests(unittest.TestCase):

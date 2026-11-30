@@ -189,3 +189,29 @@ class DeploymentTransactionTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class DeploymentReadinessWait(unittest.TestCase):
+    """The server that apply just started may need seconds to listen; only that is waited for."""
+
+    def run_wait(self, outcomes):
+        calls = iter(outcomes)
+        clock = iter(range(0, 10 ** 6, 2))
+        def fake(*args):
+            outcome = next(calls)
+            if isinstance(outcome, Exception): raise outcome
+            return outcome
+        with patch.object(deploy_release, 'verify', side_effect=fake):
+            return deploy_release.verify_when_ready({}, {}, 'a' * 40, deadline_seconds=10,
+                                                    clock=lambda: next(clock), pause=lambda seconds: None)
+
+    def test_a_server_still_starting_is_waited_for(self):
+        starting = RuntimeError('Deployment HTTP readiness request failed. Private log: /tmp/x')
+        self.assertEqual(self.run_wait([starting, starting, ['receipt']]), ['receipt'])
+
+    def test_identity_mismatch_fails_at_once_and_readiness_is_bounded(self):
+        with self.assertRaisesRegex(RuntimeError, 'identity mismatch'):
+            self.run_wait([RuntimeError('deployment release identity mismatch: public'), ['never']])
+        starting = RuntimeError('Deployment HTTP readiness request failed. Private log: /tmp/x')
+        with self.assertRaisesRegex(RuntimeError, 'readiness request failed'):
+            self.run_wait([starting] * 20)

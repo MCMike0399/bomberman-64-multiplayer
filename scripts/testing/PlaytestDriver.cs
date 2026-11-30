@@ -363,6 +363,55 @@ public partial class PlaytestDriver : Node
             throw new InvalidOperationException("Input pulse session changed before its observation");
         return sequence;
     }
+    // A carried timed bomb keeps burning, so creating it, holding it and throwing
+    // it form one wall-clock schedule. A multi-second rendered frame cannot
+    // stretch the carry past the fuse. The landing offset is relative to the
+    // carrier (the right-stick pointer path) and is repeated on the release
+    // sample, so the throw is aimed even if every sample arrives in one tick.
+    private async Task<long> NetworkCarryThrow(NetworkSession connection,Vector2 landingOffset,int carryMilliseconds=600)
+    {
+        if(carryMilliseconds is <300 or >1200)throw new ArgumentOutOfRangeException(nameof(carryMilliseconds));
+        if(!ReferenceEquals(_root.ActiveSession,connection))throw new InvalidOperationException("Carry throw requires its owned active session");
+        int generation=connection.ConnectionGeneration;
+        var offset=new System.Numerics.Vector2(landingOffset.X,landingOffset.Y);
+        var lift=new PlayerInput(0,0,A:true,B:true,AimTarget:offset,AimRelative:true);
+        var carry=new PlayerInput(0,0,B:true,AimTarget:offset,AimRelative:true);
+        var release=new PlayerInput(0,0,AimTarget:offset,AimRelative:true);
+        long started=Stopwatch.GetTimestamp();
+        long carryAt=started+Stopwatch.Frequency/10,releaseAt=started+(long)(Stopwatch.Frequency*carryMilliseconds/1000d),
+            neutralAt=releaseAt+Stopwatch.Frequency*3/10;
+        _root.InjectInputProvider(0,()=>Stopwatch.GetTimestamp() switch{var now when now<carryAt=>lift,var now when now<releaseAt=>carry,
+            var now when now<neutralAt=>release,_=>default});
+        connection.SendInput(0,lift);
+        async Task<double[]> Schedule()
+        {
+            var sent=new double[3];int index=0;
+            foreach(var (at,input) in new[]{(carryAt,carry),(releaseAt,release),(neutralAt,default(PlayerInput))})
+            {
+                var wait=Stopwatch.GetElapsedTime(Stopwatch.GetTimestamp(),at);
+                if(wait>TimeSpan.Zero)await Task.Delay(wait).ConfigureAwait(false);
+                if(connection.ConnectionGeneration==generation)connection.SendInput(0,input); // thread-safe; no engine calls here
+                sent[index++]=Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            }
+            return sent;
+        }
+        var schedule=Schedule();
+        try
+        {
+            var sent=await schedule;long sequence=connection.InputSequence;
+            await Frames(1);
+            Event("network-carry-throw",new{carryMs=carryMilliseconds,sentMs=sent,resumedMs=Stopwatch.GetElapsedTime(started).TotalMilliseconds,
+                sequence,dx=landingOffset.X,dz=landingOffset.Y});
+            if(!ReferenceEquals(_root.ActiveSession,connection)||connection.ConnectionGeneration!=generation)
+                throw new InvalidOperationException("Carry throw session changed before its observation");
+            return sequence;
+        }
+        finally
+        {
+            await schedule;
+            if(ReferenceEquals(_root.ActiveSession,connection)&&connection.ConnectionGeneration==generation)Input(0,default);
+        }
+    }
     private async Task<long> NetworkNudge(NetworkSession connection,PlayerInput press,PlayerInput hold=default)
     {
         if(!ReferenceEquals(_root.ActiveSession,connection)||connection.Party?.Hosting is "peer" or "auto")
