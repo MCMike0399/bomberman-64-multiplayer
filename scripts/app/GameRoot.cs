@@ -63,6 +63,7 @@ public partial class GameRoot : Node3D
     internal string AppliedGraphicsPreset=>_appliedGraphics is {} preset?GraphicsQuality.ToWire(preset):"none";
     public double GraphicsWarmupMilliseconds {get;private set;}
     public object? GraphicsWarmupPhases {get;private set;}
+    public bool ArenaPreviewsDeferredAtStartup {get;private set;}
     public string ScreenName
     {
         get=>_screenName;
@@ -152,6 +153,7 @@ public partial class GameRoot : Node3D
         DisplayModeController.Current.Configure(_preferences.Fullscreen,_preferences.Resolution,startup:true);
         DisplayModeController.Current.Changed+=SaveDisplayShortcut;
         _menu.IdentityChanged+=SavePreferences;
+        _menu.ArenaDialShown+=PrepareDeferredArenaPreviews;
         _arena.PlayerFeedback+=PlayerFeedback;
         _updater=new BlastCircuit.Updates.GameUpdater();AddChild(_updater);
         _menu.CheckUpdatesRequested+=()=>{_ = _updater.Check();};
@@ -168,11 +170,17 @@ public partial class GameRoot : Node3D
             try
             {
                 await EffectWarmup.Draw(this,drawBatch);
-                double overlayMs=warmupClock.Elapsed.TotalMilliseconds;
+                double overlayMs=warmupClock.Elapsed.TotalMilliseconds;var overlayPipelines=GraphicsQuality.PipelineCompilations();
                 await _arena.PrepareEffects(drawBatch);
-                double effectsMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs;
-                await _menu.PrepareArenas(drawBatch);
+                double effectsMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs;var effectPipelines=GraphicsQuality.PipelineCompilations();
+                // The first screen shows no arena miniature. On a software rasterizer their
+                // pipeline compilation dominates startup, so the first arena-dial page
+                // prepares them instead (PrepareDeferredArenaPreviews).
+                _arenaPreviewsDeferred=ArenaPreviewsDeferredAtStartup=RendererBackend.SoftwareRasterizer;
+                if(!_arenaPreviewsDeferred)await _menu.PrepareArenas(drawBatch);
                 GraphicsWarmupPhases=new{overlayMs,effectsMs,miniaturesMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs-effectsMs,
+                    miniaturesDeferred=_arenaPreviewsDeferred,
+                    pipelines=new{afterOverlay=overlayPipelines,afterEffects=effectPipelines,afterMiniatures=GraphicsQuality.PipelineCompilations()},
                     adapter=RenderingServer.GetVideoAdapterName(),adapterType=RenderingServer.GetVideoAdapterType().ToString(),
                     preparation=_menu.ArenaPreparationDiagnostics};
             }

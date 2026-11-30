@@ -13,6 +13,9 @@ public partial class GameRoot
 {
     private string _graphicsPreparationPhase="idle";
     private int _graphicsPreparationSerial,_activeGraphicsPreparations;
+    private bool _arenaPreviewsDeferred,_preparingArenaPreviews;
+    /// <summary>The deferred arena-preview preparation is hiding the menu.</summary>
+    public bool ArenaPreviewsPreparing=>_preparingArenaPreviews;
     public object GraphicsPreparationDiagnostics=>new{phase=_graphicsPreparationPhase,serial=_graphicsPreparationSerial,
         active=_activeGraphicsPreparations,preparing=_preparingGraphics,screen=ScreenName,
         effects=EffectWarmup.DrawDiagnostics,miniatures=_menu.ArenaPreparationDiagnostics};
@@ -77,32 +80,58 @@ public partial class GameRoot
         _preferences.Vibration=_menu.VibrationEnabled;_preferences.Volume=_menu.SoundVolume;ApplyPreferences();
         if(_preferences.Save(PreferencesPath)!=Error.Ok)_menu.SettingsNotice("Could not save settings on this device.");
         if(graphicsChanged&&!_skipGraphicsPreparation)
+            await RunGraphicsPreparation("Applying graphics...",async batch=>
+            {
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="effect-warmup";await _arena.PrepareEffects(batch);
+                _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(batch);
+                _arenaPreviewsDeferred=false;
+            },restoreFocus:null);
+    }
+
+    /// <summary>Software rasterizers defer the arena miniatures from startup. The first page
+    /// with the arena dial prepares all of them before it accepts input, so choosing a
+    /// map never compiles pipelines on any renderer.</summary>
+    private async void PrepareDeferredArenaPreviews(bool restoreFocus)
+    {
+        if(!_arenaPreviewsDeferred||_preparingGraphics||_skipGraphicsPreparation)return;
+        _preparingArenaPreviews=true;
+        try
         {
-            string screen=ScreenName;bool menuVisible=_menu.Visible;var focus=GetViewport().GuiGetFocusOwner();
-            _preparingGraphics=true;_menu.Visible=false;ControllerHub.Current.MenuNavigationEnabled=false;
-            _graphicsPreparationSerial++;_activeGraphicsPreparations++;
-            using var drawBatch=new PreparationDrawBatch();
-            var loading=PreparationOverlay("Applying graphics...");
-            try
+            await RunGraphicsPreparation("Getting ready...",async batch=>
             {
-                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,drawBatch);
-                _graphicsPreparationPhase="effect-warmup";await _arena.PrepareEffects(drawBatch);
-                _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(drawBatch);
-            }
-            catch(OperationCanceledException)when(EffectWarmup.Stopping){}
-            finally
+                _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
+                _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(batch);
+                _arenaPreviewsDeferred=false;
+            },restoreFocus);
+        }
+        finally {_preparingArenaPreviews=false;}
+    }
+
+    /// <summary>Hide the menu behind a preparation overlay, then restore the screen and focus.
+    /// A null restoreFocus returns focus to the control that had it before.</summary>
+    private async Task RunGraphicsPreparation(string message,Func<PreparationDrawBatch,Task> steps,bool? restoreFocus)
+    {
+        string screen=ScreenName;bool menuVisible=_menu.Visible;var focus=GetViewport().GuiGetFocusOwner();
+        _preparingGraphics=true;_menu.Visible=false;ControllerHub.Current.MenuNavigationEnabled=false;
+        _graphicsPreparationSerial++;_activeGraphicsPreparations++;
+        using var drawBatch=new PreparationDrawBatch();
+        var loading=PreparationOverlay(message);
+        try {await steps(drawBatch);}
+        catch(OperationCanceledException)when(EffectWarmup.Stopping){}
+        finally
+        {
+            _activeGraphicsPreparations--;_graphicsPreparationPhase="idle";
+            if(GodotObject.IsInstanceValid(loading))loading.QueueFree();_preparingGraphics=false;
+            if(!EffectWarmup.Stopping&&GodotObject.IsInstanceValid(this)&&IsInsideTree())
             {
-                _activeGraphicsPreparations--;_graphicsPreparationPhase="idle";
-                if(GodotObject.IsInstanceValid(loading))loading.QueueFree();_preparingGraphics=false;
-                if(!EffectWarmup.Stopping&&GodotObject.IsInstanceValid(this)&&IsInsideTree())
+                if(ScreenName==screen)_menu.Visible=menuVisible;
+                ControllerHub.Current.MenuNavigationEnabled=ScreenName is not ("Match" or "Controls");
+                if(_menu.Visible)
                 {
-                    if(ScreenName==screen)_menu.Visible=menuVisible;
-                    ControllerHub.Current.MenuNavigationEnabled=ScreenName is not ("Match" or "Controls");
-                    if(_menu.Visible)
-                    {
-                        if(GodotObject.IsInstanceValid(focus)&&focus.IsVisibleInTree())focus.GrabFocus();
-                        else _menu.FocusStart();
-                    }
+                    if(restoreFocus is {} restore)_menu.FocusPresentedScreen(restore);
+                    else if(GodotObject.IsInstanceValid(focus)&&focus.IsVisibleInTree())focus.GrabFocus();
+                    else _menu.FocusStart();
                 }
             }
         }

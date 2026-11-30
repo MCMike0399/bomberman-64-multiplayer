@@ -426,3 +426,44 @@ Eight before/after framing captures were byte-identical. The same twelve
 water-scene captures varied between two runs of the candidate as well. The
 Sea Sick deck and HUD framing matched in the visual comparison.
 
+## Software-renderer startup (2026-11-29)
+
+Hosted graphical tests and players without a GPU run on a software rasterizer
+(Mesa llvmpipe, or Windows WARP). Startup “Getting ready…” took 100–200 s
+there. Startup receipts and the playtest `begin` event now record per-phase and
+per-arena milliseconds and pipeline-compilation counts.
+
+**Where the time went.** Two cold hosted llvmpipe runs (PR #159, network
+interruption journey): 166.8 s and 130.1 s of preparation. Effects took 33–34%
+of that and the ten map miniatures 55–56% (93.6 s and 71.9 s). In the
+miniature phase, procedural building took 1.0–1.7 s and each map's first draw
+took 57.6–72.4 s in total. The first draw waits for its pipelines. Native M5
+Metal counts show 55 surface (ubershader) compilations and 58 background
+specializations for the miniatures alone, and 25 + 30 for effects. On llvmpipe
+each compilation is an LLVM JIT, so compilation, not raster or geometry,
+dominates. The first screen (Modes) shows no miniature.
+
+**Rejected options (local llvmpipe container, 4 CPUs, cold Godot and Mesa
+caches, Low, 1280×800).** Baseline miniatures 48.9–52.6 s (4 runs).
+Rendering preparation into a 360×225 target: 45.9–50.1 s (3 runs). Building
+all ten miniatures before drawing any: 45.6–47.2 s (3 runs), same pipeline
+totals. Both savings are close to the run-to-run spread, because pipeline
+compilation dominates. A small target would also stop `render-surface-startup`
+from exercising the real target sizes. Godot 4.7.2 has no project setting to
+disable background specialization.
+
+**Change.** On a verified software rasterizer, startup skips the miniatures.
+The first page with the arena dial prepares all ten behind the same overlay
+before it accepts input. GPU startup is unchanged, and on every renderer
+choosing a map still needs no synchronous pipeline creation.
+
+| Measurement (cold) | Before | After |
+| --- | --- | --- |
+| Local llvmpipe container, startup preparation | 91.1–95.1 s (4 runs) | 41.0–50.4 s (3 runs) |
+| Local llvmpipe container, process launch to exit (`--smoke-menu`) | 100.7–103.6 s (4) | 51.4–62.4 s (3) |
+| M5 Metal, startup preparation (cold Godot cache, High) | 2.19–2.35 s (3) | unchanged path |
+
+The slowest “after” run overlapped native Metal journeys on the same host.
+On llvmpipe, the deferred preparation on the first Setup entry took 47.9 s
+(10/10 readbacks). `map-preview-loading` then passed on llvmpipe with zero
+synchronous pipeline creations on every page and preset (580 checks).

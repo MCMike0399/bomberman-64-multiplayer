@@ -15,7 +15,9 @@ public partial class PlaytestDriver
         var stages=new[]{"sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle","greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"};
         TempleStageView[] Miniatures()=>AuditDescendants(menu).OfType<TempleStageView>().Where(t=>t.GetParent().Name=="ArenaDiorama").ToArray();
         var cached=Miniatures().ToDictionary(t=>t.Layout.Id,t=>t.GetInstanceId());
-        Check(stages.All(cached.ContainsKey)&&cached.Count==stages.Length,"all map previews are prepared before menu input is enabled");
+        // A software rasterizer defers them to the first arena-dial page (see GameRoot).
+        if(SoftwareRenderer)Check(_root.ArenaPreviewsDeferredAtStartup,"a software rasterizer defers map previews from startup to the arena dial");
+        else Check(stages.All(cached.ContainsKey)&&cached.Count==stages.Length,"all map previews are prepared before menu input is enabled");
         try
         {
             foreach(var preset in new[]{GraphicsPreset.Medium,GraphicsPreset.Low,GraphicsPreset.High})
@@ -27,6 +29,9 @@ public partial class PlaytestDriver
                 foreach(string page in new[]{"Setup","Practice","HostSetup"})
                 {
                     _root.Navigate(page);await Frames(8);
+                    if(cached.Count<stages.Length)cached=Miniatures().ToDictionary(t=>t.Layout.Id,t=>t.GetInstanceId());
+                    Check(!_root.GraphicsPreparing&&stages.All(cached.ContainsKey)&&cached.Count==stages.Length,
+                        "all map previews are prepared before the arena dial accepts input: "+page);
                     var samples=new List<double>();var pipelines=new List<long>();
                     for(int i=0;i<stages.Length*2;i++)
                     {

@@ -102,6 +102,7 @@ public partial class PlaytestDriver : Node
     private async Task KeyPress(Key key,bool alt=false)
     {
         int InputWindow(){int popup=DisplayServer.WindowGetActivePopup();return popup>=0?popup:GetWindow().GetWindowId();}
+        if(_root.ArenaPreviewsPreparing)await DeferredArenaPreviews();
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=true});
         await Frames(1);
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=false});
@@ -219,6 +220,7 @@ public partial class PlaytestDriver : Node
     }
     private async Task Frames(int count)
     {
+        if(_root.ArenaPreviewsPreparing)await DeferredArenaPreviews();
         for(var i=0;i<count;i++)
         {
             await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame); _frame++;
@@ -230,6 +232,20 @@ public partial class PlaytestDriver : Node
                 Event("state",new { screen=_root.ScreenName,snapshots=_lastSnapshot,state=_root.LatestState });
             }
         }
+    }
+    // A software rasterizer prepares the arena miniatures when an arena-dial page first
+    // opens. Journeys use that page once it accepts input, so frames spent behind its
+    // "Getting ready" overlay are not counted. Hardware renderers never defer.
+    private async Task DeferredArenaPreviews()
+    {
+        var clock=Stopwatch.StartNew();ulong first=Engine.GetProcessFrames();
+        Event("deferred-arena-previews-start",new{screen=_root.ScreenName,software=SoftwareRenderer});
+        while(_root.ArenaPreviewsPreparing&&clock.Elapsed.TotalSeconds<900)
+            await ToSignal(GetTree(),SceneTree.SignalName.ProcessFrame);
+        var preparation=JsonSerializer.SerializeToElement(_root.GraphicsPreparationDiagnostics).GetProperty("miniatures");
+        Event("deferred-arena-previews",new{seconds=clock.Elapsed.TotalSeconds,frames=Engine.GetProcessFrames()-first,
+            planned=preparation.GetProperty("planned").GetInt32(),readbacks=preparation.GetProperty("readbacks").GetInt32()});
+        Check(!_root.ArenaPreviewsPreparing&&!_root.GraphicsPreparing,"deferred arena previews finish before the arena dial accepts input");
     }
     private async Task WaitState(Func<JsonElement,bool> predicate,string description,int maxFrames)
     {
@@ -289,11 +305,7 @@ public partial class PlaytestDriver : Node
         _checks.Add(new { description,passed,frame=_frame }); Event("assert",new {description,passed});
         if(!passed)throw new InvalidOperationException("Assertion failed: "+description);
     }
-    // Verified software rasterizers: Mesa's CPU device, or Windows WARP, which
-    // Godot's D3D12 driver reports as IntegratedGpu under this exact name.
-    private static bool SoftwareRenderer=>RenderingServer.GetVideoAdapterType()==RenderingDevice.DeviceType.Cpu||
-        OS.GetName()=="Windows"&&RenderingServer.GetCurrentRenderingDriverName()=="d3d12"&&
-        RenderingServer.GetVideoAdapterName()=="Microsoft Basic Render Driver";
+    private static bool SoftwareRenderer=>RendererBackend.SoftwareRasterizer;
     // Deadline for "wait until" loops. Hardware keeps the wall-clock deadline.
     // Hosted WARP can draw about one frame per second, so a software renderer
     // also gets the frames a 30 FPS machine would draw in that time. A wedged

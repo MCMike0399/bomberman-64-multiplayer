@@ -190,7 +190,7 @@ public partial class ArcadeBackdrop : RenderSurface
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 // Yield before each procedural build so the loading screen can draw.
                 await EffectWarmup.Draw(this,batch);
-                double loadingMs=clock.Elapsed.TotalMilliseconds;clock.Restart();
+                double loadingMs=clock.Elapsed.TotalMilliseconds;clock.Restart();var pipelinesBefore=GraphicsQuality.PipelineCompilations();
                 _preparationStep="select-arena";SelectArena(id);
                 double buildMs=clock.Elapsed.TotalMilliseconds;var drawMs=new double[3];
                 for(int frame=0;frame<3;frame++)
@@ -206,7 +206,8 @@ public partial class ArcadeBackdrop : RenderSurface
                 using var pixels=_viewport.GetTexture().GetImage();
                 if(pixels.IsEmpty())throw new InvalidOperationException("Arena preview did not render: "+id);
                 _preparationReadbacks++;
-                _preparationTimings.Add(new{arena=id,loadingMs,buildMs,drawMs,readbackMs=clock.Elapsed.TotalMilliseconds});
+                _preparationTimings.Add(new{arena=id,loadingMs,buildMs,drawMs,readbackMs=clock.Elapsed.TotalMilliseconds,
+                    pipelines=GraphicsQuality.PipelineCompilations().Zip(pipelinesBefore,(after,before)=>after-before).ToArray()});
             }
         }
         finally

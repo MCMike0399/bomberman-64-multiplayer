@@ -27,6 +27,11 @@ public static class RendererBackend
         }
         return requested;
     }
+    /// <summary>A verified software rasterizer: Mesa's CPU device (llvmpipe/lavapipe), or
+    /// Windows WARP, which Godot's D3D12 driver reports as IntegratedGpu under this exact name.</summary>
+    public static bool SoftwareRasterizer=>RenderingServer.GetVideoAdapterType()==RenderingDevice.DeviceType.Cpu||
+        OS.GetName()=="Windows"&&RenderingServer.GetCurrentRenderingDriverName()=="d3d12"&&
+        RenderingServer.GetVideoAdapterName()=="Microsoft Basic Render Driver";
     public static string State=>RenderingServer.GetCurrentRenderingMethod()=="gl_compatibility"?"compatibility-reduced":"rendering-device";
     public static Selection Observe()
     {
