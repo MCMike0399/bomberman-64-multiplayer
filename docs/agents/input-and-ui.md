@@ -319,9 +319,28 @@ and Continue/Save must not create a Back loop. Esc from a waiting lobby leaves
 for Online; room rules and personal settings return to the same connected room.
 During play Esc still opens Pause, and Esc from Pause resumes the same session.
 
+Menu routing (2026-11-29 source, stacked on the menu rework): one
+[MenuRouter](../../src/Bomber.Client/Navigation/MenuRouter.cs) in `GameRoot`
+owns every destination as a layered trail, `Page+ Session? Overlay*`. Pages are
+the menu path from Mode Select; a session (lobby, match, results, rematch
+picker) sits on the page that launched it; Pause, Settings, Advanced, the
+in-room rule editor and the quit prompt are overlays. Back pops one frame. Pause →
+Leave game (Leave room online, Back to lessons in a lesson) ends the session
+and returns to its origin: Match Setup, Practice setup, Online or the lesson
+browser; a session started directly (QA, smoke) returns to Mode Select. Opening
+a page already in the trail truncates to it, which is what prevents Continue/Save
+loops. Add new screens to the router instead of new return fields.
+
+Quitting: Back at Mode Select opens a **Quit Blast Circuit?** card instead of
+doing nothing, and Mode Select has a quiet Quit key top right. Pause has a quiet
+Quit to desktop that opens the same card above pause. The card starts on Keep
+playing so a stray Back then confirm never closes the game; Quit to desktop runs
+the ordinary `ApplicationShutdown` save/drain path. Esc from the card returns to
+its opener with focus restored.
+
 Start/Menu/+/Options **focuses**, without activating: Continue on player select,
 Start/Save on setup, Back on Advanced/Settings, Try it on lessons, Resume on Pause,
-and Map Select on Results. Online uses Create in the hosting column,
+Keep playing on the quit prompt, and Map Select on Results. Online uses Create in the hosting column,
 Join from the room-code controls, Play online otherwise, or Cancel while busy.
 A room leader gets Start game when enabled; guests get Copy code or Settings.
 Controls keeps diagnostic face buttons until Start focuses Back and arms confirm.

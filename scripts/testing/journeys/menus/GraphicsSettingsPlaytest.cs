@@ -623,7 +623,12 @@ public partial class PlaytestDriver
         await Frames(3);
         bool match=_root.ScreenName=="Match";
         if(match){await KeyPress(Key.Escape);await ActivateNamed("PauseSettings");}
-        else {await ActivateNamed("OpenSettings");}
+        else
+        {
+            // Leaving a battle returns to its setup page, so reach the Settings key on Mode Select explicitly.
+            if(_root.ScreenName!="Modes"){_root.Navigate("Modes");await Frames(3);}
+            await ActivateNamed("OpenSettings");
+        }
         Check(_root.ScreenName=="Settings","graphics opens the settings screen");
         var session=_root.ActiveSession;int snapshots=_root.SnapshotCount;
         var lighting=LightingArena.TimeOfDay;

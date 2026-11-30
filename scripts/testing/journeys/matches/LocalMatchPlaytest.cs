@@ -206,7 +206,7 @@ public partial class PlaytestDriver
         Check(State.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("bombs").GetInt32()==2&&p.GetProperty("fire").GetInt32()==1),"new battle starts with base bombs and fire");
         Check(_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.Hud.PlayerToken>().All(t=>t.Bombs==0&&t.Fire==0),"HUD starts both upgrade counters at zero");
         _root.Back();await Frames(3);
-        Check(_root.ScreenName=="Modes" && _root.ActiveSession==null,"leaving the next match returns to mode selector");
+        Check(_root.ScreenName=="Setup" && _root.ActiveSession==null,"leaving the next match returns to the setup that launched it");
 
         _root.Navigate("Setup");await Frames(3);await ActivateNamed("LaunchMatch");
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"second duel reaches fight",150);

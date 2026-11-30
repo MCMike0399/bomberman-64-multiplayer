@@ -110,8 +110,28 @@ public partial class ArcadeMenu
         StudioTheme.Button(box,"Resume game",()=>ResumeRequested?.Invoke(),true).Name="ResumeGame";
         _retryLesson=StudioTheme.Button(box,"Retry lesson",()=>{if(_pausedTutorial is {} id)TutorialRequested?.Invoke(id);});_retryLesson.Name="PauseRetryLesson";_retryLesson.Visible=false;
         StudioTheme.Button(box,"Settings",()=>Navigation?.Invoke("Settings")).Name="PauseSettings";
-        _pauseLeave=StudioTheme.Button(box,"Leave game",()=>Navigation?.Invoke(_pausedTutorial is null?"Modes":"Tutorial"));_pauseLeave.Name="LeaveGame";
+        _pauseLeave=StudioTheme.Button(box,"Leave game",()=>LeaveRequested?.Invoke());_pauseLeave.Name="LeaveGame";
+        StudioTheme.Quiet(StudioTheme.Button(box,"Quit to desktop",()=>Navigation?.Invoke("Quit"))).Name="PauseQuit";
         RegisterNavigation("Pause",[],[],Choices(box));
+    }
+
+    private Label _quitHint=null!;
+    /// <summary>A confirmation card, so one stray Back or B press at Mode Select never closes the game.</summary>
+    private void BuildQuit()
+    {
+        var screen=Screen("Quit");var box=Card(screen,new(420,300),new(600,0));
+        StudioTheme.Heading(box,"Quit Blast Circuit?",42);
+        _quitHint=Copy(box,"",18);
+        var row=StudioTheme.Row(box,14);
+        var stay=StudioTheme.Button(row,"Keep playing",()=>BackRequested?.Invoke(),true);stay.Name="QuitCancel";stay.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var quit=StudioTheme.Button(row,"Quit to desktop",()=>QuitRequested?.Invoke());quit.Name="QuitConfirm";quit.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        RegisterNavigation("Quit",[],[stay,quit]);
+    }
+
+    public void ShowQuit(bool inSession,bool restoreFocus=false)
+    {
+        _quitHint.Text=inSession?"Your current game ends and the app closes.":"Your settings are already saved.";
+        ShowScreen("Quit",restoreFocus);
     }
 
     public void ConfigurePreferences(PlayerPreferences preferences)
@@ -162,7 +182,7 @@ public partial class ArcadeMenu
     public void ShowPause(bool online,bool training=false,string? lesson=null,bool restoreFocus=false)
     {
         _pausedTutorial=training?lesson??"free":null;_retryLesson.Visible=training;
-        _pauseLeave.Text=training?"Back to lessons":"Leave game";
+        _pauseLeave.Text=training?"Back to lessons":online?"Leave room":"Leave game";
         _pauseHint.Text=online?"The online match continues while this menu is open.":training?"Your lesson is paused. Retry at any time.":"The local game is paused.";ShowScreen("Pause",restoreFocus);
     }
 }

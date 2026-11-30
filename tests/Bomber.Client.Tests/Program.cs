@@ -3,6 +3,7 @@ using Bomber.Client.Controls;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 
+if(args.Contains("--menu-router")){Console.WriteLine($"PASS: {MenuRouterChecks.Run()} menu router checks");return;}
 if(args.Contains("--input-publication-wire")){await InputPublicationWireChecks.Run(args);return;}
 if(args.Contains("--preparation-draw-batch")){await PreparationDrawBatchChecks.Run();return;}
 if(args.Contains("--peer-packets")){PeerPacketChecks.Run();return;}
@@ -32,6 +33,7 @@ checks += await ConnectionJournalChecks.Run();
 checks += InputSendChecks.Run();
 checks += FixtureInputPublicationChecks.Run();
 checks += FeedbackSteeringChecks.Run();
+checks += MenuRouterChecks.Run();
 void Check(bool condition, string name) { if (!condition) throw new Exception(name); checks++; }
 void Throws(Action action, string name) { try { action(); } catch (ArgumentException) { checks++; return; } throw new Exception(name); }
 Check(new SessionSettings().Wins==2&&new MatchOptions().Wins==2&&new SessionSettings().RoundSeconds==120,"Defaults give first to two and one minute normal plus one minute sudden death");
