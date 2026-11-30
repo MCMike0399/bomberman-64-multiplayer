@@ -27,7 +27,7 @@ public partial class PlaytestDriver
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"ordinary Gutter battle starts",180);
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             Check(terrain.Layout.Id==BlastStages.InTheGutter&&State.GetProperty("players").GetArrayLength()==4,"four original-relative post starts use accepted Gutter layout");
-            Check(terrain.GetNodeOrNull<MeshInstance3D>("GutterShallowWater")!=null&&AuditDescendants(terrain).OfType<Node3D>().Any(n=>n.Name=="GutterCurrentMarker"),"shallow water and central flow marker render in the actual arena");
+            Check(terrain.GetNodeOrNull<MeshInstance3D>("GutterShallowWater")!=null&&AuditDescendants(terrain).OfType<Node3D>().Any(n=>n.Name=="CopperLockIrisGimbal"),"shallow water and the central tracking eye render in the actual arena");
             Check(terrain.Scenery!=null&&!AuditDescendants(terrain.Scenery).OfType<CollisionObject3D>().Any(),"toy lock surroundings add no gameplay collision");
             var playable=new Rect2(-.35f,-.35f,terrain.Width+.7f,terrain.Depth+.7f);
             var intrusions=AuditDescendants(terrain.Scenery!).OfType<MeshInstance3D>().Where(n=>n.Mesh!=null).Where(n=>
@@ -65,7 +65,21 @@ public partial class PlaytestDriver
             await KeyPress(Key.Escape);var paused=State.GetProperty("gutter").GetProperty("time").GetSingle();int snapshots=_root.SnapshotCount;
             await Frames(12);
             Check(_root.SnapshotCount==snapshots&&State.GetProperty("gutter").GetProperty("time").GetSingle()==paused,"pause freezes accepted current schedule");
-            await ActivateNamed("ResumeGame");_root.Back();await Frames(3);
+            await ActivateNamed("ResumeGame");
+            var jet=(MeshInstance3D)LightingArena.FindChild("CopperLockIrisJet",true,false)!;
+            var splash=(MeshInstance3D)LightingArena.FindChild("CopperLockIrisSplash",true,false)!;
+            await WaitState(s=>s.GetProperty("gutter").GetProperty("eye").GetProperty("locked").GetBoolean(),
+                "iris locks aim before the pressure burst",200);
+            await Capture("in-the-gutter-iris-lock");
+            await WaitState(_=>jet.Visible,"accepted eye lock launches a visible pressure jet",45);
+            var initialJet=jet.Position;
+            await Frames(3);
+            Check(jet.Position.DistanceTo(initialJet)>.1f,"pressure jet travels toward the locked target");
+            await Capture("in-the-gutter-iris-jet");
+            await WaitState(_=>splash.Visible,"pressure jet arrives as a visible splash",35);
+            Check(Player.GetProperty("alive").GetBoolean(),"decorative pressure pulse leaves its target alive");
+            await Capture("in-the-gutter-iris-splash");
+            _root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:7,SuddenDeath:false),1);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"eight-player waterworks CPU battle starts",180);
             bool bomb=false,blast=false;

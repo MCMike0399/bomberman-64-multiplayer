@@ -1,5 +1,6 @@
 using Godot;
 using BlastCircuit.Arena.Effects;
+using BlastCircuit.Rendering;
 using static BlastCircuit.Rendering.ArtGeometry;
 
 namespace BlastCircuit.Arena.Stages;
@@ -62,13 +63,56 @@ public partial class TempleStageView
     private void BuildGlacierLandmarks(float ground)
     {
         var scenery=_scenery!;
-        var ice=_art.FrozenSurface(0);_frozenMaterials.Add(ice);
-        var blue=_art.FrozenSurface(3);_frozenMaterials.Add(blue);
         WinterTree(scenery,new(-7.8f,ground,12.5f),1.05f,.4f);
         WinterTree(scenery,new(Width+3.1f,ground,3.8f),1.15f,2.1f);
         WinterTree(scenery,new(Width*.22f,ground,-3.3f),.9f,3.4f);
+    }
 
+    private void BuildSnowfieldCamp()
+    {
+        var snow=_art.Color(new("e6edf2"),.94f);
+        var ice=_art.Color(new("bed5e1"),.92f);
+        var slate=_art.Color(new("384b61"),.88f);
+        var scarf=_art.Color(new("a74643"),.96f);
+        var shelter=Prop(this,"SnowfieldShelter",new(Width+3.88f,-.075f,7.55f),-.25f);
+        Sphere(shelter,new(0,.38f,0),new(2.9f,2.65f,2.75f),snow);
+        Box(shelter,new(0,.20f,1.40f),new(1.47f,.93f,1.22f),ice,.17f);
+        Bead(shelter,new(0,.55f,1.62f),new(1.55f,1.16f,1.17f),ice);
+        Bead(shelter,new(0,.41f,2.24f),new(.90f,.77f,.19f),slate).Name="SnowfieldShelterDoor";
+        Box(shelter,new(0,-.181f,2.14f),new(1.17f,.17f,.70f),ice,.06f);
+        Box(shelter,new(.71f,.68f,2.03f),new(.19f,.35f,.19f),Glow(new("d6a975"),.62f),.032f).Name="SnowfieldCampLantern";
+        for(int row=0;row<3;row++)
+        {
+            float radius=1.41f-row*.16f;
+            for(int i=0;i<9;i++)
+            {
+                float a=i*Mathf.Tau/9+row*.32f;
+                var (s,c)=PresentationMath.SinCos(a);
+                if(row==0&&s>.6f)continue;
+                PresentationMath.Orient(Box(shelter,new(c*radius,.38f+row*.37f,s*radius*.95f),new(.27f,.025f,.068f),ice,.008f),
+                    new(0,-a-Mathf.Pi/2,0));
+            }
+        }
 
+        var ranger=Prop(this,"SnowfieldRanger",new(-2.8f,-.31f,Depth-1.8f),-.32f);
+        Sphere(ranger,new(0,.47f,0),new(1.18f,1.04f,1.1f),snow);
+        Sphere(ranger,new(0,1.13f,0),new(.86f,.81f,.78f),snow);
+        Sphere(ranger,new(0,1.61f,0),new(.64f,.59f,.58f),snow);
+        Bead(ranger,new(0,1.84f,0),new(.83f,.15f,.77f),slate);
+        Bead(ranger,new(0,2.00f,0),new(.49f,.39f,.47f),slate);
+        Bead(ranger,new(0,1.38f,0),new(.71f,.16f,.68f),scarf);
+        var tail=Box(ranger,new(.34f,1.16f,.30f),new(.17f,.49f,.09f),scarf,.035f);
+        PresentationMath.Orient(tail,new(0,0,.31f));
+        _sceneryMotion.Add(t=>PresentationMath.Orient(tail,new(0,0,.31f+.11f*_blizzardWind.X*PresentationMath.Sin(t*2.6f))));
+        Bead(ranger,new(0,1.57f,.32f),new(.11f,.10f,.26f),_art.Color(new("c89b59"),.87f));
+        foreach(int side in new[]{-1,1})
+        {
+            Bead(ranger,new(side*.13f,1.68f,.255f),Vector3.One*.074f,slate);
+            PresentationMath.Orient(Box(ranger,new(side*.53f,1.14f,.01f),new(.46f,.065f,.055f),slate,.018f),new(0,0,side*.38f));
+        }
+        for(int step=0;step<7;step++)
+            Bead(shelter,new(step*.08f+(step%2-.5f)*.32f,-.217f,2.68f+step*.32f),
+                new(.16f,.036f,.25f),ice).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
     private void WinterTree(Node3D parent,Vector3 position,float scale,float phase)
@@ -89,11 +133,11 @@ public partial class TempleStageView
         _sceneryMotion.Add(t=>branches.Rotation=new(Mathf.Sin(t*.85f+phase)*.025f,0,Mathf.Sin(t*1.1f+phase)*.04f));
     }
 
-    private void Penguin(Node3D parent,Vector3 position,float phase)
+    private Node3D Penguin(Node3D parent,Vector3 position,float phase)
     {
         var root=Prop(parent,"Penguin",position,phase*2.2f);
         var body=new Node3D();root.AddChild(body);
-        var black=_art.Toy(new("2a2f3d"),.45f);var white=_art.Toy(new("f6f5ef"),.5f);var orange=_art.Toy(new("f29a2e"),.5f);
+        var black=_art.Toy(new("526a82"),.65f);var white=_art.Toy(new("f6f5ef"),.5f);var orange=_art.Toy(new("c58e52"),.65f);
         Sphere(body,new(0,.32f,0),new(.4f,.6f,.36f),black);
         Sphere(body,new(0,.3f,.07f),new(.3f,.48f,.26f),white);
         Sphere(body,new(0,.68f,0),new(.28f,.27f,.27f),black);
@@ -114,5 +158,6 @@ public partial class TempleStageView
             float flap=Mathf.Max(0,Mathf.Sin(t*.8f+phase*3))*Mathf.Abs(Mathf.Sin(t*12));
             flippers[0].Rotation=new(0,0,-.15f-flap*.7f);flippers[1].Rotation=new(0,0,.15f+flap*.7f);
         });
+        return root;
     }
 }

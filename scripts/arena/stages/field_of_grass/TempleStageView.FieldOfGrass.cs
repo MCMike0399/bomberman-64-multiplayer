@@ -14,6 +14,8 @@ public partial class TempleStageView
     {
         if(WeatherActive)_fieldClock+=delta;
         ProcessHollowBurrowPeek();
+        if(_meadowWindwheel is not null)
+            PresentationMath.Orient(_meadowWindwheel,new(0,0,GraphicsQuality.Current==GraphicsPreset.Low?0:_fieldClock*.42f));
         if(_graphicsRevision!=GraphicsQuality.Revision)ApplyHollowLanternLighting(_lighting);
         foreach(var material in _fieldMaterials)
         {
@@ -22,6 +24,9 @@ public partial class TempleStageView
         }
         _fieldGrassMaterial?.SetShaderParameter("ambient_clock",_fieldClock);
         _fieldSeedPaint?.SetShaderParameter("ambient_clock",_fieldClock);
+        if(WeatherActive&&GraphicsQuality.Current!=GraphicsPreset.Low)
+            foreach(var canopy in _woodlandCanopyPaint)
+                canopy.SetShaderParameter("ambient_clock",_fieldClock*.47f);
         _graphicsRevision=GraphicsQuality.Revision;
     }
 
@@ -54,20 +59,21 @@ public partial class TempleStageView
             }
         }
         surface.Index();var mesh=surface.Commit();
-        const int columns=33,rows=51;
+        int columns=(Width-10)*3;
+        const int rows=51;
         var random=new Random(6103);var plants=new List<(Vector3 Position,Basis Basis,Color Tint)>();
         for(int i=0;i<columns*rows;i++)
         {
             float z=.95f+(i/columns)*.344f+((float)random.NextDouble()-.5f)*.25f;
             float left=5.0f+PresentationMath.Sin(z*.47f+.8f)*.60f;
-            float right=16.0f+PresentationMath.Sin(z*.41f+2)*.60f;
+            float right=Width-5+PresentationMath.Sin(z*.41f+2)*.60f;
             float u=((i%columns)+.5f+((float)random.NextDouble()-.5f)*.55f)/columns;
             float x=Mathf.Lerp(left,right,u);
             float front=1.0f+PresentationMath.Sin(x*.61f+.8f)*.35f;
             float rear=Depth-1.0f+PresentationMath.Sin(x*.57f+1.2f)*.35f;
             float fade=HollowSmooth(front,front+.8f,z)*(1-HollowSmooth(rear-.8f,rear,z));
-            if(random.NextDouble()>fade||x<4.5f||x>16.5f)continue;
-            bool shortTuft=x<5||x>16;
+            if(random.NextDouble()>fade||x<4.5f||x>Width-4.5f)continue;
+            bool shortTuft=x<5||x>Width-5;
             if(shortTuft&&random.NextDouble()>.25)continue;
             float h=shortTuft?.15f+(float)random.NextDouble()*.15f:(.91f+(float)random.NextDouble()*.32f)*(.28f+.72f*fade);
             float spread=shortTuft?.5f:.86f+(float)random.NextDouble()*.42f;
@@ -110,8 +116,8 @@ public partial class TempleStageView
         }
         ear.Index();var mesh=ear.Commit();
         var positions=new List<Vector3>();
-        foreach(float x in new[]{6.35f,14.65f})foreach(float z in new[]{2.8f,5.3f,7.6f,10.8f,13.7f,16.3f})positions.Add(new(x,0,z));
-        foreach(float x in new[]{8.5f,12.5f})foreach(float z in new[]{4.4f,14.7f})positions.Add(new(x,0,z));
+        foreach(float x in new[]{6.35f,Width-6.35f})foreach(float z in new[]{2.8f,5.3f,7.6f,10.8f,13.7f,16.3f})positions.Add(new(x,0,z));
+        foreach(float x in new[]{8.5f,Width-8.5f})foreach(float z in new[]{4.4f,14.7f})positions.Add(new(x,0,z));
         var multimesh=new MultiMesh{TransformFormat=MultiMesh.TransformFormatEnum.Transform3D,UseColors=true,Mesh=mesh,InstanceCount=positions.Count};
         var buffer=new float[positions.Count*MultiMeshPacking.Stride];
         for(int i=0;i<positions.Count;i++)

@@ -20,6 +20,7 @@ public sealed partial class BlastSession
         _roundTimer = 0;
         _fightTicks = 0;
         _weatherTime=0;
+        _gutterIrisLock=null;
         _waterLevel = -1;
         _waterfallStarted = false;
         _closedLeft = 0;
@@ -96,6 +97,7 @@ public sealed partial class BlastSession
     {
         if (!_practice || _tutorialLesson?.Id=="duel") _roundTimer = ++_fightTicks * dt;
         if(_stage.Id is BlastStages.BlizzardBattle or BlastStages.InTheGutter)_weatherTime+=dt;
+        if(_stage.Id==BlastStages.InTheGutter)UpdateGutterIris();
         var timeLeft = _roundSeconds - _roundTimer;
 
         // Trigger hurry.

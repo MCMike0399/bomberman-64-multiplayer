@@ -35,6 +35,12 @@ internal static class PresentationMath
             new Vector3(-cy*sz+sy*sx*cz,cx*cz,sy*sz+cy*sx*cz)*size.Y,
             new Vector3(sy*cx,-sx,cy*cx)*size.Z);
     }
+    /// <summary>Node3D.Rotation through the managed series: same YXZ angles, keeps the node's local scale.</summary>
+    internal static T Orient<T>(T node,Vector3 angles) where T:Node3D
+    {
+        node.Basis=Rotation(angles,node.Scale);
+        return node;
+    }
     internal static Basis Relief(int dx,int dz)
     {
         // Preserve the existing Mac-authored rear-facing float angle. Apple atan2

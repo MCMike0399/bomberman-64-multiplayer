@@ -1,3 +1,4 @@
+using Bomber.Game.Simulation.Rules;
 using Godot;
 using BlastCircuit.Rendering;
 using static BlastCircuit.Rendering.ArtGeometry;
@@ -120,7 +121,67 @@ public partial class TempleStageView
 
     private void BuildGutterExterior()
     {
-        // The former separate green islet is removed. Copper Lock's setting is
-        // now its connected core channel; decorative scenery may remain empty.
+        var brick=_art.Color(new("714c52"),.9f);
+        var coping=_art.Color(new("c4b99e"),.86f);
+        var patina=_art.Color(new("55746c"),.84f);
+        var bank=Prop(this,"LockkeeperServiceBank",new(-4.75f,-.80f,Depth*.67f));
+        Box(bank,new(0,-.62f,0),new(2.5f,1.16f,4.0f),brick,.18f);
+        Box(bank,new(0,.01f,0),new(2.54f,.18f,4.03f),coping,.12f);
+        Box(bank,new(-.18f,.87f,.29f),new(1.38f,1.66f,2.28f),brick,.13f);
+        Box(bank,new(-.17f,1.77f,.29f),new(1.69f,.20f,2.53f),patina,.09f);
+        Box(bank,new(-.18f,1.94f,.32f),new(1.38f,.20f,2.2f),patina,.07f);
+        Box(bank,new(.54f,.92f,.62f),new(.06f,.51f,.50f),Glow(new("ceb689"),.57f),.012f);
+        Box(bank,new(-.05f,.36f,-1.48f),new(1.12f,.48f,.81f),patina,.10f);
+        Box(bank,new(.01f,.65f,-1.48f),new(1.18f,.16f,.85f),coping,.06f);
+        foreach(float z in new[]{-1.9f,1.9f})
+            Box(bank,new(.99f,.25f,z),new(.18f,.54f,.19f),patina,.035f);
+
+        var foam=_art.Color(new("a8c5b8"),.88f);
+        BuildLockkeeperFeed(bank,patina,coping);
+        var outfall=Prop(_scenery!,"LockOutfallWhitewater",new(Width+4.7f,-.925f,Depth*.5f));
+        for(int i=0;i<10;i++)
+        {
+            float z=(i-4.5f)*.295f;
+            var bubble=Bead(outfall,new(0,0,z),Vector3.One,foam);
+            bubble.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            float phase=i*.177f;
+            _sceneryMotion.Add(t=>
+            {
+                float age=(t*.63f+phase)%1;
+                bubble.Position=new(age*1.72f,0,z*(.77f+age*.71f));
+                float size=Mathf.Sin(age*Mathf.Pi);
+                bubble.Scale=new(.53f*size,.023f,.21f*size);
+            });
+        }
+    }
+
+    private void BuildLockkeeperFeed(Node3D bank,Material copper,Material pale)
+    {
+        var pipe=Prop(bank,"LockkeeperIntakePipe",new(.42f,.64f,-.54f));
+        ShipLathe(pipe,Vector3.Zero,[(-.48f,.19f),(.36f,.19f)],copper,"lockkeeper-pipe-vertical");
+        Bead(pipe,new(0,.36f,0),Vector3.One*.38f,copper).Name="LockkeeperPipeElbow";
+        var spout=ShipLathe(pipe,new(0,.36f,-.17f),
+            [(-.69f,.18f),(.10f,.18f)],copper,"lockkeeper-pipe-outlet");
+        PresentationMath.Orient(spout,new(Mathf.Pi/2,0,0));
+        var collar=ShipLathe(pipe,new(0,.36f,-.78f),[(-.08f,.201f),(.08f,.201f)],pale,"lockkeeper-collar");
+        PresentationMath.Orient(collar,new(Mathf.Pi/2,0,0));
+        Bead(pipe,new(0,.36f,-.862f),new(.28f,.28f,.028f),_art.Color(new("304c45"),.9f)).Name="LockkeeperPipeMouth";
+
+        var at=bank.Position+pipe.Position+new Vector3(0,.36f,-.85f);
+        var paint=_art.Color(new("8cafaa"),.69f);
+        var sheet=Bead(_scenery!,at+new Vector3(0,-.38f,-.045f),new(.19f,.74f,.15f),paint);
+        sheet.Name="LockkeeperFeedWater";
+        sheet.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+        var foam=Bead(_scenery!,new(at.X,-.926f,at.Z-.12f),new(.46f,.024f,.54f),paint);
+        foam.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+        _sceneryMotion.Add(t=>
+        {
+            float pulse=Mathf.SmoothStep(.03f,.25f,t%4.9f)*(1-Mathf.SmoothStep(.85f,1.45f,t%4.9f));
+            float flow=Math.Abs(_gutterFlow)/GutterRules.CurrentSpeed;
+            sheet.Visible=flow>.08f&&pulse>.045f;
+            foam.Visible=sheet.Visible;
+            sheet.Scale=new(.19f*pulse,.74f,.15f*pulse);
+            foam.Scale=new(.33f+.33f*pulse,.024f,.39f+.32f*pulse);
+        });
     }
 }

@@ -19,7 +19,92 @@ public partial class TempleStageView
         BuildTopRulesBanner(scenery, 1, crest, upperRise);
         BuildTopRulesMoth(scenery);
         BuildOrbitalBackdrop();
+        BuildPrismStation();
     }
+
+    private void BuildPrismStation()
+    {
+        var basePaint=_art.Color(new("3c3b58"),.88f);
+        var enamel=_art.Color(new("766e88"),.77f);
+        var trim=_art.Color(new("a2916f"),.7f);
+        var windows=Glow(new("bba789"),.35f);
+        var station=Prop(this,"PrismRelayStation",new(Width+5.8f,-2.4f,3.0f),-.16f);
+        Bead(station,new(0,-.74f,0),new(3.3f,1.40f,2.4f),basePaint);
+        Box(station,new(0,-.13f,0),new(2.24f,.29f,1.70f),enamel,.15f);
+        Box(station,new(0,.46f,0),new(1.41f,1.06f,1.04f),basePaint,.14f);
+        Bead(station,new(0,.98f,0),new(1.67f,1.08f,1.26f),enamel);
+        Box(station,new(0,1.60f,0),new(.15f,.42f,.15f),trim,.03f);
+        for(int i=-1;i<=1;i++)
+            Bead(station,new(i*.41f,.50f,.534f),new(.25f,.57f,.09f),windows);
+        Bead(station,new(.72f,.97f,0),new(.25f,.44f,.48f),trim).Name="PrismAperture";
+        BuildPrismCourier(station.Position,basePaint,enamel,windows);
+
+        var wake=new SurfaceTool();
+        wake.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 At(float t,float across)
+        {
+            float arc=PresentationMath.Sin(t*Mathf.Pi*.8f);
+            return new(Width+6.45f+t*4.0f+arc*3.1f+across*(.20f+t*.95f),
+                -1.35f+t*3.0f+across*.65f,3.0f-t*11.2f+t*t*3.9f);
+        }
+        void Vertex(float t,float across)
+        {
+            wake.SetNormal(Vector3.Up);
+            wake.SetUV(new(t,(across+1)*.5f));
+            wake.AddVertex(At(t,across));
+        }
+        const int segments=30;
+        for(int i=0;i<segments;i++)
+        {
+            float a=i/(float)segments,b=(i+1)/(float)segments;
+            Vertex(a,-1);Vertex(b,-1);Vertex(b,1);
+            Vertex(a,-1);Vertex(b,1);Vertex(a,1);
+        }
+        wake.Index();
+        _prismWake=new ShaderMaterial{Shader=StageShader(PrismWakeShader)};
+        AddChild(new MeshInstance3D{Name="PrismRelaySpectralWake",Mesh=wake.Commit(),MaterialOverride=_prismWake,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+        UpdateOrreryCoreQuality();
+    }
+
+    private void BuildPrismCourier(Vector3 relay,Material dark,Material enamel,Material window)
+    {
+        var courier=Prop(_scenery!,"PrismCourier",relay);
+        Bead(courier,Vector3.Zero,new(.58f,.25f,1.12f),dark);
+        Bead(courier,new(0,.13f,-.048f),new(.46f,.24f,.59f),enamel);
+        Bead(courier,new(0,.14f,.28f),new(.24f,.14f,.10f),window);
+        for(int side=-1;side<=1;side+=2)
+            Plate(courier,new(side*.32f,.06f,-.12f),
+                [new(0,-.12f),new(side*.34f,-.06f),new(side*.26f,.15f),new(0,.22f)],.073f,enamel);
+
+        _sceneryMotion.Add(t=>
+        {
+            float age=t%29;
+            courier.Visible=age is >=1.4f and <8.2f;
+            if(!courier.Visible)return;
+            float approach=Mathf.SmoothStep(1.4f,4.15f,age);
+            float depart=Mathf.SmoothStep(5.05f,8.2f,age);
+            courier.Position=relay+new Vector3(1.1f+4.7f*(1-approach)+depart*3.3f,
+                1.17f+depart*1.85f,1.2f+6.8f*(1-approach)-depart*9.75f);
+            courier.Basis=PresentationMath.Rotation(new(.12f,.56f+depart*2.15f,.38f*depart));
+        });
+    }
+
+    private ShaderMaterial? _prismWake;
+    private const string PrismWakeShader="""
+shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, fog_disabled, depth_draw_never;
+uniform float shimmer=0.0;
+uniform float orbit_clock=0.0;
+void fragment(){
+    float width=abs(UV.y*2.0-1.0);
+    float fade=(1.0-smoothstep(.56,1.0,width))*(1.0-smoothstep(.38,1.0,UV.x));
+    vec3 spectrum=.43+.18*cos(6.28318*(UV.y+vec3(.05,.38,.68)));
+    float dust=.85+.15*sin(UV.x*35.0+UV.y*9.0-orbit_clock*.52);
+    ALBEDO=spectrum*mix(.77,dust,shimmer);
+    ALPHA=fade*(.42+.13*shimmer);
+}
+""";
 
     private void BuildTopRulesBanner(Node3D parent, int side, Mesh crest, float upperRise)
     {
@@ -145,7 +230,7 @@ void fragment(){
         var teal = _art.Color(new("547d89"), .78f);
         var darkTeal = _art.Color(new("4a6479"), .78f);
         var silk = _art.Color(new("bcab98"), .84f);
-        var at = new Vector3(Width + 5.7f, 1.25f, -.95f);
+        var at = new Vector3(-6.55f, .12f, 4.7f);
         var moth = Prop(scenery, "OrreryMoth", at);
         Sphere(moth, new(0, -.10f, 0), new(.16f, .52f, .15f), copper);
         Sphere(moth, new(0, .18f, .015f), Vector3.One * .19f, copper);

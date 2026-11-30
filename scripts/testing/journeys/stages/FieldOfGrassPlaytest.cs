@@ -29,6 +29,12 @@ public partial class PlaytestDriver
                 await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"Cutaway Hollow study enters "+label,150);
                 var arena=_root.GetChildren().OfType<ArenaView>().Single();var terrain=AuditDescendants(arena).OfType<TempleStageView>().Single();
                 CheckHollowCapStorage(terrain);
+                var woodland=terrain.GetNode<Node3D>("MeadowWoodland");
+                Check(woodland.IsVisibleInTree()&&AuditDescendants(woodland).Any(n=>n.Name=="WoodlandBroadleaf")&&
+                    AuditDescendants(woodland).Any(n=>n.Name=="WoodlandSpire"),
+                    "the deciduous and evergreen woodland silhouettes survive "+label);
+                var woodlandIntrusions=SceneryIntrusions(terrain,woodland);
+                Check(woodlandIntrusions.Count==0,$"woodland leaves and trunks stay outside every standing volume: {string.Join(", ",woodlandIntrusions.Take(3))}");
                 Check(AuditDescendants(terrain).OfType<MeshInstance3D>().Any(n=>n.Name=="HollowStrataCutFace")&&
                     AuditDescendants(terrain).OfType<MeshInstance3D>().Any(n=>n.Name=="HollowMeadowPlateau"),
                     "study consumes the surrounding meadow and continuous open earth section");
@@ -57,6 +63,11 @@ public partial class PlaytestDriver
                 finally{if(footer is not null)footer.Visible=footerVisible;}
                 if(!_headless&&time==StageTime.Midday&&preset==GraphicsPreset.High)
                 {
+                    Vector2I ordinarySize=GetWindow().Size;
+                    await ResizeWindow(new(1280,720));
+                    CheckFraming(BlastStages.FieldOfGrass,GetWindow().Size);
+                    await Capture("meadow-woodland-high-16x9");
+                    await ResizeWindow(ordinarySize);
                     var camera=_root.GetViewport().GetCamera3D()!;var pose=camera.Transform;var(h,v)=(camera.HOffset,camera.VOffset);
                     try
                     {
@@ -78,7 +89,7 @@ public partial class PlaytestDriver
             _root.StartLocal(new SessionSettings(Stage:BlastStages.FieldOfGrass,Bots:0,SuddenDeath:false)
                 {Advanced=new AdvancedRules{BlockPercent=0}},8);
             await WaitState(st=>st.GetProperty("phase").GetInt32()==1,"hollow support witness enters ordinary eight-human battle",150);
-            await GrappleWalk(2,3,15);await GrappleWalk(3,17,15);await GrappleWalk(4,10,7);
+            await GrappleWalk(2,3,15);await GrappleWalk(3,21,15);await GrappleWalk(4,12,7);
             Check(Math.Abs(GrapplePlayer(0).GetProperty("y").GetSingle()-2)<.02f&&Math.Abs(GrapplePlayer(1).GetProperty("y").GetSingle()-2)<.02f&&
                 Math.Abs(GrapplePlayer(2).GetProperty("y").GetSingle()-1.5f)<.17f&&Math.Abs(GrapplePlayer(3).GetProperty("y").GetSingle()-1.5f)<.17f,
                 "ordinary actors really stand on both physical ledges and both exact slopes");
@@ -105,12 +116,11 @@ public partial class PlaytestDriver
         Event("hollow-cap-packed-storage",new{bytes=packed.Length,sha256=hash,
             sampleX=sample.X,sampleY=sample.Y,sampleZ=sample.Z,yBits=BitConverter.SingleToInt32Bits(sample.Y).ToString("x8"),
             scope="actual committed ArrayMesh vertex/normal/tangent storage; no regenerated duplicate formula"});
-        // The retained Windows/Linux receipt has this full packed buffer; fixed
-        // float squaring makes Mac emit those same bytes, one height ULP below
-        // its former platform-libm result. Never accept an epsilon comparison.
+        // The left seam retains its exact float32 height. The packed buffer
+        // covers both banks, including the east bank's widened position.
         Check(BitConverter.SingleToInt32Bits(sample.Y)==0x4053a4c9,
             "actual generated quarter-cap seam matches its fixed-arithmetic float32 fixture");
-        Check(hash=="7ff7e2dd93214d70e0680d68ade226c131cc4a79f55e95e2a500dc040056d404",
+        Check(hash=="b90a9baef90b799ba029506f2ecb7f2c03b5a508b0042210b312b9f3578c55c7",
             "actual cap vertex/normal/tangent storage matches the exact native packed-buffer fixture");
     }
 
@@ -173,7 +183,10 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(arena).OfType<TempleStageView>().Single();
             CheckHollowCapStorage(terrain);
             Check(AuditDescendants(terrain).OfType<MultiMeshInstance3D>().Any(n=>n.Name=="ConcealingMeadow"&&n.Multimesh.InstanceCount>500),"actual arena renders a dense opaque meadow");
-            Check(AuditDescendants(arena).OfType<Node3D>().Count(n=>n.Name.ToString().StartsWith("HollowStandingStone"))==28,"accepted battle cover renders as twenty-eight original mossy standing stones");
+            var acceptedCover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
+            int acceptedStones=acceptedCover.Sum(value=>System.Numerics.BitOperations.PopCount((uint)value));
+            Check(acceptedStones>0&&AuditDescendants(arena).OfType<Node3D>().Count(n=>n.Name.ToString().StartsWith("HollowStandingStone"))==acceptedStones,
+                "each accepted cover cell renders one mossy standing stone");
             CheckClockwiseMeshes(AuditDescendants(terrain).OfType<MeshInstance3D>()
                 .Where(n=>n.Name.ToString().StartsWith("MeadowBankSlope")||n.Name.ToString().StartsWith("ContinuousBankEdge")||n.Name.ToString().StartsWith("Hollow"))
                 .Select(n=>(n.Mesh,n.Name.ToString(),n.Name.ToString().StartsWith("MeadowBankSlope"))).Concat(AuditDescendants(terrain).OfType<MultiMeshInstance3D>()
@@ -212,8 +225,8 @@ public partial class PlaytestDriver
             Check(Player.GetProperty("y").GetSingle() is >1.25f and <1.75f&&Math.Abs(Player.GetProperty("y").GetSingle()*TempleStageView.HeightScale-renderedY)<.025f,
                 "ordinary mid-slope actor feet meet the actual upward-facing rendered bank mesh");
             await Capture("field-of-grass-real-mid-slope-support");
-            await GrappleWalk(0,10,9);await GrappleWalk(0,17,9);
-            var rightSlope=AuditDescendants(terrain).OfType<MeshInstance3D>().Single(n=>n.Name=="MeadowBankSlope17_9");
+            await GrappleWalk(0,12,9);await GrappleWalk(0,21,9);
+            var rightSlope=AuditDescendants(terrain).OfType<MeshInstance3D>().Single(n=>n.Name=="MeadowBankSlope21_9");
             var rightVertices=rightSlope.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var ra=rightVertices[0];var rn=(rightVertices[2]-ra).Cross(rightVertices[1]-ra);
             float rightX=Player.GetProperty("x").GetSingle(),rightZ=Player.GetProperty("z").GetSingle();

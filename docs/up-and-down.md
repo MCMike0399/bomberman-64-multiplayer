@@ -24,8 +24,9 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
 - Sudden death uses the shared rising-water policy, beginning at the one-minute
   warning. Low terrain submerges before the piers; the ring is the last refuge.
 
-The middle piers extend to the inward side-rail lips: ordinary inward drops
-land on stone, while exposed outward exits still reach water. Destructible
+The middle piers catch inward falls from the upper side rails. Open water
+separates the middle piers and central lower deck between stair flights.
+The outside of the upper ring also opens onto the water. Destructible
 blocks use original procedural gray stone cubes with pale worn rims and square
 insets, independent of the temple's sandstone/diamond model. Default cover has
 twelve random low blocks and twelve per pier; Advanced block density

@@ -62,6 +62,23 @@ internal static class InTheGutterChecks
             var match=Match();Fight(match);match.SetInput(0,new PlayerInput(0,1));Step(match,35);match.SetInput(0,default);
             Assert(Player(match).GetProperty("alive").GetBoolean()&&Player(match).GetProperty("y").GetSingle()==0,"Dropping into shallow water kills or leaves the player floating.");
         });
+        Check("iris follows live movement, briefly locks a safe pressure shot and releases",()=>
+        {
+            var match=Match();Fight(match);
+            System.Text.Json.JsonElement Eye()=>State(match).GetProperty("gutter").GetProperty("eye");
+            float startZ=Eye().GetProperty("z").GetSingle();
+            match.SetInput(0,new PlayerInput(0,1));Step(match,38);match.SetInput(0,default);
+            Assert(Eye().GetProperty("z").GetSingle()>startZ+1,"The central eye failed to follow the first seat off its post.");
+            for(int tick=0;tick<160&&!Eye().GetProperty("locked").GetBoolean();tick++)match.Tick();
+            Assert(Eye().GetProperty("locked").GetBoolean(),"No pressure warning appeared before the shot.");
+            float aimZ=Eye().GetProperty("z").GetSingle();
+            match.SetInput(0,new PlayerInput(0,1));Step(match,20);match.SetInput(0,default);
+            Assert(Eye().GetProperty("locked").GetBoolean()&&Eye().GetProperty("z").GetSingle()==aimZ&&
+                Player(match).GetProperty("z").GetSingle()>aimZ+.5f,"Pressure warning did not commit its aim before firing.");
+            Step(match,35);
+            Assert(!Eye().GetProperty("locked").GetBoolean()&&Player(match).GetProperty("alive").GetBoolean()&&
+                State(match).GetProperty("hazards").GetArrayLength()==0,"Pressure splash became a combat hazard or remained locked.");
+        });
         Check("current advects free bombs without changing fuse or held attachment",()=>
         {
             var match=Match();Fight(match);var session=Session(match);

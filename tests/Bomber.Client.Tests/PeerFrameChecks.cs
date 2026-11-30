@@ -21,6 +21,12 @@ internal static class PeerFrameChecks
             broken["d"]!["gutter"]![field]=field=="x"?100:1e200;
             Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(broken)),"reject invalid Gutter current "+field);
         }
+        var legacyGutter=JsonNode.Parse(gutter.StateJson!)!;
+        legacyGutter["d"]!["gutter"]!.AsObject().Remove("eye");
+        Check(PeerFrameRules.Valid(JsonSerializer.SerializeToElement(legacyGutter)),"older Gutter frames may omit the eye");
+        var invalidEye=JsonNode.Parse(gutter.StateJson!)!;
+        invalidEye["d"]!["gutter"]!["eye"]!["z"]=99;
+        Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalidEye)),"reject out-of-arena eye aim");
         var match=new LocalMatch(new MatchOptions{HumanPlayers=2,BotPlayers=6});
         var grass=new LocalMatch(new MatchOptions{Stage="field-of-grass",HumanPlayers=8,BotPlayers=0,RoundSeconds=60});
         for(int tick=0;tick<65;tick++)grass.Tick();

@@ -24,6 +24,7 @@ uniform int surface_kind=0;
 uniform float quality_detail=1.0;
 uniform float quality_premium=0.0;
 uniform float ambient_clock=0.0;
+uniform float arena_width=21.0;
 uniform vec4 topsoil : source_color;
 uniform vec4 loam : source_color;
 uniform vec4 clay : source_color;
@@ -40,46 +41,59 @@ float cloud(vec2 p){
  return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1)),f.x),f.y);
 }
 float cut_top(float x){
+ x=min(x,arena_width-x);
  if(x<1.0)return 2.6+.9775*smoothstep(-1.5,1.0,x);
  if(x<1.5)return mix(3.5775,2.85,smoothstep(1.0,1.5,x));
  if(x<3.0)return 2.85;
  if(x<5.0)return (5.0-x)*1.35+.15;
- if(x<16.0)return .15;
- if(x<18.0)return (x-16.0)*1.35+.15;
- if(x<19.5)return 2.85;
- if(x<20.0)return mix(2.85,3.5775,smoothstep(19.5,20.0,x));
- return 2.6+.9775*(1.0-smoothstep(20.0,22.5,x));
+ return .15;
 }
 void vertex(){arena=VERTEX;world=(MODEL_MATRIX*vec4(VERTEX,1)).xyz;world_normal=normalize(MODEL_NORMAL_MATRIX*NORMAL);}
 void fragment(){
  float wash=cloud(arena.xz*.42);
  if(surface_kind==0){
    // Four broad deposits, with no repeated grain or thin linework.
-   ALBEDO=loam.rgb*(.94+wash*.12);
-   float clay_band=smoothstep(-1.34,-1.27,arena.y)*(1.0-smoothstep(-.83,-.76,arena.y));
+   ALBEDO=loam.rgb*(.88+wash*.22);
+   float seam=arena.y+.08*sin(arena.x*.92)+.14*(wash-.5);
+   float clay_band=smoothstep(-1.34,-1.27,seam)*(1.0-smoothstep(-.83,-.76,seam));
    ALBEDO=mix(ALBEDO,clay.rgb,clay_band);
    ALBEDO=mix(ALBEDO,base_soil.rgb,1.0-smoothstep(-1.38,-1.30,arena.y));
    ALBEDO=mix(ALBEDO,topsoil.rgb,smoothstep(cut_top(arena.x)-.32,cut_top(arena.x)-.26,arena.y));
  }else if(surface_kind==1){
-   // A single loam mass crosses the ledges and exact physical slopes.
-   // The outside crown carries turf; no green/maroon/beige road stripes.
-   if(arena.x<5.0||arena.x>16.0)
-     ALBEDO=mix(loam.rgb,clay.rgb,.10+wash*.10)*(.96+wash*.08);
-   else ALBEDO=valley_turf.rgb*(.94+wash*.08);
+   float edge=min(arena.x,arena_width-arena.x);
+   float freckles=cloud(arena.xz*4.0);
+   if(edge<5.0){
+     float terrace=.5+.5*sin(arena.y*6.1+arena.z*.45+wash*2.8);
+     float chalk=smoothstep(.55,.82,freckles*.45+wash*.55)*smoothstep(.32,.78,terrace);
+     ALBEDO=mix(loam.rgb,clay.rgb,.11+wash*.25+chalk*.49)*(.89+freckles*.18);
+   }else ALBEDO=valley_turf.rgb*(.86+wash*.25);
  }else if(surface_kind==2){
    ALBEDO=mix(vec3(.25,.31,.30),vec3(.40,.46,.41),wash)*stone_tint.rgb;
    float cap=smoothstep(.64,1.05,arena.y)*smoothstep(-.05,.55,world_normal.y);
    vec3 moss=mix(vec3(.20,.29,.10),vec3(.37,.45,.19),wash);
    ALBEDO=mix(ALBEDO,moss,cap*.94);
  }else if(surface_kind==4){
-   // Calm meadow beyond the earth. One shared gust gives life without olive
-   // mottling or competing decorative hills/trees.
    float gust=.55+.25*sin(arena.x*.63+arena.z*.37-ambient_clock*1.65)
       +.2*sin(arena.x*.27-arena.z*.41-ambient_clock*.73);
-   ALBEDO=plateau_turf.rgb*(.96+gust*.025);
+   float field=cloud(arena.xz*.23);
+   ALBEDO=plateau_turf.rgb*(.73+field*.39+gust*.045);
+   float edge=min(arena.x,arena_width-arena.x);
+   float ribbon=abs(edge+2.4+.62*sin(arena.z*.55));
+   float petals=smoothstep(.55,.82,cloud(arena.xz*3.0))*(1.0-smoothstep(.20,.72,ribbon));
+   ALBEDO=mix(ALBEDO,vec3(.45,.37,.19),petals*.72);
+   float side=smoothstep(1.78,3.70,-edge+.48*sin(arena.z*.49));
+   float pump_clearing=(1.0-smoothstep(2.8,5.0,abs(arena.z-6.3)))*step(arena_width,arena.x);
+   float rear=smoothstep(1.8,4.1,-arena.z)*smoothstep(4.0,8.6,abs(arena.x-arena_width*.5));
+   float forest=max(side*(1.0-pump_clearing*.74),rear);
+   vec3 duff=mix(vec3(.037,.071,.048),vec3(.104,.155,.096),cloud(arena.xz*1.25));
+   ALBEDO=mix(ALBEDO,duff,forest*.90);
+   float track=abs(arena.x+2.75-.29*sin(arena.z*.56));
+   float path=(1.0-smoothstep(.16,.44,track))*smoothstep(2.0,4.0,arena.z)
+             *(1.0-smoothstep(11.0,13.2,arena.z));
+   ALBEDO=mix(ALBEDO,vec3(.32,.28,.17),path*.63);
  }else if(surface_kind==5)ALBEDO=valley_turf.rgb*(.93+wash*.14);
  else if(surface_kind==6){
-   float shoulder=min(arena.x,21.0-arena.x);
+   float shoulder=min(arena.x,arena_width-arena.x);
    float ragged=.80+cloud(vec2(arena.z*.84,6.0))*.10;
    float turf=1.0-smoothstep(ragged-.025,ragged+.025,shoulder);
    ALBEDO=mix(loam.rgb*(.94+wash*.12),valley_turf.rgb*(.95+wash*.10),turf);
