@@ -248,6 +248,31 @@ public partial class ArenaView : Node3D
         ApplyDepthCues();
         StageCameraMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(cameraStart).TotalMilliseconds;
     }
+
+    /// <summary>Software rasterizers: draw first-use gameplay geometry in the arena world once
+    /// its lit match state arrives, during the round intro. Each throw arc owns its material,
+    /// so freeing the last arc releases the generated shader and its pipelines; the primed arc
+    /// is therefore hidden, never freed, to keep them for the round's first real arc.</summary>
+    public bool PrimeFirstUseGeometry {get;set;}
+    private BombThrowPreview? _primeProbe;
+    private int _primeFrames,_primedRevision=-1;
+    internal void PrimeInArena()
+    {
+        bool alive=_primeProbe!=null&&GodotObject.IsInstanceValid(_primeProbe);
+        if(_terrain==null||alive&&_primedRevision==GraphicsQuality.Revision)return;
+        var previous=alive?_primeProbe:null;
+        _primedRevision=GraphicsQuality.Revision;
+        // Small, at the arena centre, for two intro frames: drawn and shadow-casting like a real arc.
+        _primeProbe=new BombThrowPreview {Name="FirstUsePrime",Position=new(_terrain.Width/2f,.6f,_terrain.Depth/2f),Scale=Vector3.One*.3f};
+        _effects.AddChild(_primeProbe);_primeFrames=2;
+        previous?.QueueFree();
+    }
+    private void AdvancePrime()
+    {
+        if(_primeFrames<=0||_primeProbe==null||!GodotObject.IsInstanceValid(_primeProbe)||--_primeFrames>0)return;
+        _primeProbe.HidePreview();
+    }
+
     private void FitCamera(){_cameraRig.Fit();ApplyDepthCues();}
     /// <summary>Nearest/farthest playable view depth used to keep blur and haze off the arena.</summary>
     public Vector2 PlayableDepth=>_cameraRig.PlayableDepth;
@@ -265,6 +290,7 @@ public partial class ArenaView : Node3D
     public override void _Process(double delta)
     {
         _clock+=delta;float dt=(float)delta;
+        AdvancePrime();
         AdvanceShipMotion(dt);
         _cameraRig.MapTransform=_stageAssembly.GlobalTransform;
         float positionBlend=1-Mathf.Exp(-20*dt),facingBlend=1-Mathf.Exp(-18*dt),carryBlend=1-Mathf.Exp(-24*dt);

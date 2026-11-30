@@ -177,6 +177,7 @@ public partial class GameRoot : Node3D
                 // pipeline compilation dominates startup, so the first arena-dial page
                 // prepares them instead (PrepareDeferredArenaPreviews).
                 _arenaPreviewsDeferred=ArenaPreviewsDeferredAtStartup=RendererBackend.SoftwareRasterizer;
+                _arena.PrimeFirstUseGeometry=ArenaPreviewsDeferredAtStartup;
                 if(!_arenaPreviewsDeferred)await _menu.PrepareArenas(drawBatch);
                 GraphicsWarmupPhases=new{overlayMs,effectsMs,miniaturesMs=warmupClock.Elapsed.TotalMilliseconds-overlayMs-effectsMs,
                     miniaturesDeferred=_arenaPreviewsDeferred,

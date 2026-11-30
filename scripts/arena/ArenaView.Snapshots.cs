@@ -17,6 +17,7 @@ public partial class ArenaView
     public void State(JsonElement data,long tick=-1)
     {
         if(_terrain==null)return;
+        if(PrimeFirstUseGeometry)PrimeInArena();
         _snapshotTick=tick<0?_snapshotTick+2:tick;
         int round=(int)F(data,"round");
         if(round!=_lastRound){_lastRound=round;_wasHurry=false;_pickups.Clear();}
