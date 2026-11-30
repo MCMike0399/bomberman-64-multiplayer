@@ -400,6 +400,22 @@ class CrossplayRerunIsolationTests(unittest.TestCase):
         self.assertIn('crossplay.py download --names crossplay-origin-a${{ github.run_attempt }}', text)
 
 
+class TunnelBackoffTests(unittest.TestCase):
+    def test_replacement_tunnels_wait_out_quick_tunnel_rate_limits(self):
+        # Run 46358953103: three immediate attempts were all rejected with HTTP 429 within one second.
+        import tempfile
+        class Exited:
+            def poll(self): return 1
+        pauses = []
+        class Alive:
+            def poll(self): return None
+        with tempfile.TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(RuntimeError, 'did not become ready'):
+                crossplay.open_tunnel(Path('cloudflared'), 'http://127.0.0.1:1', Path(folder), {}, Alive(),
+                                      popen=lambda *a, **k: Exited(), pause=pauses.append, stop=lambda child: None)
+        self.assertEqual(pauses, list(crossplay.TUNNEL_BACKOFF_SECONDS))
+
+
 class CrossplayServerRerunTests(unittest.TestCase):
     def test_server_job_fails_with_any_failed_client_so_failed_job_reruns_restage_it(self):
         # v0.48.0 run 46331968950 attempt 2: only the clients re-ran, waited for crossplay-origin-a2 that

@@ -37,9 +37,12 @@ def clean_environment():
 PEER_START_SECONDS = 1800      # clients wait for every peer runner to start
 SERVER_LIFETIME_SECONDS = 4800 # staging server/tunnel self-stop
 TUNNEL_ATTEMPTS = 3
+# trycloudflare rate-limits bursts (HTTP 429): three immediate attempts all failed within one second
+# (PR #163, run 46358953103). Wait before each replacement tunnel instead.
+TUNNEL_BACKOFF_SECONDS = (15, 45)
 TUNNEL_ATTEMPT_SECONDS = 90
 # server-start waits for the owned server (<= 30 s), cloudflared download and every tunnel attempt.
-SERVER_START_SECONDS = 60 + TUNNEL_ATTEMPTS * TUNNEL_ATTEMPT_SECONDS + 60
+SERVER_START_SECONDS = 60 + TUNNEL_ATTEMPTS * TUNNEL_ATTEMPT_SECONDS + sum(TUNNEL_BACKOFF_SECONDS) + 60
 ARTIFACT_CAP_SECONDS = SERVER_LIFETIME_SECONDS - 300  # server-side wait ends before the server
 CLIENT_SETUP_SECONDS = 600     # checkout, downloads, display/audio fixture, origin
 CLIENT_READINESS_SECONDS = 300
@@ -267,6 +270,7 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
     """
     read = read or read_json; stop = stop or stop_child
     for attempt in range(1, TUNNEL_ATTEMPTS + 1):
+        if attempt > 1: pause(TUNNEL_BACKOFF_SECONDS[attempt - 2])
         log_path = output / f'tunnel-{attempt}.log'
         with log_path.open('w') as log:
             tunnel = popen([str(binary), 'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', local],

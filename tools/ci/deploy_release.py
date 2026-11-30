@@ -28,6 +28,23 @@ def adapter_call(adapter, phase, context):
     return json.loads(result.stdout) if phase == 'drain' else None
 
 
+# v0.48.0 run 46357736325: the adapter returned with the new server container ~4 s old and the first /game
+# request failed before it listened, so a healthy release rolled back. Wait for readiness, bounded.
+READY_SECONDS = 90
+
+
+def verify_when_ready(targets, release, revision, deadline_seconds=None, clock=time.monotonic, pause=time.sleep):
+    """Retry only connection/HTTP readiness failures until the deadline; an identity mismatch fails at once."""
+    deadline = clock() + (READY_SECONDS if deadline_seconds is None else deadline_seconds)
+    while True:
+        try:
+            return verify(targets, release, revision)
+        except RuntimeError as error:
+            if not str(error).startswith('Deployment HTTP readiness request failed') or clock() >= deadline:
+                raise
+        pause(2)
+
+
 def deploy(adapter, context, targets, release, revision, journal=None, placements=None):
     validate_adapter(adapter)
     def call(phase):
@@ -43,7 +60,7 @@ def deploy(adapter, context, targets, release, revision, journal=None, placement
             raise RuntimeError('Deployment requires authenticated drained/zero-room evidence for every target')
         changed = True  # A failed apply may have changed only part of the fleet.
         call('apply')
-        receipts = verify(targets, release, revision)
+        receipts = verify_when_ready(targets, release, revision)
         call('resume')
         deferred = verify_connections(targets, placements) or []
         for receipt in receipts:
