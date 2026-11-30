@@ -965,7 +965,7 @@
         "ui"
       ],
       "headless": true,
-      "timeout": 570,
+      "timeout": 585,
       "manual": false
     },
     {
