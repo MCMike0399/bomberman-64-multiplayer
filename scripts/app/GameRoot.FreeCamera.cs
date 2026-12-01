@@ -123,6 +123,7 @@ public partial class GameRoot
             if (!device.Mapped) continue;
             int id = device.Device.RuntimeId;
             var turn = Stick(id, JoyAxis.RightX, JoyAxis.RightY);
+            turn.X = -turn.X;
             // Give fine framing more travel near center while preserving full-speed orbit.
             turn *= .35f + .65f * turn.Length();
             var move = Stick(id, JoyAxis.LeftX, JoyAxis.LeftY);

@@ -60,11 +60,19 @@ public partial class PlaytestDriver
             await ControllerFrames(8);
             Check(camera.GlobalBasis.IsEqualApprox(angle), "right-stick drift leaves free-camera framing still");
             CtlAxis(pad, JoyAxis.RightY, 0);
+            var eye = camera.GlobalPosition;
             CtlAxis(pad, JoyAxis.RightX, .85f);
             await ControllerFrames(16);
             CtlAxis(pad, JoyAxis.RightX, 0);
-            Check(!camera.GlobalBasis.IsEqualApprox(angle) && FrameSubject(camera, subject),
-                "right stick orbits while the player stays centered");
+            Check((camera.GlobalPosition-eye).Dot(angle.X)<-.2f && FrameSubject(camera, subject),
+                "pushing the right stick right moves the camera eye left around its subject");
+            eye = camera.GlobalPosition;
+            angle = camera.GlobalBasis;
+            CtlAxis(pad, JoyAxis.RightX, -.85f);
+            await ControllerFrames(16);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            Check((camera.GlobalPosition-eye).Dot(angle.X)>.2f && FrameSubject(camera, subject),
+                "pushing the right stick left moves the camera eye right around its subject");
             var horizontal = camera.GlobalBasis;
             CtlAxis(pad, JoyAxis.RightY, .6f);
             await ControllerFrames(10);
@@ -74,6 +82,12 @@ public partial class PlaytestDriver
             await ControllerFrames(6);
             Check(Mathf.Abs(horizontal.Z.Y - vertical.Z.Y) > .05f && camera.GlobalBasis.IsEqualApprox(vertical),
                 "right-stick vertical input pitches the camera and centering stops the orbit");
+            var triggerDistance = camera.GlobalPosition.DistanceTo(subject.GlobalPosition);
+            CtlAxis(pad, JoyAxis.TriggerRight, .8f);
+            await ControllerFrames(10);
+            CtlAxis(pad, JoyAxis.TriggerRight, 0);
+            Check(camera.GlobalPosition.DistanceTo(subject.GlobalPosition)<triggerDistance-.3f,
+                "the right trigger zooms in without moving the followed subject");
             await Capture("free-camera-follow");
 
             await KeyPress(Key.H);

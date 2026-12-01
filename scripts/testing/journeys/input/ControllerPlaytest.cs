@@ -198,10 +198,17 @@ public partial class PlaytestDriver
                     EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.RightY),InputPolicy.StickDeadzone)==System.Numerics.Vector2.Zero);
             basis=camera.GlobalBasis;
             var origin=camera.GlobalPosition;
-            await Observe("pad-zoom","Release the stick and pull a trigger to zoom.",
-                ()=>camera.GlobalBasis.IsEqualApprox(basis)&&camera.GlobalPosition.DistanceTo(origin)>.12f
-                    && (EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.TriggerLeft)>.35f
-                        ||EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.TriggerRight)>.35f));
+            await Observe("pad-zoom","Release the stick and pull a trigger to zoom.",()=>
+            {
+                var currentBasis=camera.GlobalBasis;
+                var position=camera.GlobalPosition;
+                bool zoomed=_root.ScreenName=="FreeCamera"&&currentBasis.IsEqualApprox(basis)
+                    &&Mathf.Abs((position-origin).Dot(currentBasis.Z))>.008f
+                    &&(EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.TriggerLeft)>.35f
+                        ||EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.TriggerRight)>.35f);
+                origin=position;basis=currentBasis;
+                return zoomed;
+            });
             Check(_root.ThrowPreviews.Count==0,"physical camera controls keep battle throw guides hidden");
         }
         finally {_root.Navigate("Modes");}
