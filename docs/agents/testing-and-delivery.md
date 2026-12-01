@@ -1463,5 +1463,13 @@ sequences, position, supported height and the unchanged corridor. Default
 client checks exercise ownership, both stale interleavings, fresh recovery,
 connection-generation invalidation and unsent-neutral rejection.
 `network-input-pulse` additionally exercises the actual headless GameRoot route.
+On hosted Windows WARP, Quick Play movement passed and the other clients
+observed all three carries and blasts, but Windows drew too few frames to
+sample its own events before the server's four-second history expired.
+Quick Play and `network-input-pulse` now capture authority events from the
+session before its full snapshots can supersede them. The scoped capture is
+bounded, deduplicates sequence numbers and only returns events through the
+rendered snapshot's sequence. Quick Play requires the actual carry and blast
+of the same bomb in the original live round and connection generation.
 These local regressions do not qualify a three-platform native action witness
 or justify retrying unchanged failed CI until lucky.

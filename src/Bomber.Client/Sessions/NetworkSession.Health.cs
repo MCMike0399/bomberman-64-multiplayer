@@ -5,6 +5,64 @@ namespace Bomber.Client.Sessions;
 
 public sealed partial class NetworkSession
 {
+    private AuthorityEventCapture? _authorityEventCapture;
+
+    /// <summary>Retain short-lived authority events for a scoped QA observation
+    /// while the renderer consumes only the newest full snapshot.</summary>
+    public AuthorityEventCapture CaptureAuthorityEvents(JsonElement baseline)
+    {
+        var capture = new AuthorityEventCapture(baseline, ReleaseAuthorityEventCapture);
+        if (Interlocked.CompareExchange(ref _authorityEventCapture, capture, null) is not null)
+            throw new InvalidOperationException("An authority event capture is already active.");
+        return capture;
+    }
+
+    private void ReleaseAuthorityEventCapture(AuthorityEventCapture capture) =>
+        Interlocked.CompareExchange(ref _authorityEventCapture, null, capture);
+
+    public sealed class AuthorityEventCapture : IDisposable
+    {
+        private const int Capacity = 128;
+        private readonly object _gate = new();
+        private readonly Queue<JsonElement> _pending = new();
+        private readonly PresentationCursor _cursor = new();
+        private readonly Action<AuthorityEventCapture> _release;
+        private bool _overflowed;
+
+        internal AuthorityEventCapture(JsonElement baseline, Action<AuthorityEventCapture> release)
+        {
+            _cursor.Read(baseline);
+            _release = release;
+        }
+
+        internal void Record(JsonElement state)
+        {
+            lock (_gate)
+            {
+                if (_overflowed) return;
+                foreach (var effect in _cursor.Read(state))
+                {
+                    if (_pending.Count == Capacity) { _overflowed = true; return; }
+                    _pending.Enqueue(effect);
+                }
+            }
+        }
+
+        public IReadOnlyList<JsonElement> DrainThrough(long sequence)
+        {
+            lock (_gate)
+            {
+                if (_overflowed) throw new InvalidOperationException("Authority event capture exceeded its bounded capacity.");
+                var observed = new List<JsonElement>();
+                while (_pending.TryPeek(out var effect) && effect.GetProperty("seq").GetInt64() <= sequence)
+                    observed.Add(_pending.Dequeue());
+                return observed;
+            }
+        }
+
+        public void Dispose() => _release(this);
+    }
+
     public string? ConnectionLogPath => _journal?.Path;
     public string? ConnectionNotice => ReadHealth().Text;
     private ConnectionHealth.Observation ReadHealth()
@@ -25,6 +83,7 @@ public sealed partial class NetworkSession
                     player.TryGetProperty("ack", out var ack) && ack.ValueKind == JsonValueKind.Number && ack.TryGetInt64(out long sequence))
             { acknowledgment = sequence; break; }
         _health.State(acknowledgment);
+        Volatile.Read(ref _authorityEventCapture)?.Record(state);
     }
     private async Task WatchReceiveAsync(System.Net.WebSockets.ClientWebSocket socket, CancellationToken ct)
     {

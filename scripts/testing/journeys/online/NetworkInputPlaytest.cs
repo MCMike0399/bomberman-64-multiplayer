@@ -46,14 +46,14 @@ public partial class PlaytestDriver
                 .Select(p=>new Vector2(p.GetProperty("x").GetSingle(),p.GetProperty("z").GetSingle()));
             var offset=SafeCarriedThrow(player,others);
             var target=new Vector2(player.GetProperty("x").GetSingle(),player.GetProperty("z").GetSingle())+offset;
-            long baseline=State.GetProperty("presentationSeq").GetInt64();
+            using var authorityEvents=host.CaptureAuthorityEvents(State);
             var effects=new Dictionary<long,JsonElement>();
             await NetworkCarryThrow(host,offset);
             wait.Restart();
             while(!effects.Values.Any(e=>e.GetProperty("kind").GetString()=="blast"&&e.GetProperty("playerId").GetString()==host.PlayerId)&&wait.Elapsed.TotalSeconds<15)
             {
-                foreach(var effect in State.GetProperty("events").EnumerateArray().Where(e=>e.GetProperty("seq").GetInt64()>baseline))
-                    effects.TryAdd(effect.GetProperty("seq").GetInt64(),effect.Clone());
+                foreach(var effect in authorityEvents.DrainThrough(State.GetProperty("presentationSeq").GetInt64()))
+                    effects.Add(effect.GetProperty("seq").GetInt64(),effect);
                 await Frames(1);await Task.Delay(16);
             }
             JsonElement? Effect(string kind)=>effects.Values.Where(e=>e.GetProperty("kind").GetString()==kind&&e.GetProperty("playerId").GetString()==host.PlayerId)
