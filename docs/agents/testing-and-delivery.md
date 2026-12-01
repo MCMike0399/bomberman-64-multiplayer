@@ -720,11 +720,12 @@ QA forwards that deadline and retains outer cleanup/VM startup headroom. Online
 settings checks compare rendering with the latest accepted server lighting,
 since a real round can advance while graphics pipelines prepare.
 
-The eight-peer native capacity fixture must poll live sessions while later
-guests connect, wait for eight connected members in each accepted roster, and
-yield engine frames between guest polls. All eight clients share one engine
-thread in QA; batching their setup can otherwise starve the real host's
-heartbeat and trigger the production six-second takeover policy. Keep that
+The eight-peer native capacity fixture must poll and drain live sessions while
+later guests connect and wait for eight connected members in each accepted
+roster. The graphical main tour recorded a six-second host lease expiry
+before start while guests were still joining. On hardware, the fixture yields
+an engine frame to the real host between guest polls during joins as well as
+subsequent checks. All eight clients share one engine thread in QA. Keep the
 policy intact rather than weakening it to accommodate the fixture.
 Production and every hardware or headless gate keep six seconds. By user
 decision on 2026-10-28, the owned QA server for verified software-renderer
@@ -977,9 +978,11 @@ never runs faster in uncapped headless frames, and it is scope-bound
 (`using`). Hand messages a test needs to its callback rather than calling
 `DrainMessages` alongside it. The owner records its cadence for diagnostics. Otherwise a slow software-rendered
 journey overflows its 128-message control queue or misses the 6-second peer
-host lease. Both failures appeared on WARP/llvmpipe on 2026-10-28. On verified
-software renderers only, `peer-rooms` first warms its Top Rules arena, because
-a cold first load in a fresh process stalled past that lease. Every leaf
+host lease. Both failures appeared on WARP/llvmpipe on 2026-10-28.
+Graphical `peer-rooms` runs draw each test arena in local practice before
+opening its network room. A fresh hosted Metal `tour-18` hit the six-second
+host lease on the first Top Rules match with a 9.8-second frame gap. Direct
+transport and lease checks keep their original deadlines. Every leaf
 appends Godot's video/static memory to `leaf-memory.json` for cross-platform
 comparison.
 
