@@ -2,10 +2,9 @@ name: Release GPU qualification
 # The title ties each run to the Verification it qualifies; early dispatch and release pairing match on it.
 run-name: GPU qualification of Verification ${{ inputs.verification-run-id }}
 
-# Real-GPU release qualification on the owned workstation only (owner decision 2026-11-29; the paid
-# AWS builder is retired). One run qualifies both targets on single-use JIT runners, guarded to this
-# workflow on trusted main: Windows in the VM `blast-wingpu` (GPU1, an RTX 2080 SUPER reserved for
-# the VM from boot via vfio-pci) and Linux in a fresh Ubuntu container on the host RTX 2080 SUPER.
+# One run qualifies both targets on single-use JIT runners guarded to this workflow on trusted main.
+# Windows uses R11's `blast-wingpu` VM with an RTX 2080 SUPER reserved from boot via vfio-pci.
+# Linux uses a fresh Ubuntu container on R13's RTX 3090.
 # Finalization binds both receipts to this run's two runner jobs in one host receipt.
 #
 # Verification starts it (early=true) for major/minor versions as soon as the GPU inputs exist, so both
@@ -30,7 +29,7 @@ permissions:
   contents: read
   actions: read
 
-# One workstation, one qualification. An early run (a newer main's Verification) supersedes an older
+# Keep one qualification active. An early run (a newer main's Verification) supersedes an older
 # candidate, which could no longer be promoted; a manual dispatch queues instead of cancelling.
 concurrency:
   group: gpu-qualification
@@ -81,9 +80,9 @@ jobs:
       GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
       VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
       EARLY: ${{ inputs.early }}
-      EXPECTED_ADAPTER: RTX 2080 SUPER
+      EXPECTED_ADAPTER: RTX 3090
       BLAST_GPU_HOST: workstation
-      # Concurrent remaining-phase workers on GPU0 (default 3); set the repository variable to 1 to serialize.
+      # Concurrent remaining-phase workers on the RTX 3090 (default 3); set the repository variable to 1 to serialize.
       BLAST_GPU_LINUX_WORKERS: ${{ vars.BLAST_GPU_LINUX_WORKERS }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

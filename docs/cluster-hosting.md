@@ -4,10 +4,12 @@ The shared service is `https://blast.burbuja-lab.dev`. Players use that address 
 Quick Play and private rooms. A previously saved custom server address remains a
 device-local choice.
 
-Since 2026-11-13 the only game node is the owned **workstation** (`blast-workstation`,
-route `/nodes/workstation`); see [workstation hosting](workstation-ci.md). The
-raspberrypi primary and DiveMac fallback described below are stopped and retained
-for rollback; their two-node procedures are historical. `Blast.Cluster` registers the `blast-primary-fallback` placement policy.
+R13 (Alienware 2) hosts the sole game node `blast-workstation`, reached through
+`/nodes/workstation`. R11, raspberrypi and DiveMac retain stopped copies for
+rollback. The two-node procedures below are historical. `Blast.Cluster`
+registers the `blast-primary-fallback` placement policy.
+[Workstation hosting](workstation-ci.md).
+
 For adaptive rooms it first ranks available execution capacity compatible with
 the requested hosting preference, then uses the configured node order. Empty
 coordination slots alone do not imply capacity to run another match. The kernel filters full/draining
@@ -17,23 +19,18 @@ implement lobby placement.
 ```mermaid
 flowchart LR
     Players --> Gateway[blast.burbuja-lab.dev: HTTPS gateway]
-    Gateway --> Primary[raspberrypi: primary]
-    Gateway --> Fallback[DiveMac: idle fallback]
-    Primary <--> Coordinator[Private gateway Valkey]
-    Fallback <--> Coordinator
+    Gateway --> Origin[R13: blast-workstation]
+    Origin <--> Coordinator[Private gateway Valkey]
 ```
 
 A dedicated match runs on its room’s owning node; a peer match runs on a qualified
 player with that same node providing signalling and reserved relay fallback. The common API shares guest identity,
 join codes and matchmaking through a dedicated authenticated Valkey backplane.
-Reservations route sockets to `/nodes/pi/realtime/v1/connect` or
-`/nodes/divemac/realtime/v1/connect`. The gateway strips only that node prefix.
-It permits player endpoints and rejects the operator/kernel administration surface.
+Reservations route sockets to `/nodes/workstation/realtime/v1/connect`. The
+gateway strips that prefix and exposes only the player endpoints.
 
-The coordinator lives on the gateway, so losing the Pi does not also remove the
-fallback's lobby directory. Existing matches on a healthy node continue when the
-other game node fails. Matches on a failed node are lost; this is new-room failover,
-not live match migration. The gateway/coordinator remains a single failure domain.
+The gateway hosts the coordinator. Losing R13 ends its active matches and
+prevents new rooms until the game node recovers.
 
 ## Resource and service boundaries
 

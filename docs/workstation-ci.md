@@ -1,39 +1,27 @@
 # Workstation hosting, deployment and GPU qualification
 
-User decision, 2026-11-13: one owned Linux workstation (Alienware Aurora R11,
-Nobara 44, two NVIDIA GeForce RTX 2080 SUPER GPUs) runs the production game
-node, the deployment runner and Linux real-GPU release qualification. It replaced
-the Raspberry Pi primary / DiveMac fallback game nodes.
-
-User decision, 2026-11-29: the paid AWS GPU builder is deleted ("use workstation
-from now on"; AWS had cut the GPU instance quota to zero). Windows real-GPU
-qualification now runs in the Windows Server 2025 VM `blast-wingpu` on the same
-workstation, with the second GPU (GPU1) passed through. Nothing in this
-repository uses AWS. Host paths, service names, credentials and network details
-live in private operator documentation, not here.
+User decision, 2026-12-01. R13 (Alienware 2) runs the production game node,
+deployment runner and Linux GPU qualification. R11 runs Windows GPU qualification
+in the `blast-wingpu` VM with its RTX 2080 SUPER reserved from boot. R13 replaces
+R11 for game hosting after R11’s Ethernet link fell to 100 Mb/s.
 
 ## What runs where
 
-| Role | Before | Now |
-| --- | --- | --- |
-| Production game node | Pi primary + DiveMac idle fallback | Workstation, sole node `blast-workstation` |
-| Public gateway, Valkey coordinator | Edge gateway | Unchanged |
-| Deployment runner (`blast-deploy`) | DiveMac autoscaler | Workstation autoscaler, single-use runners |
-| Linux real-GPU qualification | Paid AWS campaign | Workstation `blast-gpu` Linux runner (container on GPU0), no per-run cost |
-| Windows real-GPU qualification | Paid AWS campaign (retired 2026-11-29) | Workstation `blast-gpu` Windows runner (VM `blast-wingpu` on GPU1), no per-run cost |
-| Hosted functional, Mac regression and crossplay lanes | GitHub-hosted | GitHub-hosted |
-| Trusted main Apple Silicon package and saved-settings startup | GitHub-hosted | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
+| Role | Host |
+| --- | --- |
+| Production game node `blast-workstation` | R13, via the existing public gateway |
+| Public gateway and Valkey coordinator | Edge gateway |
+| Deployment runner `blast-deploy` | R13, one single-use runner per job |
+| Linux GPU qualification `blast-gpu` | R13, rootless container on the RTX 3090 |
+| Windows GPU qualification `blast-gpu` | R11, Windows Server 2025 VM `blast-wingpu` on GPU1 |
+| Functional, Mac regression and crossplay lanes | GitHub-hosted |
+| Trusted main Apple Silicon package and saved-settings startup | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
 
-The Pi and DiveMac game containers and relays are stopped, not deleted; their
-configuration and images remain for rollback. The edge gateway now has one
-origin credential and one node route (`/nodes/workstation`). Capacity started at
-the previous two-node total (9 rooms, 3 simulations, 1 peer relay) with a 2-CPU,
-768 MiB container ceiling. That is a conservative starting point, not a measured
-workstation limit; run the [capacity probe](cluster-hosting.md#capacity-and-failure-checks)
-before raising it.
-
-Keep Raspberry Pi available for its existing services and the documented rollback
-topology. The Linux x64 Vulkan lane uses the workstation GPU.
+Public clients use the same game origin and `/nodes/workstation` route. R11,
+raspberrypi and DiveMac retain stopped game copies for rollback. The game node’s
+configured capacity is nine rooms, three simulations and one peer relay, with
+a 2-CPU, 768 MiB container ceiling. Run the
+[capacity probe](cluster-hosting.md#capacity-and-failure-checks) before raising it.
 
 ## DiveMac package runner
 
@@ -76,26 +64,24 @@ Verification run and dispatch a fresh one after clearing the heartbeat.
   Podman. The game container binds only loopback; its wstunnel relay is the only
   public exposure.
 - GPU CI runs as a separate unprivileged account. Linux jobs execute in a fresh
-  Ubuntu 24.04 container with the host GPU (GPU0) injected through NVIDIA CDI.
-- Windows jobs execute in the VM `blast-wingpu`. GPU1 is bound to `vfio-pci`
+  Ubuntu 24.04 container with R13’s RTX 3090 injected through NVIDIA CDI.
+- Windows jobs execute in the VM `blast-wingpu` on R11. GPU1 is bound to `vfio-pci`
   from boot and belongs to the VM; the host never uses it. The guest also has an
   emulated display adapter (no Vulkan) for VNC, so Vulkan sees only the NVIDIA
   GPU. The runner runs in the standard (non-administrator) `BlastQa` autologon
   desktop, not as a service and not elevated, so graphical tests get a real
   interactive session with a player's privileges.
-- Both service accounts reach only the public internet. LAN, tailnet, Twingate
-  and link-local destinations are dropped by host firewall rules.
-- Every runner is single use (GitHub JIT configuration or `--ephemeral`). The host
-  autoscaler issues `blast-gpu-linux-<epoch>-<hex>` runners labelled
-  `[self-hosted, blast-gpu, Linux, X64]` and `blast-gpu-windows-<epoch>-<hex>`
-  runners labelled `[self-hosted, blast-gpu, Windows, X64]`. An
+- Service accounts have scoped public-internet egress and DNS on each host.
+  The Windows runner broker is available only from the R11 VM network.
+- Every runner is single use (GitHub JIT configuration or `--ephemeral`). The
+  R13 controller issues `blast-gpu-linux-<epoch>-<hex>` runners labelled
+  `[self-hosted, blast-gpu, Linux, X64]`. The R11 controller issues
+  `blast-gpu-windows-<epoch>-<hex>` runners labelled `[self-hosted, blast-gpu, Windows, X64]`. An
   operator job-start guard, outside the checkout, rejects anything other than the
   allowed workflow on trusted `main` before any step runs: `promote.yml`/`release.yml`
   for `blast-deploy`, `gpu-qualification.yml` for `blast-gpu`.
-- The workstation also hosts developer accounts with `sudo`. Anyone with root on
-  the host can read production configuration and runner credentials; grant that
-  access accordingly. The runner credential is a fine-grained token limited to
-  this repository.
+- Root access to each host includes access to its service configuration and
+  runner credentials. Each runner credential is limited to this repository.
 
 ## GPU qualification
 
@@ -124,26 +110,25 @@ receipts: a passing attempt is not requalified, a running one blocks another, an
 failed attempt is never retried automatically. A cancelled attempt tied to another
 Verification run (superseded, or replaced by a rerun) does not block. After
 diagnosis, dispatch again with `-f diagnosed-failure-run=<that run>`. An early run
-cancels an in-progress qualification (one workstation; an older main can no longer
-be promoted); a manual dispatch queues instead. `gpu-start` never dispatches twice
+cancels an in-progress qualification when a newer main supersedes it. A manual
+dispatch queues behind the active qualification. `gpu-start` never dispatches twice
 for one Verification run and does not fail Verification if dispatch fails;
 promotion of a major/minor then fails closed until a qualification passes.
 Finalization stops waiting if main moves past the source.
 
 Both lanes then run in parallel on their own GPU, each from the exact
-Verification artifacts, with `EXPECTED_ADAPTER=RTX 2080 SUPER` (never llvmpipe,
-WARP or the basic display adapter):
+Verification artifacts. Each lane requires its configured physical adapter.
 
-- **Linux** (`native`, container): Vulkan device check, original-High core
+- **Linux** (`native`, R13 RTX 3090): Vulkan device check, original-High core
   captures, 2x resources, all-stage strict repeats, then the remaining phase as
-  parallel workers on GPU0 (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
+  parallel workers on the RTX 3090 (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
   variable of that name overrides it, `1` serializes). Each worker owns its Xvfb
   display, PulseAudio sink, server and TMPDIR and starts 90 s after the previous
   one. Workers claim graphical cases from one queue (`verify-desktop.py
   --claim-dir`), so every case still runs once in a fresh process; worker 1 first
   runs the package replay, saved startups and diagnostic repeats. The part
   receipts are merged into the one graphical receipt promotion checks.
-- **Windows** (`native-windows`, VM): runner-side recheck of the Verification run,
+- **Windows** (`native-windows`, R11 RTX 2080 SUPER): runner-side recheck of the Verification run,
   interactive-session/WDDM preflight that records every display adapter
   (`gpu_windows_desktop.py`), display and virtual-audio verification without
   installing anything (`windows-test-desktop.ps1 -VerifyOnly`), the core phase
@@ -185,7 +170,7 @@ Visual sign-off remains a separate human judgment.
 ## Deployment
 
 The `production` environment's adapter path, state directory, target origins
-and placements point at the workstation. Targets are `public` and `primary`,
+and placements point at the R13 game node. Targets are `public` and `primary`,
 both expecting `blast-workstation`. `python3 tools/ci/release.py doctor --publish`
 must pass before dispatch. The adapter drains to zero rooms, stages and verifies
 the server ZIP, swaps the runtime into a fenced container, verifies mounted
@@ -199,17 +184,17 @@ in 28 seconds.
 
 ## Reboot and recovery
 
-Production, the relay, both runner controllers, the Windows VM and the firewall
-start at boot. GPU0 stays on the NVIDIA driver for the host; GPU1 is reserved for
-the VM from boot through `vfio-pci`. Runtime GPU rebinding, resets or hot
-passthrough are never allowed, and reboots need the owner's approval with Blast
-drained first. (History: the first Windows VM attempt on 2026-11-13 hung the host
-kernel during runtime passthrough; the boot-time reservation replaced it.)
-The relay uses public DNS resolvers because the Twingate client owns the system
-resolver and needs an interactive login after boot. After a host reboot, verify
-the public `/realtime/v1/games` endpoint, the fleet view, both controller
-heartbeats, the VM's autologon desktop and one placement probe.
-The workstation is the only production game node (owner decision 2026-11-29).
-The edge relay accepts only the workstation origin, and the retired Pi and
-DiveMac server containers are stopped with no restart policy. Do not add another
-game node, or move production off the workstation, without the owner.
+R13 starts its game container, relay, deploy controller, Linux GPU controller and
+firewall at boot. After a reboot, verify the public `/realtime/v1/games` endpoint,
+fleet view, deploy and Linux controller heartbeats, and a player placement probe.
+
+R11 starts the Windows GPU controller and its firewall at boot. The controller
+starts `blast-wingpu` on demand. R11’s GPU1 is reserved from boot through
+`vfio-pci`. Reboots require the owner’s approval, and GPU ownership changes
+require a planned reboot. After R11 restarts, verify the Windows controller,
+the VM’s autologon desktop and real GPU qualification.
+
+Before moving the game origin, drain the active node and verify zero hosted
+lobbies and players in the authenticated fleet view. Keep one server and relay
+active for `blast-workstation` at a time. For rollback, stop the R13 origin before
+starting the retained R11 origin, then verify the public player route.

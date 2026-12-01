@@ -139,7 +139,7 @@ CPU work, and tour-07/tour-21 hit hang guards smaller than the work they chain.
 | Linux remaining phase runs as parallel claim-queue workers | Same cases, fresh process each, same receipts; per-worker fps stayed at 17-28 in a 3-worker workstation trial |
 | Tour timeouts cover the children they chain (contract test) | Removes the v0.47.0 hang-guard failures; game time and assertions unchanged |
 | Publish verified update fires on either run | No manual promotion wait for majors/minors |
-| A newer qualification cancels an older one | The single workstation never spends an hour on a superseded candidate |
+| A newer qualification cancels an older one | Both GPU lanes stop spending time on a superseded candidate |
 
 Expected wall clock for a minor release: about 20 min to the GPU start (the
 managed lane publishes the tested server), then the longer of the Windows lane

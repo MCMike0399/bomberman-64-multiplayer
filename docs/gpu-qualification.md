@@ -1,14 +1,8 @@
 # Native GPU qualification
 
-> Current (user decision 2026-11-29): both targets qualify on the owned
-> [workstation](workstation-ci.md) in one `gpu-qualification.yml` run, with no
-> per-run cost. Windows runs in the VM `blast-wingpu` on the passed-through GPU1;
-> Linux runs in a container on GPU0; both are RTX 2080 SUPER. The paid AWS builder,
-> its spend ledger, approval plan and controller are deleted. The technical
-> acceptance bar below (exact repeats, controls, Mac-to-Mac envelope, physical
-> adapters only, reviewer visual sign-off) is unchanged. Dated sections after the
-> current contract record earlier AWS T4 campaigns; keep them as evidence, not
-> instructions.
+> User decision, 2026-12-01. One `gpu-qualification.yml` run qualifies Linux in
+> a container on R13’s RTX 3090 and Windows in R11’s `blast-wingpu` VM on the
+> passed-through RTX 2080 SUPER. [Workstation hosting](workstation-ci.md).
 
 ## Current acceptance — 2026-10-29
 
@@ -33,7 +27,7 @@ startup/exit and networking. They do not qualify graphics or full graphical
 tours. Use the local Mac GPU and the workstation GPU lanes
 for those checks; hosted Mac provides the measured Mac-to-Mac baseline.
 
-## Current workstation contract — 2026-11-29
+## Current workstation contract
 
 Each lane checks the actual initialized adapter, driver and API before any
 qualifying capture, and refuses software, paravirtual or basic-display devices.

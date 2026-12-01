@@ -9,9 +9,8 @@ import re
 import os
 
 SOFTWARE=('warp','basic render','llvmpipe','lavapipe','swiftshader','paravirtual','software')
-# Since 2026-11-29 both targets qualify on the owned workstation in one run: Windows in the VM
-# `blast-wingpu` (GPU1 passed through) and Linux in a container on the host GPU. Finalization binds
-# both staged receipts to this run's single-use runner jobs in one host receipt.
+# Finalization binds receipts from both workstation lanes to their single-use runner jobs.
+# The wire format preserves the workstation identity used by previously signed releases.
 HOST_RECEIPT='Blast-Circuit-gpu-host.json'
 WORKSTATION_HOST='blast-workstation'
 WORKSTATION_TARGETS=('windows-x64','linux-x64')

@@ -947,14 +947,16 @@ physical/GPU evidence. See [desktop clients](../desktop-clients.md).
 Current three-platform strategy (user decision 2026-10-29): hosted Windows WARP
 and Linux llvmpipe are functional/headless, installer/updater, startup/exit and
 network test surfaces only. Graphics and complete graphical tours use real
-GPUs on the owned [workstation](../workstation-ci.md) (since 2026-11-29 for both
-targets): Windows in the VM `blast-wingpu` on the passed-through GPU1, Linux in a
-container on GPU0. Preserve production quality and use the measured Mac-to-Mac residual
-envelope and user visual sign-off in [GPU qualification](../gpu-qualification.md).
-The Windows job runs core, the installed-launcher guard, then the remaining phase
-in one runner; both receipts bind to one host receipt. GPU1 is reserved for the VM
-from boot through `vfio-pci`: never rebind, reset or hot-pass a GPU at runtime, and
-get the owner's approval before any host reboot. GPU CI changes run
+GPUs on the owned workstations. Windows uses R11’s `blast-wingpu` VM with the
+passed-through RTX 2080 SUPER. Linux uses R13’s RTX 3090 in a container.
+Preserve production quality, the measured Mac-to-Mac residual envelope and
+user visual sign-off. [Hosting](../workstation-ci.md) and
+[GPU qualification](../gpu-qualification.md).
+The Windows job runs core, the installed-launcher guard and the remaining phase
+in one runner. Both lanes bind their receipts to one host receipt. R11 reserves
+GPU1 for the VM at boot through `vfio-pci`. Avoid runtime GPU rebinding, resets
+and hot passthrough. Get the owner's approval before any host reboot. GPU CI
+changes run
 `python3 -m unittest test_gpu_workflow test_gpu_release_gates test_gpu_campaign test_gpu_windows_desktop test_promotion_gpu test_published_release`
 from `tools/ci` plus `actionlint .github/workflows/*.yml`.
 
