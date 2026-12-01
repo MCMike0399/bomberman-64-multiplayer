@@ -169,7 +169,7 @@
     {
       "id": "scripts/arena/effects/EffectWarmup.cs:environment.Duplicate:1",
       "file": "scripts/arena/effects/EffectWarmup.cs",
-      "line": 110,
+      "line": 113,
       "call": "environment.Duplicate()",
       "callSha256": "ee6bec069693989314a95901b375ed4c45c10e5562f8cc79061da1c9bff921c1",
       "domain": "owned-generator-or-helper"
@@ -177,7 +177,7 @@
     {
       "id": "scripts/arena/effects/EffectWarmup.cs:key.Duplicate:1",
       "file": "scripts/arena/effects/EffectWarmup.cs",
-      "line": 112,
+      "line": 115,
       "call": "key.Duplicate()",
       "callSha256": "44427e539b675387a4a5af63d6e9426707a8bc23f76eaa2531621491158e48ab",
       "domain": "owned-generator-or-helper"
@@ -185,7 +185,7 @@
     {
       "id": "scripts/arena/effects/EffectWarmup.cs:fill.Duplicate:1",
       "file": "scripts/arena/effects/EffectWarmup.cs",
-      "line": 112,
+      "line": 115,
       "call": "fill.Duplicate()",
       "callSha256": "79d18914c35356ad476903f0c0f9b16565b11e52ee5229729b445fca4f2c5180",
       "domain": "owned-generator-or-helper"
@@ -193,7 +193,7 @@
     {
       "id": "scripts/arena/effects/EffectWarmup.cs:Box:1",
       "file": "scripts/arena/effects/EffectWarmup.cs",
-      "line": 137,
+      "line": 140,
       "call": "Box(world,new(-5+i*2,.4f,6),Vector3.One*(.12f+i*.008f),art.Color(new(\"d5b472\")),.02f)",
       "callSha256": "ad937d27bbfee02b03959ae264e61dbeb06cb6708669e24eb54486963b03c3b3",
       "domain": "owned-generator-or-helper"
@@ -12676,7 +12676,7 @@
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
     "scripts/arena/effects/CrushEffect.cs": "66dde113dd78783597b6d39750ca9a78f3562be929dc3fb1f3ec21675a013d49",
-    "scripts/arena/effects/EffectWarmup.cs": "5aa3866bd0ed9b8b90c0765cb86c04561919d88e4ba9975c841c6403a8194656",
+    "scripts/arena/effects/EffectWarmup.cs": "2215c7bcfdb2b7f2753a3acea6a9585cf3fb61b93beb51185618422c451b88ba",
     "scripts/arena/effects/ExitEffect.cs": "4b00bdaed054f06f96c1ae33eeca6f74d5fa36eca89f843d3702bac7e4cbb1a7",
     "scripts/arena/effects/ExplosionView.cs": "cf5947b2ccc2e018433abe7fcdb8a090e5c7bbe1fa460dd4e97d2d70f1a1580b",
     "scripts/arena/effects/KickBurst.cs": "a98fb15ff94479816f966f655c7ae317abda3b1e29fcdc5e0cc33f81d4b5b5c4",

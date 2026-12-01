@@ -63,20 +63,23 @@ public static class EffectWarmup
         try
         {
             await batch.CompleteAsync(fence.Task,
-                ()=>observation.Delay=Task.Delay(500,StopPreparation.Token),async ()=>
+                ()=>observation.Delay=Task.Delay(500,StopPreparation.Token),()=>
                 {
                     _fallbacks++;observation.Step="force-draw";
                     StopPreparation.Token.ThrowIfCancellationRequested();
-                    if(!GodotObject.IsInstanceValid(owner)||!owner.IsInsideTree())return;
-                    // Keep a real scene-update boundary for newly selected previews
-                    // and shutdown input, without waiting for a suppressed draw.
-                    await ProcessFrame(owner.GetTree(),StopPreparation.Token);
-                    StopPreparation.Token.ThrowIfCancellationRequested();
-                    if(!GodotObject.IsInstanceValid(owner)||!owner.IsInsideTree())return;
+                    if(!GodotObject.IsInstanceValid(owner)||!owner.IsInsideTree())return Task.CompletedTask;
                     RenderingServer.ForceDraw(false,0);
                     RenderingServer.ForceSync();
                     observation.Step="forced-draw-returned";
-                },StopPreparation.Token);
+                    return Task.CompletedTask;
+                },StopPreparation.Token,async ()=>
+                {
+                    // Keep a real scene-update boundary for newly selected previews
+                    // and shutdown input, without waiting for a suppressed draw.
+                    observation.Step="waiting-for-update";
+                    if(!GodotObject.IsInstanceValid(owner)||!owner.IsInsideTree())return;
+                    await ProcessFrame(owner.GetTree(),StopPreparation.Token);
+                });
         }
         finally
         {

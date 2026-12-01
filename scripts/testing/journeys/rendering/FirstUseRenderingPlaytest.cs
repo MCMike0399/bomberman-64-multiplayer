@@ -57,6 +57,9 @@ public partial class PlaytestDriver
                 _root.Back();await Frames(3);
             }
         }
-        finally {_root.Navigate("Modes");await SelectGraphics(original);}
+        finally
+        {
+            if(!_root.GraphicsPreparing){_root.Navigate("Modes");await SelectGraphics(original);}
+        }
     }
 }
