@@ -608,6 +608,31 @@
       "manual": false
     },
     {
+      "id": "free-camera",
+      "method": "FreeCamera",
+      "domains": [
+        "input",
+        "rendering",
+        "ui"
+      ],
+      "headless": false,
+      "timeout": 180,
+      "manual": false
+    },
+    {
+      "id": "free-camera-online",
+      "method": "FreeCameraOnline",
+      "domains": [
+        "input",
+        "network",
+        "rendering",
+        "ui"
+      ],
+      "headless": false,
+      "timeout": 180,
+      "manual": false
+    },
+    {
       "id": "fullscreen",
       "method": "Fullscreen",
       "domains": [
@@ -777,6 +802,7 @@
       "steps": [
         "asset-audit",
         "menu-navigation",
+        "free-camera",
         "menu",
         "wasd-navigation"
       ],
@@ -787,7 +813,7 @@
         "ui"
       ],
       "headless": false,
-      "timeout": 720,
+      "timeout": 900,
       "manual": false
     },
     {
@@ -938,16 +964,19 @@
         "round-ending",
         "results",
         "post-match",
+        "free-camera-online",
         "network"
       ],
       "domains": [
         "ai",
         "gameplay",
+        "input",
         "network",
+        "rendering",
         "ui"
       ],
       "headless": false,
-      "timeout": 960,
+      "timeout": 1140,
       "manual": false
     },
     {

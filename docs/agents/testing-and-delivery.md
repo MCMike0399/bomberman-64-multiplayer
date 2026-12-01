@@ -229,6 +229,15 @@ same-Wi-Fi party or relay task.
 
 The `tutorial` journey covers the lesson browser, accepted-action completion/failure, saved progress, retry/next, pause and free practice. [Tutorial verification](../tutorial.md#verification) pairs it with managed ordinary-input completion of every lesson.
 
+The windowed `free-camera` journey opens the view through Pause, checks the
+fixed battle camera, input, follow, and HUD removal, then resumes the same
+local match. `free-camera-online` uses an independent loopback server and a
+second client. It checks live deck motion, input isolation, and teardown when
+the server sends Results. Read `summary.json` and inspect the captures of the
+control guide, follow shot, clean shot, and restored battle view. Synthetic
+input exercises the controller publication path. Physical-device checks
+require a connected controller.
+
 `assets/testing/scenarios.json` is the common Python/C# catalog. Add a private
 parameterless `async Task` on the `PlaytestDriver` partial class in a new
 `scripts/testing/journeys/<area>/*Playtest.cs` file (areas: combat, input, matches,

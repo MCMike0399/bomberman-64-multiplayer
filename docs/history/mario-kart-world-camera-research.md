@@ -1,0 +1,15 @@
+# Mario Kart World camera research
+
+Reviewed 2026-11-30 for Blast Circuit Free Camera using Nintendo’s published material and footage.
+
+## Nintendo evidence
+
+- **Photo Mode entry.** Nintendo documents access from the pause menu in Free Roam and in Time Trials → Race against Ghost, where it was added in Ver. 1.4.0. For a Wireless Play room host in Free Roam, Nintendo Australia gives the sequence `+` to open the menu, then directional right to open Photo Mode. [Nintendo update history](https://en-americas-support.nintendo.com/app/answers/detail/a_id/68580/~/how-to-update-mario-kart-world), [Nintendo Australia’s multiplayer instructions](https://www.nintendo.com/au/support/articles/how-to-start-a-multiplayer-game-mario-kart-world/)
+- **Rotation and zoom.** Nintendo’s Free Roam page confirms camera rotation for photos. Its clip cuts to a front three-quarter view of Peach’s kart at about 0:03, then shows the shot tightening at 0:04–0:06 with `R` highlighted. The on-screen guide labels `L`/`R` for zoom and `ZL`/`ZR` for tilt. The exact orbit limits and whether zoom changes distance or field of view remain unverified. [Nintendo Free Roam page](https://www.nintendo.com/sg/games/switch2/aaaaa/freerun/index.html), [embedded Nintendo gameplay clip](https://www.nintendo.com/sg/games/switch2/aaaaa/assets/img/freerun/photo.mp4#t=3,7)
+- **UI visibility.** The same clip shows a `+` action labeled **Guide** at 0:04.5. The guide stays visible in the Photo Mode sequence, so the action’s exact hide/show behavior and any global HUD toggle remain unverified. Separately, Ver. 1.9.0 documents an item slot and battle hit/crash indicators that appear only in the player-perspective spectator view. [Nintendo Photo Mode clip](https://www.nintendo.com/sg/games/switch2/aaaaa/assets/img/freerun/photo.mp4#t=4.5), [Nintendo update history](https://en-americas-support.nintendo.com/app/answers/detail/a_id/68580/~/how-to-update-mario-kart-world)
+- **Spectator focus.** Ver. 1.8.0 introduced Spectator Mode for Online Play and LAN Play rooms. Nintendo confirms spectators can change whom they watch. Ver. 1.9.0 allows another selection in a race or Knockout Tour after the watched racer finishes. Nintendo documents `Y` for switching to the watched player’s perspective. The sources reviewed leave the player-selection binding and order unspecified. [Nintendo’s Ver. 1.8.0 announcement](https://www.nintendo.com/us/whatsnew/mario-kart-world-adds-snes-courses-and-knockout-tour-routes-in-a-free-update/), [Nintendo update history](https://en-americas-support.nintendo.com/app/answers/detail/a_id/68580/~/how-to-update-mario-kart-world)
+
+## Suggested Blast Circuit applications
+
+- Open Free Camera from Pause for local matches. Let players orbit and zoom around a chosen subject, with an explicit control to hide and restore the capture overlays.
+- Keep player selection independent of camera angle. Show who is selected while controls are visible, and let the viewer choose another player if the current subject becomes unavailable.

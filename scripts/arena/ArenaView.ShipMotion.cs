@@ -10,7 +10,7 @@ public partial class ArenaView
     /// The sea, sky, camera and HUD remain still; authority never sees this basis.</summary>
     private void AdvanceShipMotion(float delta)
     {
-        if(_stage!=BlastStages.SeaSick||_terrain==null||!_battleActive)return;
+        if(_stage!=BlastStages.SeaSick||_terrain==null||!BattleMotionActive)return;
         _shipClock+=delta;
         var basis=PresentationMath.Rotation(new(PresentationMath.Sin(_shipClock*.55f)*ShipRollAmplitude,0,
             PresentationMath.Sin(_shipClock*.43f)*ShipPitchAmplitude));

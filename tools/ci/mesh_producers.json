@@ -61,7 +61,7 @@
     {
       "id": "scripts/arena/ArenaView.cs:_environment.Duplicate:1",
       "file": "scripts/arena/ArenaView.cs",
-      "line": 110,
+      "line": 112,
       "call": "_environment.Duplicate()",
       "callSha256": "ea177f1bc491c1adf78b3f561c8546ce44b514f55cfdf239daa43b7c43d8d84e",
       "domain": "owned-generator-or-helper"
@@ -69,7 +69,7 @@
     {
       "id": "scripts/arena/ArenaView.cs:_keyLight.Duplicate:1",
       "file": "scripts/arena/ArenaView.cs",
-      "line": 112,
+      "line": 114,
       "call": "_keyLight.Duplicate()",
       "callSha256": "e466a4b3fa410180ceb989dbffa83f5c4cd0f931c6849ce5d8979df923597bcd",
       "domain": "owned-generator-or-helper"
@@ -77,7 +77,7 @@
     {
       "id": "scripts/arena/ArenaView.cs:_fillLight.Duplicate:1",
       "file": "scripts/arena/ArenaView.cs",
-      "line": 112,
+      "line": 114,
       "call": "_fillLight.Duplicate()",
       "callSha256": "701a7a0b4e390cac6f6f0a5234bdcc5ad7804437324b464227d926954fa7e71a",
       "domain": "owned-generator-or-helper"
@@ -12668,10 +12668,10 @@
     ]
   },
   "domainSources": {
-    "scripts/arena/ArenaView.Closure.cs": "e2314dd2d6d374ca93cd2b86e529bdec826050b495655fc0bc0b2efbc2bce267",
-    "scripts/arena/ArenaView.Presentation.cs": "30de0cedd41365e06dfb09cc0f2c22aabd3474351f4c38eb2cda8c55ae6f5323",
+    "scripts/arena/ArenaView.Closure.cs": "b5cbb051aeca0ffd4619a78added7af87bdd6707b52a37c07135dfe5cb8f3c21",
+    "scripts/arena/ArenaView.Presentation.cs": "89980438d8396b554d1a4214b7a8f324be35977f06d1090ccf86179215db963a",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
-    "scripts/arena/ArenaView.cs": "8b1805fbefcfd82f2fc8880514baf535fe76665b4e742fcb8c2d64fb5454017b",
+    "scripts/arena/ArenaView.cs": "7c0d214e58f568d51ce94dd767b24fb808f860b45c6de0a1f728eb583fd437f7",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",

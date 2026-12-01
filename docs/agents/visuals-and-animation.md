@@ -125,6 +125,18 @@ Bomberman assets. Menus and matches reuse the same character. Locate the actual
 node/viewport being inspected: a hidden preview instance can make a geometry or
 animation assertion pass while the visible player remains wrong.
 
+## Free Camera
+
+The [free camera](../../scripts/arena/ArenaView.FreeCamera.cs) uses a second
+viewport camera. The battle rig still fits the ordinary view for the current
+window size. Subject follow reads the rendered player position, including
+Sea Sick's rocking deck. If the player disappears, the camera holds its
+last composition until the viewer chooses another subject. The free view
+excludes the battle HUD, throw previews, performance metrics, and floating
+player and pickup labels. Hide its control guide to frame a clean shot.
+Pause-menu entry, orbit, zoom, and selection draw on
+[Nintendo's Photo and Spectator modes](../history/mario-kart-world-camera-research.md).
+
 ## Preserve the compact silhouette
 
 The user's requested direction is a large softly rounded helmet, separate curved
