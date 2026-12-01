@@ -1,0 +1,117 @@
+using Godot;
+using BlastCircuit.Arena.Models;
+using BlastCircuit.InputDevices;
+using BlastCircuit.UI.Hud;
+using Bomber.Client.Sessions;
+
+namespace BlastCircuit.Testing;
+
+public partial class PlaytestDriver
+{
+    private async Task FreeCamera() => await WithControllerFocusRetries(FreeCameraAttempt, "free-camera");
+
+    private async Task FreeCameraAttempt()
+    {
+        const int pad = 1001;
+        var hub = ControllerHub.Current;
+        hub.OverrideDevicesForPlaytest(QaPads);
+        bool metrics = _root.Preferences.PerformanceMetrics;
+        try
+        {
+            _root.StartLocal(new SessionSettings(Stage: "sunken-temple", Bots: 0, SuddenDeath: false), 2, seed: 64);
+            await WaitState(s => s.GetProperty("phase").GetInt32() == 1, "local battle reaches ordinary play", 220);
+            await ControllerFocusReady();
+            var battle = GetViewport().GetCamera3D()!;
+            var battlePose = battle.GlobalTransform;
+            if (!metrics) await KeyPress(Key.F3);
+            var performance = AuditDescendants(_root).OfType<PerformanceBar>().Single();
+            var hud = AuditDescendants(_root).OfType<BattleHud>().Single();
+            Check(performance.IsVisibleInTree() && hud.IsVisibleInTree(), "ordinary battle renders the HUD and enabled metrics");
+
+            await KeyPress(Key.Escape);
+            Check(_root.ScreenName == "Pause" && NamedButton("ResumeGame").HasFocus(), "Esc opens Pause on Resume");
+            await KeyPress(Key.Down);
+            Check(NamedButton("OpenFreeCamera").HasFocus(), "Free camera follows Resume in keyboard navigation");
+            await KeyPress(Key.Enter);
+            var camera = GetViewport().GetCamera3D()!;
+            Check(_root.ScreenName == "FreeCamera" && camera != battle && camera.Transform.IsFinite(),
+                "Free camera opens on a separate viewport camera");
+            int snapshots = _root.SnapshotCount;
+            await Capture("free-camera-controls");
+            Check(!hud.IsVisibleInTree() && !performance.IsVisibleInTree() && _root.ThrowPreviews.Count == 0,
+                "Free camera hides the battle interface and performance overlay");
+            Check(AuditDescendants(LightingArena).OfType<Label3D>().Any(label => label.Text == "P1"
+                && (label.Layers & battle.CullMask) != 0 && (label.Layers & camera.CullMask) == 0),
+                "the free view excludes player nameplates");
+
+            var overview = camera.GlobalTransform;
+            await KeyPress(Key.Tab);
+            Check(VisibleText(_root).Contains("Following P1"), "Tab focuses the first player");
+            Check(FrameSubject(camera, TraversalModel(0)), "the first rendered player is centered in the camera");
+            CtlButton(pad, JoyButton.DpadRight, true);
+            await ControllerFrames(2);
+            CtlButton(pad, JoyButton.DpadRight, false);
+            var subject = TraversalModel(1);
+            Check(VisibleText(_root).Contains("Following P2") && FrameSubject(camera, subject),
+                "Switch USB publication cycles to and centers the second player");
+            var angle = camera.GlobalBasis;
+            CtlAxis(pad, JoyAxis.RightX, .85f);
+            await ControllerFrames(16);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            Check(!camera.GlobalBasis.IsEqualApprox(angle) && FrameSubject(camera, subject),
+                "right stick orbits while the player stays centered");
+            await Capture("free-camera-follow");
+
+            await KeyPress(Key.H);
+            Check(!((Control)_root.FindChild("FreeCameraGuide", true, false)!).IsVisibleInTree()
+                && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden, "H hides controls and cursor");
+            await Capture("free-camera-clean");
+            await KeyPress(Key.H);
+            Check(VisibleText(_root).Contains("Following P2"), "H restores the selected player's controls");
+            angle = camera.GlobalBasis;
+            Godot.Input.ParseInputEvent(new InputEventMouseMotion
+            {
+                ButtonMask = MouseButtonMask.Left, Relative = new(45, 14), ScreenRelative = new(45, 14)
+            });
+            await ControllerFrames(3);
+            Check(!camera.GlobalBasis.IsEqualApprox(angle) && FrameSubject(camera, subject),
+                "mouse drag orbits while the player stays centered");
+            var beforeZoom = camera.GlobalPosition.DistanceTo(subject.GlobalPosition);
+            Godot.Input.ParseInputEvent(new InputEventMouseButton { ButtonIndex = MouseButton.WheelUp, Pressed = true });
+            await ControllerFrames(3);
+            Check(camera.GlobalPosition.DistanceTo(subject.GlobalPosition) < beforeZoom,
+                "mouse wheel zooms in on the selected subject");
+            CtlKey(Key.D, true);
+            await ControllerFrames(12);
+            CtlKey(Key.D, false);
+            await ControllerFrames(3);
+            Check(VisibleText(_root).Contains("Free camera · Arena") && !FrameSubject(camera, subject),
+                "panning releases player follow and translates the view");
+            await KeyPress(Key.R);
+            Check(camera.GlobalTransform.IsEqualApprox(overview), "R restores the fitted arena overview");
+            Check(_root.SnapshotCount == snapshots && battle.GlobalTransform.IsEqualApprox(battlePose),
+                "camera input leaves local authority paused and the battle camera fixed");
+
+            await KeyPress(Key.Escape);
+            Check(_root.ScreenName == "Pause" && GetViewport().GetCamera3D() == battle
+                && NamedButton("OpenFreeCamera").HasFocus(), "Back restores the battle camera and its menu opener");
+            await KeyPress(Key.Escape);
+            Check(_root.ScreenName == "Match" && hud.IsVisibleInTree() && performance.IsVisibleInTree()
+                && _root.SnapshotCount > snapshots, "resuming restores the HUD and advances the local match");
+            await Capture("free-camera-resumed");
+        }
+        finally
+        {
+            CtlReleaseAll();
+            hub.RestorePhysicalDevicesForPlaytest();
+            _root.Navigate("Modes");
+            if (_root.Preferences.PerformanceMetrics != metrics) await KeyPress(Key.F3);
+        }
+    }
+
+    private bool FrameSubject(Camera3D camera, BomberModel actor)
+    {
+        var screen = camera.UnprojectPosition(actor.GlobalPosition) / GetViewport().GetVisibleRect().Size;
+        return !camera.IsPositionBehind(actor.GlobalPosition) && screen.DistanceTo(Vector2.One / 2) < .23f;
+    }
+}

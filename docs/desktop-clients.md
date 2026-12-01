@@ -104,6 +104,9 @@ run on their actual target systems.
 AppImage construction uses the versioned `appimagetool` 1.9.1 asset with its
 verified SHA-256, rather than a replaceable continuous tool download. The
 separately pinned type-2 runtime and its source notice remain unchanged.
+If GitHub returns HTTP 618 `jwt:expired`, packaging requests a fresh redirect
+once from the original release URL. Both assets still have to match their
+pinned SHA-256 before use.
 
 ```sh
 python3 tools/packaging/package-desktop.py --target windows-x64 --godot /path/to/godot

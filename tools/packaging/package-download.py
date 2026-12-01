@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -21,6 +22,27 @@ sys.path.insert(0, str(ROOT / 'tools/ci'))
 import desktop_packages as desktop
 import download_formats as downloads
 
+
+
+def download_appimage_asset(url, destination, expected_digest):
+    """Fetch a pinned asset and recover once from an expired cached redirect."""
+    asset_url = url
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(asset_url, timeout=60) as response, destination.open('wb') as stream:
+                shutil.copyfileobj(response, stream)
+            break
+        except urllib.error.HTTPError as error:
+            error.close()
+            if attempt or error.code != 618 or str(error.reason).strip().lower() != 'jwt:expired':
+                raise
+            destination.unlink(missing_ok=True)
+            # Ask the original release endpoint for a fresh CDN redirect.
+            asset_url = f'{url}?refresh={time.time_ns()}'
+            print('Retrying expired AppImage asset redirect: ' + destination.name)
+    if desktop.digest(destination) != expected_digest:
+        raise RuntimeError('AppImage build tool/runtime checksum mismatch: ' + destination.name)
+    destination.chmod(0o755)
 
 
 def create_dmg(staging, destination):
@@ -195,11 +217,7 @@ def main():
                 ('https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64',
                  '617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46', 'runtime-x86_64'))
             for url, digest, filename in pinned:
-                path = temporary / filename
-                urllib.request.urlretrieve(url, path)
-                if desktop.digest(path) != digest:
-                    raise RuntimeError('AppImage build tool/runtime checksum mismatch: ' + filename)
-                path.chmod(0o755)
+                download_appimage_asset(url, temporary / filename, digest)
             environment = dict(os.environ, ARCH='x86_64', APPIMAGE_EXTRACT_AND_RUN='1')
             subprocess.run([str(temporary / 'appimagetool.AppImage'), '--runtime-file', str(temporary / 'runtime-x86_64'),
                             str(appdir), str(directory / name)], env=environment, check=True, timeout=300)

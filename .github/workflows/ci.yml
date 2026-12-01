@@ -631,7 +631,9 @@ jobs:
           path: |
             artifacts/Blast-Circuit-${{ matrix.target }}-smoke.json
             artifacts/Blast-Circuit-${{ matrix.target }}-startup*.json
-            artifacts/windows-startup-guard/
+            artifacts/windows-startup-guard/run-*/menu.png
+            artifacts/windows-startup-guard/run-*/runtime.log
+            artifacts/windows-startup-guard/run-*/pending-launch-markers.json
             artifacts/windows-audio/*.json
             artifacts/*-startup-details/**/runtime.log
             artifacts/*-startup-details/**/*.png

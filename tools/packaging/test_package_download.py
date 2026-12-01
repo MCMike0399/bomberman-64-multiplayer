@@ -8,10 +8,42 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import urllib.error
 from unittest.mock import patch
 
 SPEC=importlib.util.spec_from_file_location('package_download',Path(__file__).with_name('package-download.py'))
 package=importlib.util.module_from_spec(SPEC);SPEC.loader.exec_module(package)
+
+
+class AppImageAssetDownload(unittest.TestCase):
+    url = 'https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage'
+
+    def test_expired_redirect_refreshes_original_url_and_verifies_payload(self):
+        payload = b'pinned AppImage tool'
+        expired = urllib.error.HTTPError('https://release-assets.githubusercontent.com/stale', 618, 'jwt:expired', {}, None)
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / 'appimagetool.AppImage'
+            with patch.object(package.urllib.request, 'urlopen', side_effect=[expired, io.BytesIO(payload)]) as fetch:
+                package.download_appimage_asset(self.url, path, hashlib.sha256(payload).hexdigest())
+            self.assertEqual(path.read_bytes(), payload)
+            requests = [call.args[0] for call in fetch.call_args_list]
+            self.assertEqual(len(requests), 2)
+            self.assertEqual(requests[0], self.url)
+            self.assertTrue(requests[1].startswith(self.url + '?refresh='))
+
+    def test_permanent_errors_checksum_mismatch_and_second_expiry_fail(self):
+        for responses, error_type, attempts in (
+            ([urllib.error.HTTPError(self.url, 404, 'Not Found', {}, None)], urllib.error.HTTPError, 1),
+            ([urllib.error.HTTPError(self.url, 618, 'other failure', {}, None)], urllib.error.HTTPError, 1),
+            ([io.BytesIO(b'incorrect')], RuntimeError, 1),
+            ([urllib.error.HTTPError(self.url, 618, 'jwt:expired', {}, None) for _ in range(2)], urllib.error.HTTPError, 2),
+            ([urllib.error.HTTPError(self.url, 618, 'jwt:expired', {}, None), io.BytesIO(b'incorrect')], RuntimeError, 2),
+        ):
+            with self.subTest(error=error_type, attempts=attempts), tempfile.TemporaryDirectory() as temporary:
+                with patch.object(package.urllib.request, 'urlopen', side_effect=responses) as fetch:
+                    with self.assertRaises(error_type):
+                        package.download_appimage_asset(self.url, Path(temporary) / 'asset', 'a' * 64)
+                self.assertEqual(fetch.call_count, attempts)
 
 
 class DmgCreation(unittest.TestCase):

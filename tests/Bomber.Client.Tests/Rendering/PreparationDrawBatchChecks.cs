@@ -58,6 +58,17 @@ internal static class PreparationDrawBatchChecks
             signal.SetResult();await pending;
             Check(forced==0&&!visible.ForceRendering&&timing.Milliseconds==0,"a normal callback arriving before the deadline retains the normal path");
         }
+        using(var visible=new PreparationDrawBatch())
+        {
+            var signal=new TaskCompletionSource();var update=new TaskCompletionSource();
+            var timing=new DeadlineClock();int forced=0;
+            var pending=visible.CompleteAsync(signal.Task,timing.Deadline,()=>{forced++;return Task.CompletedTask;},default,()=>update.Task);
+            timing.ExpirePending();
+            Check(!pending.IsCompleted,"fallback waits for the engine update before forcing a draw");
+            signal.SetResult();update.SetResult();await pending;
+            Check(forced==0&&visible.ForcedDraws==0&&!visible.ForceRendering&&timing.Count==1,
+                "an actual callback after the deadline but before fallback avoids a duplicate native draw");
+        }
         using(var stop=new CancellationTokenSource())using(var cancelled=new PreparationDrawBatch())
         {
             int forced=0;stop.Cancel();bool observed=false;

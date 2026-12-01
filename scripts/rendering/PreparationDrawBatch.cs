@@ -1,7 +1,7 @@
 namespace BlastCircuit.Rendering;
 
-/// <summary>Sequential preparation fence policy. One missed normal draw selects
-/// real forced rendering for the rest of this owner's batch, never the next one.</summary>
+/// <summary>Sequential preparation fences. One forced draw skips further
+/// callback deadlines in this owner's batch.</summary>
 public sealed class PreparationDrawBatch:IDisposable
 {
     // Overlay1 + two effect poses with3 draws each; every miniature has one
@@ -15,23 +15,27 @@ public sealed class PreparationDrawBatch:IDisposable
     public int ForcedDraws {get;private set;}
     public bool Completed=>_disposed;
 
-    public async Task CompleteAsync(Task normalDraw,Func<Task> deadline,Func<Task> forceRender,CancellationToken stopping)
+    public async Task CompleteAsync(Task normalDraw,Func<Task> deadline,Func<Task> forceRender,CancellationToken stopping,
+        Func<Task>? beforeForce=null)
     {
         ObjectDisposedException.ThrowIf(_disposed,this);
         stopping.ThrowIfCancellationRequested();
         if(!ForceRendering)
         {
             NormalWaits++;
-            if(await Task.WhenAny(normalDraw,deadline())==normalDraw)
-            {
-                stopping.ThrowIfCancellationRequested();
-                await normalDraw;
-                return;
-            }
-            stopping.ThrowIfCancellationRequested();
-            ForceRendering=true;
+            await Task.WhenAny(normalDraw,deadline());
         }
         stopping.ThrowIfCancellationRequested();
+        if(!normalDraw.IsCompleted&&beforeForce is not null)await beforeForce();
+        stopping.ThrowIfCancellationRequested();
+        // A slow renderer can still complete the draw before the engine thread
+        // reaches the fallback. Only force a draw while the fence is missing.
+        if(normalDraw.IsCompleted)
+        {
+            await normalDraw;
+            return;
+        }
+        ForceRendering=true;
         await forceRender();
         ForcedDraws++;
         stopping.ThrowIfCancellationRequested();

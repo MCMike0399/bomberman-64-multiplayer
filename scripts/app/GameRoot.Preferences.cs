@@ -30,7 +30,7 @@ public partial class GameRoot
         _uiAudio.Volume=_preferences.Volume;_arena.Audio.Volume=_preferences.Volume;
         ControllerHub.Current.VibrationEnabled=_preferences.Vibration;
         if(_launchMaxFps==0)Engine.MaxFps=_preferences.FrameCap;
-        _performanceBar.Visible=_preferences.PerformanceMetrics;
+        _performanceBar.Visible=_preferences.PerformanceMetrics&&ScreenName!=FreeCameraScreen;
         _hud.OffsetTop=_preferences.PerformanceMetrics?BlastCircuit.UI.Hud.PerformanceBar.BarHeight:0;
         _tutorialHud.OffsetTop=_hud.OffsetTop;
         if(_appliedGraphics!=_preferences.Graphics)

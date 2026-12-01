@@ -25,7 +25,8 @@ public partial class ArcadeMenu : Control
     /// <summary>Pause → Leave ends the session; the composition root decides which page it returns to.</summary>
     public event Action? LeaveRequested, QuitRequested;
     public event Action? LocalRequested, ReplayRequested, BackRequested, StartRoomRequested, ResumeRequested, SettingsChanged, TestVibrationRequested, CheckUpdatesRequested, InstallUpdateRequested;
-    private Button _retryLesson=null!,_pauseLeave=null!;
+    public event Action? FreeCameraRequested;
+    private Button _retryLesson=null!,_pauseLeave=null!,_pauseFreeCamera=null!;
     private string? _pausedTutorial;
     private Button _startRoom=null!,_copyCode=null!,_roomRules=null!;
     private string? _roomCode;

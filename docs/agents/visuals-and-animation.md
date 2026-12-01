@@ -125,6 +125,18 @@ Bomberman assets. Menus and matches reuse the same character. Locate the actual
 node/viewport being inspected: a hidden preview instance can make a geometry or
 animation assertion pass while the visible player remains wrong.
 
+## Free Camera
+
+The [free camera](../../scripts/arena/ArenaView.FreeCamera.cs) uses a second
+viewport camera. The battle rig still fits the ordinary view for the current
+window size. Subject follow reads the rendered player position, including
+Sea Sick's rocking deck. If the player disappears, the camera holds its
+last composition until the viewer chooses another subject. The free view
+excludes the battle HUD, throw previews, performance metrics, and floating
+player and pickup labels. Hide its control guide to frame a clean shot.
+Pause-menu entry, orbit, zoom, and selection draw on
+[Nintendo's Photo and Spectator modes](../history/mario-kart-world-camera-research.md).
+
 ## Preserve the compact silhouette
 
 The user's requested direction is a large softly rounded helmet, separate curved
@@ -210,6 +222,20 @@ the hands; a new pivot without updating the socket can separate bomb and hands.
 Keep local/world conversions explicit (`ToGlobal`, arena-local attachment and
 `TempleStageView.HeightScale`). `BombThrowRules` owns authority launch height;
 changing a cosmetic socket cannot repair a low physical throw launch.
+
+## Ghost grip
+
+[BomberModel.Ghost](../../scripts/arena/models/BomberModel.Ghost.cs) gives the free
+ghost a forward hover with trailing boots. When the snapshot names a host,
+the ghost blends behind the host's rendered helmet. Its gloves reach opposite
+sides of the shell and its tucked boots wriggle clear of the crown. Apply this
+after movement interpolation, host animation and held-player placement so the
+hands follow the same helmet the player sees. The grip scales with Tiny and
+Big hosts. During knockdown the grip frame levels out around the rendered
+helmet to keep the ghost above the floor. On release the pose blends back to
+the ghost's own size and interpolated position. `model-profile` checks glove
+contact at all three sizes and the knockdown clearance. `traversal` captures
+the battle camera plus two inspection angles.
 
 ## Knockdown, held and blast-death poses (2026-10-27 source work)
 
@@ -689,7 +715,10 @@ at the match intro if the arena changed too late. Never mid-round. The carried-b
 arc owns its material, so freeing the last arc releases its shader and pipelines.
 During the intro, a software client draws one small arc in the lit arena, then
 hides it without freeing it. Preset changes redraw the retained scenes behind “Applying graphics…”, using
-the new MSAA/environment policy and restoring the selected map. Only the
+the new MSAA/environment policy and restoring the selected map. Hidden arena
+preparation renders every preview and checks pixel readback with the longest
+viewport edge capped at 512 pixels. It restores the display-size viewport before
+showing the menu. Only the
 selected miniature is visible and processing. Keep these resources alive so
 revisiting a map does not rebuild geometry or recreate its shader pipelines.
 Headless QA builds miniatures on demand without claiming render preparation.
@@ -1104,6 +1133,8 @@ omits both outboard landmarks. The pyramid/frieze layout and camera stay fixed.
 
 One explicit disposable draw batch spans startup/preset overlay, production
 warmup and all real miniatures. After its first missing normal draw callback,
-remaining fences render through process update + ForceDraw/ForceSync; the next
-batch starts normal. Keep the 20-second bound, every draw/readback and cancellation.
+remaining fences use the next process update and force a draw only if the
+callback is still missing. A callback arriving during that update completes its
+fence without another draw. The next batch starts normal. Keep the 20-second
+bound, every draw/readback and cancellation.
 [Retained red/green and standalone roster contract](../history/preparation-draw-batch-20261116.md).

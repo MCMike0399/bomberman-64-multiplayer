@@ -179,6 +179,22 @@ internal static class TraversalAndGhostChecks
             for(int i=0;i<7;i++){m.SetInput(1,new PlayerInput(i%2==0?1:-1,0));Step(m,6);}
             Assert(P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"Victim reversals failed to shake off the ghost.");
         });
+        Check("a ghost can pull sideways and release its grip without immediately reattaching",()=>{
+            var m=Ghost();
+            float x=F(P(m,1),"x"),z=F(P(m,1),"z");
+            m.SetInput(0,new PlayerInput(0,1));m.SetInput(1,new PlayerInput(1,0,Aim:true));Step(m,8);
+            Assert(F(P(m,1),"x")>x+.9f&&F(P(m,1),"z")>z+.5f,"The ghost could not pull a moving host sideways.");
+
+            m.SetInput(0,new PlayerInput(0,0,A:true));m.SetInput(1,default);Step(m,2);
+            Assert(GameFixtures.Events(m).Any(e=>GameFixtures.Kind(e)=="ghost-detach"&&e.GetProperty("reason").GetString()=="released"),
+                "Pressing primary did not let go.");
+            Step(m,24);
+            Assert(P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"A released ghost grabbed the same host without a new approach.");
+
+            m.SetInput(0,new PlayerInput(0,-1));Step(m,12);
+            m.SetInput(0,new PlayerInput(0,1));Step(m,10);
+            Assert(P(m).GetProperty("latchedTo").GetString()=="local-1","A fresh approach could not latch the old host again.");
+        });
         return n;
     }
     static LocalMatch Match(bool ledge=false,bool water=false,bool stone=false,bool corner=false,bool voidEdge=false)

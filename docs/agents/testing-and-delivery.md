@@ -229,6 +229,15 @@ same-Wi-Fi party or relay task.
 
 The `tutorial` journey covers the lesson browser, accepted-action completion/failure, saved progress, retry/next, pause and free practice. [Tutorial verification](../tutorial.md#verification) pairs it with managed ordinary-input completion of every lesson.
 
+The windowed `free-camera` journey opens the view through Pause, checks the
+fixed battle camera, input, follow, and HUD removal, then resumes the same
+local match. `free-camera-online` uses an independent loopback server and a
+second client. It checks live deck motion, input isolation, and teardown when
+the server sends Results. Read `summary.json` and inspect the captures of the
+control guide, follow shot, clean shot, and restored battle view. Synthetic
+input exercises the controller publication path. Physical-device checks
+require a connected controller.
+
 `assets/testing/scenarios.json` is the common Python/C# catalog. Add a private
 parameterless `async Task` on the `PlaytestDriver` partial class in a new
 `scripts/testing/journeys/<area>/*Playtest.cs` file (areas: combat, input, matches,
@@ -540,7 +549,13 @@ onto cover and an upper-deck crate above a clear lower passage. These fixtures
 use ordinary input and actual explosion-created ghosts. The native `traversal`
 journey additionally walks a reachable stock Pyramid ledge above real seeded
 cover, captures its fall/landing, then records an unlatched ghost crown drop
-before verifying the existing latch lifecycle.
+and the rendered climb, grip and release. `TraversalAndGhostChecks` covers
+sideways pull, voluntary release, re-approach, expiry and shake-off.
+`dotnet run --project tests/Bomber.Ai.Tests -- --ghost-checks` verifies a CPU
+comes back from a blast, routes around a wall, and drags a host toward a lit bomb.
+Run `--soak --ghosts --stage=greedy-trap` for a mixed-difficulty CPU match
+matrix with ghost comeback enabled. The receipt counts the ticks CPUs spent
+gripping living hosts.
 
 ## Up & Down verification
 
@@ -705,11 +720,12 @@ QA forwards that deadline and retains outer cleanup/VM startup headroom. Online
 settings checks compare rendering with the latest accepted server lighting,
 since a real round can advance while graphics pipelines prepare.
 
-The eight-peer native capacity fixture must poll live sessions while later
-guests connect, wait for eight connected members in each accepted roster, and
-yield engine frames between guest polls. All eight clients share one engine
-thread in QA; batching their setup can otherwise starve the real host's
-heartbeat and trigger the production six-second takeover policy. Keep that
+The eight-peer native capacity fixture must poll and drain live sessions while
+later guests connect and wait for eight connected members in each accepted
+roster. The graphical main tour recorded a six-second host lease expiry
+before start while guests were still joining. On hardware, the fixture yields
+an engine frame to the real host between guest polls during joins as well as
+subsequent checks. All eight clients share one engine thread in QA. Keep the
 policy intact rather than weakening it to accommodate the fixture.
 Production and every hardware or headless gate keep six seconds. By user
 decision on 2026-10-28, the owned QA server for verified software-renderer
@@ -962,9 +978,11 @@ never runs faster in uncapped headless frames, and it is scope-bound
 (`using`). Hand messages a test needs to its callback rather than calling
 `DrainMessages` alongside it. The owner records its cadence for diagnostics. Otherwise a slow software-rendered
 journey overflows its 128-message control queue or misses the 6-second peer
-host lease. Both failures appeared on WARP/llvmpipe on 2026-10-28. On verified
-software renderers only, `peer-rooms` first warms its Top Rules arena, because
-a cold first load in a fresh process stalled past that lease. Every leaf
+host lease. Both failures appeared on WARP/llvmpipe on 2026-10-28.
+Graphical `peer-rooms` runs draw each test arena in local practice before
+opening its network room. A fresh hosted Metal `tour-18` hit the six-second
+host lease on the first Top Rules match with a 9.8-second frame gap. Direct
+transport and lease checks keep their original deadlines. Every leaf
 appends Godot's video/static memory to `leaf-memory.json` for cross-platform
 comparison.
 
@@ -1324,9 +1342,11 @@ successfully-sent outstanding input, combined with the visible interrupted
 footer. Rendered drain counts are diagnostic only: slow renderers coalesce state.
 The journey keeps its 240 s catalog ceiling (two independent 30 s terminal/menu
 trials; per-outage deadlines stay fixed), measured from the playtest driver's
-attachment. Startup runs before that point: engine boot plus the "Getting ready"
-graphics preparation that renders every arena miniature. The workflow bounds it
-separately with `--startup-timeout 420`. Hosted llvmpipe startup was ~93 s on
+attachment. The workflow bounds engine boot and startup graphics preparation
+separately with `--startup-timeout 420`. Software renderers now defer miniatures
+until arena selection and warm the match arena in the lobby. The fixture waits
+for that warmup before requesting the first match, so the battle-entry deadline
+measures authority and presentation after the cold renderer work. Hosted llvmpipe startup was ~93 s on
 2026-11-02 but 102–206 s across 2026-11-17..29 runs. Runs at about 190 s or more
 exhausted the former combined 240 s budget within seconds of the long dead path,
 which looked like a frozen frame loop (see `runner-summary.json` `startupSeconds`
@@ -1443,5 +1463,13 @@ sequences, position, supported height and the unchanged corridor. Default
 client checks exercise ownership, both stale interleavings, fresh recovery,
 connection-generation invalidation and unsent-neutral rejection.
 `network-input-pulse` additionally exercises the actual headless GameRoot route.
+On hosted Windows WARP, Quick Play movement passed and the other clients
+observed all three carries and blasts, but Windows drew too few frames to
+sample its own events before the server's four-second history expired.
+Quick Play and `network-input-pulse` now capture authority events from the
+session before its full snapshots can supersede them. The scoped capture is
+bounded, deduplicates sequence numbers and only returns events through the
+rendered snapshot's sequence. Quick Play requires the actual carry and blast
+of the same bomb in the original live round and connection generation.
 These local regressions do not qualify a three-platform native action witness
 or justify retrying unchanged failed CI until lucky.

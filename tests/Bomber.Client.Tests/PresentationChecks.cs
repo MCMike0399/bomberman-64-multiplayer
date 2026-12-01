@@ -24,6 +24,24 @@ static class PresentationChecks
         using(var doc=JsonDocument.Parse("""{"presentationSeq":155,"events":[{"seq":155,"kind":"pump"}]}"""))retained=cursor.Read(doc.RootElement);
         check(retained.Single().GetProperty("kind").GetString()=="pump","Presentation event payload survives transport document disposal");
 
+        using var capture=new NetworkSession.AuthorityEventCapture(State(5,5),_=>{});
+        var coalesced=new MessageBuffer();
+        foreach(var state in new[]{State(6,6),State(8,6,7,8),State(8,8),State(8)})
+        {
+            capture.Record(state);
+            coalesced.Add(JsonSerializer.SerializeToElement(new {t="state",d=state}));
+        }
+        var rendered=coalesced.Drain().Single().GetProperty("d");
+        check(rendered.GetProperty("events").GetArrayLength()==0,"A later snapshot can retire all action events before the display drains");
+        check(capture.DrainThrough(6).Select(Seq).SequenceEqual(new long[]{6}),"A capture only releases authority events through the rendered sequence");
+        check(capture.DrainThrough(rendered.GetProperty("presentationSeq").GetInt64()).Select(Seq).SequenceEqual(new long[]{7,8}),
+            "A capture retains each received action across snapshot replacement and server history expiry");
+        check(capture.DrainThrough(8).Count==0,"Draining again never counts a received action twice");
+        capture.Record(State(137,Enumerable.Range(9,129).Select(i=>(long)i).ToArray()));
+        bool overflowed=false;
+        try{capture.DrainThrough(137);}catch(InvalidOperationException){overflowed=true;}
+        check(overflowed,"A capture fails closed when its bounded event storage fills");
+
         await using var local=new LocalSession(new SessionSettings(Bots:0),1,practice:true);
         var initial=Latest(local);cursor.Reset();cursor.Read(initial);
         for(var i=0;i<64;i++)local.Advance(1d/30);

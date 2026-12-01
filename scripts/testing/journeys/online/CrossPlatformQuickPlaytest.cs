@@ -144,14 +144,14 @@ public partial class PlaytestDriver
         var positions = State.GetProperty("players").EnumerateArray().ToDictionary(p => p.GetProperty("id").GetString()!,
             p => new Vector2(p.GetProperty("x").GetSingle(), p.GetProperty("z").GetSingle()));
         var moved = new HashSet<string>();
-        // Carried timed bombs burn, so each actor's bomb lives about three seconds. A software
-        // renderer samples one superseding snapshot per multi-second frame; the authority repeats
-        // four seconds of accepted effects, so evidence accumulates from that history as well.
+        // A software-rendered frame can outlast the server's history of a carried bomb.
+        // Retain accepted events from the socket, then consume them through the rendered state.
         var bombs = new Dictionary<string,string>(); var bombBlasts = new HashSet<string>();
-        long effectBaseline=State.GetProperty("presentationSeq").GetInt64();
+        using var authorityEvents=session.CaptureAuthorityEvents(State);
         var directions=State.GetProperty("players").EnumerateArray().ToDictionary(p=>p.GetProperty("id").GetString()!,SafeNetworkNudge);
         var firstAcks=State.GetProperty("players").EnumerateArray().ToDictionary(p=>p.GetProperty("id").GetString()!,p=>p.GetProperty("ack").GetInt64());
         int observedRound=State.GetProperty("round").GetInt32(),observedMatch=session.Party!.Match,observedEpoch=session.Party.Epoch;
+        int observedGeneration=session.ConnectionGeneration;
         long actionAt = deadline + 14000;
         await ObserveUntil(() => State.GetProperty("serverTime").GetInt64() >= actionAt, 20);
         // Move empty-handed first: a carried bomb's fuse now burns, so it is created
@@ -236,7 +236,9 @@ public partial class PlaytestDriver
         void Observe()
         {
             var state=State;
-            if(state.GetProperty("round").GetInt32()!=observedRound||state.GetProperty("phase").GetInt32()!=1)
+            var party=session.Party;
+            if(session.ConnectionGeneration!=observedGeneration||party is null||party.Match!=observedMatch||party.Epoch!=observedEpoch||
+                state.GetProperty("round").GetInt32()!=observedRound||state.GetProperty("phase").GetInt32()!=1)
                 throw new InvalidOperationException("Crossplay actions must stay in the same live round");
             var actors=state.GetProperty("players").EnumerateArray().ToDictionary(p=>p.GetProperty("id").GetString()!);
             foreach (var (id,player) in actors)
@@ -248,24 +250,20 @@ public partial class PlaytestDriver
                     displacement.Dot(direction)>.12f&&displacement.Length()<=NetworkNudgeDistance&&Math.Abs(displacement.Cross(direction))<.2f)
                     moved.Add(id);
             }
-            var live=new HashSet<string>();
             foreach (var bomb in state.GetProperty("bombs").EnumerateArray())
             {
-                live.Add(bomb.GetProperty("id").GetString()!);
                 if (bomb.TryGetProperty("ownerId",out var owner)&&owner.GetString() is {} id&&
                     bomb.TryGetProperty("carrierId",out var carrier)&&carrier.GetString()==id&&
                     actors.TryGetValue(id,out var actor)&&HealthyNetworkActor(actor)&&actor.GetProperty("carrying").GetString()=="bomb")bombs.TryAdd(id,bomb.GetProperty("id").GetString()!);
             }
-            foreach (var effect in state.GetProperty("events").EnumerateArray().Where(e=>e.GetProperty("seq").GetInt64()>effectBaseline&&
-                e.GetProperty("round").GetInt32()==observedRound).OrderBy(e=>e.GetProperty("seq").GetInt64()))
+            foreach (var effect in authorityEvents.DrainThrough(state.GetProperty("presentationSeq").GetInt64()))
             {
+                if(effect.GetProperty("round").GetInt32()!=observedRound)continue;
                 string? kind=effect.GetProperty("kind").GetString(),id=effect.GetProperty("playerId").GetString(),bomb=effect.GetProperty("entityId").GetString();
                 if(kind=="death")throw new InvalidOperationException("Crossplay actor was eliminated during the action witness: "+id);
                 if(kind=="bomb-carry"&&id is not null&&bomb is not null&&positions.ContainsKey(id))bombs.TryAdd(id,bomb);
                 if(kind=="blast"&&id is not null&&bombs.TryGetValue(id,out var own)&&own==bomb)bombBlasts.Add(id);
             }
-            // A bomb leaves authority state only by exploding; this covers a blast older than the effect history.
-            foreach (var (id,bomb) in bombs)if(!live.Contains(bomb))bombBlasts.Add(id);
         }
         JsonElement LocalActor()=>State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==session.PlayerId);
         void RecordProgress()=>File.WriteAllText(Path.Combine(_output,"crossplay-progress.json"),JsonSerializer.Serialize(new{

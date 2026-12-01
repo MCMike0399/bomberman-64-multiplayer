@@ -5,6 +5,12 @@ using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
 
+if(args.Contains("--ghost-checks"))
+{
+    GhostChecks((pass,label)=>{if(!pass)throw new InvalidOperationException(label);Console.WriteLine("PASS "+label);});
+    return;
+}
+
 if(args.Contains("--stage-engagement")){StageEngagementChecks.Run(args);return;}
 if(args.Contains("--play-quality")){PlayQualityDiagnostics.Run(args);return;}
 if(args.Contains("--tournament")){TournamentDiagnostics.Run(args);return;}
@@ -100,6 +106,8 @@ escape.Step(40);
 var survivor=escape.Session.AiTestPlayers.First(p=>p.Slot==0);
 Check(survivor.Alive&&!survivor.Ghost,"normal bot escapes an approaching visible fuse through reachable safe terrain");
 
+GhostChecks(Check);
+
 var flood=new Fixture(temple,bots:2,suddenDeath:true);Fight(flood);
 flood.Session.AiTestPosition("cpu-0",6.5f,15.5f);flood.Session.AiTestPosition("cpu-1",10.5f,3.5f);
 flood.Session.AiTestFightTime(263);flood.Step(100);
@@ -194,3 +202,35 @@ for(int i=0;i<200;i++)quiet.Session.AiTestThink("cpu-0");
 long beforeAlloc=GC.GetAllocatedBytesForCurrentThread();for(int i=0;i<1000;i++)quiet.Session.AiTestThink("cpu-0");long allocation=GC.GetAllocatedBytesForCurrentThread()-beforeAlloc;
 Check(allocation<4096,"1000 steady-state path decisions reuse search memory ("+allocation+" bytes)");
 Console.WriteLine($"PASS: {checks} AI behavior, timing, determinism and allocation checks");
+
+static void GhostChecks(Action<bool,string> Check)
+{
+    var ghostArena=Fixture.Flat(spawns:[(3,5),(7,5),(10,10)]);
+    for(int z=3;z<=7;z++)ghostArena.Cells[5,z]=CellDef.Pillar;
+    foreach(var (x,z) in new[]{(9,10),(11,10),(10,9),(10,11)})ghostArena.Cells[x,z]=CellDef.Pillar;
+    var ghostMatch=new Fixture(ghostArena,bots:1,ghosts:true);
+    ghostMatch.Session.AiTestAddHuman("host",1);
+    ghostMatch.Session.AiTestAddHuman("rival",2);
+    ghostMatch.Session.AiTestPosition("host",7.5f,5.5f);
+    ghostMatch.Session.AiTestPosition("rival",10.5f,10.5f);
+    ghostMatch.Step(62);
+    var eliminatedBot=ghostMatch.Session.AiTestPlayers.Single(p=>p.IsBot);
+    var ghostHost=ghostMatch.Session.AiTestPlayers.Single(p=>p.Id=="host");
+    ghostMatch.Session.AiTestAddBomb(new BlastBomb { Id="eliminator",X=eliminatedBot.X,Z=eliminatedBot.Z,FuseTimer=.01f });
+    ghostMatch.Step();
+    Check(eliminatedBot.Alive&&eliminatedBot.Ghost,"a real blast leaves the CPU in ghost comeback");
+    for(int tick=0;tick<110&&eliminatedBot.LatchedToId is null;tick++)ghostMatch.Step();
+    Check(eliminatedBot.LatchedToId==ghostHost.Id,"the ghost CPU rounds a solid barrier and latches the closest reachable rival");
+    float hostX=ghostHost.X,hostZ=ghostHost.Z;
+    ghostMatch.Session.AiTestAddBomb(new BlastBomb { Id="bait",X=hostX,Z=hostZ-2,FuseTimer=2 });
+    ghostMatch.Step(12);
+    Check(ghostHost.Z<hostZ-.75f&&Math.Abs(ghostHost.X-hostX)<.1f,"the ghost CPU drags an idle host toward a visible lit bomb");
+    ghostHost.Input=new InputState(0,1,false,false,false);
+    ghostMatch.Step(52);
+    ghostHost.Input=default;
+    Check(ghostHost.Alive&&!ghostHost.Ghost,"the host can oppose the pull and escape the blast");
+    for(int tick=0;tick<120&&eliminatedBot.LatchedToId is not null;tick++)ghostMatch.Step();
+    Check(eliminatedBot.LatchedToId is null,"the first CPU grip expires");
+    for(int tick=0;tick<50&&eliminatedBot.LatchedToId is null;tick++)ghostMatch.Step();
+    Check(eliminatedBot.LatchedToId==ghostHost.Id,"with the other rival sealed off, the CPU breaks contact then approaches its former host again");
+}

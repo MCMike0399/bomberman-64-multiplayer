@@ -48,6 +48,7 @@ public sealed partial class BlastSession
             p.CarryFromPrimary=false;p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
             p.CarryingPlayerId = null;
             p.LatchedToId = null;
+            p.ReleasedHostId = null;
             p.LatchTimer = 0;
             p.LatchReverseCount = 0;
             p.ActiveBombs = 0;
@@ -160,10 +161,12 @@ public sealed partial class BlastSession
             player.StatusRemaining=Math.Max(0,player.StatusRemaining-dt);
             if(player.StatusRemaining==0 || !player.Alive || player.Ghost){player.StatusEffect="none";player.StatusRemaining=0;}
         }
-        // Tick bots.
         foreach (var p in _players.Values)
-            if (p.IsBot && p.Alive && !p.Ghost)
-                BotThink(p, dt);
+        {
+            if (!p.IsBot || !p.Alive || p.PendingRoundStart) continue;
+            if (p.Ghost) BotThinkAsGhost(p, dt);
+            else BotThink(p, dt);
+        }
 
         // Process inputs and apply physics.
         BeginBodyContacts();
@@ -172,7 +175,7 @@ public sealed partial class BlastSession
         DriftGutterPlayers(dt);
         TickPlayerCarrying(dt);
         ResolveBodyContacts(dt);
-        SynchronizeLatchedGhosts();
+        UpdateGhostContacts();
         DrownSubmergedEntities();
         if(_phase==RoundPhase.Hurry&&_stage.Id is BlastStages.BlizzardBattle or BlastStages.InTheGutter)KillInClosedColumns(context);
         TickBombs(context, dt);

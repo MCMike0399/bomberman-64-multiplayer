@@ -46,7 +46,7 @@ public partial class ArenaView
     /// <summary>Called every frame; local pacing is resynchronized by each accepted closure.</summary>
     private void AdvanceClosure(float dt)
     {
-        if(_terrain==null||!_closureAdvancing||!_battleActive)return;
+        if(_terrain==null||!_closureAdvancing||!BattleMotionActive)return;
         _closureFront=Mathf.Min(1,_closureFront+dt/BlastStages.HurryColumnSeconds(_stage));
         if(_stage==BlastStages.GreedyTrap)_terrain.AdvanceGreedyCompression(_closedLeftView+_closureFront,_closedRightView+_closureFront);
         else if(_stage==BlastStages.InTheGutter)_terrain.SetGutterCompression(_closedLeftView+_closureFront,_closedRightView+_closureFront);

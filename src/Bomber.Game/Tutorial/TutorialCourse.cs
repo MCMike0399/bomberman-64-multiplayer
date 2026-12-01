@@ -54,7 +54,7 @@ public static class TutorialCourse
         new("escape","Rivals and recovery","Break the hold","The partner is holding you. Make fresh direction changes or tap {bomb} repeatedly to escape.",
             ["Make three escape efforts","Escape the partner"],"Throws and holds are temporary. Recovery presses are consumed so you do not accidentally plant a bomb as you get up."),
         new("ghost","Rivals and recovery","Ghost comeback","Let your bomb eliminate you. As a ghost, move into the training partner to latch on.",
-            ["Become a ghost","Latch onto the partner"],"Ghosts move through bombs, cannot use them, and destroy pickups they touch. Latching is temporary. Water deaths return ghosts to dry land."),
+            ["Become a ghost","Latch onto the partner"],"While latched, move to tug your host or press {bomb} to let go. Ghosts pass through bombs and destroy pickups they touch."),
         new("shake","Rivals and recovery","Shake off a ghost","A ghost is riding you. Reverse direction six times quickly to shake it off.",
             ["Shake off the ghost"],"A latch also expires after four seconds. Practice the faster escape: alternate left and right, allowing a moment between turns."),
         new("flood","Ready to battle","Beat the rising water","Hurry! Climb the central stairs to the upper terrace and stay above the flood.",

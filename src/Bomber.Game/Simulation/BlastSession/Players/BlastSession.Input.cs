@@ -17,7 +17,10 @@ public sealed partial class BlastSession
             if (ghost.Alive && ghost.Ghost && ghost.LatchedToId is { } victimId)
             {
                 if (_players.TryGetValue(victimId, out var victim) && victim.Alive && !victim.Ghost)
-                    TrackLatch(ghost, victim, dt);
+                {
+                    if (ghost.Input.A && !ghost.PrevA) DetachGhost(ghost, "released");
+                    else TrackLatch(ghost, victim, dt);
+                }
                 else
                     DetachGhost(ghost);
             }
@@ -26,18 +29,16 @@ public sealed partial class BlastSession
             if (!p.Alive || p.PendingRoundStart)
                 continue;
 
-            // Determine effective input (may be overridden by a latching ghost).
-            var possessor = _players.Values.FirstOrDefault(g => g.Alive && g.Ghost && g.LatchedToId == p.Id);
-            var input = possessor is null ? p.Input : p.Input with
-            {
-                X = p.Input.X + possessor.Input.X*.3f,
-                Z = p.Input.Z + possessor.Input.Z*.3f,
-            };
-            if(input.Length>1)input=input with {X=input.X/input.Length,Z=input.Z/input.Length};
+            var input = p.Input;
             // Clients preserve stick magnitude for precision aim. With no bomb,
             // the ignored modifier must retain ordinary full-speed walking.
             if(input.Aim&&p.CarryingBombId is null&&input.Length>0)
                 input=input with {X=input.X/input.Length,Z=input.Z/input.Length};
+            // Keep the host's own buttons. A full stick still wins a head-on tug.
+            var possessor = _players.Values.FirstOrDefault(g => g.Alive && g.Ghost && g.LatchedToId == p.Id);
+            if (possessor is not null)
+                input = input with { X = input.X + possessor.Input.X * GhostSteering, Z = input.Z + possessor.Input.Z * GhostSteering };
+            if(input.Length>1)input=input with {X=input.X/input.Length,Z=input.Z/input.Length};
 
             // Count down timers.
             if (p.InvincibleTimer > 0) p.InvincibleTimer = Math.Max(0,p.InvincibleTimer-dt);
@@ -63,12 +64,10 @@ public sealed partial class BlastSession
             p.PrevB = input.B;
             p.PrevR = input.R;p.PrevStop=input.Stop;
 
-            // Ghosts retain movement/latching, but no bomb input or collision path.
             if(p.Ghost)
             {
                 ClearKick(p);ClearThrowAim(p);
                 if(p.LatchedToId is null)MovePlayer(p,input,dt);
-                if(_ghostsEnabled&&p.LatchedToId is null)TryLatch(p);
                 continue;
             }
             if(stopPress)StopKickedBombs(p);

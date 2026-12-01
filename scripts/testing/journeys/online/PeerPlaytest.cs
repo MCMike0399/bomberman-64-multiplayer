@@ -11,18 +11,11 @@ public partial class PlaytestDriver
 {
     private async Task PeerRooms()
     {
-        if(SoftwareRenderer)
-        {
-            // A fresh software-rendered process stalls for seconds on its first
-            // Top Rules load, beyond the 6-second peer host lease. Hardware and
-            // the single-process Mac tour already have these pipelines warm.
-            _root.StartLocal(new SessionSettings(Stage:"top-rules",Bots:0),1,practice:true);
-            await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"software renderer warms the peer arena",900);
-            _root.Back();await Frames(3);
-        }
+        var settings=new SessionSettings(Stage:"top-rules",Bots:0,Wins:1);
+        await DrawPeerArenaBeforeJoining(settings);
         _root.Navigate("Online"); await Frames(3); await Capture("peer-online-options");
         Check(_root.FindChildren("*","",true,false).OfType<Godot.Button>().Any(b=>b.IsVisibleInTree()&&b.Text=="Create private room") && _root.FindChildren("*","",true,false).OfType<Godot.Button>().Any(b=>b.IsVisibleInTree()&&b.Text=="Play online"),"online screen offers automatic private rooms and public matchmaking");
-        await _root.StartOnlineAsync(new Uri(_server),"Peer host",new SessionSettings(Stage:"top-rules",Bots:0,Wins:1),NetworkMode.CreatePeer);
+        await _root.StartOnlineAsync(new Uri(_server),"Peer host",settings,NetworkMode.CreatePeer);
         var host=(NetworkSession)_root.ActiveSession!;
         Check(host.Party?.Hosting=="peer"&&!host.Party.CanStart,"peer room requires two connected people");
         await Capture("peer-waiting-for-player");
@@ -73,9 +66,22 @@ public partial class PlaytestDriver
         }
     }
 
+    private async Task DrawPeerArenaBeforeJoining(SessionSettings settings)
+    {
+        if(_headless)return;
+        // A fresh rendered process can stall longer than the host lease on its
+        // first arena draw. Draw the real stage before opening a network room.
+        _root.StartLocal(settings,1,practice:true);
+        await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"renderer warms the peer arena: "+settings.Stage,900);
+        await Frames(3);
+        _root.Back();await Frames(3);
+    }
+
     private async Task PeerFullRoom()
     {
-        await _root.StartOnlineAsync(new Uri(_server),"Eight-peer host",new SessionSettings(Bots:0),NetworkMode.CreatePeer);
+        var settings=new SessionSettings(Bots:0);
+        await DrawPeerArenaBeforeJoining(settings);
+        await _root.StartOnlineAsync(new Uri(_server),"Eight-peer host",settings,NetworkMode.CreatePeer);
         var host=(NetworkSession)_root.ActiveSession!;
         var guests=new List<NetworkSession>();var states=new Dictionary<string,JsonElement>();
         var rosters=new Dictionary<string,int>();var actorIndices=new Dictionary<string,int>();
@@ -108,9 +114,8 @@ public partial class PlaytestDriver
                 var joining=NetworkSession.ConnectAsync(new Uri(_server),$"Peer {i+1}",new SessionSettings(Bots:0),NetworkMode.JoinCode,host.JoinCode,peerFactory:()=>forceThis?(IPeerLink)new FaultablePeerLink(()=>true,useStun:!new Uri(_server).IsLoopback):new GodotPeerLink(useStun:!new Uri(_server).IsLoopback));
                 while(!joining.IsCompleted)
                 {
-                    host.Advance(1d/30);
-                    if(!slowFrames)foreach(var peer in guests)peer.Advance(1d/30);
-                    await Frames(1);await Task.Delay(16);
+                    await PumpGuests();
+                    await Task.Delay(16);
                 }
                 var joined=await joining;guests.Add(joined);actorIndices[joined.PlayerId!]=i;
                 if(slowFrames)live.Add(KeepFixtureLive(joined,m=>Record(joined,m)));
@@ -138,22 +143,24 @@ public partial class PlaytestDriver
             if(directFailure is not null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(directFailure).Throw();
         }
         finally{foreach(var owner in live)owner.Dispose();foreach(var peer in guests)await peer.DisposeAsync();_root.Back();}
+        async Task PumpGuests()
+        {
+            if(slowFrames||guests.Count==0){await Frames(1);return;}
+            foreach(var peer in guests)
+            {
+                peer.Advance(1d/30);
+                foreach(var message in peer.DrainMessages())Record(peer,message);
+                // GameRoot advances the host on each frame, including during joins.
+                await Frames(1);
+            }
+        }
         async Task Until(Func<bool> predicate,string description)
         {
             var clock=Stopwatch.StartNew();ulong startFrame=Godot.Engine.GetProcessFrames();
             while(!predicate()&&Waiting(clock,20,startFrame))
             {
-                if(slowFrames){await Frames(1);continue;}
-                host.Advance(1d/30);
-                foreach(var peer in guests)
-                {
-                    peer.Advance(1d/30);
-                    foreach(var m in peer.DrainMessages())Record(peer,m);
-                    // These seven clients share the engine thread in QA. Give
-                    // the real host a frame between native connection polls.
-                    await Frames(1);
-                }
-                await Task.Delay(16);
+                await PumpGuests();
+                if(!slowFrames)await Task.Delay(16);
             }
             long checkpointUtc=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();bool passed=predicate();
             var diagnostic=new{description,passed,actionPlayer,host=host.PeerTransport,hostStatus=host.Status,hostParty=host.Party,

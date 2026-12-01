@@ -53,6 +53,7 @@ public partial class ArenaView
             if(!_entities.TryGetValue(id,out var node))
             {
                 node=new BomberModel(_art,color,Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),slot));_dynamic.AddChild(node);_entities[id]=node;node.Position=PositionOf(p);
+                foreach(var label in node.GetChildren().OfType<Label3D>())label.Layers=BattleAnnotationLayer;
             }
             if (!ghost) _livingBombers.Add((BomberModel)node);
             ((BomberModel)node).SetSuitColor(color);
@@ -126,7 +127,7 @@ public partial class ArenaView
             }
             node.Position=new(F(meteor,"x"),_terrain.OverlaySurface(F(meteor,"x"),F(meteor,"z")),F(meteor,"z"));
             ((MeteorView)node).SetRemaining(F(meteor,"remaining"));
-            node.SetProcess(_battleActive);
+            node.SetProcess(BattleMotionActive);
         }
         foreach(var item in data.GetProperty("items").EnumerateArray())
         {

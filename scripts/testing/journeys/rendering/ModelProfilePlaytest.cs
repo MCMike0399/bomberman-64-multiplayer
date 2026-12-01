@@ -2,6 +2,7 @@ using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using BlastCircuit.Arena.Models;
+using BlastCircuit.Rendering;
 namespace BlastCircuit.Testing;
 
 public partial class PlaytestDriver
@@ -45,6 +46,7 @@ public partial class PlaytestDriver
             sound&=cross.LengthSquared()>1e-12f&&cross.Dot(normals[a]+normals[b]+normals[c])<0;
         }
         Check(sound,"actual curved face mesh has nondegenerate outward clockwise triangles");
+        await CheckGhostGripProfile(player);
         Event("model-profile-dimensions",new {helmet=headSize.ToString(),torso=bodySize.ToString()});
         var arenaCamera=_root.GetViewport().GetCamera3D()!;
         var closeup=new Camera3D {Fov=32,Near=.05f,Far=100};_root.AddChild(closeup);closeup.MakeCurrent();
@@ -64,5 +66,71 @@ public partial class PlaytestDriver
             Input(0,default);arenaCamera.MakeCurrent();closeup.QueueFree();
             _root.Back();await Frames(3);
         }
+    }
+
+    private async Task CheckGhostGripProfile(BomberModel reference)
+    {
+        var poseFixture = new Node3D();
+        AddChild(poseFixture);
+        poseFixture.GlobalPosition = reference.GlobalPosition + new Vector3(7f, 0, 1.2f);
+        try
+        {
+            var art = new ArtMaterials();
+            var host = new BomberModel(art, ArtMaterials.PlayerColors[0], "");
+            var ghost = new BomberModel(art, ArtMaterials.PlayerColors[1], "");
+            poseFixture.AddChild(host);
+            poseFixture.AddChild(ghost);
+            ghost.Pose(false, false, true);
+            ghost.Animate(1.6f, 0);
+            var shell = (MeshInstance3D)host.FindChild("HelmetShell", true, false);
+            var bounds = shell.Mesh.GetAabb();
+            foreach (float scale in new[] { .65f, 1f, 1.4f })
+            {
+                host.StatusScale = scale;
+                host.Animate(1f / 30, 0);
+                ghost.Animate(1f / 30, 0);
+                ghost.ApplyGhostPose(host, .15f);
+                var (left, right) = ghost.GripGloveCenters;
+                left = shell.ToLocal(left) - bounds.GetCenter();
+                right = shell.ToLocal(right) - bounds.GetCenter();
+                var radii = bounds.Size * .5f;
+                float leftShell = (left / radii).Length(), rightShell = (right / radii).Length();
+                Check(left.X < -.7f * radii.X && right.X > .7f * radii.X &&
+                    leftShell is > 1f and < 1.4f && rightShell is > 1f and < 1.4f,
+                    $"both ghost gloves reach the helmet sides at host scale {scale}");
+            }
+            host.StatusScale = 1;
+            host.Pose(false, true, false);
+            for (int frame = 0; frame < 15; frame++)
+            {
+                host.Animate(1f / 30, 0);
+                ghost.Position = host.Position;
+                ghost.Rotation = Vector3.Zero;
+                ghost.Animate(1f / 30, 0);
+                ghost.ApplyGhostPose(host, 1f / 30);
+            }
+            Check(host.DizzyEyes, "the host rig is visibly knocked down");
+            Check(ghost.BodyLowestPoint >= host.GlobalPosition.Y - .02f,
+                "the ghost grip stays above the floor when the host is knocked down");
+            if (!_headless)
+            {
+                var battle = GetViewport().GetCamera3D()!;
+                var inspection = new Camera3D { Fov = 38, Near = .05f };
+                AddChild(inspection);
+                try
+                {
+                    var target = host.GlobalPosition + new Vector3(0, .68f, -.65f);
+                    inspection.LookAtFromPosition(target + new Vector3(2.8f, 1.5f, 1.4f), target);
+                    inspection.MakeCurrent();
+                    await Capture("ghost-grip-knocked-down-inspection", 0);
+                }
+                finally
+                {
+                    battle.MakeCurrent();
+                    inspection.QueueFree();
+                }
+            }
+        }
+        finally { poseFixture.Free(); }
     }
 }
