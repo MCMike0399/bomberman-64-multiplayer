@@ -1,3 +1,36 @@
+# v0.50.0 delivered
+
+Blast Circuit v0.50.0, build 63, was published on **2026-12-01 at 23:22:35 UTC**.
+The source is `409402a4dcdd0a050c6c374ab7420f77346c68b2` with protocol token
+`8/0.50.0/63`. [Signed downloads and player notes](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.50.0)
+
+The release adds latched bomb carry and direct aiming with the mouse or right
+stick. All 56 checks passed on [PR #170](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/170)
+before merge. A follow-up fixture change confirms native cursor arrival and
+stability before checking the landing ring. The original Windows package
+passed 235 assertions on a focused R11 rerun. The same package with the revised
+test assembly passed 250 assertions and recorded five native cursor observations.
+
+- Main Verification passed for the release commit, including the complete
+  Mac tour, saved-settings startup, signed update from v0.49.0, packaged replay
+  and three-platform Quick Play.
+  [Verification 46757047682](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46757047682)
+- R13 Linux and the R11 Windows VM both passed physical GPU qualification.
+  The workflow bound both exact-source receipts to the same Verification run.
+  [GPU qualification 46758196894](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46758196894)
+- The protected manual deployment verified release identity and real room
+  placement on both production targets. Anonymous post-publication verification
+  passed for all 44 assets, including signatures, CI byte equality, tag and
+  latest stable channel.
+  [Publication 46768331255](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46768331255)
+
+| Archive | SHA-256 |
+| --- | --- |
+| Mac | `255bcbef48bf3590eea1832524488195dc93e61211da02675de583a7ef4451c0` |
+| Windows | `30c66d3f7b62f78964c9fd726883d1a0767184b341a72ce65726fd95ce5e5be6` |
+| Linux | `5cc8a89d7dcc1e1542a0e54bf167856c6aa3e4feac378d6bbe82f7f0673914a8` |
+| Server | `9697ca76a839d45ee840c5f8cfdfc2df0ceb9de2ddf71ed66600643433f8a724` |
+
 # v0.49.0 delivered
 
 Blast Circuit v0.49.0, build 62, was published at **2026-12-01 03:11:54 UTC**.
