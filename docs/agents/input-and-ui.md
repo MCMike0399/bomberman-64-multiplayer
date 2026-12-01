@@ -67,6 +67,8 @@ readies and pumps without reaching across to A. Both held state and sub-frame
 taps use the alias; B remains menu Back, X remains remote, and A still works.
 
 Space has no gameplay action. F11 or Alt+Enter toggles fullscreen and saves the selected mode.
+While latched to a living player, a ghost uses movement to pull and taps the
+bound Bomb action to let go. The battle hint uses the current bindings.
 Windows keeps the same L/Shift precision-aim binding. Its launcher owns a
 focus-scoped accessibility shortcut guard: only HOTKEYACTIVE/CONFIRMHOTKEY
 are cleared, only when the corresponding feature is off, without profile

@@ -73,6 +73,7 @@ public partial class PlaytestDriver
         foreach(int seat in new[]{0,1,2})Input(seat,default);
         _root.StartLocal(new SessionSettings(Stage:"sunken-temple",Bots:0),3,practice:false);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"three-human real match reaches fight for ghost interaction",150);
+        await GrappleWalk(2,21,12);
         await GrappleWalk(0,12,13);await GrappleWalk(1,15,13);
         Input(0,new PlayerInput(0,1));await Frames(1);
         Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);
@@ -100,11 +101,17 @@ public partial class PlaytestDriver
         Check(Math.Abs(GrappleValue(GrapplePlayer(0),"x")-GrappleValue(GrapplePlayer(1),"x"))<.02f&&
             Math.Abs(GrappleValue(GrapplePlayer(0),"z")-GrappleValue(GrapplePlayer(1),"z"))<.02f,"latched ghost authority follows final host movement");
         Input(0,default);Input(1,default);await Frames(4);
-        var ghostModel=TraversalModel(0);var hostModel=TraversalModel(1);var relative=ghostModel.Position-hostModel.Position;
-        Check(Math.Abs(relative.X)<.03f&&Math.Abs(relative.Z)<.03f&&Math.Abs(relative.Y-1.5f)<.03f,"actual ghost mesh rides visibly above the interpolated living model");
-        await Capture("ghost-rides-living-player");
+        var ghostModel=TraversalModel(0);var hostModel=TraversalModel(1);
+        CheckGhostGrip(ghostModel, hostModel);
+        await Capture("ghost-grip-battle-camera");
+        if (!_headless) await CaptureGhostGrip(hostModel);
+        Input(1,new PlayerInput(0,-1));await Frames(8);Input(1,default);await Frames(4);
+        CheckGhostGrip(ghostModel, hostModel);
+        await Capture("ghost-grip-after-turn");
         await WaitState(_=>GrapplePlayer(0).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"ghost latch expires and restores independent controls",260);
         Check(State.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="ghost-detach"),"finite ghost detach is recorded by the authority");
+        await Frames(9);
+        Check(Math.Abs(ghostModel.Position.Y-hostModel.Position.Y)<.2f,"released ghost settles back to its own ground-level presentation");
         await Capture("ghost-detached");
         _root.Back();await Frames(3);
     }
@@ -145,4 +152,37 @@ public partial class PlaytestDriver
 
     private BomberModel TraversalModel(int seat)=>_root.FindChildren("*","",true,false).OfType<BomberModel>()
         .Single(m=>m.IsVisibleInTree()&&m.FindChildren("*","",true,false).OfType<Label3D>().Any(label=>label.Text==$"P{seat+1}"));
+
+    private void CheckGhostGrip(BomberModel ghost, BomberModel host)
+    {
+        var hostFacing=host.GlobalBasis.Orthonormalized().Inverse();
+        var (left,right)=ghost.GripGloveCenters;
+        left=hostFacing*(left-host.HeadWorldCenter);
+        right=hostFacing*(right-host.HeadWorldCenter);
+        Check(left.X<-.24f&&right.X>.24f&&left.Length()<.59f&&right.Length()<.59f,
+            "the two rendered ghost gloves hold opposite sides of the host's helmet");
+        Check((hostFacing*(ghost.GlobalPosition-host.HeadWorldCenter)).Z<-.4f,
+            "the tucked ghost body hangs behind the host's helmet");
+    }
+
+    private async Task CaptureGhostGrip(BomberModel host)
+    {
+        var battle = GetViewport().GetCamera3D()!;
+        var inspection = new Camera3D { Fov = 38, Near = .05f };
+        AddChild(inspection);
+        try
+        {
+            var target = host.HeadWorldCenter + Vector3.Up * .22f;
+            inspection.LookAtFromPosition(target + host.GlobalBasis.Orthonormalized() * new Vector3(3.8f, 1.5f, 2.1f), target);
+            inspection.MakeCurrent();
+            await Capture("ghost-grip-inspection");
+            inspection.LookAtFromPosition(target + host.GlobalBasis.Orthonormalized() * new Vector3(-3.6f, 1.7f, -2.0f), target);
+            await Capture("ghost-grip-rear-inspection");
+        }
+        finally
+        {
+            battle.MakeCurrent();
+            inspection.QueueFree();
+        }
+    }
 }

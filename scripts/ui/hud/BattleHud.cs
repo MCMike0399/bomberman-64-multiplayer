@@ -65,7 +65,7 @@ public partial class BattleHud : Control
         if(stage.TryGetProperty("winsTarget",out var wins))_winsTarget=wins.GetInt32();
         if(stage.TryGetProperty("roundSeconds",out var seconds))_roundSeconds=seconds.GetSingle();
     }
-    public void State(JsonElement state)
+    public void State(JsonElement state, string? onlinePlayerId)
     {
         var players=state.GetProperty("players").EnumerateArray().OrderBy(p=>p.GetProperty("slot").GetInt32()).ToArray();
         var signature=string.Join(',',players.Select(p=>p.GetProperty("slot").GetInt32()));
@@ -114,25 +114,33 @@ public partial class BattleHud : Control
             _phaseDetail.Text=winner.ValueKind==JsonValueKind.Object
                 ? $"{PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32())} wins the {(winner.GetProperty("wins").GetInt32()>=_winsTarget?"match":"round")}!"
                 : reason=="time_up"?"Draw · No point awarded":"No survivors · No point awarded";
-        _recovery.Text=phase==3?"":Hint(state,players);_hint.Visible=_recovery.Text.Length>0;
+        _recovery.Text=phase==3?"":Hint(state,players,onlinePlayerId);_hint.Visible=_recovery.Text.Length>0;
     }
-    private static string Hint(JsonElement state,JsonElement[] players)
+    private static string Hint(JsonElement state,JsonElement[] players,string? onlinePlayerId)
     {
         var recovering=players.Where(p=>p.GetProperty("alive").GetBoolean()&&!p.GetProperty("ghost").GetBoolean()&&p.GetProperty("stunned").GetBoolean()).ToArray();
         if(recovering.Length>0)return string.Join(", ",recovering.Select(p=>Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),p.GetProperty("slot").GetInt32())))+" dizzy: wiggle the stick and tap buttons to recover";
         var family=ControllerHub.Current.ActiveFamily;
-        foreach(var p in players.Where(p=>!p.GetProperty("bot").GetBoolean()&&p.GetProperty("alive").GetBoolean()&&!p.GetProperty("ghost").GetBoolean()))
+        string ghostHint="";
+        foreach(var p in players.Where(p=>!p.GetProperty("bot").GetBoolean()&&p.GetProperty("alive").GetBoolean()))
         {
             int seat=p.GetProperty("slot").GetInt32();
+            bool ghost=p.GetProperty("ghost").GetBoolean();
+            if(ghost && onlinePlayerId is not null && p.GetProperty("id").GetString()!=onlinePlayerId)continue;
             // Keyboard hints name the seat's own keys; a gamepad hint names the active pad family's buttons.
-            var scheme=ControlPrompts.Scheme(family,seat);bool keys=family==ControllerFamily.Keyboard;
-            string primary=ControlPrompts.Names(scheme,BindingAction.Bomb,keys?1:2),carry=ControlPrompts.Names(scheme,BindingAction.Carry,keys?1:2),
-                remote=ControlPrompts.Names(scheme,BindingAction.Remote,2);
+            var scheme=ControlPrompts.Scheme(family,ghost&&onlinePlayerId is not null?0:seat);bool keys=family==ControllerFamily.Keyboard;
+            string primary=ControlPrompts.Names(scheme,BindingAction.Bomb,keys?1:2);
             string who=Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),seat);
+            if (ghost)
+            {
+                if (ghostHint.Length==0 && p.TryGetProperty("latchedTo", out var host) && host.ValueKind == JsonValueKind.String)
+                    ghostHint=$"{who} · Pull with {ControlPrompts.Move(scheme)} · Let go with {PromptBar.Spoken(primary)}";
+                continue;
+            }
             if(p.GetProperty("carrying").GetString()=="bomb")
             {
                 bool latched=p.TryGetProperty("carryFromPrimary",out var primaryCarry)&&primaryCarry.GetBoolean();
-                string aim=ControlPrompts.Names(scheme,BindingAction.Aim);
+                string aim=ControlPrompts.Names(scheme,BindingAction.Aim),carry=ControlPrompts.Names(scheme,BindingAction.Carry,keys?1:2);
                 string release=latched?$"{PromptBar.Spoken(carry)} throws":$"release {PromptBar.Spoken(carry)} to throw";
                 var held=state.GetProperty("bombs").EnumerateArray().FirstOrDefault(b=>b.TryGetProperty("carrierId",out var id)&&id.GetString()==p.GetProperty("id").GetString());
                 if(held.ValueKind!=JsonValueKind.Undefined&&held.TryGetProperty("charging",out var charging)&&charging.GetBoolean())
@@ -143,9 +151,12 @@ public partial class BattleHud : Control
                 return $"{who}: {PromptBar.Spoken(primary)} pumps · {point}hold {aim} to aim · {release}";
             }
             if(state.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("remote").GetBoolean()&&b.GetProperty("ownerId").GetString()==p.GetProperty("id").GetString()))
+            {
+                string remote=ControlPrompts.Names(scheme,BindingAction.Remote,2);
                 return $"{who}'s remote bombs are waiting. {PromptBar.Spoken(remote)} sets them off";
+            }
         }
-        return "";
+        return ghostHint;
     }
     private void BuildTokens(JsonElement[] players)
     {

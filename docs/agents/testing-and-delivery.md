@@ -549,7 +549,13 @@ onto cover and an upper-deck crate above a clear lower passage. These fixtures
 use ordinary input and actual explosion-created ghosts. The native `traversal`
 journey additionally walks a reachable stock Pyramid ledge above real seeded
 cover, captures its fall/landing, then records an unlatched ghost crown drop
-before verifying the existing latch lifecycle.
+and the rendered climb, grip and release. `TraversalAndGhostChecks` covers
+sideways pull, voluntary release, re-approach, expiry and shake-off.
+`dotnet run --project tests/Bomber.Ai.Tests -- --ghost-checks` verifies a CPU
+comes back from a blast, routes around a wall, and drags a host toward a lit bomb.
+Run `--soak --ghosts --stage=greedy-trap` for a mixed-difficulty CPU match
+matrix with ghost comeback enabled. The receipt counts the ticks CPUs spent
+gripping living hosts.
 
 ## Up & Down verification
 

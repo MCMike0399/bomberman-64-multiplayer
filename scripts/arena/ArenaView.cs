@@ -308,18 +308,26 @@ public partial class ArenaView : Node3D
             var position=_playerMotion.TryGetValue(id,out var motion)?motion.Advance(dt):previous.DistanceSquaredTo(target)>16?target:previous.Lerp(target,positionBlend);
             node.Position=position;
             if(_facings.TryGetValue(id,out var angle))node.Rotation=new Vector3(0,Mathf.LerpAngle(node.Rotation.Y,angle,facingBlend),0);
-            if(node is BomberModel model)model.Animate(dt,new Vector2(position.X-previous.X,position.Z-previous.Z).Length());
+            if(node is BomberModel model)
+            {
+                model.Animate(dt,_ghostHosts.ContainsKey(id)?0:new Vector2(position.X-previous.X,position.Z-previous.Z).Length());
+                model.ApplyGripNameOffset(dt);
+            }
         }
-        foreach(var (ghost,host) in _ghostHosts)
-            if(_entities.TryGetValue(ghost,out var rider)&&_entities.TryGetValue(host,out var living))
-                rider.Position=living.Position+new Vector3(0,1.5f,0);
         // Ride directly above the carrier's rendered hands; separate snapshot buffers would let the two drift apart.
         foreach(var (victim,carrier) in _holders)
             if(_entities.TryGetValue(victim,out var held)&&_entities.TryGetValue(carrier,out var lifter))
                 held.Position=new(lifter.Position.X,held.Position.Y,lifter.Position.Z);
-        foreach(var entity in _entities.Values)
-            if(entity is BombModel {CarrierId: { } carrier} bomb&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel actor)
+        foreach(var (id,entity) in _entities)
+        {
+            if(entity is BomberModel model)
+            {
+                var host = _ghostHosts.TryGetValue(id, out var hostId) ? _entities.GetValueOrDefault(hostId) as BomberModel : null;
+                model.ApplyGhostPose(host, dt);
+            }
+            else if(entity is BombModel {CarrierId: { } carrier} bomb&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel actor)
                 bomb.Position=bomb.Position.Lerp(_dynamic.ToLocal(actor.BombSocket),carryBlend);
+        }
         foreach(var (id,explosion) in _explosions)
             if(!GodotObject.IsInstanceValid(explosion))_expiredExplosions.Add(id);
         foreach(var id in _expiredExplosions)_explosions.Remove(id);

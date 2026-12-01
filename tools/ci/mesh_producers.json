@@ -12671,7 +12671,7 @@
     "scripts/arena/ArenaView.Closure.cs": "b5cbb051aeca0ffd4619a78added7af87bdd6707b52a37c07135dfe5cb8f3c21",
     "scripts/arena/ArenaView.Presentation.cs": "89980438d8396b554d1a4214b7a8f324be35977f06d1090ccf86179215db963a",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
-    "scripts/arena/ArenaView.cs": "7c0d214e58f568d51ce94dd767b24fb808f860b45c6de0a1f728eb583fd437f7",
+    "scripts/arena/ArenaView.cs": "cf448358ce142d2c4533fbb9222e8ccc4c26ecd2da9604680f68fc2e157f7334",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",

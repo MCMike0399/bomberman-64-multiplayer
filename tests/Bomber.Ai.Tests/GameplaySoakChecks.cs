@@ -48,6 +48,7 @@ static class GameplaySoakChecks
         public int Pickups {get;set;}
         public int TerrainDrops {get;set;}
         public int Deaths {get;set;}
+        public int GhostGripTicks {get;set;}
         public int RoundsCompleted {get;set;}
         public int[] Wins {get;set;}=[];
         public string EndPhase {get;set;}="";
@@ -69,6 +70,7 @@ static class GameplaySoakChecks
             Console.WriteLine("PASS status-item stock seed retains bot liveness");return;
         }
         int ticks=IntArgument(args,"--ticks=",2700);
+        bool ghosts=args.Contains("--ghosts");
         int fairnessChecks=CheckFairness();
         var results=new List<Result>();
         var stageFilter=args.FirstOrDefault(a=>a.StartsWith("--stage="))?[8..];
@@ -77,9 +79,9 @@ static class GameplaySoakChecks
         foreach(string difficulty in new[]{"easy","medium","hard"})
         foreach(int bots in new[]{3,7})
         foreach(int seed in new[]{64,9876})
-            results.Add(Measure(BlastStages.Get(stage),difficulty,bots,seed,ticks));
+            results.Add(Measure(BlastStages.Get(stage),difficulty,bots,seed,ticks,ghosts));
         string json=JsonSerializer.Serialize(new {
-            tickRate=TickRate,idleLimitTicks=IdleLimitTicks,fairnessChecks,
+            tickRate=TickRate,idleLimitTicks=IdleLimitTicks,fairnessChecks,ghosts,
             eligibility="Fight/Hurry, alive, non-ghost, not held, stunned, airborne, falling, or in kick recovery; anchor progress >= .12 cell",
             openIdle="stationary consecutive eligible ticks with at least one visible unoccupied, uncovered, bomb-free adjacent terrain edge safe for .9 seconds; includes zero movement commands",
             pressure="new bomb geometrically reaches a currently visible living opponent or soft cover; describes opportunity, not damage",
@@ -91,6 +93,7 @@ static class GameplaySoakChecks
         var failures=results.Where(r=>r.LongestOpenIdleTicks>IdleLimitTicks).ToArray();
         if(failures.Length>0)throw new Exception("Sustained eligible stationary bot with a safe visible exit: "+string.Join("; ",failures.Select(r=>$"{r.Stage}/{r.Difficulty}/{r.Bots}/{r.Seed} {r.LongestOpenIdleBot} {r.LongestOpenIdleTicks} ticks at {r.LongestOpenIdleAtTick}")));
         if(results.Any(r=>r.EligibleBotTicks==0||r.MovingBotTicks==0||r.Bombs==0))throw new Exception("A matrix scenario never produced active bot movement and bomb activity");
+        if(ghosts&&results.All(r=>r.GhostGripTicks==0))throw new Exception("No CPU ghost gripped a host in the soak.");
         Console.WriteLine($"PASS {results.Count} gameplay soak scenarios; longest open stationary window {results.Max(r=>r.LongestOpenIdleTicks)/(double)TickRate:F2}s <= {IdleLimitTicks/TickRate}s");
     }
     static int CheckFairness()
@@ -120,9 +123,9 @@ static class GameplaySoakChecks
     static int IntArgument(string[] args,string key,int fallback)=>int.TryParse(args.FirstOrDefault(a=>a.StartsWith(key))?[key.Length..],out int n)?n:fallback;
     static T Field<T>(BlastSession session,string name)=>(T)typeof(BlastSession).GetField(name,BindingFlags.NonPublic|BindingFlags.Instance)!.GetValue(session)!;
     static bool Eligible(BlastPlayer p)=>p.Alive&&!p.Ghost&&p.CarriedById==null&&p.StunTimer<=0&&!p.Airborne&&!p.Falling&&p.KickWindupRemaining<=0&&p.KickRecoveryRemaining<=0;
-    static Result Measure(StageLayout stage,string difficulty,int bots,int seed,int ticks)
+    static Result Measure(StageLayout stage,string difficulty,int bots,int seed,int ticks,bool ghosts=false)
     {
-        var fixture=new Fixture(stage,bots,seed,difficulty);
+        var fixture=new Fixture(stage,bots,seed,difficulty,ghosts:ghosts);
         var session=fixture.Session;
         var soft=Field<SoftBlockGrid>(session,"_softBlocks");
         var hazards=Field<List<BlastHazard>>(session,"_hazards");
@@ -140,10 +143,12 @@ static class GameplaySoakChecks
             bool nowActive=session.AiTestPhase is RoundPhase.Fight or RoundPhase.Hurry;
             foreach(var player in session.AiTestPlayers)
             {
-                if(!motion.TryGetValue(player.Id,out var observed))motion[player.Id]=observed=new Motion{X=player.X,Z=player.Z,PreviousX=player.X,PreviousZ=player.Z,Pickup=player.PickupSerial,Alive=player.Alive};
-                if(active&&observed.Alive&&!player.Alive)result.Deaths++;
+                bool living=player.Alive&&!player.Ghost;
+                if(!motion.TryGetValue(player.Id,out var observed))motion[player.Id]=observed=new Motion{X=player.X,Z=player.Z,PreviousX=player.X,PreviousZ=player.Z,Pickup=player.PickupSerial,Alive=living};
+                if(active&&observed.Alive&&!living)result.Deaths++;
+                if(active&&player.Ghost&&player.LatchedToId is not null)result.GhostGripTicks++;
                 if(active&&player.Falling&&!observed.Falling)result.TerrainDrops++;
-                observed.Alive=player.Alive;observed.Falling=player.Falling;
+                observed.Alive=living;observed.Falling=player.Falling;
             }
             if(active&&!nowActive)result.RoundsCompleted++;
             if(!active||!nowActive)
