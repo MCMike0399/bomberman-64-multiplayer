@@ -86,8 +86,13 @@ public partial class PlaytestDriver
             CtlAxis(pad, JoyAxis.TriggerRight, .8f);
             await ControllerFrames(10);
             CtlAxis(pad, JoyAxis.TriggerRight, 0);
-            Check(camera.GlobalPosition.DistanceTo(subject.GlobalPosition)<triggerDistance-.3f,
-                "the right trigger zooms in without moving the followed subject");
+            var zoomedIn = camera.GlobalPosition.DistanceTo(subject.GlobalPosition);
+            Check(zoomedIn<triggerDistance-.3f,"the right trigger zooms in on the followed subject");
+            CtlAxis(pad, JoyAxis.TriggerLeft, .8f);
+            await ControllerFrames(10);
+            CtlAxis(pad, JoyAxis.TriggerLeft, 0);
+            Check(camera.GlobalPosition.DistanceTo(subject.GlobalPosition)>zoomedIn+.3f,
+                "the left trigger zooms back out from the followed subject");
             await Capture("free-camera-follow");
 
             await KeyPress(Key.H);
@@ -101,6 +106,7 @@ public partial class PlaytestDriver
             {
                 ButtonMask = MouseButtonMask.Left, Relative = new(45, 14), ScreenRelative = new(45, 14)
             });
+            Godot.Input.FlushBufferedEvents();
             await ControllerFrames(3);
             Check(!camera.GlobalBasis.IsEqualApprox(angle) && FrameSubject(camera, subject),
                 "mouse drag orbits while the player stays centered");
