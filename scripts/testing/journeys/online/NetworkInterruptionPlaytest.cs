@@ -79,6 +79,8 @@ public partial class PlaytestDriver
             await _root.StartOnlineAsync(proxy.Origin, "HUD affected", settings, NetworkMode.JoinCode, host.JoinCode);
             var affected = (NetworkSession)_root.ActiveSession!;
             await Wait(() => host.Party?.CanStart == true, "three real peers are ready");
+            if (_root.ArenaPreviewsDeferredAtStartup)
+                await Wait(() => _root.WarmedStages.Contains(settings.Stage), "software renderer warms the arena in the lobby", 120);
             host.RequestStart();
             await Wait(() => _root.ScreenName == "Match" && _root.SnapshotCount > 0, "real authority enters the rendered battle");
             // First arena draw may compile renderer pipelines. Record that

@@ -1339,9 +1339,11 @@ successfully-sent outstanding input, combined with the visible interrupted
 footer. Rendered drain counts are diagnostic only: slow renderers coalesce state.
 The journey keeps its 240 s catalog ceiling (two independent 30 s terminal/menu
 trials; per-outage deadlines stay fixed), measured from the playtest driver's
-attachment. Startup runs before that point: engine boot plus the "Getting ready"
-graphics preparation that renders every arena miniature. The workflow bounds it
-separately with `--startup-timeout 420`. Hosted llvmpipe startup was ~93 s on
+attachment. The workflow bounds engine boot and startup graphics preparation
+separately with `--startup-timeout 420`. Software renderers now defer miniatures
+until arena selection and warm the match arena in the lobby. The fixture waits
+for that warmup before requesting the first match, so the battle-entry deadline
+measures authority and presentation after the cold renderer work. Hosted llvmpipe startup was ~93 s on
 2026-11-02 but 102–206 s across 2026-11-17..29 runs. Runs at about 190 s or more
 exhausted the former combined 240 s budget within seconds of the long dead path,
 which looked like a frozen frame loop (see `runner-summary.json` `startupSeconds`
