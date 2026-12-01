@@ -171,18 +171,31 @@ public partial class ArcadeBackdrop : RenderSurface
     /// <summary>Retain and draw the real miniatures behind the loading overlay, in the current render format.</summary>
     private string _preparationStep="idle",_preparationArena="";
     private int _preparationReadbacks,_preparationPlanned;
+    private Vector2I _preparationSize;
     private readonly List<object> _preparationTimings=[];
     public object PreparationDiagnostics=>new{step=_preparationStep,arena=_preparationArena,
         readbacks=_preparationReadbacks,planned=_preparationPlanned,timings=_preparationTimings.ToArray(),
-        visible=IsVisibleInTree(),viewportUpdate=_viewport.RenderTargetUpdateMode.ToString(),viewportSize=_viewport.Size.ToString()};
+        visible=IsVisibleInTree(),viewportUpdate=_viewport.RenderTargetUpdateMode.ToString(),viewportSize=_viewport.Size.ToString(),
+        preparationSize=_preparationSize.ToString()};
     public async Task PrepareArenas(IEnumerable<string> ids,PreparationDrawBatch batch)
     {
         string selected=_arenaId;bool visible=_arenaMount.Visible;
         var planned=ids.ToArray();_preparationPlanned=planned.Length;_preparationReadbacks=0;_preparationTimings.Clear();
-        GraphicsQuality.ApplyViewport(_viewport);
-        ApplyGraphics();
+        var outputSize=_viewport.Size;
         try
         {
+            if(!IsVisibleInTree())
+            {
+                // Warm the retained scene and render format behind the overlay at a
+                // bounded pixel size. Keep both dimensions safe for High's depth mip chain.
+                const int longestEdge=512;
+                float scale=Math.Min(1f,(float)longestEdge/Math.Max(outputSize.X,outputSize.Y));
+                _viewport.Size=new(Math.Max(32,Mathf.RoundToInt(outputSize.X*scale)),
+                    Math.Max(32,Mathf.RoundToInt(outputSize.Y*scale)));
+            }
+            _preparationSize=_viewport.Size;
+            GraphicsQuality.ApplyViewport(_viewport);
+            ApplyGraphics();
             _arenaMount.Visible=true;
             foreach(string id in planned)
             {
@@ -215,6 +228,7 @@ public partial class ArcadeBackdrop : RenderSurface
             _preparationStep="restore";
             if(!EffectWarmup.Stopping&&GodotObject.IsInstanceValid(this)&&IsInsideTree())
             {
+                if(_viewport.Size!=outputSize)_viewport.Size=outputSize;
                 if(selected.Length>0)SelectArena(selected);
                 _arenaMount.Visible=visible;
             }

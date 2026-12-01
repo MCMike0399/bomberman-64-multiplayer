@@ -8379,7 +8379,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.With:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 242,
+      "line": 256,
       "call": "PrimitiveTemplates.With(water.Mesh,\"size\",new Vector2(layout.Width+.8f,layout.Height+.8f))",
       "callSha256": "3d4cf840c3f5e3748f701efd2ac617caa4c58602a0fda11aa05936243c8e59d2",
       "domain": "owned-generator-or-helper"
@@ -8387,7 +8387,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.With:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 246,
+      "line": 260,
       "call": "PrimitiveTemplates.With(exterior.Mesh,\"size\",new Vector3(layout.Width+.8f,PrimitiveTemplates.Parameter(exterior.Mesh,\"size\").AsVector3().Y,layout.Height+.8f))",
       "callSha256": "fa6cdd78883d334a085d95daa8d6e6bfeaba395ba954376a3d23fb6e29432d2d",
       "domain": "owned-generator-or-helper"
@@ -8395,7 +8395,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Box:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 272,
+      "line": 286,
       "call": "Box(Node parent,Vector3 position,Vector3 size,Material material)",
       "callSha256": "5599077d2bb9f6d4e2d02f9644538f84d91e0a6cfbbbf75e7000ea726f153611",
       "domain": "owned-generator-or-helper"
@@ -8403,7 +8403,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 273,
+      "line": 287,
       "call": "PrimitiveTemplates.Get(\"BoxMesh\",(\"size\",size))",
       "callSha256": "03ead86cab08ecf8e15d67ed4e38eaa0f66940d9af5a811f6932e3669fc8fcbd",
       "domain": "BoxMesh",
@@ -8594,7 +8594,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:8",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 274,
+      "line": 288,
       "call": "ChamferBox(Node parent,Vector3 position,Vector3 size,Material material,float bevel=.08f)",
       "callSha256": "00c885caa690a2799ca33da832df86ae4b38b7a838e8dbd53f2ef05071245a56",
       "domain": "owned-generator-or-helper"
@@ -8602,7 +8602,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:newSurfaceTool:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 276,
+      "line": 290,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "owned-generator-or-helper"
@@ -8610,7 +8610,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:builder.Commit:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 296,
+      "line": 310,
       "call": "builder.Commit()",
       "callSha256": "0fa9eba8369cdf50d554b3a90c44727dd10e15710247b9152b3f1d6e88fde9e6",
       "domain": "owned-generator-or-helper"
@@ -8618,7 +8618,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Sphere:5",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 298,
+      "line": 312,
       "call": "Sphere(Node parent,Vector3 position,Vector3 scale,Material material)",
       "callSha256": "6c6f1a79b819d9830c0383124de59fdbd15a7c793bf3d9770e21f61db86d56d0",
       "domain": "owned-generator-or-helper"
@@ -8626,7 +8626,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:3",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 299,
+      "line": 313,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",32),(\"rings\",16))",
       "callSha256": "57225ceddb5e8b543ed40890b4b1af5b932946dd2dbe272ca74e51478f072aa6",
       "domain": "SphereMesh",
@@ -8637,7 +8637,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:6",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 300,
+      "line": 314,
       "call": "Cylinder(Node parent,Vector3 position,float radius,float height,Material material)",
       "callSha256": "feb343d801dddcd663eaae457c7a72af22886c96f759adc99111a44baaf953af",
       "domain": "owned-generator-or-helper"
@@ -8645,7 +8645,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:4",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 301,
+      "line": 315,
       "call": "PrimitiveTemplates.Get(\"CylinderMesh\",(\"top_radius\",radius),(\"bottom_radius\",radius),(\"height\",height),(\"radial_segments\",48))",
       "callSha256": "fba7dc5591f4d63f8bf28c54421d6a6ce513828b47c11de441fb801890755fbe",
       "domain": "CylinderMesh",
@@ -12729,7 +12729,7 @@
     "scripts/testing/journeys/rendering/PickupShowcasePlaytest.cs": "3c142760084075f88141b82a8f45d77d6e3c4fc56fce2896750b2158fd7dce77",
     "scripts/ui/ArcadeModeButton.cs": "0f3acdbe7a7d9077dba141ee301dd2aabbb35d18f0687b3d3df14fa401093317",
     "scripts/ui/menu/ArcadeBackdrop.Landscape.cs": "6803881ec21a937dee8ef6fd17b1a08e6a1b813e4703f623d849524d8709f7e5",
-    "scripts/ui/menu/ArcadeBackdrop.cs": "edfe31f2ead5dd68474bda37a79418486f0a6b6dd8297498dec55f75be109100",
+    "scripts/ui/menu/ArcadeBackdrop.cs": "176e5a11c31d380aa2702bbe2bc0392acd9c9c09a5b5a5d04e03f111500d7da9",
     "scripts/ui/menu/CharacterPreview.cs": "14e4ffab2843af92d851a785f7d5683220cade8034ac693952b589f6ca753704",
     "scripts/ui/menu/ResultMedals.cs": "30d9ff94b7895686819efb5ca9b558edf7eb69782c8a4b149cbac3064971e860",
     "src/Bomber.Game/Simulation/Stages/BlastStages.BlizzardBattle.cs": "cc2be4d216d1267ecf1d9530be526e8b0d9859c15934865bd9e78c83cd9450c6",

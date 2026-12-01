@@ -246,6 +246,13 @@ public partial class PlaytestDriver
             // Exercise High's real contact shading and water in that exact state.
             using(var batch=new PreparationDrawBatch())await backdrop.PrepareArenas(new[]{"up-and-down"},batch);
             Check(viewport.Size==authored,"an unlaid-out menu preserves its authored render target");
+            backdrop.Hide();
+            using(var batch=new PreparationDrawBatch())await backdrop.PrepareArenas(new[]{"up-and-down"},batch);
+            var hiddenPreparation=JsonSerializer.SerializeToElement(backdrop.PreparationDiagnostics);
+            Check(hiddenPreparation.GetProperty("preparationSize").GetString()==new Vector2I(512,320).ToString()&&
+                hiddenPreparation.GetProperty("readbacks").GetInt32()==1&&viewport.Size==authored,
+                "hidden preview warmup completes a real readback and restores the authored output size");
+            backdrop.Show();
             backdrop.Size=Vector2.One;backdrop._Process(0);
             Check(viewport.Size==authored,"a transient one-pixel layout preserves a valid render target");
             var transform=backdrop.GetViewport().GetScreenTransform()*backdrop.GetGlobalTransformWithCanvas();

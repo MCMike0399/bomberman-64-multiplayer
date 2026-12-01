@@ -715,7 +715,10 @@ at the match intro if the arena changed too late. Never mid-round. The carried-b
 arc owns its material, so freeing the last arc releases its shader and pipelines.
 During the intro, a software client draws one small arc in the lit arena, then
 hides it without freeing it. Preset changes redraw the retained scenes behind “Applying graphics…”, using
-the new MSAA/environment policy and restoring the selected map. Only the
+the new MSAA/environment policy and restoring the selected map. Hidden arena
+preparation renders every preview and checks pixel readback with the longest
+viewport edge capped at 512 pixels. It restores the display-size viewport before
+showing the menu. Only the
 selected miniature is visible and processing. Keep these resources alive so
 revisiting a map does not rebuild geometry or recreate its shader pipelines.
 Headless QA builds miniatures on demand without claiming render preparation.
