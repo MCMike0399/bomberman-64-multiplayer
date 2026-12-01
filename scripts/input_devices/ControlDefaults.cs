@@ -20,7 +20,6 @@ public static class ControlDefaults
             BindingAction.Left=>[Key(Godot.Key.A)],BindingAction.Right=>[Key(Godot.Key.D)],
             BindingAction.Bomb=>[Key(Godot.Key.J),Mouse(MouseButton.Left)],
             BindingAction.Carry=>[Key(Godot.Key.K),Mouse(MouseButton.Right)],
-            BindingAction.Aim=>[Key(Godot.Key.L),Key(Godot.Key.Shift)],
             BindingAction.Remote=>[Key(Godot.Key.I),Key(Godot.Key.R)],
             _=>[Key(Godot.Key.O)]
         },
@@ -30,7 +29,6 @@ public static class ControlDefaults
             BindingAction.Left=>[Key(Godot.Key.Left)],BindingAction.Right=>[Key(Godot.Key.Right)],
             BindingAction.Bomb=>[Key(Godot.Key.N),Key(Godot.Key.Enter),Key(Godot.Key.Kp0)],
             BindingAction.Carry=>[Key(Godot.Key.M),Key(Godot.Key.Kp1)],
-            BindingAction.Aim=>[Key(Godot.Key.Ctrl)],
             BindingAction.Remote=>[Key(Godot.Key.Comma),Key(Godot.Key.Backspace),Key(Godot.Key.Kp2)],
             _=>[Key(Godot.Key.Period),Key(Godot.Key.Kp3)]
         },
@@ -42,7 +40,6 @@ public static class ControlDefaults
         BindingAction.Bomb=>ControllerProfile.AlternateBombButton(family) is {} alternate
             ?[Pad(ControllerProfile.BombButton(family)),Pad(alternate)]:[Pad(ControllerProfile.BombButton(family))],
         BindingAction.Carry=>[Pad(JoyButton.LeftShoulder),Pad(ControllerProfile.CarryButton(family))],
-        BindingAction.Aim=>[Trigger(JoyAxis.TriggerRight)],
         BindingAction.Remote=>[Pad(ControllerProfile.RemoteButton(family))],
         BindingAction.Stop=>[Pad(JoyButton.RightShoulder)],
         _=>[]

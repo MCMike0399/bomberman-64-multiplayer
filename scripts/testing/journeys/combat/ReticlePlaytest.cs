@@ -19,9 +19,8 @@ public partial class PlaytestDriver
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"normal two-human temple match starts",180);
             _root.InjectInput(0,null);_root.InjectInput(1,null);
             await ControllerFocusReady();_controllerFocusTrial=true;
-            CtlKey(Key.K,true);await ControllerFrames(2);
-            CtlKey(Key.J,true);await ControllerFrames(2);CtlKey(Key.J,false);await ControllerFrames(4);
-            Check(Player.GetProperty("carrying").GetString()=="bomb","normal match K plus J carries a bomb overhead");
+            CtlKey(Key.K,true);CtlKey(Key.K,false);await ControllerFrames(4);
+            Check(Player.GetProperty("carrying").GetString()=="bomb","normal match K readies a bomb that stays overhead");
             var preview=_root.ThrowPreviews.Single();Event("normal-reticle",preview);
             await Capture("normal-reticle-overhead",0);
             Check(preview.EndpointMarkerVisible,"normal carrier has a visible endpoint reticle even near stock cover");
@@ -34,23 +33,21 @@ public partial class PlaytestDriver
                 Check(preview.EndpointMarkerVisible,"normal carrier endpoint remains marked facing "+key+" even when cover truncates the arc");
                 ReticlePixels(preview);
             }
-            // Facing south, move the cursor north toward the nearby cover. Stop
-            // on accepted range rather than relying on the old polar-aim clamp.
-            CtlKey(Key.L,true);await ControllerFrames(3);CtlKey(Key.W,true);
-            for(int frame=0;frame<40&&AimNumber(Player,"aimRange")>2.1f;frame++)await ControllerFrames(1);
-            CtlKey(Key.W,false);await ControllerFrames(3);
+            // Point into the nearby cover from the real stock start.
+            Input(0,new(0,0,AimTarget:new(0,2.05f),AimRelative:true,LatchedBombCarry:true));
+            await ControllerFrames(4);_root.InjectInput(0,null);
             preview=_root.ThrowPreviews.Single();Event("normal-reticle-short",preview);await Capture("normal-reticle-short",0);
             Check(preview.EndpointMarkerVisible,"short-range ordinary keyboard aim retains a visible endpoint marker");
             Check(preview.End=="Obstructed"&&!preview.LandingMarkerVisible,"stock cover produces a warning cross without suggesting a safe landing");
             ReticlePixels(preview);
-            CtlKey(Key.M,true);await ControllerFrames(2);CtlKey(Key.N,true);await ControllerFrames(2);CtlKey(Key.N,false);await ControllerFrames(3);
+            CtlKey(Key.M,true);CtlKey(Key.N,true);CtlKey(Key.N,false);await ControllerFrames(4);
             Check(_root.ThrowPreviews.Count==2&&_root.ThrowPreviews.Select(p=>p.PlayerId).Distinct().Count()==2,
                 "both local keyboard humans receive their own carrier markers");
             await Capture("normal-reticle-two-carriers",0);
             foreach(var owned in _root.ThrowPreviews)ReticlePixels(owned);
-            CtlKey(Key.M,false);await ControllerFrames(4);
+            CtlKey(Key.N,true);CtlKey(Key.N,false);await ControllerFrames(4);
             Check(_root.ThrowPreviews.Count==1&&_root.ThrowPreviews.Single().PlayerId==preview.PlayerId,
-                "P2 release removes only P2's marker and preserves P1's held aim");
+                "P2 throw removes only P2's marker and preserves P1's held aim");
             // Isolated renderer contract, separately from the ordinary normal-match witness above.
             // No authority actors, snapshots or input values are mutated for these outcome cases.
             var probe=new BombThrowPreview();_root.AddChild(probe);
@@ -72,8 +69,8 @@ public partial class PlaytestDriver
                 ReticlePixels(new("probe",0,1000,0,1000,"Void",1,false,probe.EndpointLabel,ScreenX:probe.EndpointScreenPosition.X,ScreenY:probe.EndpointScreenPosition.Y));
             }
             finally {probe.QueueFree();}
-            CtlKey(Key.L,false);CtlKey(Key.K,false);await ControllerFrames(4);
-            Check(_root.ThrowPreviews.Count==0,"releasing the final carrier removes every endpoint overlay");
+            CtlKey(Key.J,true);CtlKey(Key.J,false);await ControllerFrames(4);
+            Check(_root.ThrowPreviews.Count==0,"throwing the final bomb removes every endpoint overlay");
             await ReticleResultsLifecycle();
         }
         finally

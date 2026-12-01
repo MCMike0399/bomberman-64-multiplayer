@@ -55,11 +55,25 @@ public partial class PlaytestDriver
             Check(VisibleText(_root).Contains("Following P2") && FrameSubject(camera, subject),
                 "Switch USB publication cycles to and centers the second player");
             var angle = camera.GlobalBasis;
+            CtlAxis(pad, JoyAxis.RightX, .14f);
+            CtlAxis(pad, JoyAxis.RightY, .12f);
+            await ControllerFrames(8);
+            Check(camera.GlobalBasis.IsEqualApprox(angle), "right-stick drift leaves free-camera framing still");
+            CtlAxis(pad, JoyAxis.RightY, 0);
             CtlAxis(pad, JoyAxis.RightX, .85f);
             await ControllerFrames(16);
             CtlAxis(pad, JoyAxis.RightX, 0);
             Check(!camera.GlobalBasis.IsEqualApprox(angle) && FrameSubject(camera, subject),
                 "right stick orbits while the player stays centered");
+            var horizontal = camera.GlobalBasis;
+            CtlAxis(pad, JoyAxis.RightY, .6f);
+            await ControllerFrames(10);
+            CtlAxis(pad, JoyAxis.RightY, 0);
+            await ControllerFrames(2);
+            var vertical = camera.GlobalBasis;
+            await ControllerFrames(6);
+            Check(Mathf.Abs(horizontal.Z.Y - vertical.Z.Y) > .05f && camera.GlobalBasis.IsEqualApprox(vertical),
+                "right-stick vertical input pitches the camera and centering stops the orbit");
             await Capture("free-camera-follow");
 
             await KeyPress(Key.H);
@@ -92,12 +106,25 @@ public partial class PlaytestDriver
             Check(_root.SnapshotCount == snapshots && battle.GlobalTransform.IsEqualApprox(battlePose),
                 "camera input leaves local authority paused and the battle camera fixed");
 
+            CtlAxis(pad, JoyAxis.RightX, .75f);
             await KeyPress(Key.Escape);
             Check(_root.ScreenName == "Pause" && GetViewport().GetCamera3D() == battle
                 && NamedButton("OpenFreeCamera").HasFocus(), "Back restores the battle camera and its menu opener");
             await KeyPress(Key.Escape);
             Check(_root.ScreenName == "Match" && hud.IsVisibleInTree() && performance.IsVisibleInTree()
                 && _root.SnapshotCount > snapshots, "resuming restores the HUD and advances the local match");
+            CtlButton(pad, JoyButton.LeftShoulder, true);
+            CtlButton(pad, JoyButton.LeftShoulder, false);
+            await ControllerFrames(4);
+            Check(CtlPlayer(1).GetProperty("carrying").GetString() == "bomb"
+                && !CtlPlayer(1).GetProperty("aimSet").GetBoolean(),
+                "right stick held across the camera exit does not aim a newly carried bomb");
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(2);
+            CtlAxis(pad, JoyAxis.RightX, .75f);
+            await ControllerFrames(4);
+            Check(CtlPlayer(1).GetProperty("aimSet").GetBoolean(),
+                "centering and aiming again returns the right stick to the carrier");
             await Capture("free-camera-resumed");
         }
         finally

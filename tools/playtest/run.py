@@ -25,7 +25,7 @@ NATIVE_BENCHMARKS = {'graphics-benchmark', 'stage-entry-benchmark'}
 def engine_timing_args(scenario):
     if scenario == 'graphics-benchmark':
         return ['--max-fps', '0', '--disable-vsync']
-    if scenario == 'stage-entry-benchmark':
+    if scenario in ('stage-entry-benchmark', 'controller-aim-observe'):
         return ['--max-fps', '60']
     return ['--max-fps', '30', '--fixed-fps', '30', '--disable-vsync']
 
@@ -275,7 +275,8 @@ def main():
                 command += ['--rendering-driver', args.rendering_driver]
             command += engine_timing_args(args.scenario)
             result['timingMode'] = {'graphics-benchmark': 'realtime-uncapped',
-                                    'stage-entry-benchmark': 'realtime-60'}.get(args.scenario, 'fixed-step-30')
+                                    'stage-entry-benchmark': 'realtime-60',
+                                    'controller-aim-observe': 'realtime-60'}.get(args.scenario, 'fixed-step-30')
             if args.record:
                 command += ['--write-movie', str(folder / 'gameplay.avi')]
             if windowed:

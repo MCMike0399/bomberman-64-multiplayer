@@ -11,6 +11,22 @@ public sealed partial class BlastSession
     private void ProcessBombActions(Burbuja.Realtime.Abstractions.ISessionContext context,BlastPlayer p,InputState input,
         bool aPress,bool bPress,bool bRelease,float dt)
     {
+        if(p.CarryingBombId is not null && p.LatchedBombCarry)
+        {
+            if(aPress)ThrowBomb(context,p,input);
+            else if(bPress)PumpBomb(p);
+            return;
+        }
+
+        if(input.LatchedBombCarry && bPress && p.CarryingBombId is null && p.CarryingPlayerId is null)
+        {
+            p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
+            TryPickUp(context,p);
+            if(p.CarryingBombId is null&&p.CarryingPlayerId is null)TryPlaceBomb(context,p,hold:true);
+            p.LatchedBombCarry=p.CarryingBombId is not null;
+            return;
+        }
+
         if(bPress && p.CarryingBombId is not null && p.CarryFromPrimary)
         {
             ThrowBomb(context,p,input);
@@ -23,13 +39,15 @@ public sealed partial class BlastSession
             if(p.CarryingBombId is not null) PumpBomb(p);
             else if(p.CarryingPlayerId is null)
             {
-                if(!input.B&&TryPrimaryKick(p))return;
+                bool readyOverhead=input.B&&!input.LatchedBombCarry;
+                if(!readyOverhead&&TryPrimaryKick(p))return;
                 var count=_bombs.Count;
-                TryPlaceBomb(context,p,input.B);
+                TryPlaceBomb(context,p,readyOverhead);
                 if(_bombs.Count>count)
                 {
                     p.CarryFromPrimary=false;
-                    if(!input.B)p.PrimaryBombCandidateId=_bombs[^1].Id;
+                    p.LatchedBombCarry=false;
+                    if(!readyOverhead)p.PrimaryBombCandidateId=_bombs[^1].Id;
                 }
             }
         }
@@ -46,13 +64,18 @@ public sealed partial class BlastSession
                 if(bomb is not null&&p.CarryingBombId is null&&p.CarryingPlayerId is null&&Math.Abs(BombY(bomb)-p.Y)<.6f&&
                     Dist2(bomb.X,bomb.Z,p.X,p.Z)<=1.05f*1.05f)
                 {
-                    bomb.State=BombState.Carried;p.CarryingBombId=bomb.Id;p.CarryFromPrimary=true;RestartCarriedFuse(bomb);
+                    bomb.State=BombState.Carried;p.CarryingBombId=bomb.Id;p.CarryFromPrimary=true;
+                    p.LatchedBombCarry=input.LatchedBombCarry;RestartCarriedFuse(bomb);
                     UpdateCarriedBombPosition(bomb);PresentBomb("lift",bomb,p.Id);
                 }
                 p.PrimaryBombCandidateId=null;
             }
         }
-        if(bPress)TryPickUp(context,p);
+        if(bPress)
+        {
+            if(p.CarryingBombId is null)p.LatchedBombCarry=false;
+            TryPickUp(context,p);
+        }
         else if(bRelease&&!p.CarryFromPrimary&&(p.CarryingBombId is not null||p.CarryingPlayerId is not null))
             ThrowCarried(context,p,input);
     }
@@ -156,18 +179,7 @@ public sealed partial class BlastSession
     {
         if (p.CarryingBombId is not null || p.CarryingPlayerId is not null) return;
 
-        // Try a bomb first.
-        var bomb = _bombs.Where(b => b.State == BombState.Resting && Math.Abs(BombY(b) - p.Y) < .6f)
-            .OrderBy(b => Dist2(b.X, b.Z, p.X, p.Z))
-            .FirstOrDefault(b => Dist2(b.X, b.Z, p.X, p.Z) <= (PlayerRadius + BlastBomb.Radius + 0.3f) * (PlayerRadius + BlastBomb.Radius + 0.3f));
-        if (bomb is not null)
-        {
-            bomb.State = BombState.Carried;
-            p.CarryingBombId = bomb.Id;
-            RestartCarriedFuse(bomb);
-            PresentBomb("lift", bomb, p.Id);
-            return;
-        }
+        if(TryPickUpFloorBomb(p))return;
 
         // Try a stunned player (ghosts cannot pick up players).
         if (!p.Ghost)
@@ -183,19 +195,18 @@ public sealed partial class BlastSession
         }
     }
 
-    private void TryPickUpBombOnly(BlastPlayer p)
+    private bool TryPickUpFloorBomb(BlastPlayer p,string? bombId=null)
     {
-        if (p.Ghost || p.CarryingBombId is not null) return;
-        var bomb = _bombs.Where(b => b.State == BombState.Resting && Math.Abs(BombY(b) - p.Y) < .6f)
-            .OrderBy(b => Dist2(b.X, b.Z, p.X, p.Z))
-            .FirstOrDefault(b => Dist2(b.X, b.Z, p.X, p.Z) <= (PlayerRadius + BlastBomb.Radius + 0.3f) * (PlayerRadius + BlastBomb.Radius + 0.3f));
-        if (bomb is not null)
-        {
-            bomb.State = BombState.Carried;
-            p.CarryingBombId = bomb.Id;
-            RestartCarriedFuse(bomb);
-            PresentBomb("lift", bomb, p.Id);
-        }
+        const float reach=PlayerRadius+BlastBomb.Radius+.3f;
+        var bomb=_bombs.Where(b=>b.State==BombState.Resting&&!b.Exploded&&(bombId is null||b.Id==bombId)
+                &&Math.Abs(BombY(b)-p.Y)<.6f&&Dist2(b.X,b.Z,p.X,p.Z)<=reach*reach)
+            .OrderBy(b=>Dist2(b.X,b.Z,p.X,p.Z)).FirstOrDefault();
+        if(bomb is null)return false;
+        bomb.State=BombState.Carried;
+        p.CarryingBombId=bomb.Id;
+        RestartCarriedFuse(bomb);
+        PresentBomb("lift",bomb,p.Id);
+        return true;
     }
 
     private void ThrowCarried(ISessionContext context, BlastPlayer p, InputState input)
@@ -234,9 +245,11 @@ public sealed partial class BlastSession
         bomb.FlyY = p.Y + BombThrowRules.LaunchHeight; // launch slightly above tier
         bomb.Tier = p.Tier;
 
+        if(_tutorialLesson?.Id=="aim"&&p.Slot==0&&p.AimSet)_tutorialSignals.Add("aimed-throw");
         p.CarryingBombId = null;
         ClearThrowAim(p);
         p.CarryFromPrimary = false;
+        p.LatchedBombCarry = false;
         PresentBomb("throw", bomb, p.Id, speed);
     }
 

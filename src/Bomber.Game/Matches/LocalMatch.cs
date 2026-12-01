@@ -50,7 +50,7 @@ public sealed class LocalMatch
         {
             x = float.IsFinite(input.X) ? input.X : 0,
             z = float.IsFinite(input.Z) ? input.Z : 0,
-            a = input.A, b = input.B, r = input.R, aim = input.Aim, stop = input.Stop,
+            a = input.A, b = input.B, r = input.R, aim = input.Aim, stop = input.Stop, lc = input.LatchedBombCarry,
             tx = target?.X, tz = target?.Y, tr = target is not null && input.AimRelative,
         });
         var sequence = ++_sequence;

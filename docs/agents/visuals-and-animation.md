@@ -69,7 +69,7 @@ mid-slope support witnesses. Source checks alone do not qualify the art.
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
 glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
-planted aim, recovery and reset keep their normal safeguards. Use focused
+throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
 (`tour-25`). Native image review is required for the original marine diorama.
 
@@ -133,7 +133,8 @@ window size. Subject follow reads the rendered player position, including
 Sea Sick's rocking deck. If the player disappears, the camera holds its
 last composition until the viewer chooses another subject. The free view
 excludes the battle HUD, throw previews, performance metrics, and floating
-player and pickup labels. Hide its control guide to frame a clean shot.
+player and pickup labels. Hide its control guide to frame a clean shot. The right stick orbits with
+slower movement near center. The left stick pans and the triggers zoom.
 Pause-menu entry, orbit, zoom, and selection draw on
 [Nintendo's Photo and Spectator modes](../history/mario-kart-world-camera-research.md).
 

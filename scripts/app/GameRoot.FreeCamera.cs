@@ -1,6 +1,7 @@
 using Godot;
 using BlastCircuit.InputDevices;
 using BlastCircuit.UI;
+using Bomber.Client.Controls;
 
 namespace BlastCircuit.App;
 
@@ -122,6 +123,8 @@ public partial class GameRoot
             if (!device.Mapped) continue;
             int id = device.Device.RuntimeId;
             var turn = Stick(id, JoyAxis.RightX, JoyAxis.RightY);
+            // Give fine framing more travel near center while preserving full-speed orbit.
+            turn *= .35f + .65f * turn.Length();
             var move = Stick(id, JoyAxis.LeftX, JoyAxis.LeftY);
             float trigger = Trigger(id, JoyAxis.TriggerLeft) - Trigger(id, JoyAxis.TriggerRight);
             if (turn == Vector2.Zero && move == Vector2.Zero && trigger == 0) continue;
@@ -138,10 +141,8 @@ public partial class GameRoot
 
     private static Vector2 Stick(int device, JoyAxis x, JoyAxis y)
     {
-        const float deadzone = .2f;
-        var stick = new Vector2(Input.GetJoyAxis(device, x), Input.GetJoyAxis(device, y));
-        float length = stick.Length();
-        return length <= deadzone ? Vector2.Zero : stick / length * Mathf.InverseLerp(deadzone, 1, Mathf.Min(length, 1));
+        var stick = InputPolicy.AnalogStick(Input.GetJoyAxis(device, x), Input.GetJoyAxis(device, y));
+        return new Vector2(stick.X, stick.Y);
     }
 
     private static float Trigger(int device, JoyAxis axis) =>

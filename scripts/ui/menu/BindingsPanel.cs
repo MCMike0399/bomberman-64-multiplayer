@@ -16,7 +16,7 @@ public partial class BindingsPanel : VBoxContainer
     /// <summary>Slot availability changed, so the menu must rebuild focus routes.</summary>
     public event Action? SlotsChanged;
     private static readonly BindingAction[] MoveActions=[BindingAction.Up,BindingAction.Down,BindingAction.Left,BindingAction.Right];
-    private static readonly BindingAction[] PlayActions=[BindingAction.Bomb,BindingAction.Carry,BindingAction.Aim,BindingAction.Remote,BindingAction.Stop];
+    private static readonly BindingAction[] PlayActions=[BindingAction.Bomb,BindingAction.Carry,BindingAction.Remote,BindingAction.Stop];
     private const double CaptureSeconds=6;
     private readonly Dictionary<(BindingAction,int),Button> _slots=[];
     private readonly List<Control> _moveRows=[];

@@ -41,7 +41,7 @@ public sealed partial class BlastSession
         // A carried fuse can end overhead; the carrier no longer holds anything to throw.
         foreach (var carrier in _players.Values)
             if (carrier.CarryingBombId == bomb.Id)
-            { carrier.CarryingBombId = null; carrier.CarryFromPrimary = false; ClearThrowAim(carrier); }
+            { carrier.CarryingBombId = null; carrier.CarryFromPrimary = false; carrier.LatchedBombCarry = false; ClearThrowAim(carrier); }
     }
 
     private void DestroyBlocksInBlast(ISessionContext context, float bx, float bz, float r, bool red, float y)

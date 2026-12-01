@@ -26,6 +26,7 @@ public partial class PlaytestDriver
         var pad=QaPads[0];
         try
         {
+            hub.OverrideDevicesForPlaytest([]);
             _root.Navigate("Modes");await Frames(3);await ActivateNamed("OpenControls");
             Check(_root.ScreenName=="Controls","Controls page opens");
             await ActivateNamed("OpenBindings");
@@ -42,16 +43,16 @@ public partial class PlaytestDriver
                 "the new binding is saved immediately");
             await Rebind("BindRemote0",()=>KeyPress(Key.U));
             Check(Is(BindingScheme.Keyboard1,BindingAction.Remote,K(Key.U),K(Key.R))&&Is(BindingScheme.Keyboard1,BindingAction.Bomb,ControlDefaults.Mouse(MouseButton.Left))
-                &&page.StatusText.Contains("Moved from Bomb / pump"),"taking a used key moves it and says where it came from");
+                &&page.StatusText.Contains("Moved from Bomb / throw"),"taking a used key moves it and says where it came from");
             await Rebind("BindBomb0",()=>KeyPress(Key.U));
             Check(Is(BindingScheme.Keyboard1,BindingAction.Bomb,K(Key.U))&&Is(BindingScheme.Keyboard1,BindingAction.Remote,K(Key.R)),"rebinding the bomb slot takes U back");
             await Rebind("BindCarry0",()=>KeyPress(Key.N));
             Check(Is(BindingScheme.Keyboard1,BindingAction.Carry,K(Key.N),ControlDefaults.Mouse(MouseButton.Right))&&Is(BindingScheme.Keyboard2,BindingAction.Bomb,K(Key.Enter),K(Key.Kp0))
                 &&page.StatusText.Contains("Keyboard 2"),"both keyboard players share keys: N moves from Keyboard 2's bomb");
-            await Rebind("BindAim0",()=>KeyPress(Key.F3));
+            await Rebind("BindRemote0",()=>KeyPress(Key.F3));
             Check(page.Capturing&&page.StatusText.Contains("reserved")&&!_root.Preferences.PerformanceMetrics,"reserved F3 is refused and does not toggle metrics");
             await KeyPress(Key.Escape);
-            Check(!page.Capturing&&_root.ScreenName=="Bindings"&&Is(BindingScheme.Keyboard1,BindingAction.Aim,K(Key.L),K(Key.Shift)),"Esc cancels capture without leaving the page");
+            Check(!page.Capturing&&_root.ScreenName=="Bindings"&&Is(BindingScheme.Keyboard1,BindingAction.Remote,K(Key.R)),"Esc cancels capture without leaving the page");
             await Rebind("BindStop0",()=>KeyPress(Key.Delete));
             Check(map[BindingScheme.Keyboard1,BindingAction.Stop].Count==0&&NamedButton("BindStop0").Text=="+ Add"&&NamedButton("BindStop1").Disabled,"Delete clears a slot and leaves one free slot");
             Check(!NamedButton("ResetBindings").Disabled,"reset becomes available after a change");
@@ -63,7 +64,7 @@ public partial class PlaytestDriver
             Check(_root.ScreenName=="Controls","Esc returns to Controls");
             Check(Find<ControllerPanel>(_root) is {} controls&&HasLabel(controls,"U"),"the Controls card lists the new key");
             await Capture("button-mapping-controls");
-            Check(ControlPrompts.Actions(ControllerFamily.Keyboard,0).StartsWith("U  BOMB")&&hub.BindingLabel(0,1).Contains("WASD + U/N/L"),"battle and roster prompts follow the remap");
+            Check(ControlPrompts.Actions(ControllerFamily.Keyboard,0).StartsWith("U  BOMB")&&hub.BindingLabel(0,1).Contains("WASD + U/N"),"battle and roster prompts follow the remap");
 
             _root.Navigate("Modes");_root.StartLocal(new SessionSettings(Bots:0),1,practice:true);await Frames(5);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"practice reaches fight",180);
@@ -74,6 +75,7 @@ public partial class PlaytestDriver
             await WaitState(s=>OwnBombs(s)==0,"the first bomb clears",240);
 
             hub.OverrideDevicesForPlaytest([pad]);await Frames(3);
+            Check(hub.Bindings?.DeviceIdForSeat(0)==pad.RuntimeId,"the hotplugged test pad owns the practice seat");
             await KeyPress(Key.Escape);Check(_root.ScreenName=="Pause","Esc opens the game menu");
             await ActivateNamed("PauseSettings");await ActivateNamed("SettingsBindings");
             Check(_root.ScreenName=="Bindings","Button mapping is reachable from the in-game Settings");
@@ -86,8 +88,8 @@ public partial class PlaytestDriver
             Check(Is(BindingScheme.Xbox,BindingAction.Stop,ControlDefaults.Trigger(JoyAxis.TriggerLeft))&&NamedButton("BindStop0").Text=="LT","a trigger pull binds LT");
             await Rebind("BindRemote0",async()=>{CtlButton(pad.RuntimeId,JoyButton.Start,true);await Frames(1);CtlButton(pad.RuntimeId,JoyButton.Start,false);await Frames(2);});
             Check(!page.Capturing&&_root.ScreenName=="Bindings"&&Is(BindingScheme.Xbox,BindingAction.Remote,ControlDefaults.Pad(JoyButton.B)),"Start cancels capture on the page");
-            await Rebind("BindAim0",async()=>{CtlButton(pad.RuntimeId,JoyButton.Back,true);await Frames(1);CtlButton(pad.RuntimeId,JoyButton.Back,false);await Frames(2);});
-            Check(map[BindingScheme.Xbox,BindingAction.Aim].Count==0,"pad View clears a slot");
+            await Rebind("BindStop0",async()=>{CtlButton(pad.RuntimeId,JoyButton.Back,true);await Frames(1);CtlButton(pad.RuntimeId,JoyButton.Back,false);await Frames(2);});
+            Check(map[BindingScheme.Xbox,BindingAction.Stop].Count==0,"pad View clears a slot");
             Check(Is(BindingScheme.Nintendo,BindingAction.Bomb,ControlDefaults.Pad(JoyButton.B),ControlDefaults.Pad(JoyButton.A)),"other pad families keep their own bindings");
             await Capture("button-mapping-gamepad");
             CtlButton(pad.RuntimeId,JoyButton.Start,true);await Frames(1);CtlButton(pad.RuntimeId,JoyButton.Start,false);await Frames(2);

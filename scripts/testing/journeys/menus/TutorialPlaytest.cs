@@ -147,12 +147,12 @@ public partial class PlaytestDriver
                     await ControllerFocusReady();_root.InjectInput(0,null);
                     var family=ControllerProfile.Family(pad.Name);
                     CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,true);await ControllerFrames(3);
-                    CtlButton(pad.RuntimeId,ControllerProfile.BombButton(family),true);await ControllerFrames(3);
-                    CtlButton(pad.RuntimeId,ControllerProfile.BombButton(family),false);await ControllerFrames(3);
-                    Check(Player.GetProperty("carrying").GetString()=="bomb",pad.Name+": shoulder and primary ready the real tutorial bomb");
-                    Check(VisibleText(_root).Contains("Hold "+ControllerProfile.ButtonName(family,JoyButton.LeftShoulder)),pad.Name+": instructions use active family labels");
+                    CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,false);await ControllerFrames(3);
+                    Check(Player.GetProperty("carrying").GetString()=="bomb",pad.Name+": releasing shoulder leaves the real tutorial bomb overhead");
+                    Check(VisibleText(_root).Contains("Press "+ControllerProfile.ButtonName(family,JoyButton.LeftShoulder)),pad.Name+": instructions use active family labels");
                     await Capture("tutorial-carry-"+family);
-                    CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,false);await ControllerFrames(5);
+                    CtlButton(pad.RuntimeId,ControllerProfile.BombButton(family),true);await ControllerFrames(2);
+                    CtlButton(pad.RuntimeId,ControllerProfile.BombButton(family),false);await ControllerFrames(3);
                     Check(Cleared(),pad.Name+": real throw clears tutorial");
                     CtlButton(pad.RuntimeId,ControllerProfile.ConfirmButton(family),true);await ControllerFrames(2);
                     CtlButton(pad.RuntimeId,ControllerProfile.ConfirmButton(family),false);await ControllerFrames(3);

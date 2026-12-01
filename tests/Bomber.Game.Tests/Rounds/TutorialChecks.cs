@@ -29,10 +29,10 @@ internal static class TutorialChecks
             {
                 case "move":Go(m,11.5f,12.5f);break;
                 case "bomb":Plant(m);Go(m,5.5f,12.5f);Advance(m,100);break;
-                case "carry":Carry(m);Input(m,default,4);break;
-                case "primary-hold":Input(m,new(0,0,A:true),12);Input(m,default,2);Input(m,new(0,0,B:true),4);break;
-                case "pump":Carry(m);Pump(m,3);Input(m,default,4);break;
-                case "aim":Carry(m);Input(m,new(0,1,B:true,Aim:true),18);Input(m,default,4);break;
+                case "carry":Carry(m);Throw(m);break;
+                case "primary-hold":Input(m,new(0,0,A:true,LatchedBombCarry:true),12);Input(m,default,2);Throw(m);break;
+                case "pump":Carry(m);Pump(m,3);Throw(m);break;
+                case "aim":Carry(m);Input(m,new(0,1,AimTarget:new(3,0),AimRelative:true),2);Throw(m);break;
                 case "kick":Kick(m);Input(m,new(0,0,Stop:true),4);break;
                 case "chain":Plant(m);Go(m,8.5f,13.6f);Plant(m);Go(m,5.5f,13.6f);Advance(m,100);break;
                 case "swap":foreach(float x in new[]{9.5f,11.5f,13.5f,15.5f})Go(m,x,12.5f);break;
@@ -41,7 +41,7 @@ internal static class TutorialChecks
                 case "items":Go(m,9.5f,12.5f);Go(m,11.5f,12.5f);break;
                 case "remote":Go(m,9.5f,12.5f);Plant(m);Go(m,5.5f,12.5f);Input(m,new(0,0,R:true),2);Advance(m,18);break;
                 case "red":Go(m,9.5f,12.5f);Go(m,11.2f,12.5f);Plant(m);Go(m,7.5f,12.5f);Advance(m,100);break;
-                case "bounce":Go(m,9.5f,12.5f);Carry(m);Pump(m,1);Input(m,default,2);Advance(m,80);break;
+                case "bounce":Go(m,9.5f,12.5f);Carry(m);Pump(m,1);Throw(m);Advance(m,80);break;
                 case "heart":Go(m,9.5f,12.5f);Plant(m);Advance(m,100);break;
                 case "focus":Go(m,9.5f,12.5f);Carry(m);Pump(m,1);break;
                 case "effects":foreach(float x in new[]{9.5f,11.5f,13.5f,15.5f})Go(m,x,12.5f);break;
@@ -51,22 +51,15 @@ internal static class TutorialChecks
                 case "recovery":case "escape":
                     for(int i=0;i<7&&!Done(m);i++){Input(m,new(0,0,A:true),4);Input(m,default,4);}Advance(m,140);break;
                 case "impact":Go(m,10.5f,12.5f);Input(m,new(1,0),1);Kick(m);Advance(m,10);break;
-                case "grapple":Input(m,new(1,0),4);Input(m,new(0,0,B:true),4);Input(m,default,4);break;
+                case "grapple":Input(m,new(1,0),4);Input(m,new(0,0,B:true,LatchedBombCarry:true),4);Input(m,default,4);break;
                 case "ghost":Plant(m);Advance(m,90);Go(m,12.5f,12.5f);break;
                 case "shake":for(int i=0;i<8&&!Done(m);i++)Input(m,new(i%2==0?1:-1,0),6);break;
                 case "duel":
                     Go(m,9.5f,12.5f);Go(m,7.5f,12.5f);
                     Carry(m);Pump(m,3);
-                    Input(m,new(1,0,B:true),2);
-                    for(int t=0;t<35;t++)
-                    {
-                        var rival=Player(m,1);var me=Player(m);
-                        float dx=rival.GetProperty("x").GetSingle()-me.GetProperty("x").GetSingle()-me.GetProperty("aimX").GetSingle()*me.GetProperty("aimRange").GetSingle();
-                        float dz=rival.GetProperty("z").GetSingle()-me.GetProperty("z").GetSingle()-me.GetProperty("aimZ").GetSingle()*me.GetProperty("aimRange").GetSingle();
-                        Input(m,new(dx,dz,B:true,Aim:true),1);
-                        if(t>0&&Math.Abs(dx)+Math.Abs(dz)<.3f)break;
-                    }
-                    Input(m,default,2);
+                    var rivalToAimAt=Player(m,1);
+                    var target=new System.Numerics.Vector2(rivalToAimAt.GetProperty("x").GetSingle(),rivalToAimAt.GetProperty("z").GetSingle());
+                    Input(m,new(0,0,A:true,AimTarget:target,LatchedBombCarry:true),2);
                     for(int t=0;t<90&&!Done(m)&&!Failed(m);t++)
                     {
                         var bomb=State(m).GetProperty("bombs").EnumerateArray().FirstOrDefault(b=>b.GetProperty("ownerId").GetString()=="local-0");
@@ -109,9 +102,17 @@ internal static class TutorialChecks
         Run("pointer aiming completes the aim lesson while walking",()=>{
             var m=Start("aim");Carry(m);var p=Player(m);
             var target=new System.Numerics.Vector2(p.GetProperty("x").GetSingle()+3,p.GetProperty("z").GetSingle());
-            Input(m,new(0,-1,B:true,AimTarget:target),18);Input(m,new(0,0,AimTarget:target),4);
+            Input(m,new(0,-1,AimTarget:target),18);Throw(m);
             Assert(Done(m),"mouse or right-stick pointing could not complete Place your shot");});
-        Run("Focus requires a charge completed with Focus",()=>{var m=Start("focus");Carry(m);Pump(m,1);Input(m,new(1,0,B:true),4);Assert(!Done(m),"merely collecting Focus credited a previous normal charge");Pump(m,1);Assert(Done(m),"a real Focus charge did not complete");});
+        Run("a brief right-stick point and release completes the aim lesson",()=>{
+            var m=Start("aim");Carry(m);
+            Input(m,new(0,-1,AimTarget:new(3,0),AimRelative:true),1);
+            Throw(m);
+            Assert(Done(m),"an accepted aimed throw required holding the right stick after picking the target");});
+        Run("an ordinary throw alone does not complete the aim lesson",()=>{
+            var m=Start("aim");Carry(m);Throw(m);
+            Assert(!Done(m),"an ordinary facing throw completed Place your shot");});
+        Run("Focus requires a charge completed with Focus",()=>{var m=Start("focus");Carry(m);Pump(m,1);Input(m,new(1,0),4);Assert(!Done(m),"merely collecting Focus credited a previous normal charge");Pump(m,1);Assert(Done(m),"a real Focus charge did not complete");});
         Run("ghost stays on dry land and can still finish",()=>{var m=Start("ghost");Plant(m);Advance(m,90);Assert(Player(m).GetProperty("ghost").GetBoolean(),"first death did not create a ghost");Input(m,new(-1,0),110);Assert(Player(m).GetProperty("alive").GetBoolean()&&!Failed(m),"ghost bypassed its land boundary");Go(m,12.5f,12.5f);Assert(Done(m),"ghost could not return from the edge and latch");});
         Run("graduation rival attacks normally",()=>{var m=Start("duel");bool attacked=false;m.Message+=json=>{var d=Data(json);if(d.TryGetProperty("bombs",out var bombs)&&bombs.EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()=="tutorial-partner"))attacked=true;};Advance(m,300);Assert(attacked,"the Easy CPU never placed a bomb");});
         if(failures.Count>0)throw new InvalidOperationException(string.Join("\n",failures));
@@ -122,8 +123,9 @@ internal static class TutorialChecks
     private static void Advance(LocalMatch m,int ticks){for(int i=0;i<ticks&&!Done(m)&&!Failed(m);i++)m.Tick();Step(m,2);}
     private static void Input(LocalMatch m,PlayerInput input,int ticks){m.SetInput(0,input);Advance(m,ticks);}
     private static void Plant(LocalMatch m){Input(m,new(0,0,A:true),2);Input(m,default,2);}
-    private static void Carry(LocalMatch m){Input(m,new(0,0,B:true),2);Input(m,new(0,0,A:true,B:true),2);Input(m,new(0,0,B:true),2);}
-    private static void Pump(LocalMatch m,int count){for(int i=0;i<count;i++){Input(m,new(0,0,A:true,B:true),2);Input(m,new(0,0,B:true),18);}}
+    private static void Carry(LocalMatch m){Input(m,new(0,0,B:true,LatchedBombCarry:true),2);Input(m,default,2);}
+    private static void Throw(LocalMatch m)=>Input(m,new(0,0,A:true,LatchedBombCarry:true),4);
+    private static void Pump(LocalMatch m,int count){for(int i=0;i<count;i++){Input(m,new(0,0,B:true,LatchedBombCarry:true),2);Input(m,default,16);}}
     private static void Kick(LocalMatch m){Plant(m);Input(m,new(0,0,A:true),10);Input(m,default,2);}
     private static void Go(LocalMatch m,float x,float z)
     {

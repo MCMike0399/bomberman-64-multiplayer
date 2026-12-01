@@ -12,6 +12,7 @@ static class AimInputChecks
         check(InputPolicy.Resolve(default,aimHeld).Aim&&InputPolicy.Resolve(default,walking)==new PlayerInput(.6f,.8f,B:true),
             "Left-stick precision aim and ordinary movement resolve without a right-stick rate path");
         PointerChecks(check);
+        await LatchedCarryChecks(check);
         foreach(bool aiming in new[]{false,true})
         {
             using var packet=JsonDocument.Parse(NetworkSession.EncodeInput(new PlayerInput(.25f,-.5f,B:true,Aim:aiming),17));
@@ -98,6 +99,49 @@ static class AimInputChecks
         }
     }
 
+    private static async Task LatchedCarryChecks(Action<bool,string> check)
+    {
+        await using var local=new LocalSession(new SessionSettings(Bots:0,Stage:"rock-garden"),2,practice:true);
+        Step(local,64);
+        var stage=local.DrainMessages().Last(m=>m.GetProperty("t").GetString()=="stage").GetProperty("d");
+        check(stage.GetProperty("latchedBombCarry").GetBoolean(),"Authority advertises the new action semantics in its stage message");
+        var ready=new PlayerInput(0,0,B:true,LatchedBombCarry:true);
+        var neutral=new PlayerInput(0,0,LatchedBombCarry:true);
+        local.SendInput(0,ready);
+        local.SendInput(0,neutral);
+        local.SendInput(1,new PlayerInput(0,0,A:true,B:true));
+        Step(local,4);
+        var lifted=Latest(local);
+        var bomb=lifted.GetProperty("bombs").EnumerateArray().Single(b=>b.GetProperty("ownerId").GetString()=="local-0");
+        string bombId=bomb.GetProperty("id").GetString()!;
+        float fuse=N(bomb,"fuse");
+        check(Player(lifted,0).GetProperty("latchedBombCarry").GetBoolean()
+            &&Player(lifted,1).GetProperty("carrying").GetString()=="bomb",
+            "A sub-frame Carry tap readies one latched bomb alongside a legacy held bomb");
+        local.ReleaseInputs();
+        Step(local,4);
+        var released=Latest(local);
+        var stillCarried=released.GetProperty("bombs").EnumerateArray().Single(b=>b.GetProperty("id").GetString()==bombId);
+        check(Player(released,0).GetProperty("carrying").GetString()=="bomb"
+            &&Player(released,1).GetProperty("carrying").ValueKind==JsonValueKind.Null,
+            "Clearing input preserves the latched bomb and preserves the legacy seat's release throw");
+        check(N(stillCarried,"fuse")<fuse,"A carried bomb keeps burning after Carry is released");
+        local.SendInput(0,ready);
+        local.SendInput(0,neutral);
+        Step(local,18);
+        var pumped=Latest(local).GetProperty("bombs").EnumerateArray().Single(b=>b.GetProperty("id").GetString()==bombId);
+        check(pumped.GetProperty("pumps").GetInt32()==1&&N(pumped,"fuse")>N(stillCarried,"fuse"),
+            "A fresh Carry tap pumps the same bomb once and completion refreshes its fuse");
+        local.SendInput(0,neutral with {A=true});
+        local.SendInput(0,neutral);
+        Step(local,4);
+        var thrown=Latest(local);
+        check(Player(thrown,0).GetProperty("carrying").ValueKind==JsonValueKind.Null
+            &&thrown.GetProperty("events").EnumerateArray().Count(e=>e.GetProperty("kind").GetString()=="throw"
+                &&e.GetProperty("entityId").GetString()==bombId)==1,
+            "A sub-frame primary tap throws the latched bomb exactly once");
+    }
+
     private static void PointerChecks(Action<bool,string> check)
     {
         var stick=new AimStickPointer();const float frame=1f/60;
@@ -105,7 +149,13 @@ static class AimInputChecks
         var full=stick.Step(0,-1,frame);
         check(full is {} up&&Math.Abs(up.X)<.0001f&&Math.Abs(up.Y+Bomber.Game.Simulation.Rules.BombThrowRules.MaxAimRange)<.0001f,"Full right-stick tilt points up to the maximum range");
         check(stick.Step(0,-.3f,frame)==full,"A spring-back sweep keeps the chosen target");
+        check(stick.Step(0,-.29f,frame)==full&&stick.Step(0,-.24f,frame)==full,
+            "Slower tail samples of the same spring-back keep the original target");
         check(stick.Step(0,0,frame)==null,"A released right stick stops reporting and authority keeps the last target");
+        var extended=stick.Step(1,0,frame);
+        stick.Step(.4f,0,frame);
+        check(stick.Step(.5f,0,frame) is {} renewed&&renewed.X>3&&renewed.X<extended?.X,
+            "A deliberate outward correction can resume aim before the stick reaches center");
         stick.Reset();
         System.Numerics.Vector2? eased=null;
         for(int i=0;i<=20;i++){float tilt=1-.44f*i/20;eased=stick.Step(tilt,0,frame);}
@@ -125,8 +175,8 @@ static class AimInputChecks
         check(!gate.Active(true,20),"Old mouse motion does not point a later carry");
         gate.MouseMoved(10,21);
         check(gate.Active(true,21.5),"Moving the mouse during a carry starts pointing");
-        gate.KeyboardAimed(22);
-        check(!gate.Active(true,22.5),"Keyboard aiming takes control back from the mouse");
+        gate.YieldToStick();
+        check(!gate.Active(true,22.5),"A centered stick does not revive the stale mouse target");
         gate.MouseMoved(10,23);
         check(gate.Active(true,23.1),"Moving the mouse again resumes pointing");
         check(!gate.Active(false,24),"An empty-handed player is never pointing");

@@ -14,7 +14,6 @@ static class ControlBindingChecks
         (BindingScheme.Keyboard2,BindingAction.Bomb)=>[Key('N'),Key(13),Key(1000)],
         (BindingScheme.Keyboard2,BindingAction.Carry)=>[Key('M')],
         (BindingScheme.Xbox,BindingAction.Bomb)=>[Pad(0)],
-        (BindingScheme.Xbox,BindingAction.Aim)=>[Trigger],
         (BindingScheme.Nintendo,BindingAction.Bomb)=>[Pad(1),Pad(0)],
         _=>[]
     };
@@ -26,8 +25,8 @@ static class ControlBindingChecks
         var map=Create();
         check(map[BindingScheme.Keyboard2,BindingAction.Bomb].SequenceEqual([Key('N'),Key(13),Key(1000)])&&map.IsDefault(BindingScheme.Keyboard1)&&!map.Overrides().Any(),
             "Fresh bindings start from every default, including three-input actions, and save nothing");
-        check(ControlBindings.Actions(BindingScheme.Xbox).SequenceEqual([BindingAction.Bomb,BindingAction.Carry,BindingAction.Aim,BindingAction.Remote,BindingAction.Stop])
-            &&ControlBindings.Actions(BindingScheme.Keyboard2).Count==9,"Keyboards remap movement and actions; gamepads keep stick/D-pad movement");
+        check(ControlBindings.Actions(BindingScheme.Xbox).SequenceEqual([BindingAction.Bomb,BindingAction.Carry,BindingAction.Remote,BindingAction.Stop])
+            &&ControlBindings.Actions(BindingScheme.Keyboard2).Count==8,"Keyboards remap movement and actions; gamepads keep stick/D-pad movement");
 
         var moved=map.Assign(BindingScheme.Keyboard1,BindingAction.Bomb,0,Key('K'));
         check(map[BindingScheme.Keyboard1,BindingAction.Bomb].SequenceEqual([Key('K'),Mouse])&&map[BindingScheme.Keyboard1,BindingAction.Carry].Count==0
@@ -41,7 +40,7 @@ static class ControlBindingChecks
         map.Assign(BindingScheme.Keyboard2,BindingAction.Bomb,2,Key('N'));
         check(map[BindingScheme.Keyboard2,BindingAction.Bomb].SequenceEqual([Key(13),Key('N')]),"Rebinding a slot to an input the action already has moves it instead of duplicating it");
         map.Assign(BindingScheme.Xbox,BindingAction.Stop,2,Trigger);
-        check(map[BindingScheme.Xbox,BindingAction.Stop].SequenceEqual([Trigger])&&map[BindingScheme.Xbox,BindingAction.Aim].Count==0,"An empty slot appends, and triggers bind like buttons");
+        check(map[BindingScheme.Xbox,BindingAction.Stop].SequenceEqual([Trigger]),"An empty slot appends, and triggers bind like buttons");
 
         throws(()=>map.Assign(BindingScheme.Keyboard2,BindingAction.Bomb,0,Mouse),"Mouse buttons belong to the first keyboard seat");
         throws(()=>map.Assign(BindingScheme.Xbox,BindingAction.Bomb,0,Key('J')),"Gamepad profiles reject keys");
@@ -66,11 +65,15 @@ static class ControlBindingChecks
             "keyboard1.carry"=>"garbage",
             "keyboard2.bomb"=>"mouse:1 key:76",
             "xbox.bomb"=>"key:74",
+            "xbox.aim"=>"button:0 trigger:5",
+            "keyboard1.aim"=>"key:75",
             _=>null
         });
         check(damaged[BindingScheme.Keyboard1,BindingAction.Bomb].SequenceEqual([Key(76),new InputBinding(BindingSource.Mouse,2)]),"Loading drops reserved, malformed and repeated inputs");
         check(damaged[BindingScheme.Keyboard1,BindingAction.Carry].SequenceEqual([Key('K')])&&damaged[BindingScheme.Xbox,BindingAction.Bomb].SequenceEqual([Pad(0)]),
             "A saved value with no usable input keeps the default");
+        check(!damaged.Overrides().Any(o=>o.Key.EndsWith(".aim"))&&damaged.ActionFor(BindingScheme.Xbox,Trigger)==null,
+            "Saved aim modifiers are ignored while other saved commands still load");
         check(damaged[BindingScheme.Keyboard2,BindingAction.Bomb].Count==0,"A hand-edited duplicate keeps its first owner, here the first keyboard");
         check(InputBinding.TryParse("trigger:5",out var parsed)&&parsed==Trigger&&parsed.ToString()=="trigger:5"&&!InputBinding.TryParse("key:-4",out _)&&!InputBinding.TryParse("key:",out _),
             "The saved token format round-trips and rejects negative or missing codes");

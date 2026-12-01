@@ -25,13 +25,13 @@ public static class InputPolicy
             direction=Direction(stick.X,stick.Z,StickDeadzone);
             if(aim&&direction!=Vector2.Zero)
             {
-                direction=AnalogAim(stick.X,stick.Z);
+                direction=AnalogStick(stick.X,stick.Z);
             }
         }
         if(direction==Vector2.Zero)direction=Direction(keyboard.X,keyboard.Z);
         return new(direction.X,direction.Y,keyboard.A||stick.A||dpad.A,keyboard.B||stick.B||dpad.B,keyboard.R||stick.R||dpad.R,aim,keyboard.Stop||stick.Stop||dpad.Stop);
     }
-    private static Vector2 AnalogAim(float x,float z)
+    public static Vector2 AnalogStick(float x,float z)
     {
         var direction=Direction(x,z,StickDeadzone);
         if(direction==Vector2.Zero)return direction;

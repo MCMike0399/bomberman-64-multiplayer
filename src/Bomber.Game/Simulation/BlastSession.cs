@@ -30,7 +30,7 @@ public sealed partial class BlastSession : GameSession
     private long _tutorialPickupSerial;
     private string[] _tutorialItems=[];
     private string? _tutorialPlantedBomb;
-    private float _tutorialTime, _tutorialAimTime;
+    private float _tutorialTime;
     private bool _tutorialFailed, _tutorialComplete, _tutorialStarted;
     private string _tutorialFeedback = "";
     private readonly AdvancedRules _advanced;
@@ -231,7 +231,7 @@ public sealed partial class BlastSession : GameSession
                 Bomber.Game.Diagnostics.InputSilenceTelemetry.Record(context.LobbyId, p.Id, "resumed", (context.Elapsed - previous).TotalMilliseconds);
             p.MovementInputExpired = false;
             p.LastInputAt = context.Elapsed;
-            p.ReceiveInput(new InputState(x, z, raw.A, raw.B, raw.R, raw.Aim, raw.Stop, target, target is not null && raw.Tr));
+            p.ReceiveInput(new InputState(x, z, raw.A, raw.B, raw.R, raw.Aim, raw.Stop, target, target is not null && raw.Tr, raw.Lc));
         }
     }
 
@@ -312,7 +312,7 @@ public sealed partial class BlastSession : GameSession
     {
         ClearKick(p);
         ClearThrowAim(p);
-        p.CarryFromPrimary=false;p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
+        p.CarryFromPrimary=false;p.LatchedBombCarry=false;p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
         if(p.CarriedById is not null)ReleaseHeld(p,"interrupted");
         if (p.CarryingBombId is not null)
         {
@@ -356,6 +356,7 @@ public sealed partial class BlastSession : GameSession
         public float? Tx { get; set; }
         public float? Tz { get; set; }
         public bool Tr { get; set; }
+        public bool Lc { get; set; }
     }
 
 }

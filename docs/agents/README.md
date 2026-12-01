@@ -284,17 +284,15 @@ update the current guide rather than silently reviving old behavior.
 - v0.21 private rooms wait for their leader, including rooms with CPUs; results return to the same room. Esc/Start opens a game menu. Settings saves volume, vibration (default off) and automatic update checks (default on). [Online server](../online-server.md), [signed updates](../automatic-updates.md).
 
 - Iteration19 recommends shoulder carry (L/LB/L1); Switch Y replaces B as its
-  face alternative. v0.19.1 also lets Switch B ready/pump while Y is held;
-  A still works and X remains remote. Hold the aim trigger and steer the target with either stick.
-  Keyboard L + WASD steers the same map-plane cursor. Relative turn/range controls
-  are superseded. [Research and alternatives](../history/iteration19-controls-research.md).
+  face alternative. Printed Switch A and B plant or throw. X remains remote.
+  [Historical control research](../history/iteration19-controls-research.md).
 - Knockdowns have a brief impact-only cooldown and allow subsequent hit chains.
   Knockdown, hold escape and thrown-player protection do not stop explosions;
   hearts and respawns retain separate damage protection.
 
-- Keyboard is **J bomb, K hold carry, L hold aim, I remote**; WASD moves/adjusts
-  aim, Shift/R remain aliases. Earlier Space-carry and K-aim instructions are
-  historical. The input guide explains both primary-hold and carry-held flows.
+- Keyboard 1 uses **J / left click to plant or throw**, **K / right click to
+  ready or pump**, and **I / R to detonate**. The mouse, trackpad and right stick aim while the carrier
+  moves. The right stick orbits in Free camera. [Current controls](input-and-ui.md#carry-and-aim).
 - The reticle is shape-only. It remains visible for obstructed/unsafe outcomes
   and clears on Results; diagnostic metadata is not visible text.
 - Keep the compact chibi body and short fixed white legs. Iteration20 replaces the

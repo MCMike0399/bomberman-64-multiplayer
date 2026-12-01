@@ -40,6 +40,7 @@ public sealed partial class BlastSession
             round = _roundNum,
             winsTarget = _winsTarget,
             roundSeconds = _roundSeconds,
+            latchedBombCarry = true,
         });
     }
 
@@ -62,7 +63,7 @@ public sealed partial class BlastSession
             alive = p.Alive,
             ghost = p.Ghost,
             latchedTo=p.LatchedToId,
-            carryFromPrimary=p.CarryFromPrimary,
+            carryFromPrimary=p.CarryFromPrimary,latchedBombCarry=p.CarryingBombId is not null&&p.LatchedBombCarry,
             aiming=p.Aiming,aimSet=p.AimSet,aimX=p.AimX,aimZ=p.AimZ,aimRange=p.AimRange,
             primaryHoldProgress=p.PrimaryBombCandidateId is null?0:Math.Clamp(p.PrimaryHoldTimer/.25f,0,1),
             kickWindup=MathF.Round(p.KickWindupRemaining,3),

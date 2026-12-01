@@ -30,7 +30,7 @@ public static class ControlPrompts
     public static string ActionName(BindingAction action)=>action switch
     {
         BindingAction.Up=>"Move up",BindingAction.Down=>"Move down",BindingAction.Left=>"Move left",BindingAction.Right=>"Move right",
-        BindingAction.Bomb=>"Bomb / pump",BindingAction.Carry=>"Hold to carry",BindingAction.Aim=>"Precision aim",
+        BindingAction.Bomb=>"Bomb / throw",BindingAction.Carry=>"Carry / pump",
         BindingAction.Remote=>"Detonate",_=>"Stop kick"
     };
 
@@ -51,12 +51,23 @@ public static class ControlPrompts
         return labels.All(l=>l.Length==1)?string.Concat(labels):string.Join(" ",labels);
     }
 
-    /// <summary>The battle footer: one input per action on keyboards, up to two on gamepads.</summary>
-    public static string Actions(ControllerFamily family,int keyboardSeat=0)
+    public static string Pointer(BindingScheme scheme)=>scheme switch
     {
-        var scheme=Scheme(family,keyboardSeat);int max=family==ControllerFamily.Keyboard?1:2;
+        BindingScheme.Keyboard1=>"mouse / trackpad",
+        BindingScheme.Keyboard2=>"",
+        _=>"right stick"
+    };
+
+    /// <summary>The battle footer uses up to two bindings per action.</summary>
+    public static string Actions(ControllerFamily family,int keyboardSeat=0,bool latchedBombCarry=true)
+    {
+        var scheme=Scheme(family,keyboardSeat);int max=scheme==BindingScheme.Keyboard2?1:2;
         string Part(BindingAction action,string word)=>$"{Names(scheme,action,max).ToUpperInvariant()}  {word}";
-        return string.Join("   ",Part(BindingAction.Bomb,"BOMB"),Part(BindingAction.Carry,"CARRY"),Part(BindingAction.Aim,"AIM"),Part(BindingAction.Remote,"REMOTE"),Part(BindingAction.Stop,"STOP"));
+        var parts=new List<string> {Part(BindingAction.Bomb,latchedBombCarry?"BOMB / THROW":"BOMB"),
+            Part(BindingAction.Carry,latchedBombCarry?"CARRY / PUMP":"CARRY")};
+        if(Pointer(scheme) is {Length:>0} pointer)parts.Add(pointer.ToUpperInvariant()+"  AIM");
+        parts.Add(Part(BindingAction.Remote,"REMOTE"));parts.Add(Part(BindingAction.Stop,"STOP"));
+        return string.Join("   ",parts);
     }
 
     public static string Label(InputBinding binding,ControllerFamily family)=>binding.Source switch
