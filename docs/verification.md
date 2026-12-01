@@ -1,3 +1,35 @@
+# v0.49.0 delivered
+
+Blast Circuit v0.49.0, build 62, was published at **2026-12-01 03:11:54 UTC**.
+The source is `7bea672d442356397cb32f590a87dedc6d9b735e`, with protocol token
+`8/0.49.0/62`. [Signed downloads and player notes](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.49.0)
+
+The release adds the Pause menu free camera and improves ghost possession,
+helmet grip animation and eliminated CPU pursuit. It also includes the earlier
+software-renderer startup improvements. [Free camera #167](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/167) · [Ghosts and CPUs #168](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/168) · [Startup #159](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/159)
+
+- All 58 pull request checks passed on `eafbc30` before the release merge.
+  [Release PR #169](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/169)
+- Main Verification passed on its first attempt in 68 min 5 s. The continuous
+  Mac tour step ran for 60 min 28 s. Nine Mac startup cases, the three signed
+  update transactions from v0.48.1 and three-platform Quick Play passed.
+  [Verification 46557680273](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46557680273)
+- Windows and Linux physical-GPU qualification ran in parallel with Verification.
+  Both target receipts and the combined workstation receipt passed on the first
+  attempt. [GPU qualification 46558411533](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46558411533)
+- The protected rollout verified connections and room placement on both configured
+  targets, public and primary. Anonymous post-publication verification passed for
+  all 44 assets and confirmed the signatures, CI byte equality, tag and latest
+  stable channel. Merge to publication took 72 min 5 s.
+  [Publication 46566256164](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46566256164)
+
+| Archive | SHA-256 |
+| --- | --- |
+| Mac | `07071b62647f4e018f8a6ab75d7ead4919a5be6d479286d2d42c3f79adc7b89b` |
+| Windows | `9d90a25af7b095f24fdbdd78cd8e35f5e37b46fb0d0d939b80ea397f32560d73` |
+| Linux | `f1216139da9a53cfa721ec6f148abb507d7eadb6f48a51313f8983a1b791064e` |
+| Server | `4564fd72a71ce87e3df9df2304f5f6eec943fe1a4506f7e5b5f4ac0cab78d511` |
+
 # v0.48.1 delivered
 
 Published **2026-11-30 08:55:38 UTC**: [v0.48.1 / signed downloads](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.48.1).
