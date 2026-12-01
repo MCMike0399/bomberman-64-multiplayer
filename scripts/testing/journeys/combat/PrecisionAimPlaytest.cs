@@ -140,22 +140,60 @@ public partial class PlaytestDriver
                 System.Numerics.Vector2 Ring()=>new(PrecisionPreview.X,PrecisionPreview.Z);
                 bool At(System.Numerics.Vector2 expected)=>PrecisionPreview.End=="Landing"&&System.Numerics.Vector2.Distance(Ring(),expected)<.25f;
                 System.Numerics.Vector2 Carrier()=>new(AimNumber(Player,"x"),AimNumber(Player,"z"));
+                async Task<Godot.Vector2> MoveNativePointer(Godot.Vector2 requested)
+                {
+                    var viewport=GetViewport();
+                    Check(viewport.GetVisibleRect().HasPoint(requested),"the intended mouse point is inside the game viewport");
+                    // Match aim samples the native cursor, so confirm the window saw the warp.
+                    const float toleranceSquared=4;
+                    Godot.Vector2 observed=viewport.GetMousePosition();
+                    int warps=0;
+                    while(warps<2)
+                    {
+                        warps++;
+                        viewport.WarpMouse(requested);
+                        ulong deadline=Time.GetTicksMsec()+250;
+                        do
+                        {
+                            await ControllerFrames(1);
+                            observed=viewport.GetMousePosition();
+                        }
+                        while(observed.DistanceSquaredTo(requested)>toleranceSquared&&Time.GetTicksMsec()<deadline);
+                        if(observed.DistanceSquaredTo(requested)<=toleranceSquared)break;
+                    }
+                    var desktop=DisplayServer.MouseGetPosition();
+                    Event("aim-native-pointer",new {requestedX=requested.X,requestedY=requested.Y,
+                        observedX=observed.X,observedY=observed.Y,desktopX=desktop.X,desktopY=desktop.Y,
+                        windowFocus=GetWindow().HasFocus(),appFocus=hub.HasApplicationFocus,warps});
+                    Check(observed.DistanceSquaredTo(requested)<=toleranceSquared,
+                        name+$": native cursor reaches the requested viewport point ({observed} vs {requested})");
+                    return observed;
+                }
+                async Task VerifyNativePointerStays(Godot.Vector2 expected)
+                {
+                    await ControllerFrames(4);
+                    var observed=GetViewport().GetMousePosition();
+                    Check(observed.DistanceSquaredTo(expected)<=4,
+                        name+$": native cursor stays at the requested point during the aim check ({observed} vs {expected})");
+                }
                 System.Numerics.Vector2 target;
                 if(mouse)
                 {
                     // Real pointer motion over the drawn arena: the ring lands under the cursor.
-                    void Point(System.Numerics.Vector2 at)
+                    async Task Point(System.Numerics.Vector2 at)
                     {
                         var screen=_root.ArenaScreenPoint(new(at.X,AimNumber(Player,"y"),at.Y));
-                        var relative=screen-pointer;pointer=screen;GetViewport().WarpMouse(screen);
-                        EngineInput.ParseInputEvent(new InputEventMouseMotion {Position=screen,GlobalPosition=screen,Relative=relative});
+                        var observed=await MoveNativePointer(screen);
+                        var relative=observed-pointer;pointer=observed;
+                        EngineInput.ParseInputEvent(new InputEventMouseMotion {Position=pointer,GlobalPosition=pointer,Relative=relative});
                         EngineInput.FlushBufferedEvents();
+                        await VerifyNativePointerStays(observed);
                     }
                     float row=AimNumber(Player,"z"),start=AimNumber(Player,"x");
-                    target=new(start+3,row);Point(target);await ControllerFrames(4);
+                    target=new(start+3,row);await Point(target);
                     Check(Player.GetProperty("aimSet").GetBoolean()&&!Player.GetProperty("aiming").GetBoolean()&&At(target),
                         name+$": moving the mouse places the landing ring under the cursor without planting ({Ring()} vs {target})");
-                    target=new(start-2,row);Point(target);await ControllerFrames(4);
+                    target=new(start-2,row);await Point(target);
                     Check(At(target),name+$": the landing ring follows the mouse behind the carrier ({Ring()} vs {target})");
                     CtlKey(Key.L,true);CtlKey(Key.Shift,true);CtlKey(Key.D,true);
                     await ControllerFrames(6);
@@ -181,11 +219,11 @@ public partial class PlaytestDriver
                     Axis(JoyAxis.LeftX,0);Axis(JoyAxis.RightX,0);await ControllerFrames(3);
                     target=Ring();
                     var elsewhere=_root.ArenaScreenPoint(new((float)Carrier().X,0,(float)Carrier().Y-3));
-                    GetViewport().WarpMouse(elsewhere);
+                    var observed=await MoveNativePointer(elsewhere);
                     EngineInput.ParseInputEvent(new InputEventMouseMotion
-                        {Position=elsewhere,GlobalPosition=elsewhere,Relative=new(0,-60)});
+                        {Position=observed,GlobalPosition=observed,Relative=new(0,-60)});
                     EngineInput.FlushBufferedEvents();
-                    await ControllerFrames(4);
+                    await VerifyNativePointerStays(observed);
                     Check(At(target),name+": incidental mouse motion after centering leaves the stick target selected");
                 }
                 Carry(true);await ControllerFrames(2);Carry(false);await ControllerFrames(14);
