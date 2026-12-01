@@ -204,7 +204,7 @@ A deliberate primary kick commits through its wind-up.
   predictable, pointing activates on a click or after 6 pixels of continuous
   motion during the carry or up to 1.5 seconds before it starts. The crosshair
   hides after two seconds of inactivity. A deliberate right-stick aim takes over
-  until there is fresh pointer activity.
+  for that carry. Click to take aim back with the mouse.
 - **Right stick** (all pads). Stick direction sets the aim direction. Tilt
   chooses 1–9 cells with a .2 radial deadzone and full reach at .92. A fast inward
   spring-back and its tail keep the last deliberate target. Slow pull-backs and

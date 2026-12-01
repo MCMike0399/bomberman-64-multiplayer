@@ -178,7 +178,9 @@ static class AimInputChecks
         gate.YieldToStick();
         check(!gate.Active(true,22.5),"A centered stick does not revive the stale mouse target");
         gate.MouseMoved(10,23);
-        check(gate.Active(true,23.1),"Moving the mouse again resumes pointing");
+        check(!gate.Active(true,23.1),"Mouse motion during the same stick-aimed carry leaves its target selected");
+        gate.Clicked(23.5);
+        check(gate.Active(true,23.6),"A deliberate mouse click takes back aim");
         check(!gate.Active(false,24),"An empty-handed player is never pointing");
     }
     private static async Task<LocalSession> Carrying(int seats,Action<bool,string> check)

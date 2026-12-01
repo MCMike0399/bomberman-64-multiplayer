@@ -180,6 +180,13 @@ public partial class PlaytestDriver
                     Check(AimNumber(Player,"x")<before-.4f&&!Player.GetProperty("aiming").GetBoolean()&&AimNumber(Player,"aimX")>.999f,name+": pulling RT leaves the carrier walking and the right stick keeps pointing");
                     Axis(JoyAxis.LeftX,0);Axis(JoyAxis.RightX,0);await ControllerFrames(3);
                     target=Ring();
+                    var elsewhere=_root.ArenaScreenPoint(new((float)Carrier().X,0,(float)Carrier().Y-3));
+                    GetViewport().WarpMouse(elsewhere);
+                    EngineInput.ParseInputEvent(new InputEventMouseMotion
+                        {Position=elsewhere,GlobalPosition=elsewhere,Relative=new(0,-60)});
+                    EngineInput.FlushBufferedEvents();
+                    await ControllerFrames(4);
+                    Check(At(target),name+": incidental mouse motion after centering leaves the stick target selected");
                 }
                 Carry(true);await ControllerFrames(2);Carry(false);await ControllerFrames(14);
                 Check(HandlingBomb.GetProperty("pumps").GetInt32()==1&&At(target),name+$": pumping keeps the pointed target ({Ring()} vs {target})");

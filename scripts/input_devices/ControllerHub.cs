@@ -356,7 +356,7 @@ public partial class ControllerHub : Node
             SetActiveFamily(ControllerFamily.Keyboard);
             KeyboardTap(0,ControlDefaults.Mouse(click.ButtonIndex));
             double now=Time.GetTicksMsec()/1000d;
-            _mouseAim.MouseMoved(MouseAimGate.MotionThreshold,now);_mouseMovedAt=now;
+            _mouseAim.Clicked(now);_mouseMovedAt=now;
         }
         else if(@event is InputEventJoypadButton {Pressed:true} button)
         {

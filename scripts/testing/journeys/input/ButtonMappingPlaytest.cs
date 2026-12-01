@@ -10,7 +10,8 @@ namespace BlastCircuit.Testing;
 public partial class PlaytestDriver
 {
     /// <summary>Button mapping through the real page: capture, conflicts, reserved inputs, persistence and live play.</summary>
-    private async Task ButtonMapping()
+    private Task ButtonMapping()=>WithControllerFocusRetries(ButtonMappingAttempt,"button-mapping");
+    private async Task ButtonMappingAttempt()
     {
         var hub=ControllerHub.Current;var map=hub.Controls;
         static T? Find<T>(Node node) where T:Node{foreach(var child in node.GetChildren()){if(child is T match)return match;if(Find<T>(child) is {} found)return found;}return null;}
@@ -68,11 +69,13 @@ public partial class PlaytestDriver
 
             _root.Navigate("Modes");_root.StartLocal(new SessionSettings(Bots:0),1,practice:true);await Frames(5);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"practice reaches fight",180);
-            CtlKey(Key.J,true);await Frames(2);CtlKey(Key.J,false);await Frames(10);
+            await ControllerFocusReady();_controllerFocusTrial=true;
+            CtlKey(Key.J,true);await ControllerFrames(2);CtlKey(Key.J,false);await ControllerFrames(10);
             Check(_root.LatestState is {} before&&OwnBombs(before)==0,"the old bomb key J no longer plants");
-            CtlKey(Key.U,true);await Frames(2);CtlKey(Key.U,false);
+            CtlKey(Key.U,true);await ControllerFrames(2);CtlKey(Key.U,false);
             await WaitState(s=>OwnBombs(s)==1,"the remapped U key plants a bomb",60);
             await WaitState(s=>OwnBombs(s)==0,"the first bomb clears",240);
+            _controllerFocusTrial=false;
 
             hub.OverrideDevicesForPlaytest([pad]);await Frames(3);
             Check(hub.Bindings?.DeviceIdForSeat(0)==pad.RuntimeId,"the hotplugged test pad owns the practice seat");
@@ -98,11 +101,13 @@ public partial class PlaytestDriver
             await KeyPress(Key.Escape);Check(_root.ScreenName=="Settings","Back returns to the in-game Settings");
             await KeyPress(Key.Escape);Check(_root.ScreenName=="Pause","Settings still returns to the game menu");
             await ActivateNamed("ResumeGame");Check(_root.ScreenName=="Match","the match resumes");
+            await ControllerFocusReady();_controllerFocusTrial=true;
             await Frames(10);
-            CtlButton(pad.RuntimeId,JoyButton.A,true);await Frames(2);CtlButton(pad.RuntimeId,JoyButton.A,false);await Frames(10);
+            CtlButton(pad.RuntimeId,JoyButton.A,true);await ControllerFrames(2);CtlButton(pad.RuntimeId,JoyButton.A,false);await ControllerFrames(10);
             Check(_root.LatestState is {} padBefore&&OwnBombs(padBefore)==0,"the old pad bomb button A no longer plants");
-            CtlButton(pad.RuntimeId,JoyButton.RightShoulder,true);await Frames(2);CtlButton(pad.RuntimeId,JoyButton.RightShoulder,false);
+            CtlButton(pad.RuntimeId,JoyButton.RightShoulder,true);await ControllerFrames(2);CtlButton(pad.RuntimeId,JoyButton.RightShoulder,false);
             await WaitState(s=>OwnBombs(s)==1,"the remapped RB plants a bomb in the running match",60);
+            _controllerFocusTrial=false;
 
             await KeyPress(Key.Escape);await ActivateNamed("PauseSettings");await ActivateNamed("SettingsBindings");
             Check(_root.ScreenName=="Bindings"&&page.Scheme==BindingScheme.Keyboard1,"reopening after keyboard navigation starts on Keyboard 1");
@@ -115,7 +120,13 @@ public partial class PlaytestDriver
             var file=new ConfigFile();file.Load(_root.PreferencesPath);
             Check(!file.HasSection("controls"),"defaults leave no saved overrides");
         }
-        finally {CtlReleaseAll();hub.RestorePhysicalDevicesForPlaytest();_root.Navigate("Modes");}
+        finally
+        {
+            _controllerFocusTrial=false;CtlReleaseAll();
+            foreach(var scheme in Enum.GetValues<BindingScheme>())
+                if(!map.IsDefault(scheme))map.Reset(scheme);
+            hub.RestorePhysicalDevicesForPlaytest();_root.Navigate("Modes");
+        }
     }
 
     private static bool HasLabel(Node node,string text)=>node.GetChildren().Any(child=>child is Label {Text:var t}&&t==text&&((Label)child).IsVisibleInTree()||HasLabel(child,text));
