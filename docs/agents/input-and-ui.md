@@ -19,7 +19,7 @@ separate review; headless checks do not approve the art or establish delivery.
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
 glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
-planted aim, recovery and reset keep their normal safeguards. Use focused
+throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
 (`tour-25`). Native image review is required for the original marine diorama.
 
@@ -54,23 +54,20 @@ with both hands on keys and restored K carry because Space felt awkward.
 | Action | Keyboard 1 | Keyboard 2 | Xbox | Switch printed labels | PlayStation |
 |---|---|---|---|---|---|
 | Move | WASD | Arrows | Stick / D-pad | Stick / D-pad | Stick / D-pad |
-| Bomb, contextual kick, pump | J / left click | N / Enter / Num 0 | A | A / B | Cross |
-| Hold carry, release throw | K / right click | M / Num 1 | LB / X | L / Y | L1 / Square |
+| Bomb, contextual kick, throw | J / left click | N / Enter / Num 0 | A | A / B | Cross |
+| Ready bomb, pick up, pump | K / right click | M / Num 1 | LB / X | L / Y | L1 / Square |
 | Point throw while carrying | Mouse / trackpad | — | Right stick | Right stick | Right stick |
-| Precision aim | L / Shift | Ctrl | RT | ZR | R2 |
 | Remote detonation | I / R | Comma / Backspace / Num 2 | B | X | Circle |
 | Stop kicked bombs | O | Period / Num 3 | RB | R | R1 |
 | Menu confirm / back | Enter / Esc | Enter / Esc | A / B | A / B | Cross / Circle |
 
-v0.19.1 adds printed Switch B as a primary/bomb alias so **hold Y + tap B**
-readies and pumps without reaching across to A. Both held state and sub-frame
-taps use the alias; B remains menu Back, X remains remote, and A still works.
+Printed Switch A and B both plant, kick or throw. Printed Y and the left
+shoulder ready or pump. B remains menu Back and X remains remote.
 
 Space has no gameplay action. F11 or Alt+Enter toggles fullscreen and saves the selected mode.
 While latched to a living player, a ghost uses movement to pull and taps the
 bound Bomb action to let go. The battle hint uses the current bindings.
-Windows keeps the same L/Shift precision-aim binding. Its launcher owns a
-focus-scoped accessibility shortcut guard: only HOTKEYACTIVE/CONFIRMHOTKEY
+The Windows launcher owns a focus-scoped accessibility shortcut guard. Only HOTKEYACTIVE/CONFIRMHOTKEY
 are cleared, only when the corresponding feature is off, without profile
 writes. Focus loss and engine exit restore the saved flags. Already enabled
 Sticky/Filter/Toggle Keys and unrelated flags/timings are preserved.
@@ -96,9 +93,10 @@ Keyboard 1, Keyboard 2, Xbox, Switch, PlayStation or Other gamepad. Each action
 has three slots; confirming a slot captures the next input. The page opens on
 Keyboard 1 after keyboard use and on the active pad family after pad use.
 
-- Keyboards remap movement and all five actions; Keyboard 1 also accepts mouse
-  buttons (pointing stays mouse-only). Pads remap the five actions to buttons or
-  triggers; the left stick and D-pad always move and the right stick always points.
+- Keyboards remap movement and all four actions; Keyboard 1 also accepts mouse
+  buttons. Pads remap their four actions to buttons or triggers. The left
+  stick and D-pad move. The right stick aims carried bombs and orbits in Free
+  camera.
 - Both keyboard seats share one keyboard, so taking a key moves it from whichever
   action held it, on either seat. Each pad family is its own group. The status line
   names what moved, including an action left with no input.
@@ -110,8 +108,9 @@ Keyboard 1 after keyboard use and on the active pad family after pad use.
 - Changes apply immediately, including in a running match, and save to the
   `[controls]` section of `user://preferences.cfg`. Only actions that differ from
   the defaults are written; an empty value records a deliberately unbound action.
-  Unknown, reserved or wrong-device tokens are dropped on load. Reset restores one
-  profile and takes its default keys back from the other keyboard seat.
+  Unknown, reserved or wrong-device tokens and saved Aim modifier rows are
+  ignored. Reset restores one profile and takes its default keys back from the
+  other keyboard seat.
 
 Checks: `ControlBindingChecks` (assignment, conflicts, reserved inputs, storage) and
 the native `button-mapping` journey (keyboard key, pad button and
@@ -178,85 +177,51 @@ and the screen-pixel popup capture were removed with it.
 - [GameRoot](../../scripts/app/GameRoot.cs) sends local commands to
   [LocalSession](../../src/Bomber.Client/Sessions/LocalSession.cs) or
   [NetworkSession](../../src/Bomber.Client/Sessions/NetworkSession.cs).
-  Both adapters retain action edges, including Aim, for authority consumption.
+  Both adapters retain action edges for authority consumption.
 
-Precision aim preserves partial analog strength; ordinary running stays equally
-fast for keyboard, D-pad and partial/full sticks. If Aim is held without a bomb,
-the ignored stance must still normalize any nonzero movement at the authority.
-Preserve speed, aim caps and command semantics across local/network/device paths.
+## Carry and aim
 
-## Carry and aim recipe
+Press Carry near a ground bomb to lift it, or press it on open ground to
+ready one overhead. Release the button and aim. Press Carry again to pump,
+or press Bomb to throw. Keyboard 1 uses right click to ready or pump and
+left click to plant or throw.
+Aim with the mouse, trackpad or right stick while keeping movement available.
+A keyboard-only player can move to face a direction and use the ordinary
+facing throw. Keyboard 2 shares the keys with Keyboard 1 and uses facing throws
+unless a pad is assigned to that seat.
 
-1. Start Practice or a normal local match. Hold K near a ground bomb to lift it,
-   or hold K and tap J to create one overhead. Keep K down throughout this recipe.
-2. Tap J while carrying to pump. Hold L to plant the carrier in precision stance.
-3. Use WASD to move the target in arena directions. Short nudges begin slowly;
-   sustained same-direction input accelerates. Controllers hold ZR/RT/R2 and use
-   the left stick or D-pad; promote L/LB/L1 for carry so the thumb stays free.
-   The right stick no longer drives this rate cursor; it points (below).
-4. Release L while retaining K: the bomb stays overhead, the chosen aim persists,
-   and WASD moves again. Re-enter L to adjust. Release K to throw.
-5. I or R detonates owned remote bombs. Shift is an alternative aim modifier.
+For the one-button pickup, hold Bomb while stationary until the planted bomb
+lifts, then release Bomb. The bomb stays overhead. Press Carry to pump it
+or press Bomb again to throw it. Walking into a resting bomb or deliberately
+pressing Bomb again near it supports contextual kicking. A Carry press while
+approaching a reachable floor bomb lifts that bomb, even during the brief
+wind-up from walking into it. Walking into a bomb without Carry kicks it.
+A deliberate primary kick commits through its wind-up.
 
-Pointing is the faster alternative to steps 2–4: while carrying, move the mouse
-or tilt the right stick and the ring goes there while you keep walking. Holding
-L/ZR still plants the carrier; a pointer target then wins over the nudge keys.
+- **Mouse and trackpad** (Keyboard 1). The battle camera ray picks the drawn
+  terrain, including raised tiers. The target is absolute, so the landing ring
+  stays at a still cursor as the carrier moves. To leave keyboard-only throws
+  predictable, pointing activates on a click or after 6 pixels of continuous
+  motion during the carry or up to 1.5 seconds before it starts. The crosshair
+  hides after two seconds of inactivity. A deliberate right-stick aim takes over
+  for that carry. Click to take aim back with the mouse.
+- **Right stick** (all pads). Stick direction sets the aim direction. Tilt
+  chooses 1–9 cells with a .2 radial deadzone and full reach at .92. A fast inward
+  spring-back and its tail keep the last deliberate target. Slow pull-backs and
+  new outward or directional motion remain available for corrections. Movement
+  stays on the left stick or D-pad. Center the aim stick after returning from
+  a menu or after focus loss before its input acquires a new target.
+- **Free camera** is available in the in-match menu. The right stick orbits
+  with finer control near center. The left stick pans and the triggers zoom.
+  Local sessions pause and online authority keeps running.
+- **Keyboard diagonals** use a short authority-side heading grace when a
+  diagonal loses one axis. Movement responds immediately.
 
-A separate primary-button flow exists: tap J to place, keep the original press
-held while stationary to lift that bomb, release J, then tap J to pump. This
-primary-lifted carry is latched; pressing K throws it. Distinguish that from
-hold-K carry, which throws on release. Controllers follow the same two paths.
-Walking into a resting bomb and a deliberate second primary press near it both
-support contextual kicking; no extra dedicated kick key is required.
-
-Aim is authority-owned, with no target lock or auto-aim. The cursor has a shared
-6-cell/second limit, a 25% fine start and 0.3-second ramp; analog input retains
-partial strength. Deliberate range is 0–9 cells so the cursor crosses the carrier
-to aim behind them. Close self-lobs are dangerous, not protected.
-[Design alternatives and primary sources](../history/iteration19-controls-research.md). New carry, drop or throw
-resets chosen intent. Pumping changes blast strength while deliberate aim keeps
-its selected range. Read [precision throw research](../history/iteration16-aim.md)
-when changing the underlying throw policy.
-
-## Pointer aiming: mouse/trackpad and right stick (2026-10-26)
-
-User request: keyboard players track the reticle with the mouse/trackpad, controller
-players with the right stick, and keyboard diagonal throws must stop snapping to the
-last-released key. Both channels produce `PlayerInput.AimTarget`: an absolute arena X/Z point for the
-mouse, a carrier-relative offset (`AimRelative`) for the right stick; the authority owns range, height compensation and persistence
-([gameplay guide](gameplay-and-ai.md#throws-precision-aim-and-fuse-ownership)).
-`GameRoot.PointerTarget` resolves it per seat only while `ArenaView` shows that
-local player carrying a bomb.
-
-- **Mouse** (Keyboard 1, seat 0, only). `ArenaView.ArenaPoint` ray-marches the camera ray
-  against the drawn terrain so a raised tier is picked where it appears; off-stage
-  points use the floor plane. The target is absolute, so the ring stays under a
-  still cursor while the carrier walks, and network latency cannot shift it.
-  [MouseAimGate](../../src/Bomber.Client/Controls/MouseAimGate.cs) protects
-  keyboard-only players: the mouse points only if one continuous motion (pauses over
-  .3 s restart the count, so sensor jitter never adds up) covered ≥6 px during the
-  carry or within 1.5 s before it began, and L/Shift + WASD hands control back until the
-  mouse moves again. Left click aliases J and right click aliases K (held carry); the wheel does nothing;
-  both join the focus re-arm check. In matches the cursor is a crosshair and hides
-  after 2 s without motion; it is restored outside `Match` before any early return.
-- **Right stick** (every pad). [AimStickPointer](../../src/Bomber.Client/Controls/AimStickPointer.cs)
-  maps tilt to direction and deflection (radial deadzone .2, full at .92) to 1–9
-  cells from the carrier, without ZR. A spring-loaded release sweeps through short
-  deflections; an inward sweep faster than 6 deflection/s keeps the previous target,
-  and the deadzone stops reporting, so letting go never shortens the throw. Slow
-  deliberate pull-backs still shorten it. Samples use real elapsed time per `Read`.
-- **Diagonal release grace** is authority-side (`TurnToward`), not an input delay:
-  movement stays immediate and only the heading waits ~100 ms when one axis drops.
-
-Alternatives considered: right-stick rate cursor without ZR (no snapback problem,
-but slow to cross 9 cells and not what "track" means); relative mouse offsets (latency
-moves the landing online); a client-side diagonal latch (changes movement physics).
-Tests: `AimedThrowChecks` (grace, pointer range/landing/raised tier), `TutorialChecks`
-(pointer completes Place your shot), `AimInputChecks` (filter, gate, wire format,
-LocalSession), `NetworkAimChecks` (real WebSocket target), and native `aim-inputs`
-(real mouse motion/clicks and right stick on Xbox/Switch native/DualSense). All are
-synthetic production-path inputs; physical mouse, trackpad and stick feel still need
-the user's hands-on review.
+The client uses absolute or carrier-relative `AimTarget` values. Authority owns
+height compensation, safe range and the selected throw. Throw, drop and new
+carry clear it. The `aim` command remains accepted for already shipped
+clients. See [throw rules](gameplay-and-ai.md#throws-precision-aim-and-fuse-ownership)
+and [the native aiming checks](../../tools/playtest/README.md#throw-aiming-scenarios).
 
 ## Switch 2 USB: preserve the real sampling path
 
@@ -274,9 +239,8 @@ same-model devices rather than borrowing the wrong stream.
 `ControllerHub.PollNative` must sample all six canonical axes, including both
 triggers, through `PublishNativeAxes`. An earlier implementation sampled only
 axes 0/1: synthetic injected right-trigger tests passed while real ZR aiming
-would fail. `NativeAxesForPlaytest` deliberately shares the production sampler;
-retain this seam when refactoring, rather than testing only event publication.
-Aim uses canonical right trigger above its threshold in `ControllerHub.Read`.
+would fail. `NativeAxesForPlaytest` shares the production sampler, including
+right-stick aiming and both triggers for camera zoom and custom bindings.
 
 The installed adapter implements USB, not Switch 2 Bluetooth. Third-party BLE
 bridges exist; their claims are not this project's hardware evidence. Preserve

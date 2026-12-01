@@ -45,7 +45,7 @@ public sealed partial class BlastSession
             p.InvincibleTimer = 0;
             p.CarryingBombId = null;
             ClearThrowAim(p);
-            p.CarryFromPrimary=false;p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
+            p.CarryFromPrimary=false;p.LatchedBombCarry=false;p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
             p.CarryingPlayerId = null;
             p.LatchedToId = null;
             p.ReleasedHostId = null;

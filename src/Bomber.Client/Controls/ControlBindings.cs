@@ -1,7 +1,7 @@
 namespace Bomber.Client.Controls;
 
 /// <summary>Gameplay actions a player can remap. Menu confirm/back, pause and pad movement stay fixed.</summary>
-public enum BindingAction { Up, Down, Left, Right, Bomb, Carry, Aim, Remote, Stop }
+public enum BindingAction { Up, Down, Left, Right, Bomb, Carry, Remote, Stop }
 
 /// <summary>An editable control profile: the two shared-keyboard seats and one profile per gamepad family.</summary>
 public enum BindingScheme { Keyboard1, Keyboard2, Xbox, Nintendo, PlayStation, Generic }
@@ -17,7 +17,7 @@ public sealed class ControlBindings
 {
     public const int SlotsPerAction=3;
     private static readonly BindingAction[] KeyboardActions=Enum.GetValues<BindingAction>();
-    private static readonly BindingAction[] PadActions=[BindingAction.Bomb,BindingAction.Carry,BindingAction.Aim,BindingAction.Remote,BindingAction.Stop];
+    private static readonly BindingAction[] PadActions=[BindingAction.Bomb,BindingAction.Carry,BindingAction.Remote,BindingAction.Stop];
     private readonly Func<BindingScheme,BindingAction,IReadOnlyList<InputBinding>> _defaults;
     private readonly Func<BindingScheme,InputBinding,bool> _reserved;
     private readonly Dictionary<(BindingScheme,BindingAction),List<InputBinding>> _bindings=[];

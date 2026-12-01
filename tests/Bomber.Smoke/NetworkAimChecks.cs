@@ -66,17 +66,33 @@ internal static class NetworkAimChecks
 
         // A pointer (mouse or right stick) target uses the same encoder and steers without planting.
         await Wait(observer,frame=>FindBomb(frame,id) is null);
-        host.SendInput(0,new PlayerInput(0,0,A:true,B:true));
-        var relifted=Player(await Wait(observer,frame=>Player(frame,id).GetProperty("carrying").GetString()=="bomb"),id);
+        host.SendInput(0,new PlayerInput(0,0,B:true,LatchedBombCarry:true));
+        host.SendInput(0,new PlayerInput(0,0,LatchedBombCarry:true));
+        var relifted=Player(await Wait(observer,frame=>Player(frame,id).GetProperty("latchedBombCarry").GetBoolean()),id);
         var target=new System.Numerics.Vector2(F(relifted,"x")+2,F(relifted,"z")+1.5f);
-        host.SendInput(0,new PlayerInput(0,0,B:true,AimTarget:target));
-        var pointed=Player(await Wait(observer,frame=>Player(frame,id).GetProperty("aimSet").GetBoolean()),id);
+        host.SendInput(0,new PlayerInput(1,0,AimTarget:target,LatchedBombCarry:true));
+        var pointed=Player(await Wait(observer,frame=>
+        {
+            var p=Player(frame,id);
+            return p.GetProperty("aimSet").GetBoolean()&&F(p,"x")>F(relifted,"x")+.4f;
+        }),id);
         var toward=System.Numerics.Vector2.Normalize(target-new System.Numerics.Vector2(F(pointed,"x"),F(pointed,"z")));
-        Check(!pointed.GetProperty("aiming").GetBoolean()&&F(pointed,"aimX")*toward.X+F(pointed,"aimZ")*toward.Y>.999f&&F(pointed,"aimRange") is >1.5f and <3.5f,
-            "network pointer target sets direction and range without the planted stance");
-        host.SendInput(0,default);
-        await Wait(observer,frame=>Player(frame,id).GetProperty("carrying").ValueKind==JsonValueKind.Null&&!Player(frame,id).GetProperty("aimSet").GetBoolean());
-        Console.WriteLine("PASS production NetworkSession precision aim: planted stance, local protocol parity, retained intent, finite release fuse, safe descending head height and pointer targets");
+        Check(!pointed.GetProperty("aiming").GetBoolean()&&F(pointed,"aimX")*toward.X+F(pointed,"aimZ")*toward.Y>.999f,
+            "network mouse target stays fixed on the arena while the carrier walks");
+
+        host.SendInput(0,new PlayerInput(1,0,AimTarget:new(0,-3),AimRelative:true,LatchedBombCarry:true));
+        var relative=Player(await Wait(observer,frame=>
+        {
+            var p=Player(frame,id);
+            return F(p,"x")>F(pointed,"x")+.4f&&F(p,"aimZ")<-.999f;
+        }),id);
+        Check(!relative.GetProperty("aiming").GetBoolean()&&relative.GetProperty("aimSet").GetBoolean()&&Math.Abs(F(relative,"aimX"))<.001f,
+            "network right stick keeps its carrier-relative direction while movement advances");
+        host.SendInput(0,new PlayerInput(0,0,A:true,LatchedBombCarry:true));
+        host.SendInput(0,new PlayerInput(0,0,LatchedBombCarry:true));
+        await Wait(observer,frame=>Player(frame,id).GetProperty("carrying").ValueKind==JsonValueKind.Null
+            &&!Player(frame,id).GetProperty("aimSet").GetBoolean()&&FindBomb(frame,id) is {} bomb&&bomb.GetProperty("state").GetInt32()==3);
+        Console.WriteLine("PASS production NetworkSession aim: legacy command compatibility and direct mouse and right-stick targets while walking and throwing");
     }
 
     private static async Task<JsonElement> LocalAcceptance(SessionSettings settings)

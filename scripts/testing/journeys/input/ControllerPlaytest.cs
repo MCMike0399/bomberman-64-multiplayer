@@ -160,6 +160,69 @@ public partial class PlaytestDriver
         }
         finally{ControllerHub.Current.ObservedInput-=Record;ControllerHub.Current.ObservedAxis-=RecordAxis;Event("physical-axis-trace",new {axisSamples,path="physical-axis-trace.jsonl"});_root.Navigate("Modes");}
     }
+    private async Task ControllerAimObserve()
+    {
+        var hub=ControllerHub.Current;
+        await HandlingPractice();await GrappleWalk(0,8,18);
+        Input(0,default);await Frames(3);_root.InjectInput(0,null);
+        await ControllerFocusReady();
+        Check(hub.Bindings?.DeviceIdForSeat(0) is {} id && hub.Devices.Any(d=>d.Device.RuntimeId==id&&d.Backend!="Synthetic QA"),
+            "a physical gamepad is assigned to the practice seat");
+        var pad=hub.Devices.Single(d=>d.Device.RuntimeId==hub.Bindings!.DeviceIdForSeat(0));
+        Event("physical-aim-device",new {name=pad.Device.Name,pad.Backend,pad.Family});
+        try
+        {
+            Vector2 Position()=>new(AimNumber(Player,"x"),AimNumber(Player,"z"));
+            await Observe("pad-ready","Tap the carry button, then let go and aim with the right stick.",
+                ()=>_root.ThrowPreviews.Any(p=>p.AimSet&&!p.Aiming)
+                    && !EngineInput.IsJoyButtonPressed(pad.Device.RuntimeId,ControllerProfile.CarryButton(pad.Family))
+                    && !EngineInput.IsJoyButtonPressed(pad.Device.RuntimeId,JoyButton.LeftShoulder)
+                    && InputPolicy.Direction(EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.RightX),
+                        EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.RightY),InputPolicy.StickDeadzone)!=System.Numerics.Vector2.Zero);
+            await Capture("physical-stick-aim");
+            var start=Position();
+            await Observe("pad-walk","Walk a little with the left stick while the bomb stays overhead.",
+                ()=>_root.ThrowPreviews.Any(p=>p.AimSet&&!p.Aiming)&&Position().DistanceTo(start)>.25f);
+            int before=Cue("throw");
+            await Observe("pad-throw","Tap the primary button to throw.",()=>Cue("throw")>before);
+            var battle=GetViewport().GetCamera3D();
+            await KeyPress(Key.Escape);
+            await ActivateNamed("OpenFreeCamera");
+            var camera=GetViewport().GetCamera3D()!;
+            Check(_root.ScreenName=="FreeCamera"&&camera!=battle,"the ordinary menu opens the dedicated free camera for the physical stick trial");
+            var basis=camera.GlobalBasis;
+            await Observe("pad-orbit","Orbit with the right stick, then release it.",()=>!camera.GlobalBasis.IsEqualApprox(basis));
+            await Capture("physical-stick-orbit");
+            await Observe("pad-center","Return the right stick to center.",
+                ()=>InputPolicy.Direction(EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.RightX),
+                    EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.RightY),InputPolicy.StickDeadzone)==System.Numerics.Vector2.Zero);
+            basis=camera.GlobalBasis;
+            var origin=camera.GlobalPosition;
+            await Observe("pad-zoom","Release the stick and pull a trigger to zoom.",()=>
+            {
+                var currentBasis=camera.GlobalBasis;
+                var position=camera.GlobalPosition;
+                bool zoomed=_root.ScreenName=="FreeCamera"&&currentBasis.IsEqualApprox(basis)
+                    &&Mathf.Abs((position-origin).Dot(currentBasis.Z))>.008f
+                    &&(EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.TriggerLeft)>.35f
+                        ||EngineInput.GetJoyAxis(pad.Device.RuntimeId,JoyAxis.TriggerRight)>.35f);
+                origin=position;basis=currentBasis;
+                return zoomed;
+            });
+            Check(_root.ThrowPreviews.Count==0,"physical camera controls keep battle throw guides hidden");
+        }
+        finally {_root.Navigate("Modes");}
+
+        async Task Observe(string step,string instruction,Func<bool> passed)
+        {
+            Event("physical-aim-instruction",new {step,instruction});
+            GD.Print(instruction);
+            var timer=System.Diagnostics.Stopwatch.StartNew();
+            while(!passed()&&timer.Elapsed.TotalSeconds<110)
+                await Frames(1);
+            Check(timer.Elapsed.TotalSeconds<110,step+" observed through the physical controller");
+        }
+    }
     private async Task ControllerMenuEvents()
     {
         await ControllerFocusReady();
@@ -287,7 +350,10 @@ public partial class PlaytestDriver
         CtlButton(pad.RuntimeId,bomb,true);await ControllerFrames(2);CtlButton(pad.RuntimeId,bomb,false);await ControllerFrames(2);
         Check(State.GetProperty("bombs").GetArrayLength()==2,pad.Name+": release and repress creates second bomb");
         CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,true);await ControllerFrames(2);Check(CtlPlayer(0).GetProperty("carrying").GetString()=="bomb",pad.Name+": left shoulder lifts real bomb");
-        CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,false);await ControllerFrames(2);Check(CtlPlayer(0).GetProperty("carrying").ValueKind==JsonValueKind.Null,pad.Name+": release throws bomb");
+        CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,false);await ControllerFrames(2);
+        Check(CtlPlayer(0).GetProperty("carrying").GetString()=="bomb",pad.Name+": releasing shoulder keeps the bomb overhead");
+        CtlButton(pad.RuntimeId,bomb,true);CtlButton(pad.RuntimeId,bomb,false);await ControllerFrames(3);
+        Check(CtlPlayer(0).GetProperty("carrying").ValueKind==JsonValueKind.Null,pad.Name+": tapping primary throws the bomb");
         Check(State.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("state").GetInt32()==3),pad.Name+": thrown bomb enters flight");
         await Capture("controllers-bomb-"+pad.RuntimeId);CtlReleaseAll();_root.Back();await ControllerFrames(3);
         await ControllerPrimaryHoldEvents(pad);
@@ -300,27 +366,23 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"Switch B alias trial reaches fight",150);
         Check(State.GetProperty("bombs").GetArrayLength()==0,"held Switch B must be released before gameplay arms");
         CtlButton(pad.RuntimeId,JoyButton.A,false);await ControllerFrames(4);
-        CtlButton(pad.RuntimeId,JoyButton.X,true);await ControllerFrames(2); // Printed Y stays held.
-        CtlButton(pad.RuntimeId,JoyButton.A,true);await ControllerFrames(2);
-        CtlButton(pad.RuntimeId,JoyButton.A,false);await ControllerFrames(2);
+        CtlButton(pad.RuntimeId,JoyButton.X,true);CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(4);
         Check(CtlPlayer(0).GetProperty("carrying").GetString()=="bomb"&&State.GetProperty("bombs").GetArrayLength()==1,
-            "Switch Y plus B creates one bomb overhead without releasing Y");
-        CtlButton(pad.RuntimeId,JoyButton.A,true);await ControllerFrames(16);
-        var intent=PlayerControls.Read(0,1);
-        Check(intent.A&&intent.B&&!intent.R,"Switch Y plus B carries and pumps without requesting remote detonation");
-        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==1,"holding Switch B pumps once without auto-repeat");
-        CtlButton(pad.RuntimeId,JoyButton.A,false);await ControllerFrames(2);
-        CtlButton(pad.RuntimeId,JoyButton.A,true);CtlButton(pad.RuntimeId,JoyButton.A,false);await ControllerFrames(16);
-        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==2,"sub-frame Switch B tap survives native buffering and pumps again");
-        CtlButton(pad.RuntimeId,JoyButton.B,true);await ControllerFrames(2);CtlButton(pad.RuntimeId,JoyButton.B,false);await ControllerFrames(14);
-        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==3,"Switch printed A remains a pump alternative with Y held");
-        CtlButton(pad.RuntimeId,JoyButton.Y,true);intent=PlayerControls.Read(0,1);
-        Check(intent.R&&!intent.A&&intent.B,"Switch printed X remains remote only while Y holds the bomb");
+            "Switch printed Y readies one bomb and leaves it overhead");
+        CtlButton(pad.RuntimeId,JoyButton.X,true);await ControllerFrames(17);
+        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==1,"holding Switch Y pumps once without auto-repeat");
+        CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(2);
+        CtlButton(pad.RuntimeId,JoyButton.X,true);CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(16);
+        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==2,"sub-frame Switch Y tap survives native buffering and pumps again");
+        CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,true);CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,false);await ControllerFrames(16);
+        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==3,"Switch L is a pump alternative");
+        CtlButton(pad.RuntimeId,JoyButton.Y,true);var intent=PlayerControls.Read(0,1);
+        Check(intent.R&&!intent.A&&!intent.B,"Switch printed X remains remote while carrying the bomb");
         CtlButton(pad.RuntimeId,JoyButton.Y,false);await ControllerFrames(2);
-        await Capture("controllers-switch-y-b-charge");
-        CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(4);
+        await Capture("controllers-switch-y-charge");
+        CtlButton(pad.RuntimeId,JoyButton.A,true);CtlButton(pad.RuntimeId,JoyButton.A,false);await ControllerFrames(4);
         Check(CtlPlayer(0).GetProperty("carrying").ValueKind==JsonValueKind.Null&&State.GetProperty("bombs")[0].GetProperty("state").GetInt32()==3,
-            "releasing Switch Y throws the B-charged bomb");
+            "Switch printed B throws the charged bomb");
         CtlReleaseAll();_root.Back();await ControllerFrames(3);
     }
     private async Task ControllerPrimaryHoldEvents(GamepadDevice pad)
@@ -338,11 +400,11 @@ public partial class PlaytestDriver
         Check(State.GetProperty("bombs").GetArrayLength()==1&&State.GetProperty("bombs")[0].GetProperty("id").GetString()==bombId,pad.Name+": primary hold carries the same bomb without another placement");
         CtlButton(pad.RuntimeId,primary,false);await ControllerFrames(2);
         Check(CtlPlayer(0).GetProperty("carrying").GetString()=="bomb",pad.Name+": releasing primary preserves the carried bomb");
-        CtlButton(pad.RuntimeId,primary,true);await ControllerFrames(2);CtlButton(pad.RuntimeId,primary,false);await ControllerFrames(14);
-        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==1,pad.Name+": fresh primary press pumps the carried bomb once");
-        CtlButton(pad.RuntimeId,carry,true);await ControllerFrames(2);
-        Check(CtlPlayer(0).GetProperty("carrying").ValueKind==JsonValueKind.Null&&State.GetProperty("bombs")[0].GetProperty("state").GetInt32()==3,pad.Name+": printed carry button throws the primary-held bomb on press");
-        CtlButton(pad.RuntimeId,carry,false);CtlReleaseAll();_root.Back();await ControllerFrames(3);
+        CtlButton(pad.RuntimeId,carry,true);CtlButton(pad.RuntimeId,carry,false);await ControllerFrames(16);
+        Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==1,pad.Name+": carry tap pumps the primary-lifted bomb once");
+        CtlButton(pad.RuntimeId,primary,true);await ControllerFrames(2);
+        Check(CtlPlayer(0).GetProperty("carrying").ValueKind==JsonValueKind.Null&&State.GetProperty("bombs")[0].GetProperty("state").GetInt32()==3,pad.Name+": primary throws the bomb picked up by holding it");
+        CtlButton(pad.RuntimeId,primary,false);CtlReleaseAll();_root.Back();await ControllerFrames(3);
     }
     private async Task ControllerKeyboardSeats()
     {
@@ -350,11 +412,10 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"two keyboard seats reach fight",150);await ControllerFrames(4);
         float first=CtlPlayer(0).GetProperty("x").GetSingle(),second=CtlPlayer(1).GetProperty("x").GetSingle();CtlKey(Key.D,true);CtlKey(Key.Left,true);await ControllerFrames(8);CtlKey(Key.D,false);CtlKey(Key.Left,false);await ControllerFrames(4);
         float p1=CtlPlayer(0).GetProperty("x").GetSingle()-first,p2=second-CtlPlayer(1).GetProperty("x").GetSingle();Check(p1>.6f&&Math.Abs(p1-p2)<.025f,"P1 WASD and P2 arrows share authoritative speed");
-        foreach(var entry in new[]{(0,Key.J,0),(0,Key.K,1),(0,Key.L,3),(0,Key.I,2),(1,Key.N,0),(1,Key.M,1),(1,Key.Comma,2),(0,Key.Shift,3),(0,Key.R,2),(1,Key.Enter,0),(1,Key.Ctrl,3),(1,Key.Backspace,2),(1,Key.Kp0,0),(1,Key.Kp1,1),(1,Key.Kp2,2)})
+        foreach(var entry in new[]{(0,Key.J,0),(0,Key.K,1),(0,Key.I,2),(1,Key.N,0),(1,Key.M,1),(1,Key.Comma,2),(0,Key.R,2),(1,Key.Enter,0),(1,Key.Backspace,2),(1,Key.Kp0,0),(1,Key.Kp1,1),(1,Key.Kp2,2)})
         {
-            CtlKey(entry.Item2,true);var actual=PlayerControls.Read(entry.Item1,2);bool active=entry.Item3==0?actual.A:entry.Item3==1?actual.B:entry.Item3==2?actual.R:actual.Aim;Check(active,$"keyboard seat{entry.Item1+1} {entry.Item2} reaches correct action");
+            CtlKey(entry.Item2,true);var actual=PlayerControls.Read(entry.Item1,2);bool active=entry.Item3==0?actual.A:entry.Item3==1?actual.B:actual.R;Check(active,$"keyboard seat{entry.Item1+1} {entry.Item2} reaches correct action");
             if(entry.Item1==0&&entry.Item2==Key.K)Check(!actual.Aim,"K carries without entering aim");
-            if(entry.Item1==0&&entry.Item2==Key.L)Check(!actual.B,"L enters aim without also carrying or throwing");
             var untouched=PlayerControls.Read(1-entry.Item1,2);Check(!untouched.A&&!untouched.B&&!untouched.R&&!untouched.Aim,$"keyboard {entry.Item2} never leaks to other seat");CtlKey(entry.Item2,false);_ = PlayerControls.Read(entry.Item1,2);
         }
         CtlKey(Key.Space,true);var space=PlayerControls.Read(0,2);Check(!space.A&&!space.B&&!space.R&&!space.Aim,"Space has no gameplay action");CtlKey(Key.Space,false);

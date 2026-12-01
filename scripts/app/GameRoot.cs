@@ -83,6 +83,8 @@ public partial class GameRoot : Node3D
     public JsonElement? LatestParty { get; private set; }
     public long? FirstNetworkStateServerTime { get; private set; }
     public JsonElement? LatestStage { get; private set; }
+    private bool SupportsLatchedBombCarry=>LatestStage is {} stage
+        &&stage.TryGetProperty("latchedBombCarry",out var value)&&value.ValueKind==JsonValueKind.True;
     public ISession? ActiveSession=>_session;
     public IReadOnlyList<BlastCircuit.Arena.Effects.ThrowPreviewState> ThrowPreviews=>_arena.ThrowPreviews;
     public Vector2 ArenaScreenPoint(System.Numerics.Vector3 arena)=>_arena.ScreenPoint(arena);
@@ -438,8 +440,9 @@ public partial class GameRoot : Node3D
         var hub=ControllerHub.Current;
         var offset=hub.AimStickOffset(seat);
         if(playerId==null||!_arena.LocalCarrier(playerId,out _)){hub.MouseAimActive(seat,false);return input;}
+        bool mouse=hub.MouseAimActive(seat,true,stickAiming:offset.HasValue);
         if(offset is {} stick)return input with {AimTarget=stick,AimRelative=true};
-        return hub.MouseAimActive(seat,true)?input with {AimTarget=_arena.ArenaPoint(GetViewport().GetMousePosition())}:input;
+        return mouse?input with {AimTarget=_arena.ArenaPoint(GetViewport().GetMousePosition())}:input;
     }
     private bool _launcherHealthyReported,_crashVulkanFirstFrame;
     private bool _matchCursor;
@@ -512,7 +515,7 @@ public partial class GameRoot : Node3D
         {
             var playerId=session is NetworkSession network?network.PlayerId:$"local-{i}";
             var publication=_fixtureInputPublication.Capture(session,i);
-            var input=_injected.TryGetValue(i,out var injected)?injected():WithPointer(PlayerControls.Read(i,session.LocalPlayerCount),i,playerId);
+            var input=_injected.TryGetValue(i,out var injected)?injected():WithPointer(PlayerControls.Read(i,session.LocalPlayerCount,SupportsLatchedBombCarry),i,playerId);
             _fixtureInputPublication.PublishFrame(publication,input);
             if(playerId!=null)_arena.SetLocalInput(playerId,input);
         }
@@ -523,7 +526,7 @@ public partial class GameRoot : Node3D
             switch(envelope.GetProperty("t").GetString())
             {
                 case "stage":
-                    LatestStage=data.Clone();_arena.Stage(data);_hud.Stage(data);
+                    LatestStage=data.Clone();_arena.Stage(data);_hud.Stage(data,SupportsLatchedBombCarry);
                     if(session is NetworkSession&&ScreenName=="Match")HoldMatchInputUntilStageWarm(data.GetProperty("id").GetString()!);
                     break;
                 case "state":

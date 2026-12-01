@@ -10,13 +10,13 @@ public sealed partial class BlastSession
     private const float KickWindupSeconds=4f/30f,KickRecoverySeconds=5f/30f;
 
     private static void ClearKick(BlastPlayer p)
-    {p.KickBombId=null;p.KickWindupRemaining=0;p.KickRecoveryRemaining=0;}
+    {p.KickBombId=null;p.KickFromContact=false;p.KickWindupRemaining=0;p.KickRecoveryRemaining=0;}
 
-    private void BeginKick(BlastPlayer p,BlastBomb bomb,float nx,float nz)
+    private void BeginKick(BlastPlayer p,BlastBomb bomb,float nx,float nz,bool fromContact=false)
     {
         if(p.Ghost)return;
         if(!_presentedKickContacts.Add((p.Id,bomb.Id)))return;
-        p.KickBombId=bomb.Id;p.KickWindupRemaining=KickWindupSeconds;
+        p.KickBombId=bomb.Id;p.KickFromContact=fromContact;p.KickWindupRemaining=KickWindupSeconds;
         p.KickDirectionX=nx;p.KickDirectionZ=nz;
         p.FacingX=nx;p.FacingZ=nz;
         p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
@@ -36,7 +36,7 @@ public sealed partial class BlastSession
         p.KickWindupRemaining=Math.Max(0,p.KickWindupRemaining-dt);
         if(p.KickWindupRemaining>.00001f)return true;
         LaunchKickedBomb(bomb,p.KickDirectionX*BlastBomb.RollSpeed,p.KickDirectionZ*BlastBomb.RollSpeed,p.Id);
-        p.KickBombId=null;p.KickRecoveryRemaining=KickRecoverySeconds;
+        p.KickBombId=null;p.KickFromContact=false;p.KickRecoveryRemaining=KickRecoverySeconds;
         PresentBomb("kick",bomb,p.Id,BlastBomb.RollSpeed);
         return true;
     }
@@ -92,7 +92,7 @@ public sealed partial class BlastSession
             var nx = input.X / magnitude;
             var nz = input.Z / magnitude;
 
-            BeginKick(p,b,nx,nz);
+            BeginKick(p,b,nx,nz,fromContact:true);
             break; // one kick per tick
         }
     }

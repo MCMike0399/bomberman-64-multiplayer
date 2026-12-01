@@ -24,8 +24,7 @@ graphics. The separate injected default-Vulkan startup/crash/recovery control
 retains its initialization diagnostics; no engine errors are filtered out.
 The shipping Vulkan default and full High graphics require actual GPU evidence.
 
-Keyboard P1 precision aim accepts L or Shift on every OS. The Windows launcher
-temporarily clears only the shortcut/confirmation flags of disabled Sticky,
+The Windows launcher temporarily clears only the shortcut/confirmation flags of disabled Sticky,
 Filter and Toggle Keys while the engine window is focused. Enabled features
 and unrelated settings are preserved. Focus loss and engine exit restore the
 saved flags, including an abnormal engine exit; the surviving launcher owns

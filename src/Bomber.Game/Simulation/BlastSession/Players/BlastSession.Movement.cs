@@ -24,7 +24,7 @@ public sealed partial class BlastSession
     /// <summary>How high above its tier a player stands: a bomb coming down below this lands on their head.</summary>
     private const float HeadHeight = BlastGeometry.PlayerHeight;
 
-    private void MovePlayer(BlastPlayer p, InputState input, float dt)
+    private void MovePlayer(BlastPlayer p, InputState input, float dt, bool allowContactKick=true)
     {
         var startX = p.X;
         var startZ = p.Z;
@@ -35,7 +35,7 @@ public sealed partial class BlastSession
         TurnToward(p, input, dt);
 
         // Check kick: walk into a resting bomb.
-        if(!p.Ghost)CheckKick(p, input, startX, startZ, dt);
+        if(!p.Ghost&&allowContactKick)CheckKick(p, input, startX, startZ, dt);
     }
 
     private void MovePlayerCarrying(BlastPlayer p, InputState input, float dt)

@@ -6,7 +6,7 @@ namespace BlastCircuit.InputDevices;
 /// <summary>Engine input adapter. Every device produces the same authority-owned commands.</summary>
 public static class PlayerControls
 {
-    public static PlayerInput Read(int seat,int humanCount=2)=>ControllerHub.Current.Read(seat);
+    public static PlayerInput Read(int seat,int humanCount=2,bool latchedBombCarry=false)=>ControllerHub.Current.Read(seat,latchedBombCarry);
     /// <summary>Held state for a shared-keyboard seat, sampled from physical keys and (seat one) mouse buttons.</summary>
     internal static PlayerInput Keyboard(int seat)
     {
@@ -14,7 +14,7 @@ public static class PlayerControls
         var map=ControllerHub.Current.Controls;var scheme=Scheme(seat);
         bool Down(BindingAction action)=>map[scheme,action].Any(IsDown);
         return new((Down(BindingAction.Right)?1:0)-(Down(BindingAction.Left)?1:0),(Down(BindingAction.Down)?1:0)-(Down(BindingAction.Up)?1:0),
-            Down(BindingAction.Bomb),Down(BindingAction.Carry),Down(BindingAction.Remote),Down(BindingAction.Aim),Down(BindingAction.Stop));
+            Down(BindingAction.Bomb),Down(BindingAction.Carry),Down(BindingAction.Remote),Stop:Down(BindingAction.Stop));
     }
     /// <summary>Whether a keyboard seat's action uses this key or mouse button; drives sub-frame tap edges.</summary>
     internal static bool Bound(int seat,BindingAction action,InputBinding binding)=>seat is 0 or 1&&ControllerHub.Current.Controls.Contains(Scheme(seat),action,binding);

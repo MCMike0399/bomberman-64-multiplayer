@@ -69,6 +69,45 @@ internal static class BombActionsChecks
             Assert(dx/dz>.22f&&dx/dz<.38f,"Kick snapped continuous stick angle to a grid direction.");
             Assert(!P(m).GetProperty("stunned").GetBoolean(),"Outgoing kick stunned its kicker.");
         });
+        Check("Carry wins at approach and through an unlaunched contact kick",()=>{
+            LocalMatch Approach()
+            {
+                var match=Match();
+                match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);
+                match.SetInput(0,new PlayerInput(0,-1));Step(match,12);
+                match.SetInput(0,new PlayerInput(0,1,LatchedBombCarry:true));
+                return match;
+            }
+
+            var walkIn=Approach();
+            int contactTick=0;
+            while(contactTick<16&&!Event(walkIn,"kick-windup")){walkIn.Tick();contactTick++;}
+            Assert(Event(walkIn,"kick-windup"),"Walking into a floor bomb should begin a kick.");
+            AwaitKick(walkIn);
+            Assert(Event(walkIn,"kick"),"Contact without Carry should launch the bomb at foot level.");
+
+            foreach(int pressAt in new[]{contactTick-1,contactTick})
+            {
+                var grab=Approach();
+                string id=B(grab).GetProperty("id").GetString()!;
+                Step(grab,pressAt);
+                grab.SetInput(0,new PlayerInput(0,1,B:true,LatchedBombCarry:true));Step(grab,1);
+                grab.SetInput(0,new PlayerInput(0,0,LatchedBombCarry:true));Step(grab,8);
+                Assert(State(grab).GetProperty("bombs").GetArrayLength()==1
+                    &&B(grab).GetProperty("id").GetString()==id
+                    &&P(grab).GetProperty("carrying").GetString()=="bomb"&&Event(grab,"lift")&&!Event(grab,"kick"),
+                    $"Carry at contact tick {pressAt} should lift the same floor bomb before it rolls.");
+            }
+        });
+        Check("Carry during an explicit primary kick does not steal that kick",()=>{
+            var m=Match();
+            m.SetInput(0,new PlayerInput(0,0,A:true,LatchedBombCarry:true));Step(m,2);
+            m.SetInput(0,default);Step(m,2);
+            m.SetInput(0,new PlayerInput(0,0,A:true,LatchedBombCarry:true));Step(m,1);
+            m.SetInput(0,new PlayerInput(0,0,B:true,LatchedBombCarry:true));Step(m,8);
+            Assert(Event(m,"kick")&&!Event(m,"lift")&&State(m).GetProperty("bombs").GetArrayLength()==1,
+                "Explicit primary kick should finish without also lifting or creating a bomb.");
+        });
         Check("fast rolling bomb stops its full radius before stone",()=>{
             var m=Match(farWall:true);m.SetInput(0,new PlayerInput(0,0,true));Step(m,2);
             m.SetInput(0,default);Step(m,2);m.SetInput(0,new PlayerInput(0,1,A:true));Step(m,12);m.SetInput(0,default);Step(m,8);
@@ -89,6 +128,7 @@ internal static class BombActionsChecks
     static JsonElement State(LocalMatch m){using var d=JsonDocument.Parse(m.StateJson!);return d.RootElement.GetProperty("d").Clone();}
     static JsonElement P(LocalMatch m)=>State(m).GetProperty("players")[0];
     static JsonElement B(LocalMatch m)=>State(m).GetProperty("bombs")[0];
+    static bool Event(LocalMatch m,string kind)=>State(m).GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()==kind);
     static float F(JsonElement e,string key)=>e.GetProperty(key).GetSingle();
     static void Assert(bool ok,string message){if(!ok)throw new InvalidOperationException(message);}
 }

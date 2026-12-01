@@ -86,8 +86,7 @@ public partial class TutorialHud : Control
         return text.Replace("{move}",ControlPrompts.Move(scheme))
             .Replace("{bomb}",Name(BindingAction.Bomb,keys?1:2))
             .Replace("{carry}",Name(BindingAction.Carry))
-            .Replace("{aim}",Name(BindingAction.Aim))
-            .Replace("{point}",keys?"point with the mouse":"tilt the right stick")
+            .Replace("{point}",keys?"point with the mouse or trackpad":"tilt the right stick")
             .Replace("{remote}",Name(BindingAction.Remote))
             .Replace("{stop}",Name(BindingAction.Stop));
     }

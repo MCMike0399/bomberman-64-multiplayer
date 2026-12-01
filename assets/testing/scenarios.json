@@ -668,6 +668,18 @@
       "manual": false
     },
     {
+      "id": "controller-aim-observe",
+      "method": "ControllerAimObserve",
+      "domains": [
+        "input",
+        "mechanics",
+        "rendering"
+      ],
+      "headless": false,
+      "timeout": 180,
+      "manual": true
+    },
+    {
       "id": "controller-observe",
       "method": "ControllerObserve",
       "domains": [

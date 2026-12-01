@@ -42,6 +42,7 @@ class PlaytestContracts(unittest.TestCase):
         self.assertNotIn('--fixed-fps', engine_timing_args('graphics-benchmark'))
         self.assertEqual(['--max-fps', '0', '--disable-vsync'], engine_timing_args('graphics-benchmark'))
         self.assertEqual(['--max-fps', '60'], engine_timing_args('stage-entry-benchmark'))
+        self.assertEqual(['--max-fps', '60'], engine_timing_args('controller-aim-observe'))
         self.assertIn('--fixed-fps', engine_timing_args('all'))
         self.assertIsNone(native_benchmark_error('graphics-benchmark', 'shared', False, False))
         self.assertIsNone(native_benchmark_error('stage-entry-benchmark', 'shared', False, False))

@@ -13,7 +13,7 @@ public sealed partial class BlastSession
         if (_tutorialLesson is null || Trainee is not { } player) return;
         _tutorialPlantedBomb=null;
         _tutorialSignals.Clear(); _tutorialStep=0; _tutorialEfforts=0; _tutorialTime=0;
-        _tutorialAimTime=0; _tutorialFailed=false; _tutorialComplete=false; _tutorialStarted=false;
+        _tutorialFailed=false; _tutorialComplete=false; _tutorialStarted=false;
         _tutorialFeedback=""; _tutorialPickupSerial=player.PickupSerial;
         _items.Clear(); _bombs.Clear(); _hazards.Clear();
         _softBlocks=new SoftBlockGrid(_stage.Width,_stage.Height);
@@ -56,9 +56,6 @@ public sealed partial class BlastSession
         if(_tutorialLesson.Id=="flood") _waterLevel=FloodRules.InitialLevel+_tutorialTime*FloodRules.RisePerSecond;
         if(p.PickupSerial!=_tutorialPickupSerial)
         { _tutorialPickupSerial=p.PickupSerial; _tutorialSignals.Add("item:"+p.LastPickup); }
-        // Steering counts from the aim stance with movement keys or from a pointer (mouse / right stick).
-        if(p.AimSet && (p.Aiming && p.Input.X*p.Input.X+p.Input.Z*p.Input.Z>.01f || p.Input.AimTarget is not null && p.CarryingBombId is not null))
-            _tutorialAimTime+=dt;
         if(p.CarryingBombId is { } carried)
         {
             _tutorialSignals.Add("carry");
@@ -76,7 +73,7 @@ public sealed partial class BlastSession
             "carry"=>step==0?Has("carry"):Has("throw"),
             "primary-hold"=>step==0?Has("primary-hold"):Has("throw"),
             "pump"=>step==0?Has("pump3"):Has("charged-throw"),
-            "aim"=>step==0?_tutorialAimTime>=.3f:Has("aimed-throw"),
+            "aim"=>Has("aimed-throw")||step==0&&p.AimSet,
             "kick"=>step==0?Has("kick"):Has("kick-stop"),
             "chain"=>step==0?Has("chain"):Has("chain")&&safe,
             "swap"=>step==0?Has("item:remote")&&Has("item:heart"):p.BombType=="red"&&p.Ability=="focus",
@@ -133,7 +130,6 @@ public sealed partial class BlastSession
         if(playerId==p.Id && bomb is not null)
         {
             if(kind=="throw" && bomb.Pumps>=3)_tutorialSignals.Add("charged-throw");
-            if(kind=="throw" && _tutorialAimTime>=.3f)_tutorialSignals.Add("aimed-throw");
             if(kind=="bounce" && bomb.Pumps>0)_tutorialSignals.Add("charged-bounce");
         }
         if(kind=="knockdown" && playerId=="tutorial-partner" && causedBy==p.Id)_tutorialSignals.Add("partner-down");

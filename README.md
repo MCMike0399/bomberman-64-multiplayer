@@ -79,11 +79,11 @@ The arena screenshots show the latest shipped scenery in High using the ordinary
 
 ## Bombs and equipment
 
-Tap the primary button to place a bomb near your feet, then move away. A fresh press beside a bomb kicks it; walking back into a resting bomb after leaving it also kicks it. Hold carry to lift, tap primary to pump up to three levels, and release carry to throw. Holding primary after placement can also lift the same bomb. Timed fuses pause while carried and resume after release.
+Tap the primary button to place a bomb near your feet, then move away. A fresh press beside a bomb kicks it; walking back into a resting bomb after leaving it also kicks it. Press Carry to lift or ready a bomb, then press it again to pump up to three levels. Press primary to throw. Holding primary after placement can also lift the same bomb. Timed bombs keep burning overhead, and each completed pump restarts the fuse.
 
-Explosions expand through spherical distance with cover occlusion. The reticle and dotted arc forecast the shared static trajectory, including terrain, cover, fuse expiry and water or void endpoints. Moving opponents can interrupt the forecast. Pointing with the mouse or right stick places the landing target directly, compensating for raised or lowered ground; precision aiming nudges it in arena directions. Charging increases blast power without moving an aimed target.
+Explosions expand through spherical distance with cover occlusion. The reticle and dotted arc forecast the shared static trajectory, including terrain, cover, fuse expiry and water or void endpoints. Moving opponents can interrupt the forecast. Pointing with the mouse or right stick places the landing target directly, compensating for raised or lowered ground. Charging increases blast power without moving an aimed target.
 
-Black bombs are the starting type. A bomb slot holds **Red**, **Remote** or **Bouncing** equipment; a separate ability slot holds **Heart** or **Focus**. Replacing equipment drops the previous item for others. Red bombs have larger blue blasts and penetrate breakable cover. Remote bombs wait for their owner’s detonation command. Bouncing bombs ricochet and rebound after charged throws. Focus speeds charging and assists neutral aiming; deliberate aim takes priority. A heart absorbs one blast; water remains lethal.
+Black bombs are the starting type. A bomb slot holds **Red**, **Remote** or **Bouncing** equipment; a separate ability slot holds **Heart** or **Focus**. Replacing equipment drops the previous item for others. Red bombs have larger blue blasts and penetrate breakable cover. Remote bombs wait for their owner’s detonation command. Bouncing bombs ricochet and rebound after charged throws. Focus speeds charging. A heart absorbs one blast; water remains lethal.
 
 ![Small explosion during actual practice](docs/images/current/blast-small.png)
 
@@ -100,19 +100,18 @@ Bomb and flame counters start at **0 upgrades**: two active bombs and base blast
 | Action | Keyboard 1 | Keyboard 2 | Xbox | Switch 2 | PS5 |
 | --- | --- | --- | --- | --- | --- |
 | Move | WASD | Arrows | Stick / D-pad | Stick / D-pad | Stick / D-pad |
-| Bomb / kick / pump | J or left click | N or Enter | A | A or B | Cross |
-| Hold carry / release throw | K or right click | M or Numpad 1 | LB or X | L or Y | L1 or Square |
+| Bomb / kick / throw | J or left click | N or Enter | A | A or B | Cross |
+| Ready bomb / pick up / pump | K or right click | M or Numpad 1 | LB or X | L or Y | L1 or Square |
 | Point the throw while carrying | Mouse / trackpad | — | Right stick | Right stick | Right stick |
-| Precision aim while carrying | L / Shift | Ctrl | RT | ZR | R2 |
 | Remote detonation | I or R | Comma or Backspace | B | X | Circle |
 | Stop kicked bombs | O | Period or Numpad 3 | RB | R | R1 |
 | Game menu | Esc | Esc | Menu | + | Options |
 
-While carrying, move the mouse or tilt the right stick to place the landing ring and keep walking: the mouse picks the spot under the cursor, and right-stick tilt picks direction and distance (letting go keeps the target). For fine nudges, hold the aim modifier to plant your feet and steer with WASD, the left stick or the D-pad. Staggered diagonal key releases keep the diagonal heading, so diagonal throws work from the keyboard. On Switch, holding Y and tapping B also readies/pumps a bomb. Keyboard 2 additionally supports numpad 0 / 1 / 2 / 3 for bomb / carry / remote / stop.
+Press Carry to ready a bomb or pick one up. Press Carry again to pump. Press Bomb to throw the held bomb. While carrying, use the mouse or trackpad to place the landing ring under the cursor. On a gamepad, right-stick direction and tilt set direction and distance. Releasing the stick keeps the chosen shot. You can keep moving while aiming. In **Game menu → Free camera**, use the right stick to orbit, the left stick to pan and the triggers to zoom. Staggered diagonal key releases keep the diagonal heading, so diagonal throws work from the keyboard. Keyboard 2 additionally supports numpad 0 / 1 / 2 / 3 for bomb / carry / remote / stop.
 
 Menus accept WASD/arrows, Enter to confirm and Esc to return. Tab / Shift+Tab moves focus; shoulder buttons switch columns. Start / Menu / + / Options focuses the primary action without activating it. Switch uses printed **A to confirm, B to go back**. **F11** or **Alt+Enter** toggles fullscreen. Local play pauses in the game menu; online rounds continue.
 
-**Controls & Controller Test** shows connected pads and live inputs. **Change bindings** there (or Settings → Button mapping) lets each player choose the keys, mouse buttons, pad buttons and triggers for every action. Vibration is off by default and can be enabled/tested in Settings. The optional macOS adapter supports one Switch 2 Pro controller over USB; Switch 2 Bluetooth is not implemented by that adapter. Xbox and DualSense use Godot’s normal backend. [Controller setup and evidence](docs/history/controller-research.md).
+**Controls & Controller Test** shows connected pads and live inputs. **Change bindings** there (or Settings → Button mapping) lets each player choose the keys, mouse buttons, pad buttons and triggers for bomb / throw, carry / pump, detonate and stop kick. Keyboard movement is also remappable. Vibration is off by default and can be enabled/tested in Settings. The optional macOS adapter supports one Switch 2 Pro controller over USB; Switch 2 Bluetooth is not implemented by that adapter. Xbox and DualSense use Godot’s normal backend. [Controller setup and evidence](docs/history/controller-research.md).
 
 ![Controls and live controller tester with no synthetic devices](docs/images/current/controls.png)
 
@@ -165,7 +164,7 @@ Windows may ask to allow Blast Circuit through the firewall for direct peer conn
 
 If an earlier denial blocks direct connections, open Windows Defender Firewall with Advanced Security → Inbound Rules. Find the **Block** rules for your Blast Circuit installation and ask an administrator to remove those specific rules, then retry and allow trusted networks. Do not disable the firewall or remove unrelated rules.
 
-Switch 2 Pro over USB uses the bundled macOS adapter and is supported on macOS only. Windows/Linux still support other mapped gamepads. **L or Shift** provides keyboard precision aim on every OS. Windows temporarily prevents accessibility shortcut popups while the game is focused and restores those shortcuts on focus loss or exit. Accessibility features that are already enabled remain enabled.
+Switch 2 Pro over USB uses the bundled macOS adapter and is supported on macOS only. Windows/Linux still support other mapped gamepads. Windows temporarily prevents accessibility shortcut popups while the game is focused and restores those shortcuts on focus loss or exit. Accessibility features that are already enabled remain enabled.
 
 ## Build from source
 

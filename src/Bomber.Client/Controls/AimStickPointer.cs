@@ -13,6 +13,7 @@ public sealed class AimStickPointer
     /// <summary>Deflection lost per second that is treated as a release rather than deliberate aim.</summary>
     public const float ReleaseSpeed = 6f;
     private float _previous;
+    private bool _returningToCenter;
     private Vector2? _held;
 
     /// <summary>Returns the landing offset in arena cells, or null at rest (the authority keeps the last one).</summary>
@@ -25,13 +26,20 @@ public sealed class AimStickPointer
             double length = Math.Sqrt((double)x * x + (double)z * z);
             deflection = (float)Math.Clamp((length - InputPolicy.StickDeadzone) / (OuterDeflection - InputPolicy.StickDeadzone), 0, 1);
         }
-        bool releasing = float.IsFinite(dt) && dt > 0 && (_previous - deflection) / dt > ReleaseSpeed;
+        if (direction == Vector2.Zero) { Reset(); return null; }
+        if (_held is { } kept)
+        {
+            bool sameDirection = Vector2.Dot(direction, Vector2.Normalize(kept)) > .85f;
+            bool pulledOutward = deflection > _previous + .04f;
+            bool fallingFast = float.IsFinite(dt) && dt > 0 && (_previous - deflection) / dt > ReleaseSpeed;
+            _returningToCenter = sameDirection && !pulledOutward && (_returningToCenter || fallingFast);
+            _previous = deflection;
+            if (_returningToCenter) return kept;
+        }
         _previous = deflection;
-        if (direction == Vector2.Zero) { _held = null; return null; }
-        if (releasing && _held is { } kept) return kept;
         _held = direction * (MinRange + deflection * (BombThrowRules.MaxAimRange - MinRange));
         return _held;
     }
 
-    public void Reset() { _previous = 0; _held = null; }
+    public void Reset() { _previous = 0; _held = null; _returningToCenter = false; }
 }

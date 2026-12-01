@@ -71,6 +71,14 @@ public sealed partial class BlastSession
                 continue;
             }
             if(stopPress)StopKickedBombs(p);
+            bool tryFloorPickup=input.LatchedBombCarry&&bPress&&!p.Airborne&&p.CarryingBombId is null
+                &&p.CarryingPlayerId is null&&p.KickRecoveryRemaining<=0;
+            if(tryFloorPickup&&(p.KickBombId is null||p.KickFromContact)&&TryPickUpFloorBomb(p,p.KickBombId))
+            {
+                if(p.KickBombId is not null){ClearKick(p);Present("kick-cancel",playerId:p.Id);}
+                p.LatchedBombCarry=true;
+                aPress=bPress=false;
+            }
             if(AdvanceKick(p,dt)){p.SlideVX=p.SlideVZ=0;continue;}
             UpdateThrowAim(p,input,dt);
 
@@ -78,7 +86,7 @@ public sealed partial class BlastSession
             if(!p.Aiming)
             {
                 if (p.CarryingBombId is null && p.CarryingPlayerId is null)
-                    MovePlayer(p, input, dt);
+                    MovePlayer(p, input, dt, allowContactKick:!tryFloorPickup);
                 else
                     MovePlayerCarrying(p, input, dt);
             }

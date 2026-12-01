@@ -22,7 +22,7 @@ public partial class ControllerPanel : VBoxContainer
         _live=StudioTheme.Text(scroll,"",16);_live.SizeFlagsHorizontal=SizeFlags.ExpandFill;_live.AutowrapMode=TextServer.AutowrapMode.WordSmart;
         _cards=StudioTheme.Row(this,18);
         VisibilityChanged+=()=>{if(IsVisibleInTree())BuildCards();};
-        var notes=StudioTheme.Text(this,"Hold carry and tap bomb to ready or pump. On Switch, hold Y and tap B (A also works). While carrying, tilt the right stick or move the mouse to place the landing ring and keep walking. For fine nudges, hold aim and use the stick, D-pad or WASD. Release carry to throw.",16,StudioTheme.Muted);
+        var notes=StudioTheme.Text(this,"Press Carry to ready or pick up a bomb. Press Carry again to pump. Aim with the mouse, trackpad or right stick while you move, then press Bomb to throw.",16,StudioTheme.Muted);
         notes.AutowrapMode=TextServer.AutowrapMode.WordSmart;
         if(!OperatingSystem.IsMacOS())
         {
@@ -46,20 +46,20 @@ public partial class ControllerPanel : VBoxContainer
             var move=new[]{BindingAction.Up,BindingAction.Left,BindingAction.Down,BindingAction.Right};
             string word=ControlPrompts.Move(scheme);
             var rows=new List<(string,string[])>{("Move",word.Length==4&&!word.Contains(' ')?word.Select(c=>c.ToString()).ToArray():[word])};
-            foreach(var action in new[]{BindingAction.Bomb,BindingAction.Carry,BindingAction.Aim,BindingAction.Remote,BindingAction.Stop})
+            foreach(var action in new[]{BindingAction.Bomb,BindingAction.Carry,BindingAction.Remote,BindingAction.Stop})
             {
                 rows.Add((ControlPrompts.ActionName(action),Keys(scheme,action)));
-                if(action==BindingAction.Carry&&scheme==BindingScheme.Keyboard1)rows.Add(("Point throw",["Mouse"]));
+                if(action==BindingAction.Carry&&scheme==BindingScheme.Keyboard1)rows.Add(("Aim throw",["Mouse / trackpad"]));
             }
             return rows.ToArray();
         }
         var pads=new[]{BindingScheme.Xbox,BindingScheme.Nintendo,BindingScheme.PlayStation};
         string Pad(BindingScheme scheme,BindingAction action)=>ControlPrompts.Names(scheme,action,action==BindingAction.Bomb?2:1).Replace(" / ","/");
         var padRows=new List<(string,string[])>{("Move",["Stick","D-pad"])};
-        foreach(var action in new[]{BindingAction.Bomb,BindingAction.Carry,BindingAction.Aim,BindingAction.Remote,BindingAction.Stop})
+        foreach(var action in new[]{BindingAction.Bomb,BindingAction.Carry,BindingAction.Remote,BindingAction.Stop})
         {
             padRows.Add((ControlPrompts.ActionName(action),pads.Select(p=>Pad(p,action)).ToArray()));
-            if(action==BindingAction.Carry)padRows.Add(("Point throw",["Right stick"]));
+            if(action==BindingAction.Carry)padRows.Add(("Aim throw",["Right stick"]));
         }
         Card(_cards,"Keyboard 1",Keyboard(BindingScheme.Keyboard1));
         Card(_cards,"Keyboard 2",Keyboard(BindingScheme.Keyboard2));
@@ -91,9 +91,10 @@ public partial class ControllerPanel : VBoxContainer
                 int id=d.Device.RuntimeId;var scheme=ControlPrompts.Scheme(d.Family);
                 var buttons=Enumerable.Range(0,16).Where(b=>Input.IsJoyButtonPressed(id,(JoyButton)b)).Select(b=>ControllerProfile.ButtonName(d.Family,(JoyButton)b));
                 return $"Pad {i+1}: {d.Device.Name}, {d.Backend}, {(d.Mapped?"ready":"unmapped")}\n"+
-                    $"Stick {Input.GetJoyAxis(id,JoyAxis.LeftX):+0.00;-0.00;0.00}, {Input.GetJoyAxis(id,JoyAxis.LeftY):+0.00;-0.00;0.00}    "+
+                    $"Left stick {Input.GetJoyAxis(id,JoyAxis.LeftX):+0.00;-0.00;0.00}, {Input.GetJoyAxis(id,JoyAxis.LeftY):+0.00;-0.00;0.00}    "+
+                    $"Right stick {Input.GetJoyAxis(id,JoyAxis.RightX):+0.00;-0.00;0.00}, {Input.GetJoyAxis(id,JoyAxis.RightY):+0.00;-0.00;0.00}    "+
                     $"Triggers {ControllerProfile.TriggerName(d.Family,JoyAxis.TriggerLeft)} {Input.GetJoyAxis(id,JoyAxis.TriggerLeft):0.00}, {ControllerProfile.TriggerName(d.Family,JoyAxis.TriggerRight)} {Input.GetJoyAxis(id,JoyAxis.TriggerRight):0.00}    Held: {string.Join(", ",buttons).PadRight(1,'—')}    "+
-                    $"Bomb {ControlPrompts.Names(scheme,BindingAction.Bomb,3)}, carry {ControlPrompts.Names(scheme,BindingAction.Carry,3)}, aim {ControlPrompts.Names(scheme,BindingAction.Aim,3)}, detonate {ControlPrompts.Names(scheme,BindingAction.Remote,3)}";
+                    $"Bomb {ControlPrompts.Names(scheme,BindingAction.Bomb,3)}, carry {ControlPrompts.Names(scheme,BindingAction.Carry,3)}, detonate {ControlPrompts.Names(scheme,BindingAction.Remote,3)}";
             }));
     }
 }

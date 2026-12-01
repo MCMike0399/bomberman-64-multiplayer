@@ -92,7 +92,7 @@ coverage. [Initial comparison and limits](../../docs/verification.md#isolated-ag
 To deliberately use a test machine's current desktop, pass `--desktop shared`
 to either runner. This still activates windows and moves that machine's pointer.
 Use it only when that desktop is available for testing. Physical
-`controller-observe` and `controller-inventory` require this explicit mode. The dedicated graphical CI
+`controller-observe`, `controller-aim-observe` and `controller-inventory` require this explicit mode. The dedicated graphical CI
 worker uses it as well; provisioning a local VM does not enable a CI runner.
 
 Each run gets a unique artifact directory under `artifacts/playtest/` with `runtime.log`, `runner-summary.json`, `summary.json`, `trace.jsonl` and graphical screenshots. Build/startup logs are included when those actions are requested. The runner records timeout, missing summary, nonzero exit and engine/script/unhandled errors in runtime.log as failures, even when in-engine assertions passed. By default `--timeout` (the catalog value) covers the whole process, including engine boot and startup graphics preparation. On shared-desktop or headless runs, `--startup-timeout SECONDS` bounds startup until the driver opens `trace.jsonl` and starts the scenario timeout there; `runner-summary.json` records `startupSeconds` once the driver attaches. Graphical runs must produce screenshots. Graphical runs capture actual viewport pixels after a bounded `RenderingServer.FramePostDraw` fence. If a background macOS window stops producing draw callbacks for 500 ms, capture explicitly redraws and synchronizes the real renderer on the main thread before readback; every fallback is recorded in the trace and summary. The network scenario asserts visible host/peer labels and countdown as well as server state. `--headless` intentionally disables screenshots and reports `screenshotMode: disabled-headless`, with every omitted capture recorded in the trace.
@@ -364,9 +364,27 @@ Synthetic controller coverage still uses the production focus guard. Switching f
 
 Mouse click witnesses use the documented screen transform and feed ordinary press/release events as one paired burst before the next rendered frame. Native control hit testing still handles the click. This avoids leaving a synthetic press held across unrelated native pointer-motion events after window resizing; actual screen-transition assertions remain required.
 
-## Precision throw scenarios
+## Throw aiming scenarios
 
-`precision-aim` uses ordinary stock-temple movement and carry inputs to verify planted aiming, range/turn changes, charge-independent endpoints, retained intent while repositioning, and actual landing against the rendered guide. It runs headlessly for state validation; graphical mode adds real near/far/pumped/flight captures. `aim-inputs` separately verifies K/J/L (Shift remains an aim alias) and Xbox/Switch/PlayStation canonical carry/primary/right-trigger inputs through the production adapter. Native inputs require actual application focus and are explicitly synthetic, not physical-device certification. Both belong to `all`; only `precision-aim` belongs to headless/package suites. Custom scripts accept `"aim": true` on input steps, and traces retain that intent.
+`aim-inputs` drives the native mouse, clickable bomb and carry bindings, and
+synthetic Xbox, Switch and PlayStation events through the real desktop adapter.
+It verifies aim while walking and checks the actual landing against the guide.
+`precision-aim` checks the protocol-compatible planted-aim command through the
+stock Temple authority path, including retained intent and the actual landing.
+Custom input scripts can still send `"aim": true` to exercise that command.
 
+For a connected controller on a shared desktop, use:
+
+```sh
+python3 tools/playtest/run.py --scenario controller-aim-observe --desktop shared --windowed --build
+```
+
+Wait for the practice match and first instruction in the run's `runtime.log`.
+On Xbox, tap X or LB to carry, then let go. Tilt the right stick to aim
+and nudge the left stick to walk. Tap A before the carried fuse expires.
+The test opens Free camera through the game menu. Orbit with the right stick,
+let it center, then pull either trigger to zoom. The run checks the guide,
+carrier movement, accepted throw and camera transform. The trace records each
+step. The runner quits its test window at completion or timeout.
 
 `walk-feel` records ordinary movement from side and three-quarter inspection cameras, followed by the normal battle camera. Its actor transforms verify weight transfer and independent shoulder follow-through in addition to fixed leg length, continuous displacement, turns and settling. `movement` samples the whole rig at 30/60/120 FPS; these bounds detect lost motion, not a human rating of charm.

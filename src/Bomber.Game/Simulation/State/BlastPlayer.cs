@@ -49,6 +49,7 @@ public sealed class BlastPlayer
 
     // A contact kick commits a direction for its brief planted anticipation.
     public string? KickBombId { get; set; }
+    public bool KickFromContact { get; set; }
     public float KickWindupRemaining { get; set; }
     public float KickRecoveryRemaining { get; set; }
     public float KickDirectionX { get; set; }
@@ -56,6 +57,7 @@ public sealed class BlastPlayer
 
     // Carrying.
     public bool CarryFromPrimary { get; set; }
+    public bool LatchedBombCarry { get; set; }
     public string? PrimaryBombCandidateId { get; set; }
     public float PrimaryHoldTimer { get; set; }
     public string? CarryingBombId { get; set; }   // bomb id if carrying a bomb

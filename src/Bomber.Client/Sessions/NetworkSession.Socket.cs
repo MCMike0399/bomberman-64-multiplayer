@@ -232,7 +232,7 @@ public sealed partial class NetworkSession
         {
             t = "input", s = sequence,
             d = new { x = float.IsFinite(input.X) ? Math.Clamp(input.X, -1, 1) : 0,
-                z = float.IsFinite(input.Z) ? Math.Clamp(input.Z, -1, 1) : 0, a = input.A, b = input.B, r = input.R, aim = input.Aim, stop = input.Stop,
+                z = float.IsFinite(input.Z) ? Math.Clamp(input.Z, -1, 1) : 0, a = input.A, b = input.B, r = input.R, aim = input.Aim, stop = input.Stop, lc = input.LatchedBombCarry,
                 tx = target?.X, tz = target?.Y, tr = target is not null && input.AimRelative }
         });
     }

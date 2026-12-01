@@ -95,7 +95,7 @@ public sealed partial class BlastSession
         player.SurfaceY = _stage.SurfaceAt(player.X,player.Z); player.Tier = (int)MathF.Round(player.SurfaceY);
         player.Alive = true; player.Ghost = false; player.PendingRoundStart = false;
         ClearRecovery(player); player.InvincibleTimer = 1.5f;
-        player.CarryFromPrimary=false;player.PrimaryBombCandidateId=null;player.PrimaryHoldTimer=0;
+        player.CarryFromPrimary=false;player.LatchedBombCarry=false;player.PrimaryBombCandidateId=null;player.PrimaryHoldTimer=0;
         player.ClearInput(); player.PrevA = player.PrevB = player.PrevR = player.PrevStop = false;
         PowerUpRules.Reset(player,_advanced);
         player.ActiveBombs = _bombs.Count(b => b.OwnerId == player.Id && !b.Exploded);

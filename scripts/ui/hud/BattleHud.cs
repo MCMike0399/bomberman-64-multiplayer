@@ -19,7 +19,7 @@ public partial class BattleHud : Control
     private PromptBar _controls=null!;
     private readonly Dictionary<int,PlayerToken> _tokens=[];
     private string _signature="";
-    private bool _connectionWarning;
+    private bool _connectionWarning,_latchedBombCarry;
     private float _hurryAge,_bannerAge;
     private int _phaseNumber=-1,_round,_winsTarget=2;
     private float _roundSeconds;
@@ -57,11 +57,12 @@ public partial class BattleHud : Control
         var leave=ArcadeTheme.Quiet(ArcadeTheme.Button(escape,"Menu",()=>LeaveRequested?.Invoke()));
         foreach(var button in new[]{_restart,leave}){button.CustomMinimumSize=new(0,40);button.AddThemeFontSizeOverride("font_size",15);button.FocusMode=FocusModeEnum.None;}
     }
-    private void UpdateControls()=>_controls.SetPrompt(ControlPrompts.Actions(ControllerHub.Current.ActiveFamily,ControllerHub.Current.ActiveKeyboardSeat));
+    private void UpdateControls()=>_controls.SetPrompt(ControlPrompts.Actions(ControllerHub.Current.ActiveFamily,ControllerHub.Current.ActiveKeyboardSeat,_latchedBombCarry));
     public override void _ExitTree(){ControllerHub.Current.PromptChanged-=UpdateControls;}
     /// <summary>Round length and win target arrive with each stage snapshot.</summary>
-    public void Stage(JsonElement stage)
+    public void Stage(JsonElement stage,bool latchedBombCarry)
     {
+        _latchedBombCarry=latchedBombCarry;UpdateControls();
         if(stage.TryGetProperty("winsTarget",out var wins))_winsTarget=wins.GetInt32();
         if(stage.TryGetProperty("roundSeconds",out var seconds))_roundSeconds=seconds.GetSingle();
     }
@@ -129,7 +130,7 @@ public partial class BattleHud : Control
             if(ghost && onlinePlayerId is not null && p.GetProperty("id").GetString()!=onlinePlayerId)continue;
             // Keyboard hints name the seat's own keys; a gamepad hint names the active pad family's buttons.
             var scheme=ControlPrompts.Scheme(family,ghost&&onlinePlayerId is not null?0:seat);bool keys=family==ControllerFamily.Keyboard;
-            string primary=ControlPrompts.Names(scheme,BindingAction.Bomb,keys?1:2);
+            string primary=ControlPrompts.Names(scheme,BindingAction.Bomb,seat==1&&keys?1:2);
             string who=Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),seat);
             if (ghost)
             {
@@ -139,16 +140,18 @@ public partial class BattleHud : Control
             }
             if(p.GetProperty("carrying").GetString()=="bomb")
             {
-                bool latched=p.TryGetProperty("carryFromPrimary",out var primaryCarry)&&primaryCarry.GetBoolean();
-                string aim=ControlPrompts.Names(scheme,BindingAction.Aim),carry=ControlPrompts.Names(scheme,BindingAction.Carry,keys?1:2);
-                string release=latched?$"{PromptBar.Spoken(carry)} throws":$"release {PromptBar.Spoken(carry)} to throw";
+                bool latched=p.TryGetProperty("latchedBombCarry",out var mode)&&mode.GetBoolean();
+                bool primaryPickup=p.TryGetProperty("carryFromPrimary",out var primaryCarry)&&primaryCarry.GetBoolean();
+                string carry=PromptBar.Spoken(ControlPrompts.Names(scheme,BindingAction.Carry,seat==1&&keys?1:2));
+                string primaryButton=PromptBar.Spoken(primary);
+                string release=latched?$"{primaryButton} throws":primaryPickup?$"{carry} throws":$"release {carry} to throw";
+                string pump=latched?carry:primaryButton;
                 var held=state.GetProperty("bombs").EnumerateArray().FirstOrDefault(b=>b.TryGetProperty("carrierId",out var id)&&id.GetString()==p.GetProperty("id").GetString());
                 if(held.ValueKind!=JsonValueKind.Undefined&&held.TryGetProperty("charging",out var charging)&&charging.GetBoolean())
                     return $"{who}: charging {held.GetProperty("pumps").GetInt32()+1}/3 · {held.GetProperty("charge").GetSingle():P0} · {release}";
-                if(p.TryGetProperty("aiming",out var aiming)&&aiming.GetBoolean())
-                    return $"{who}: {(keys?ControlPrompts.Move(scheme):"stick / D-pad")} moves the target · nudge to fine-tune · {release}";
-                string point=keys?(seat==1?"":"mouse or "):"right stick or ";
-                return $"{who}: {PromptBar.Spoken(primary)} pumps · {point}hold {aim} to aim · {release}";
+                string pointer=ControlPrompts.Pointer(scheme);
+                string aim=pointer.Length==0?"":$" · aim with {pointer}";
+                return $"{who}: {pump} pumps{aim} · {release}";
             }
             if(state.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("remote").GetBoolean()&&b.GetProperty("ownerId").GetString()==p.GetProperty("id").GetString()))
             {

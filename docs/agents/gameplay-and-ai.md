@@ -19,7 +19,7 @@ separate review; headless checks do not approve the art or establish delivery.
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
 glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
-planted aim, recovery and reset keep their normal safeguards. Use focused
+throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
 (`tour-25`). Native image review is required for the original marine diorama.
 
@@ -221,16 +221,25 @@ and the input guide; older iteration tables are historical.
   separation, height change, pickup/launch or owner loss; it is not blast immunity.
 - Walking away leaves the fresh bomb stationary. Returning into it after separation,
   or making a fresh primary press beside it, can deliberately initiate the kick.
+- In the new controls, a fresh Carry press takes priority over contact if the
+  same resting bomb is in reach. It can interrupt the walk-in wind-up before
+  launch. A primary-button kick still commits. Footage of the original Rock
+  Garden shows the floor-level kick and subsequent overhead pickup as separate
+  actions. The arbitration window uses Blast Circuit’s existing wind-up.
+  [Multiplayer footage at 0:03–0:05](https://www.youtube.com/watch?v=SPjnYY_Gomo&t=3s)
+  · [Nintendo’s manual, pp. 4–5](https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_Bomberman64_EN.pdf#page=4).
 - Holding the original primary placement while stationary lifts that same bomb after
   the hold threshold. Movement intent cancels the candidate so a departing player
   does not retrieve a bomb from behind and accidentally pump instead of planting.
-- Carry-held plus primary creates directly overhead. Further accepted primary edges
-  queue a charge level on the carried bomb (maximum three). Normal charge takes
-  .45 seconds per level; Focus takes .15. Throwing cancels incomplete levels.
-  Each completed level restarts a timed bomb's carried fuse (see fuse ownership below).
-  Holding primary does not generate repeated requests; the HUD shows progress.
-- Primary-lifted bombs throw on a carry press; carry-held pickup/create throws on
-  carry release. Preserve `CarryFromPrimary` and edge consumption for both paths.
+- Carry readies a bomb overhead or picks up a nearby bomb. A later Carry press
+  pumps it at .45 seconds per level (.15 with Focus). Primary throws it and
+  cancels incomplete charge. Releasing either button or clearing inputs leaves
+  the bomb overhead, with the fuse running. Nearby downed-player lifts keep
+  their carry-release throw.
+- Current authorities advertise the latched bomb controls in the stage message.
+  Updated clients opt in with `lc` on the input packet. Authority records how each
+  bomb was picked up so a neutral packet or a pause cannot throw it. Existing
+  clients and bots keep their hold/release controls.
 - Placement rejection publishes `bomb-blocked` for capacity/space feedback. Diagnose
   input acceptance, inventory, support and overlap before changing offsets or radii.
   [Placement regression](../history/iteration12-bombs-research.md),
@@ -239,27 +248,21 @@ and the input guide; older iteration tables are historical.
 
 ## Throws, precision aim and fuse ownership
 
-- [BombThrowRules](../../src/Bomber.Game/Simulation/Rules/BombThrowRules.cs) supplies shared
-  launch/flight/static projection math; [ThrowAim](../../src/Bomber.Game/Simulation/BlastSession/Bombs/BlastSession.ThrowAim.cs)
-  owns accepted direction/range, fine-start ramps and reset/retention rules.
-- Aiming plants the carrier. X/Z intent moves a landing cursor in arena directions,
-  with a shared 6-cell/second limit and fine-start ramp. Range is 0–9 cells; the
-  cursor can pass through the carrier to aim behind them, and self-lobs can hit.
-  Releasing Aim restores movement while retaining selected direction/range; ending
-  the carry/new carry resets it. This supersedes the old relative rotation model.
-- Digital taps and partial analog intent use the same bounded fine-start adjustment.
-  Ordinary movement returns to full normalized speed when Aim is inapplicable.
-- Pointer aim (2026-10-26): optional `InputState.AimTarget` (wire `tx`/`tz`) names
-  a landing point: absolute for the mouse, carrier-relative (`AimRelative`, wire
-  `tr`) for the right stick so snapshot latency cannot drag a walking stick aim.
-  It does not plant
-  the carrier and is resolved **after** that tick's movement, so a walking carrier
-  throws exactly at the point. `BombThrowRules.RangeToTarget` converts the plan
-  distance into the level-ground range whose discrete arc descends through the
-  target's static landing height (cover/pillar tops included); targets above the
-  apex use the apex. The last target persists when the pointer stops reporting.
-  Focus homing stays with the stance cursor: an explicit pointer target wins.
-  Bots never send a target. Older clients omit it; older servers ignore it.
+- [BombThrowRules](../../src/Bomber.Game/Simulation/Rules/BombThrowRules.cs)
+  supplies shared launch, flight and static projection math.
+  [ThrowAim](../../src/Bomber.Game/Simulation/BlastSession/Bombs/BlastSession.ThrowAim.cs)
+  owns selected direction, range and when it resets.
+- Current desktop controls point directly as the carrier moves. The optional
+  `InputState.AimTarget` (wire `tx` and `tz`) is absolute for the mouse and
+  carrier-relative (`AimRelative`, wire `tr`) for the right stick.
+  Authority resolves the point after movement and before throw. It uses
+  `BombThrowRules.RangeToTarget` to account for landing height, including cover,
+  pillar tops and the arc's apex. The chosen direction and range persist when
+  the pointer stops reporting. New carries and ending a carry clear them.
+- Protocol 8 still accepts the legacy `aim` flag for shipped clients and
+  existing authority fixtures. With that flag, the legacy cursor plants the
+  carrier and maps movement to bounded cursor adjustments with a fine-start ramp.
+  The current desktop input adapter sends pointer targets and ordinary movement.
 - Diagonal release grace (2026-10-26): when exactly one axis of a human's held
   diagonal drops to zero, `TurnToward` keeps the diagonal heading for ~3 ticks.
   A full release or throw in that window faces the diagonal; a held cardinal still
@@ -309,8 +312,8 @@ and the input guide; older iteration tables are historical.
 - Each charge level increases gravity by 20%. Head contacts cap upward rebound
   and dissipate horizontal speed; large bombs must not relaunch like balloons.
   Authority, preview and deliberate aimed launch share the same weight/flight math.
-- Focus nudges a neutral aimed cursor toward a visible living opponent within
-  1.1 cells, at .7 cells/second. Explicit steering wins; no hard lock through stone.
+- Focus speeds charging. Its neutral cursor assist remains available to legacy
+  aim commands.
   [PowerUpRules](../../src/Bomber.Game/Simulation/Rules/PowerUpRules.cs),
   [mode checks](../../tests/Bomber.Game.Tests/Items/PowerUpModeChecks.cs).
 
