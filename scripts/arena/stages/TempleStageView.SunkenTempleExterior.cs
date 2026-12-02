@@ -13,8 +13,10 @@ public partial class TempleStageView
     {
         if(_templeTideFloat is null||!WeatherActive)return;
         _templeTideClock+=delta;
-        _templeTideFloat.Position=new(Width+1.6f,SceneryWaterHeight+.12f+
-            PresentationMath.Sin(_templeTideClock*1.1f)*.05f,17.7f);
+        _templeTideFloat.Position=_templeTideFloat.Position with
+        {
+            Y=SceneryWaterHeight+.12f+PresentationMath.Sin(_templeTideClock*1.1f)*.05f
+        };
     }
 
     /// <summary>Green Garden-informed lagoon: palm islets, half-sunken temple ruins,
@@ -29,6 +31,7 @@ public partial class TempleStageView
         var weathered=_art.Color(new("9c7d4a"),.95f);var moss=_art.Color(new("5f8a45"),.95f);
         var rock=_art.Color(new("8f8a7d"),.95f);
         float sea=-.53f;
+        const float sideSpacing=1.15f;
 
         void Islet(Vector3 at,Vector3 size)
         {
@@ -38,7 +41,7 @@ public partial class TempleStageView
         }
 
         // Back-left: the larger palm islet.
-        var west=new Vector3(-5.2f,sea,-2.6f);
+        var west=new Vector3(-5.2f-sideSpacing,sea,-2.6f);
         Islet(west,new(5.6f,1.2f,4.4f));
         PalmTree(scenery,west+new Vector3(-.4f,.1f,-.3f),2.9f,.22f,.4f,0);
         PalmTree(scenery,west+new Vector3(1.1f,.05f,.6f),2.2f,.3f,2.4f,1.7f);
@@ -47,7 +50,7 @@ public partial class TempleStageView
 
         // One lotus grows through a broken shrine drum on the second islet.
         // The west palms remain the single tree vignette.
-        var east=new Vector3(Width+4.8f,sea,.4f);
+        var east=new Vector3(Width+4.8f+sideSpacing,sea,.4f);
         Islet(east,new(4.2f,1.1f,3.6f));
         var lotus=Prop(scenery,"LotusRuin",east+new Vector3(.3f,0,-.1f));
         RoundedBox(lotus,new(0,.17f,0),new(1.65f,.48f,1.5f),sandstone,.25f);
@@ -62,7 +65,7 @@ public partial class TempleStageView
         Sphere(lotus,new(0,.73f,0),new(.4f,.24f,.4f),_art.Toy(new("caa24c"),.65f));
 
         // Half-sunken colonnade off the west walkway.
-        var colonnade=Prop(scenery,"SunkenColonnade",new(-2.8f,sea,11.5f));
+        var colonnade=Prop(scenery,"SunkenColonnade",new(-2.8f-sideSpacing,sea,11.5f));
         foreach(var (z,height) in new[]{(-1.6f,2.3f),(0f,1.25f),(1.6f,.7f)})
         {
             Cylinder(colonnade,new(0,height/2-.4f,z),.34f,height+.8f,sandstone);
@@ -71,7 +74,7 @@ public partial class TempleStageView
         }
         Box(colonnade,new(0,1.98f,-1.6f),new(.95f,.2f,.95f),pale,.03f);
         var drum=Cylinder(colonnade,new(-1.2f,-.05f,.9f),.34f,1.1f,weathered);drum.Rotation=new(Mathf.Pi/2,.6f,0);
-        var relic=Prop(this,"BuriedProcessionalLintel",new(-3.5f,sea-.10f,Depth-6.1f),-.52f);
+        var relic=Prop(this,"BuriedProcessionalLintel",new(-3.5f-sideSpacing*.5f,sea-.10f,Depth-6.1f),-.52f);
         Box(relic,new(0,-.20f,0),new(3.1f,.86f,1.1f),wetSand,.20f);
         PresentationMath.Orient(Box(relic,new(-.24f,.15f,0),new(2.62f,.65f,.64f),weathered,.13f),new(0,0,-.18f));
         var relief=Prop(relic,"LintelRelief",new(-.24f,.16f,.326f));
@@ -86,7 +89,7 @@ public partial class TempleStageView
 
         // One cheap gateway/islet is core identity on Low. It is still authored
         // only for the full layout, omitted from miniatures and outside play.
-        var gate=Prop(this,"SunkenGateCore",new(Width+2.9f,sea,17.4f),-.25f);
+        var gate=Prop(this,"SunkenGateCore",new(Width+2.9f+sideSpacing,sea,17.4f),-.25f);
         Sphere(gate,new(0,-.5f,0),new(4.3f,.9f,2.6f),wetSand).Name="TempleGatewayShoal";
         Sphere(gate,new(0,-.23f,0),new(3.9f,.85f,2.3f),sand).Name="TempleGatewaySand";
         foreach(float x in new[]{-.9f,.9f})Box(gate,new(x,.75f,0),new(.5f,2.6f,.55f),sandstone,.04f);
@@ -109,26 +112,32 @@ public partial class TempleStageView
         RoundedBox(disc,new(0,-.11f,.185f),new(.56f,.12f,.045f),teal,.45f);
 
         var copper=_art.Toy(new("aa7548"),.68f);
-        _templeTideFloat=Prop(this,"TempleTideFloat",new(Width+1.6f,sea+.12f,17.7f));
+        _templeTideFloat=Prop(this,"TempleTideFloat",new(Width+1.6f+sideSpacing,sea+.12f,17.7f));
         Sphere(_templeTideFloat,Vector3.Zero,new(.63f,.38f,.63f),copper);
         RoundedBox(_templeTideFloat,new(0,.59f,0),new(.12f,1.1f,.12f),copper,.7f);
         Sphere(_templeTideFloat,new(0,1.13f,0),new(.36f,.30f,.36f),gold);
         RoundedBox(_templeTideFloat,new(0,.62f,0),new(.31f,.15f,.22f),teal,.4f);
 
         // Low rocks beside the walkways; the front stays clear of the HUD footer.
-        Rock(scenery,new(-2.4f,sea-.25f,Depth-6),new(.9f,.6f,.8f),rock,3,.2f);
-        Rock(scenery,new(Width+2.3f,sea-.25f,Depth-8),new(.8f,.55f,.8f),rock,0,2.1f);
+        Rock(scenery,new(-2.4f-sideSpacing,sea-.25f,Depth-6),new(.9f,.6f,.8f),rock,3,.2f);
+        Rock(scenery,new(Width+2.3f+sideSpacing,sea-.25f,Depth-8),new(.8f,.55f,.8f),rock,0,2.1f);
 
-        Sailboat(scenery,new(Width+5.6f,sea,8.5f),.35f,new("2f7fb8"),new("f7f1e3"),0);
+        Sailboat(scenery,new(Width+5.6f+sideSpacing,sea,8.5f),.35f,new("2f7fb8"),new("f7f1e3"),0);
 
         Gull(scenery,new(-6.5f,6.2f,3),2.6f,.55f,0);
         Gull(scenery,new(-6.5f,6.9f,3),2.1f,.62f,2.4f);
         Gull(scenery,new(Width+6.5f,7.2f,-1.5f),3,-.5f,1.1f);
 
         // Distant jungle islands in the haze behind the pyramid.
-        Hill(scenery,new(Width*.22f,-1.2f,-26),new(22,4.2f,9),new("d7c48f"));
-        Hill(scenery,new(Width*.22f,-.6f,-26.5f),new(16,7,7),new("5f8f55"));
-        Hill(scenery,new(Width*.95f,-.6f,-34),new(24,9,9),new("6b9a63"));
-        for(int i=0;i<4;i++)PalmTree(scenery,new(Width*.22f-4.5f+i*3.1f,1.6f+(i%2)*.5f,-25+(i%2)*1.2f),2.8f,i%2==0?.25f:-.25f,i*1.3f,i);
+        float jungleX=Width*.22f-9f;
+        const float jungleZ=-30f;
+        Hill(scenery,new(jungleX,-1.2f,jungleZ),new(22,4.2f,9),new("d7c48f"));
+        Hill(scenery,new(jungleX,-.6f,jungleZ-.5f),new(16,7,7),new("5f8f55"));
+        Hill(scenery,new(Width*.95f+5.5f,-.6f,-38),new(24,9,9),new("6b9a63"));
+        for(int i=0;i<4;i++)
+        {
+            var palm=new Vector3(jungleX-4.5f+i*3.1f,1.6f+(i%2)*.5f,jungleZ+1+(i%2)*1.2f);
+            PalmTree(scenery,palm,2.8f,i%2==0?.25f:-.25f,i*1.3f,i);
+        }
     }
 }

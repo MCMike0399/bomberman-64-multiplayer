@@ -10,10 +10,12 @@ internal static class UpAndDownChecks
 {
     public static void Run(Action<string, Action> run)
     {
+        var stock=BlastStages.Get(BlastStages.UpAndDown);
+        float rearRail=stock.Spawns[0].Z+.5f;
         run("Up & Down has a high open ring, three elevations and water gaps", () =>
         {
             var stage = BlastStages.Get(BlastStages.UpAndDown);
-            Assert(stage.At(2, 2).Tier == 4, "Outer ring must be level with the crown.");
+            Assert(stage.At(2, stage.Spawns[0].Z).Tier == 4, "Outer ring must be level with the crown.");
             Assert(stage.At(4, 10).Tier == 2, "Side piers must sit below the ring.");
             Assert(stage.At(10, 15).Tier == 0, "Central reward deck must be the lowest level.");
             Assert(stage.At(8, 4).Kind == CellKind.Water, "The filled terrace still closes the sea gap.");
@@ -29,23 +31,23 @@ internal static class UpAndDownChecks
                 Assert(Math.Abs(Player(match).GetProperty("y").GetSingle()-y)<.04f,$"Wrong floor at {x},{z}: {Player(match)}");
                 Assert(Player(match).GetProperty("alive").GetBoolean()&&!Player(match).GetProperty("airborne").GetBoolean(),"A connected route became a fall.");
             }
-            Go(11.5f,2.5f,4);Go(11.5f,7.5f,4);
+            Go(11.5f,rearRail,4);Go(11.5f,7.5f,4);
             Go(5.5f,7.5f,2);Go(5.5f,14.5f,2);Go(11.5f,14.5f,0);
             Go(18.5f,14.5f,2);Go(18.5f,22.5f,2);
             Go(18.5f,21.5f,2);Go(11.5f,21.5f,0);Go(11.5f,23.5f,0);
             Go(11.5f,14.5f,0);Go(5.5f,14.5f,2);Go(5.5f,21.5f,2);
             Go(11.5f,21.5f,0);Go(11.5f,14.5f,0);Go(18.5f,14.5f,2);
             Go(18.5f,7.5f,2);Go(11.5f,7.5f,4);Go(13.5f,9.5f,4);
-            Go(13.5f,21.5f,4);Go(2.5f,21.5f,4);Go(2.5f,2.5f,4);
+            Go(13.5f,21.5f,4);Go(2.5f,21.5f,4);Go(2.5f,rearRail,4);
         });
         run("Up & Down ordinary inward side drops land on both middle piers", () =>
         {
-            foreach (int side in new[] {-1, 1}) foreach (float z in new[] {8.5f,12.5f,18.5f,20.5f})
+            foreach (int side in new[] {-1, 1}) foreach (float z in new[] {rearRail+1,8.5f,12.5f,18.5f,20.5f})
             {
                 var match=new LocalMatch(new MatchOptions {Stage=BlastStages.UpAndDown,HumanPlayers=1,BotPlayers=0,Practice=true});
                 Fight(match);
                 float rail=side<0?2.5f:21.5f;
-                if(side>0)Walk(match,rail,2.5f);
+                if(side>0)Walk(match,rail,rearRail);
                 Walk(match,rail,z);
                 match.SetInput(0,new PlayerInput(-side,0));
                 bool fell=false,landed=false;
@@ -65,17 +67,45 @@ internal static class UpAndDownChecks
                 Assert(fell&&landed,$"Inward side drop missed the middle pier: side={side}, z={z}, death={death}, player={Player(match)}");
             }
         });
+        run("Up & Down inward drops from both end rails land on the middle piers", () =>
+        {
+            var stage=BlastStages.Get(BlastStages.UpAndDown);
+            foreach(var (row,direction) in new[]{(stage.Spawns[1].Z,-1),(stage.Spawns[0].Z,1)})
+            foreach(float pier in new[]{5.5f,18.5f})
+            {
+                var match=new LocalMatch(new MatchOptions {Stage=stage.Id,HumanPlayers=1,BotPlayers=0,Practice=true});
+                Fight(match);
+                Walk(match,2.5f,row+.5f);
+                Walk(match,pier,row+.5f);
+                match.SetInput(0,new PlayerInput(0,direction));
+                bool fell=false;
+                string? waterContact=null;
+                for(int tick=0;tick<45;tick++)
+                {
+                    match.Tick();
+                    var player=Player(match);
+                    fell|=player.GetProperty("falling").GetBoolean();
+                    waterContact=Events(match).FirstOrDefault(e=>Kind(e)=="respawn"&&e.GetProperty("reason").GetString()=="water")
+                        is { ValueKind: System.Text.Json.JsonValueKind.Object } respawn ? respawn.GetRawText() : null;
+                    if(waterContact is not null)break;
+                    if(fell&&!player.GetProperty("airborne").GetBoolean())break;
+                }
+                var landed=Player(match);
+                Assert(fell&&waterContact is null&&landed.GetProperty("alive").GetBoolean()&&landed.GetProperty("y").GetSingle()==2,
+                    $"Inward end-rail drop missed the middle pier: x={pier}, row={row}, water={waterContact}, player={landed}");
+            }
+        });
         run("Up & Down middle channels stay open and living players can leave all four outer rails", () =>
         {
             var stage=BlastStages.Get(BlastStages.UpAndDown);
             foreach(int z in new[]{17,18})
             foreach(int x in new[]{7,8,9,14,15,16})
                 Assert(stage.At(x,z).Kind==CellKind.Water,"Added lower decking fills an open water gap between the piers.");
-            foreach(var (x,z,dx,dz) in new[]{(2.5f,12.5f,-1,0),(21.5f,12.5f,1,0),(7.5f,2.5f,0,-1),(7.5f,21.5f,0,1)})
+            foreach(var (x,z,dx,dz) in new[]{(2.5f,12.5f,-1,0),(21.5f,12.5f,1,0),(7.5f,rearRail,0,-1),(7.5f,21.5f,0,1)})
             {
                 var edge=new LocalMatch(new MatchOptions{Stage=BlastStages.UpAndDown,HumanPlayers=1,BotPlayers=0,Practice=true});
                 Fight(edge);
-                if(dx==1)Walk(edge,x,2.5f);
+                if(dx==1)Walk(edge,x,rearRail);
                 if(dz==1)Walk(edge,2.5f,z);
                 Walk(edge,x,z);
                 edge.SetInput(0,new PlayerInput(dx,dz));
@@ -107,7 +137,7 @@ internal static class UpAndDownChecks
                 return (cover[i / 8] & (1 << (i % 8))) != 0;
             }
             int blockZ = Enumerable.Range(16, 4).First(z => HasCover(12, z));
-            Walk(match, 11.5f, 2.5f);
+            Walk(match, 11.5f, rearRail);
             Walk(match, 11.5f, 7.5f);
             Walk(match, 5.5f, 7.5f);
             Walk(match, 5.5f, 14.5f);
@@ -177,7 +207,7 @@ internal static class UpAndDownChecks
             Assert(!BlastGeometry.Contains(stage,cover,18.5f,2,21.5f,4,18.5f,4,21.5f,true),"Blast passed through a solid bridge slab.");
             Assert(BlastGeometry.Contains(stage,cover,18.5f,2,20.5f,2,18.5f,2,22.5f,true),"Bridge became an invisible wall beneath its deck.");
             var match=new LocalMatch(new MatchOptions {Stage=BlastStages.UpAndDown,HumanPlayers=1,BotPlayers=0,Practice=true});
-            Fight(match);Walk(match,11.5f,2.5f);Walk(match,11.5f,7.5f);Walk(match,18.5f,7.5f);Walk(match,18.5f,21.5f);
+            Fight(match);Walk(match,11.5f,rearRail);Walk(match,11.5f,7.5f);Walk(match,18.5f,7.5f);Walk(match,18.5f,21.5f);
             match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);match.SetInput(0,default);Step(match,2);
             var bomb=State(match).GetProperty("bombs")[0];
             Assert(bomb.GetProperty("y").GetSingle()==2,"A bomb placed beneath the ring teleported onto it.");
@@ -206,7 +236,7 @@ internal static class UpAndDownChecks
             var stage=BlastStages.Get(BlastStages.UpAndDown);
             // Isolated lifecycle fixture, using the real terrain and explicit starting levels.
             var fixture=new StageLayout {Id=stage.Id,Width=stage.Width,Height=stage.Height,Cells=stage.Cells,
-                Spawns=[(11,16),(5,17),(2,2)],RisingWater=stage.RisingWater,SoftBlockDensity=0};
+                Spawns=[(11,16),(5,17),stage.Spawns[0]],RisingWater=stage.RisingWater,SoftBlockDensity=0};
             var match=new LocalMatch(new MatchOptions {HumanPlayers=3,BotPlayers=0,RoundSeconds=60},fixture);
             Step(match,62);
             Assert(State(match).GetProperty("hurryMode").GetString()=="water","Wrong stage hazard.");

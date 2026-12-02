@@ -15,6 +15,8 @@ public partial class PlaytestDriver
         Input(0,default);Input(1,default);Input(2,default);
         _root.StartLocal(new SessionSettings(Stage:BlastStages.UpAndDown,Bots:0),1,practice:true);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"Up & Down practice starts",150);
+        var stage=BlastStages.Get(BlastStages.UpAndDown);
+        int rearRail=stage.Spawns[0].Z,frontRail=stage.Spawns[1].Z;
         var terrain=_root.GetChildren().OfType<ArenaView>().Single().FindChildren("*","",true,false).OfType<TempleStageView>().Single();
         var ray=AuditDescendants(terrain).OfType<MeshInstance3D>().Single(n=>n.Name=="LighthouseSoftBeamEast");
         var beamArrays=ray.Mesh.SurfaceGetArrays(0);var beamVertices=beamArrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
@@ -30,7 +32,7 @@ public partial class PlaytestDriver
         Check(sconces.Length==2&&sconces.SelectMany(n=>n.GetChildren().OfType<MeshInstance3D>()).All(n=>
             ((terrain.GlobalTransform.AffineInverse()*n.GlobalTransform)*n.Mesh.GetAabb()).End.Y<2*TempleStageView.HeightScale),
             "both core pier-head sconces remain below the tier-two standing surface");
-        foreach(var (x,z,tier) in new[]{(5.5f,10.5f,2),(11.5f,2.5f,4),(10.5f,16.5f,0)})
+        foreach(var (x,z,tier) in new[]{(5.5f,10.5f,2),(11.5f,rearRail+.5f,4),(10.5f,16.5f,0)})
         {
             float top=tier*TempleStageView.HeightScale;
             var faces=AuditDescendants(terrain).OfType<MeshInstance3D>().Where(m=>m.Mesh!=null).Count(m=>
@@ -65,24 +67,34 @@ public partial class PlaytestDriver
             Check(Math.Abs(GrappleValue(GrapplePlayer(seat),"y")-y)<.04f,$"Up & Down P{seat+1} reaches {x},{z} at elevation {y}");
             Check(!GrapplePlayer(seat).GetProperty("airborne").GetBoolean(),"connected stage route keeps ordinary foot support");
         }
+        async Task Drop(PlayerInput input,string label)
+        {
+            Input(0,input);
+            await WaitState(_=>GrapplePlayer(0).GetProperty("falling").GetBoolean(),label+" starts an ordinary drop",30);
+            await Capture($"up-and-down-{label}-falling",0);
+            await WaitState(_=>!GrapplePlayer(0).GetProperty("airborne").GetBoolean(),label+" regains foot support",45);
+            Input(0,default);
+            Check(GrapplePlayer(0).GetProperty("alive").GetBoolean()&&Math.Abs(GrappleValue(GrapplePlayer(0),"y")-2)<.01f,
+                label+" lands alive on the middle pier");
+            await Capture($"up-and-down-{label}-landed");
+        }
+        await Go(0,5,rearRail,4);
+        await Drop(new PlayerInput(0,1),"rear-rail-drop");
+        await Go(0,5,7,2);await Go(0,11,7,4);await Go(0,11,rearRail,4);
+        await Go(0,21,rearRail,4);await Go(0,21,frontRail,4);await Go(0,18,frontRail,4);
+        await Drop(new PlayerInput(0,-1),"front-rail-drop");
+        await Go(0,18,7,2);await Go(0,11,7,4);await Go(0,11,rearRail,4);await Go(0,2,rearRail,4);
         foreach(int side in new[]{-1,1})
         {
             int rail=side<0?2:21;
-            if(side>0)await Go(0,rail,2,4);
+            if(side>0)await Go(0,rail,rearRail,4);
             await Go(0,rail,12,4);
-            Input(0,new PlayerInput(-side,0));
-            await WaitState(_=>GrapplePlayer(0).GetProperty("falling").GetBoolean(),"inward side-rail movement starts an ordinary drop",30);
-            await Capture($"up-and-down-side-drop-{side}-falling",0);
-            await WaitState(_=>!GrapplePlayer(0).GetProperty("airborne").GetBoolean(),"side drop reaches the middle landing edge",45);
-            Input(0,default);
-            Check(GrapplePlayer(0).GetProperty("alive").GetBoolean()&&Math.Abs(GrappleValue(GrapplePlayer(0),"y")-2)<.01f,
-                "inward side drop lands alive on the middle pier");
-            await Capture($"up-and-down-side-drop-{side}-landed");
+            await Drop(new PlayerInput(-side,0),$"side-drop-{side}");
             await Go(0,side<0?5:18,12,2);await Go(0,side<0?5:18,7,2);
-            await Go(0,11,7,4);await Go(0,11,2,4);
+            await Go(0,11,7,4);await Go(0,11,rearRail,4);
         }
-        await Go(0,2,2,4);
-        await Go(0,11,2,4);await Go(0,11,7,4);await Capture("up-and-down-green-crown");
+        await Go(0,2,rearRail,4);
+        await Go(0,11,rearRail,4);await Go(0,11,7,4);await Capture("up-and-down-green-crown");
         await Go(0,5,7,2);await Go(0,5,14,2);await Go(0,11,14,0);
         await Capture("up-and-down-low-deck");
         await Go(0,18,14,2);await Go(0,18,22,2);
@@ -119,7 +131,7 @@ public partial class PlaytestDriver
             await Capture("up-and-down-stone-blocks-inspection");camera.Transform=pose;
         }
         // Clear center lanes and flights stay available in ordinary cover-filled play.
-        await Go(0,11,2,4);await Go(0,11,7,4);await Go(0,5,7,2);await Go(0,5,14,2);
+        await Go(0,11,rearRail,4);await Go(0,11,7,4);await Go(0,5,7,2);await Go(0,5,14,2);
         bool Covered(int x,int z)
         {
             var bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
@@ -154,7 +166,7 @@ public partial class PlaytestDriver
             !scraped.GetProperty("airborne").GetBoolean() && GrappleValue(scraped, "y") == 0,
             "corner scrape gently clears the stone block on the same supported deck");
         await Capture("up-and-down-stone-corner-cleared");
-        await Go(2,11,2,4);await Go(2,11,7,4);await Go(2,18,7,2);await Go(2,18,17,2);
+        await Go(2,11,rearRail,4);await Go(2,11,7,4);await Go(2,18,7,2);await Go(2,18,17,2);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==2,"Up & Down reaches real timed sudden death",1300);
         Check(State.GetProperty("hurryMode").GetString()=="water"&&State.GetProperty("closedLeft").GetInt32()==0,"Up & Down floods instead of closing columns");
         await WaitState(_=>!GrapplePlayer(0).GetProperty("alive").GetBoolean(),"rising water actually eliminates the lowest-deck player",500);

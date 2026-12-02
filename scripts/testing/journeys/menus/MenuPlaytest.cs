@@ -120,7 +120,7 @@ public partial class PlaytestDriver
         Check(minX>=.02f&&maxX<=.98f,$"stage and character extents fit horizontal view: {stage} {window}");
         Check(minY>=.14f&&maxY<=.90f,$"stage and character extents avoid HUD: {stage} {window}");
         if(stage=="sunken-temple")
-            Check(maxX-minX>=.60f,$"Pyramid uses at least 60% of the view width instead of excess sea: {window}");
+            Check(maxX-minX>=.67f,$"Pyramid uses at least 67% of the view width: {window}");
     }
 
     private async Task RosterSelection()
