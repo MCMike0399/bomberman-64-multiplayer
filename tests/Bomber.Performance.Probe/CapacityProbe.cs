@@ -9,7 +9,7 @@ internal static class CapacityProbe
 {
     public static async Task Run(string[] args)
     {
-        if (args.Length < 6) throw new ArgumentException("--capacity URL OUTPUT SECONDS ROOMS HUMANS BOTS [REGION]");
+        if (args.Length < 6) throw new ArgumentException("--capacity URL OUTPUT SECONDS ROOMS HUMANS BOTS [REGION] [--expect-server=ID] [--socket-origin=URL] [--reconnect] [--wait-retired]");
         var origin = new Uri(args[0]);
         string output = Path.GetFullPath(args[1]);
         int seconds = int.Parse(args[2]), count = int.Parse(args[3]), humans = int.Parse(args[4]), bots = int.Parse(args[5]);
@@ -17,12 +17,23 @@ internal static class CapacityProbe
         string? stage = args.FirstOrDefault(a => a.StartsWith("--stage="))?[8..];
         if(stage is not null && stage is not ("sunken-temple" or "rock-garden" or "up-and-down" or "top-rules")) throw new ArgumentException("Unknown stage.");
         bool directNode = args.Contains("--direct-node");
+        bool reconnect = args.Contains("--reconnect");
+        bool waitRetired = args.Contains("--wait-retired");
+        string? expectedServer = args.FirstOrDefault(a => a.StartsWith("--expect-server=", StringComparison.Ordinal))?[16..];
+        if (expectedServer?.Length == 0) throw new ArgumentException("The expected server ID cannot be empty.");
+        Uri? socketOrigin = null;
+        if (args.FirstOrDefault(a => a.StartsWith("--socket-origin=", StringComparison.Ordinal)) is { } option &&
+            (!Uri.TryCreate(option[16..], UriKind.Absolute, out socketOrigin) ||
+             !(socketOrigin.Scheme == "https" || origin.IsLoopback && socketOrigin.IsLoopback && socketOrigin.Scheme == "http") ||
+             socketOrigin.PathAndQuery != "/" || socketOrigin.UserInfo.Length != 0 || socketOrigin.Fragment.Length != 0))
+            throw new ArgumentException("Use an HTTPS socket origin, or two loopback HTTP origins for QA.");
+        if (socketOrigin is not null && directNode) throw new ArgumentException("Choose one socket override.");
         if (seconds is < 20 or > 600 || count is < 1 or > 32 || humans < 1 || bots < 0 || humans + bots != 8)
             throw new ArgumentException("Capacity runs require 8 participants, 1–32 rooms, and 20–600 seconds.");
         using var cancel = new CancellationTokenSource();
         ConsoleCancelEventHandler handler = (_, e) => { e.Cancel = true; cancel.Cancel(); };
         Console.CancelKeyPress += handler;
-        var rooms = Enumerable.Range(0, count).Select(i => new Room(origin, i, humans, bots, region, directNode, stage)).ToArray();
+        var rooms = Enumerable.Range(0, count).Select(i => new Room(origin, i, humans, bots, region, expectedServer, directNode, socketOrigin, stage)).ToArray();
         Exception? failure = null;
         DateTime started = DateTime.UtcNow;
         try
@@ -31,6 +42,8 @@ internal static class CapacityProbe
             foreach (var room in rooms) await room.Open(cancel.Token);
             Console.WriteLine($"READY {count} rooms, {count * humans} sockets, {count * bots} hard bots; region={region ?? "any"}");
             await Task.Delay(TimeSpan.FromSeconds(seconds), cancel.Token);
+            foreach (var room in rooms) room.EndMeasurement();
+            if (reconnect) await rooms[0].ReconnectGuest(cancel.Token);
         }
         catch (Exception e) { failure = e; }
         finally
@@ -38,6 +51,8 @@ internal static class CapacityProbe
             // Stop every sender before any potentially slow HTTP cleanup.
             await Task.WhenAll(rooms.Select(room => room.StopClients()));
             foreach (var room in rooms) await room.Close();
+            if (waitRetired) await Task.WhenAll(rooms.Select(room => room.WaitRetired()));
+            foreach (var room in rooms) room.Dispose();
             Console.CancelKeyPress -= handler;
         }
         var errors = rooms.SelectMany(r => r.Errors(seconds)).ToArray();
@@ -45,7 +60,9 @@ internal static class CapacityProbe
         Directory.CreateDirectory(Path.GetDirectoryName(output)!);
         File.WriteAllText(output, JsonSerializer.Serialize(new
         {
-            schemaVersion = 1, passed, started, completed = DateTime.UtcNow, seconds, count, humans, bots, region, directNode,
+            schemaVersion = 2, passed, started, completed = DateTime.UtcNow, seconds, count, humans, bots, region, directNode,
+            socketOrigin = socketOrigin?.GetLeftPart(UriPartial.Authority), reconnectRequested = reconnect,
+            admissionToken = OnlineProtocol.WireRevision, waitRetired,
             inputHz = 30, failure = failure?.Message, errors,
             workload = "Legal maximum rule caps; production 30 Hz input cadence with movement, bomb/carry/pump/throw/remote/stop/aim; hard bots; normal deaths and rematches.",
             rooms = rooms.Select(r => r.Summary()).ToArray()
@@ -58,7 +75,8 @@ internal static class CapacityProbe
         }
     }
 
-    private sealed class Room(Uri origin, int index, int humans, int bots, string? region, bool directNode, string? stageOverride)
+    private sealed class Room(Uri origin, int index, int humans, int bots, string? region, string? expectedServer,
+        bool directNode, Uri? socketOrigin, string? stageOverride) : IDisposable
     {
         private readonly HttpClient _http = new() { BaseAddress = origin, Timeout = TimeSpan.FromSeconds(15) };
         private readonly List<Client> _clients = [];
@@ -68,12 +86,13 @@ internal static class CapacityProbe
         private string? _server;
         private string? _placedRegion;
         private string _stage = "";
+        private double? _reconnectMs;
         public async Task Open(CancellationToken cancel)
         {
             for (int i = 0; i < humans; i++)
             {
                 var guest = await Api("guests", new { displayName = $"Capacity {index}-{i}" }, null, cancel);
-                _clients.Add(new Client(guest.GetProperty("token").GetString()!, i));
+                _clients.Add(new Client(guest.GetProperty("token").GetString()!, guest.GetProperty("playerId").GetString()!, i));
             }
             _stage = stageOverride ?? new[] { "sunken-temple", "rock-garden", "up-and-down", "top-rules" }[index % 4];
             var settings = new Dictionary<string, string>
@@ -88,13 +107,15 @@ internal static class CapacityProbe
             _id = lobby.GetProperty("lobbyId").GetString();
             _node = lobby.TryGetProperty("nodeId", out var node) ? node.GetString() : null;
             _server = lobby.TryGetProperty("serverId", out var server) ? server.GetString() : null;
+            if (expectedServer is not null && _server != expectedServer)
+                throw new InvalidOperationException("The reservation selected a different server. Refusing to start load.");
             _placedRegion = lobby.TryGetProperty("region", out var placed) ? placed.GetString() : null;
             if (region != null && !string.Equals(region, _placedRegion, StringComparison.OrdinalIgnoreCase))
                 throw new InvalidOperationException($"Requested region {region} had no capacity; refusing to load {_placedRegion} instead.");
             string code = lobby.GetProperty("joinCode").GetString()!;
-            await _clients[0].Connect(origin, created.GetProperty("reservation"), directNode, cancel);
+            await _clients[0].Connect(origin, created.GetProperty("reservation"), directNode, socketOrigin, cancel);
             for (int i = 1; i < humans; i++)
-                await _clients[i].Connect(origin, await Api("lobbies/join", new { code }, _clients[i].Token, cancel), directNode, cancel);
+                await _clients[i].Connect(origin, await Api("lobbies/join", new { code }, _clients[i].Token, cancel), directNode, socketOrigin, cancel);
             foreach (var client in _clients) client.Start();
             _clients[0].Leader = true;
         }
@@ -110,7 +131,34 @@ internal static class CapacityProbe
             return response.StatusCode == System.Net.HttpStatusCode.NoContent ? default : await response.Content.ReadFromJsonAsync<JsonElement>(cancel);
         }
 
+        public async Task ReconnectGuest(CancellationToken cancel)
+        {
+            var original = _clients[^1];
+            int match = original.Match;
+            await original.Stop();
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            deadline.CancelAfter(TimeSpan.FromSeconds(25));
+            var started = Stopwatch.GetTimestamp();
+            var replacement = new Client(original.Token, original.PlayerId, original.Seat);
+            replacement.Leader = original.Leader;
+            try
+            {
+                var reservation = await Api($"lobbies/{_id}/join", new { }, original.Token, deadline.Token);
+                await replacement.Connect(origin, reservation, directNode, socketOrigin, deadline.Token);
+                replacement.Start();
+                while (replacement.Match < match || !replacement.HasAcknowledgedState)
+                    await Task.Delay(20, deadline.Token);
+                _reconnectMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+            }
+            finally { await replacement.Stop(); }
+        }
+
         public Task StopClients() => Task.WhenAll(_clients.Select(client => client.Stop()));
+        public void EndMeasurement()
+        {
+            foreach (var client in _clients) client.EndMeasurement();
+        }
+        public void Dispose() => _http.Dispose();
 
         public async Task Close()
         {
@@ -118,7 +166,27 @@ internal static class CapacityProbe
                 foreach (var client in _clients)
                     try { await Api($"lobbies/{_id}/leave", new { }, client.Token); }
                     catch (Exception e) { _cleanupErrors.Add(e.Message); }
-            _http.Dispose();
+        }
+
+        public async Task WaitRetired()
+        {
+            if (_id is null) return;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
+            try
+            {
+                while (true)
+                {
+                    using var request = new HttpRequestMessage(HttpMethod.Get, $"/realtime/v1/lobbies/{_id}");
+                    request.Headers.Add(OnlineProtocol.HeaderName, OnlineProtocol.WireRevision);
+                    request.Headers.Add("x-player-token", _clients[0].Token);
+                    using var response = await _http.SendAsync(request, timeout.Token);
+                    if (response.StatusCode == System.Net.HttpStatusCode.NotFound) return;
+                    response.EnsureSuccessStatusCode();
+                    await Task.Delay(1000, timeout.Token);
+                }
+            }
+            catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
+            { _cleanupErrors.Add("Room retirement: " + e.Message); }
         }
 
         public IEnumerable<string> Errors(int seconds)
@@ -137,15 +205,18 @@ internal static class CapacityProbe
             foreach (string error in _cleanupErrors) yield return $"room {index} cleanup: {error}";
         }
 
-        public object Summary() => new { index, id = _id, node = _node, server = _server, region = _placedRegion, stage = _stage, clients = _clients.Select(c => c.Summary()).ToArray(), cleanupErrors = _cleanupErrors };
+        public object Summary() => new { index, id = _id, node = _node, server = _server, region = _placedRegion, stage = _stage, reconnectMs = _reconnectMs, clients = _clients.Select(c => c.Summary()).ToArray(), cleanupErrors = _cleanupErrors };
     }
 
     private sealed record Sample(double At, long ServerAt, long Tick, int Match, int Bytes, int Bombs, int Hazards, int Items, int Events, int Alive, int Phase);
 
-    private sealed class Client(string token, int seat)
+    private sealed class Client(string token, string playerId, int seat)
     {
         public string Token => token;
         public int Seat => seat;
+        public string PlayerId => playerId;
+        public int Match => Volatile.Read(ref _match);
+        public bool HasAcknowledgedState => Volatile.Read(ref _lastAck) > 0;
         public readonly List<Sample> Samples = [];
         public readonly Dictionary<string, int> UniqueEvents = [];
         public int LastHumans, LastBots;
@@ -155,6 +226,10 @@ internal static class CapacityProbe
         private int _match, _epoch;
         private long _lastEvent;
         private readonly List<double> _pings = [];
+        private sealed record SentInput(long Sequence, long Timestamp);
+        private readonly SentInput?[] _sendTimes = new SentInput[256];
+        private readonly List<double> _inputAckTimes = [];
+        private long _lastAck;
         private readonly CancellationTokenSource _stop = new();
         private readonly ClientWebSocket _socket = new();
         private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -162,24 +237,35 @@ internal static class CapacityProbe
         private long _sent;
         private double _stoppedAt;
         private string? _connectPath;
+        private string? _connectOrigin;
         private bool _compressed;
+        private bool _stopped;
+        private double _measurementEndsAt = double.PositiveInfinity;
 
-        public async Task Connect(Uri origin, JsonElement reservation, bool directNode, CancellationToken cancel)
+        public async Task Connect(Uri origin, JsonElement reservation, bool directNode, Uri? socketOrigin, CancellationToken cancel)
         {
             var url = new UriBuilder(new Uri(origin, reservation.GetProperty("connectUrl").GetString()!));
-            if (directNode) url = new UriBuilder(origin) { Path = "/realtime/v1/connect", Query = url.Query };
+            if (directNode || socketOrigin is not null)
+                url = new UriBuilder(socketOrigin ?? origin) { Path = "/realtime/v1/connect", Query = url.Query };
             url.Scheme = url.Scheme switch { "https" or "wss" => "wss", "http" or "ws" => "ws", _ => throw new ArgumentException("Invalid socket scheme") };
             if (origin.Scheme == "https" && url.Scheme != "wss") throw new InvalidDataException("Insecure socket reservation");
+            if (url.UserName.Length != 0 || url.Password.Length != 0) throw new InvalidDataException("Socket credentials belong in the reservation query.");
             _connectPath = url.Path; // Never retain the reservation token/query.
+            _connectOrigin = url.Uri.GetLeftPart(UriPartial.Authority);
             _socket.Options.CollectHttpResponseDetails = true;
             _socket.Options.DangerousDeflateOptions = new WebSocketDeflateOptions { ClientContextTakeover = false, ServerContextTakeover = false };
             _socket.Options.SetRequestHeader(OnlineProtocol.HeaderName,OnlineProtocol.WireRevision);
-            await _socket.ConnectAsync(url.Uri, cancel);
+            try { await _socket.ConnectAsync(url.Uri, cancel); }
+            catch (WebSocketException error)
+            { throw new IOException($"Socket upgrade failed with {error.WebSocketErrorCode} (HTTP {(int)_socket.HttpStatusCode})."); }
+            if (!OnlineProtocol.Accepts(_socket.HttpResponseHeaders!.Where(h => h.Key.Equals(OnlineProtocol.HeaderName, StringComparison.OrdinalIgnoreCase)).SelectMany(h => h.Value)))
+                throw new InvalidDataException("Socket worker admission identity differs from the probe.");
             _compressed = _socket.HttpResponseHeaders!.TryGetValue("Sec-WebSocket-Extensions", out var extensions) && string.Join(",", extensions).Contains("permessage-deflate", StringComparison.Ordinal);
             await Send(new { t = "peer.hello", d = new { version = OnlineProtocol.Revision } });
             _reader = Read();
         }
         public void Start() => _writer = Write();
+        public void EndMeasurement() => Volatile.Write(ref _measurementEndsAt, _clock.Elapsed.TotalMilliseconds);
         private Task Send(object value) => _socket.SendAsync(new ArraySegment<byte>(JsonSerializer.SerializeToUtf8Bytes(value)), WebSocketMessageType.Text, true, _stop.Token);
 
         private async Task Write()
@@ -195,6 +281,7 @@ internal static class CapacityProbe
                     int x = direction == 0 ? 1 : direction == 2 ? -1 : 0;
                     int z = direction == 1 ? 1 : direction == 3 ? -1 : 0;
                     // Match NetworkSession's 30 Hz sender, with a new action edge every tick.
+                    Volatile.Write(ref _sendTimes[(int)(seq % _sendTimes.Length)], new SentInput(seq, Stopwatch.GetTimestamp()));
                     await Send(new { t = "input", s = seq, d = new { x, z, a = seq % 2 == 0, b = seq % 180 is >= 120 and < 150, r = seq % 15 == 0, stop = seq % 45 == 0, aim = seq % 180 is >= 125 and < 145 } });
                     if (seq % 30 == 0) await Send(new { t = "peer.heartbeat", d = new { epoch = _epoch } });
                     if (seq % 15 == 0) await Send(new { t = "sys.ping", d = new { sent = Stopwatch.GetTimestamp() } });
@@ -233,11 +320,25 @@ internal static class CapacityProbe
                         case "sys.pong": _pings.Add(Stopwatch.GetElapsedTime(data.GetProperty("echo").GetProperty("sent").GetInt64()).TotalMilliseconds); break;
                         case "sys.error": throw new IOException("Server error: " + data.GetProperty("code").GetString());
                         case "state":
+                            double arrivedAt = _clock.Elapsed.TotalMilliseconds;
+                            if (arrivedAt > Volatile.Read(ref _measurementEndsAt)) break;
                             LastHumans = LastBots = 0; int alive = 0;
                             foreach (var player in data.GetProperty("players").EnumerateArray())
                             {
                                 if (player.GetProperty("bot").GetBoolean()) LastBots++; else LastHumans++;
                                 if (player.GetProperty("alive").GetBoolean()) alive++;
+                                if (player.GetProperty("id").GetString() == playerId &&
+                                    player.TryGetProperty("ack", out var ack) && ack.ValueKind == JsonValueKind.Number &&
+                                    ack.TryGetInt64(out long sequence) && sequence > _lastAck)
+                                {
+                                    var sent = Volatile.Read(ref _sendTimes[(int)(sequence % _sendTimes.Length)]);
+                                    if (sent?.Sequence == sequence)
+                                    {
+                                        Volatile.Write(ref _lastAck, sequence);
+                                        if (_clock.Elapsed.TotalSeconds >= 10)
+                                            _inputAckTimes.Add(Stopwatch.GetElapsedTime(sent.Timestamp).TotalMilliseconds);
+                                    }
+                                }
                             }
                             var events = data.GetProperty("events");
                             foreach (var item in events.EnumerateArray())
@@ -247,7 +348,7 @@ internal static class CapacityProbe
                                 _lastEvent = seq; string kind = item.GetProperty("kind").GetString()!;
                                 UniqueEvents[kind] = UniqueEvents.GetValueOrDefault(kind) + 1;
                             }
-                            Samples.Add(new(_clock.Elapsed.TotalMilliseconds, data.GetProperty("serverTime").GetInt64(), frame.GetProperty("k").GetInt64(), _match,
+                            Samples.Add(new(arrivedAt, data.GetProperty("serverTime").GetInt64(), frame.GetProperty("k").GetInt64(), _match,
                                 (int)bytes.Length, data.GetProperty("bombs").GetArrayLength(), data.GetProperty("hazards").GetArrayLength(),
                                 data.GetProperty("items").GetArrayLength(), events.GetArrayLength(), alive, data.GetProperty("phase").GetInt32()));
                             break;
@@ -260,6 +361,8 @@ internal static class CapacityProbe
 
         public async Task Stop()
         {
+            if (_stopped) return;
+            _stopped = true;
             _stoppedAt = _clock.Elapsed.TotalSeconds;
             _stop.Cancel(); _socket.Abort();
             if (_reader != null) await _reader;
@@ -272,10 +375,12 @@ internal static class CapacityProbe
             var pairs = steady.Zip(steady.Skip(1)).Where(p => p.First.Match == p.Second.Match).ToArray();
             return new
             {
-                seat, connectPath = _connectPath, compressed = _compressed, error = Error, sentInputs = _sent, snapshots = Samples.Count,
-                elapsedSeconds = _stoppedAt, decodedBytesPerSecond = Samples.Sum(s => (long)s.Bytes) / Math.Max(1, _stoppedAt),
+                seat, connectPath = _connectPath, connectOrigin = _connectOrigin, compressed = _compressed, error = Error, sentInputs = _sent, snapshots = Samples.Count,
+                elapsedSeconds = Math.Min(_stoppedAt, _measurementEndsAt / 1000),
+                decodedBytesPerSecond = Samples.Sum(s => (long)s.Bytes) / Math.Max(1, Math.Min(_stoppedAt, _measurementEndsAt / 1000)),
                 arrivalGapMs = Stats(pairs.Select(p => p.Second.At - p.First.At)),
                 serverGenerationGapMs = Stats(pairs.Select(p => (double)(p.Second.ServerAt - p.First.ServerAt))), pingMs = Stats(_pings),
+                inputAckLatencyMs = Stats(_inputAckTimes),
                 snapshotBytes = Stats(steady.Select(s => (double)s.Bytes)), bombs = Stats(steady.Select(s => (double)s.Bombs)),
                 hazards = Stats(steady.Select(s => (double)s.Hazards)), items = Stats(steady.Select(s => (double)s.Items)),
                 alive = Stats(steady.Select(s => (double)s.Alive)), uniqueEvents = UniqueEvents,
@@ -293,6 +398,7 @@ internal static class CapacityProbe
             }
             double server = Q(pairs.Select(p => (double)(p.Second.ServerAt - p.First.ServerAt)), .99);
             double delivery = Q(pairs.Select(p => p.Second.At - p.First.At), .99);
+            if (_inputAckTimes.Count == 0) yield return "no advancing input acknowledgments after warmup";
             if (server > 150) yield return $"p99 generation gap {server:F1} ms exceeds 150 ms";
             if (delivery > 300) yield return $"p99 delivery gap {delivery:F1} ms exceeds 300 ms";
         }

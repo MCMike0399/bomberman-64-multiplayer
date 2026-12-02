@@ -217,6 +217,7 @@ public partial class ArenaView : Node3D
     }
     public void ResetMatch()
     {
+        ClearMovementPreview();
         if(_tutorialTarget!=null)_tutorialTarget.Visible=false;
         _localInputs.Clear();ClearThrowPreviews();
         _seenEntities.Clear();_staleEntities.Clear();_snapshotHazards.Clear();_expiredExplosions.Clear();
@@ -309,6 +310,7 @@ public partial class ArenaView : Node3D
             if(node is BombModel {CarrierId:not null})continue;
             Vector3 previous=node.Position;
             var position=_playerMotion.TryGetValue(id,out var motion)?motion.Advance(dt):previous.DistanceSquaredTo(target)>16?target:previous.Lerp(target,positionBlend);
+            if (id == _previewPlayer) position = PreviewMovement(position, target, dt);
             node.Position=position;
             if(_facings.TryGetValue(id,out var angle))node.Rotation=new Vector3(0,Mathf.LerpAngle(node.Rotation.Y,angle,facingBlend),0);
             if(node is BomberModel model)

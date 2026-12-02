@@ -374,10 +374,10 @@ can be Automatic, Server only or Player hosted. Quick Play source policy
 (2026-10-27) shows a one-minute countdown with at least two connected humans.
 Roster changes restart it; below two, it disappears. Public Start game and Room
 settings controls are hidden, and the authority rejects their commands. Shared
-rules replace anonymous owner controls; personal Settings stays available.
-Expired timers show host/capacity waiting instead of a frozen zero. Private
-owners still start manually. Changing simulation host does not
-transfer the room-owner controls. Reconnects rearm physical input. See
+rules replace anonymous owner controls. Personal Settings stays available.
+Quick Play waits for dedicated server capacity when the countdown expires.
+Private owners start manually and retain their controls when the simulation
+host changes. Reconnects rearm physical input. See
 [adaptive rooms](../smart-multiplayer.md) for privacy and recovery boundaries.
 
 ## Historical party menus and player settings (v0.21)
