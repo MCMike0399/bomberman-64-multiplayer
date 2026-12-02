@@ -33,6 +33,26 @@ Check(balancer.Choose([Node("primary") with { ResourceLimits = new Dictionary<st
     "disabled player hosting does not create an unplayable room");
 Check(balancer.Choose([Node("primary") with { ResourceLimits = new Dictionary<string,int>{{"peer-relay",1}}, AvailableResources = new Dictionary<string,int>{{"peer-relay",0}} }],peerRequest)=="primary",
     "occupied peer capacity can still accept a bounded waiting room");
+var quickPlay = adaptive with { GameId = "blast-online" };
+var relayOnly = Node("primary") with
+{
+    ResourceLimits = new Dictionary<string, int> { ["simulation"] = 0, ["peer-relay"] = 1 },
+    AvailableResources = new Dictionary<string, int> { ["simulation"] = 0, ["peer-relay"] = 1 },
+};
+var fullSimulation = Node("fallback") with
+{
+    ResourceLimits = new Dictionary<string, int> { ["simulation"] = 1 },
+    AvailableResources = new Dictionary<string, int> { ["simulation"] = 0 },
+};
+Check(balancer.Choose([relayOnly, fullSimulation], quickPlay) == "fallback",
+    "Quick Play waits on a simulation worker even when a relay-only worker is free");
+Check(balancer.Choose([relayOnly], quickPlay) is null,
+    "Quick Play cannot enter a pool without any simulation worker");
+Check(balancer.Choose([fullSimulation with { ServerId = "primary" }, relayOnly with
+{
+    ServerId = "fallback",
+    ResourceLimits = new Dictionary<string, int> { ["simulation"] = 1, ["peer-relay"] = 1 },
+}], quickPlay) == "primary", "Quick Play uses server order when every simulation worker is busy");
 foreach (string[] invalid in new[] { Array.Empty<string>(), new[] { "" }, new[] { "primary", "primary" } })
 {
     try { _ = new PreferredServerPlacement(invalid); throw new Exception("Invalid order accepted"); }

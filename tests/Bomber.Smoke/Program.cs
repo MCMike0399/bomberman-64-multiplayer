@@ -131,6 +131,7 @@ async Task QuickPlay()
         first.RequestStart(); second.RequestStart();
         await Task.Delay(1100, timeout.Token); Pump();
         Check(connected.All(c => c.Party is { Phase:"lobby", CanStart:false }) && states.Count == 0, "neither public owner nor guest starts gameplay early");
+        Check(connected.All(c => c.ConnectionQuality is null), "dedicated Quick Play publishes no peer quality reports while waiting");
         var third = await Join("Smoke quick late join");
         await Until(() => first.Party?.StartAt > original && connected.All(c => c.Party?.StartAt == first.Party.StartAt));
         long withThird = first.Party!.StartAt!.Value;

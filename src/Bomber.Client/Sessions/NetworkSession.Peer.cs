@@ -17,10 +17,17 @@ public sealed partial class NetworkSession
         foreach (var message in _wireMessages.Drain())
         {
             if (ConnectionGeneration != generation) return;
-            if (message.GetProperty("t").GetString() == "party.status" && message.GetProperty("d").TryGetProperty("hosting", out var hosting) && hosting.GetString() is "peer" or "auto")
-                _peer ??= new PeerRoomClient(PlayerId!, _lobbyId!, _peerFactory,
-                    (type, data) => { if (ConnectionGeneration == generation) QueuePeer(type, data); },
-                    frame => { if (ConnectionGeneration == generation) { ObserveAuthority(frame); _messages.Add(frame); } }, TakePeerInput, () => Volatile.Read(ref _serverRtt));
+            if (_peer is null && message.GetProperty("t").GetString() == "party.status")
+            {
+                var status = message.GetProperty("d");
+                string? hosting = status.TryGetProperty("hosting", out var mode) ? mode.GetString() : null;
+                bool serverOnly = status.TryGetProperty("hostingPolicy", out var policy) &&
+                    policy.ValueKind == JsonValueKind.String && policy.ValueEquals("server");
+                if (hosting == "peer" || hosting == "auto" && !serverOnly)
+                    _peer = new PeerRoomClient(PlayerId!, _lobbyId!, _peerFactory,
+                        (type, data) => { if (ConnectionGeneration == generation) QueuePeer(type, data); },
+                        frame => { if (ConnectionGeneration == generation) { ObserveAuthority(frame); _messages.Add(frame); } }, TakePeerInput, () => Volatile.Read(ref _serverRtt));
+            }
             if (_peer?.Handle(message) != true) _messages.Add(message);
         }
     }

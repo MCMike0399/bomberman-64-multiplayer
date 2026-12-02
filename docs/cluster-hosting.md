@@ -15,6 +15,8 @@ the requested hosting preference, then uses the configured node order. Empty
 coordination slots alone do not imply capacity to run another match. The kernel filters full/draining
 servers and owns atomic capacity claims; HTTP gateway ordering alone does not
 implement lobby placement.
+Quick Play places waiting rooms on workers configured to run dedicated matches.
+When those workers are busy, their configured order decides where the room waits.
 
 ```mermaid
 flowchart LR
