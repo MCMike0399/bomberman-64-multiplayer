@@ -13,6 +13,8 @@ public partial class TempleStageView
     private MeshInstance3D? _gutterIrisJet;
     private MeshInstance3D? _gutterIrisSplash;
     private StandardMaterial3D? _gutterIrisLens;
+    private Node3D? _gutterCapWarning;
+    private StandardMaterial3D? _gutterCapWarningPaint;
     private Vector3? _gutterIrisTarget;
     private bool _gutterIrisLocked;
     private float _gutterIrisYaw;
@@ -37,6 +39,15 @@ public partial class TempleStageView
         AddGutterWake(post,new(0,.07f,0),1);
         AddGutterFoam(post,new(0,.074f,0),1.1f);
         if(!IncludeScenery)return;
+
+        _gutterCapWarning=Prop(this,"CopperLockPressureWarning",Vector3.Zero);
+        _gutterCapWarning.Visible=false;
+        _gutterCapWarningPaint=Glow(new("ffc568"),.45f,.72f);
+        foreach(float side in new[]{-.90f,.90f})
+        {
+            Box(_gutterCapWarning,new(side,0,0),new(.105f,.018f,1.9f),_gutterCapWarningPaint,.008f);
+            Box(_gutterCapWarning,new(0,0,side),new(1.9f,.018f,.105f),_gutterCapWarningPaint,.008f);
+        }
 
         var spray=Glow(new("b5e7e3"),.65f);
         _gutterIrisJet=Bead(this,Vector3.Zero,Vector3.One,spray);
@@ -64,6 +75,7 @@ public partial class TempleStageView
         if(_gutterIris is null||_gutterIrisLens is null||_gutterIrisJet is null||_gutterIrisSplash is null)return;
         _gutterIrisJet.Visible=false;
         _gutterIrisSplash.Visible=false;
+        if(_gutterCapWarning!=null)_gutterCapWarning.Visible=false;
         _gutterIrisLens.EmissionEnergyMultiplier=.12f;
         if(_gutterIrisTarget is not {} target)return;
         var origin=_gutterIris.Position+_gutterIris.GetParent<Node3D>().Position;
@@ -73,9 +85,16 @@ public partial class TempleStageView
         if(!_gutterIrisLocked)return;
 
         float age=_gutterClock%GutterRules.IrisCycleSeconds;
+        float charge=Mathf.Clamp(Mathf.InverseLerp(GutterRules.IrisChargeAt,GutterRules.IrisShotAt,age),0,1);
+        if(_gutterCapWarning!=null&&_gutterCapWarningPaint!=null&&
+            target.Y==GutterRules.CapHeight*HeightScale&&age<GutterRules.IrisImpactAt)
+        {
+            _gutterCapWarning.Position=target+Vector3.Up*.05f;
+            _gutterCapWarning.Visible=true;
+            _gutterCapWarningPaint.EmissionEnergyMultiplier=.35f+charge*.85f;
+        }
         if(age<GutterRules.IrisShotAt)
         {
-            float charge=Mathf.Clamp(Mathf.InverseLerp(GutterRules.IrisChargeAt,GutterRules.IrisShotAt,age),0,1);
             _gutterIrisLens.EmissionEnergyMultiplier=.12f+charge*.77f;
             return;
         }
@@ -92,7 +111,7 @@ public partial class TempleStageView
         }
         else
         {
-            float splash=Mathf.Clamp((age-GutterRules.IrisShotAt-GutterRules.IrisShotSeconds)/GutterRules.IrisSplashSeconds,0,1);
+            float splash=Mathf.Clamp((age-GutterRules.IrisImpactAt)/GutterRules.IrisSplashSeconds,0,1);
             if(splash>=1)return;
             _gutterIrisSplash.Position=target;
             _gutterIrisSplash.Scale=new(.30f+splash*.63f,.18f*(1-splash),.20f+splash*.28f);

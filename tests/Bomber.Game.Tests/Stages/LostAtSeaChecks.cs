@@ -11,14 +11,14 @@ internal static class LostAtSeaChecks
 {
     public static void Run(Action<string,Action> run)
     {
-        run("Lost at Sea keeps four diamond towers and eight supported nonslip rim starts",()=>
+        run("Lost at Sea keeps four salvage beacons and eight supported nonslip rim starts",()=>
         {
             var stage=BlastStages.Get(BlastStages.LostAtSea);
-            var towers=new HashSet<(int,int)>{(10,6),(6,10),(14,10),(10,14)};
+            var towers=new HashSet<(int,int)>{(6,6),(14,6),(14,14),(6,14)};
             for(int x=1;x<20;x++)for(int z=1;z<20;z++)
                 Assert(stage.At(x,z).Kind==(towers.Contains((x,z))?CellKind.Pillar:CellKind.Floor),"Lost at Sea topology differs from its glass court.");
             Assert(stage.Spawns.Distinct().Count()==8&&stage.Spawns.All(s=>stage.At(s.X,s.Z).IsPassable&&!SlipperyGlassRules.OnGlass(stage,s.X+.5f,s.Z+.5f)),"Every seat needs a distinct grippy rim start.");
-            Assert(SlipperyGlassRules.OnGlass(stage,10.5f,10.5f)&&!SlipperyGlassRules.OnGlass(stage,2.5f,10.5f),"Glass/rim traction boundary is incorrect.");
+            Assert(SlipperyGlassRules.OnGlass(stage,10.5f,10.5f)&&!SlipperyGlassRules.OnGlass(stage,2.5f,10.5f)&&!SlipperyGlassRules.OnGlass(stage,5.5f,5.5f),"Glass/rim traction boundary is incorrect.");
         });
         run("Lost at Sea release coasts and reversing direction takes anticipation",()=>
         {
@@ -94,17 +94,51 @@ internal static class LostAtSeaChecks
                 Assert(bits.Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==32*percent/100,"Cargo did not honor block density.");
                 if(percent==100)patterns.Add(encoded);
                 for(int x=0;x<21;x++)for(int z=0;z<21;z++)if((bits[(z*21+x)/8]&(1<<((z*21+x)%8)))!=0)
-                    Assert(x is >=5 and <=15&&z is >=5 and <=15&&x!=10&&z!=10,"Cargo blocked the rim or a protected cross lane.");
+                    Assert(x is >=5 and <=15&&z is >=5 and <=15&&x!=10&&z!=10&&!LostAtSeaRules.OnTread(x+.5f,z+.5f),"Cargo blocked the rim, a protected cross lane or a salvage tread.");
             }
             Assert(patterns.Count>=12,"Cargo is still stamping a fixed layout.");
         });
-        run("Lost at Sea Hurry uses fireballs and leaves the silver rim in place",()=>
+        run("Lost at Sea announces a single sector, knocks down in battle and rotates through all four",()=>
         {
-            var match=new LocalMatch(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=3,BotPlayers=0,RoundSeconds=60,Ghosts=false});Step(match,64);
-            Assert(State(match).GetProperty("hurryMode").GetString()=="meteors"&&State(match).GetProperty("closedLeft").GetInt32()==0,"Slippery glass still closes columns.");
-            Assert(State(match).GetProperty("meteors").GetArrayLength()>0,"Hurry never published a fireball warning.");Step(match,38);
-            Assert(!Player(match).GetProperty("alive").GetBoolean(),"Stationary rim player survived the published meteor target.");
+            var match=new LocalMatch(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=4,BotPlayers=0,
+                Seed=64,RoundSeconds=180,SuddenDeath=false,Advanced=new(){BlockPercent=0}});
+            Fight(match);
+            var order=new List<int>();
+            bool knockedDown=false;
+            for(int tick=0;tick<2280;tick++)
+            {
+                match.Tick();
+                var state=State(match);
+                if(!state.TryGetProperty("seaSurge",out var surge)||surge.ValueKind!=System.Text.Json.JsonValueKind.Object)continue;
+                int beacon=surge.GetProperty("beacon").GetInt32();
+                if(order.Count==0||order[^1]!=beacon)order.Add(beacon);
+                var first=state.GetProperty("players")[0];
+                knockedDown|=beacon==0&&first.GetProperty("knockdownReason").GetString()=="sea-surge";
+                Assert(state.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("alive").GetBoolean()),
+                    "An ordinary surge eliminated a player.");
+            }
+            Assert(order.Distinct().Count()==4&&knockedDown,"The stage did not produce the four visible beacons and a real ordinary wash.");
         });
+        run("Lost at Sea Hurry warns before a lethal wash and an ordinary rim exit evades it",()=>
+        {
+            LocalMatch Start()=>new(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=3,BotPlayers=0,Seed=64,
+                RoundSeconds=60,Ghosts=false,Advanced=new(){BlockPercent=0}});
+            var stay=Start();
+            for(int tick=0;tick<100;tick++)stay.Tick();
+            var warning=State(stay);
+            Assert(warning.GetProperty("hurryMode").GetString()=="sea-surge"&&warning.GetProperty("closedLeft").GetInt32()==0&&
+                warning.GetProperty("meteors").GetArrayLength()==0,"Lost at Sea still uses shared fireballs or closing walls.");
+            Assert(warning.GetProperty("seaSurge").GetProperty("beacon").GetInt32()==0&&Player(stay).GetProperty("alive").GetBoolean(),
+                "The first warning failed to mark the occupied northwest sector before damage.");
+            Step(stay,115);
+            Assert(!Player(stay).GetProperty("alive").GetBoolean()&&State(stay).GetProperty("players")[1].GetProperty("alive").GetBoolean(),
+                "The surge did not remove only the player who stayed in its sector.");
+
+            var leave=Start();Step(leave,100);leave.SetInput(0,new(1,0));Step(leave,66);leave.SetInput(0,default);Step(leave,42);
+            Assert(Player(leave).GetProperty("x").GetSingle()>12&&Player(leave).GetProperty("alive").GetBoolean(),
+                "A player could not escape the published sector along the grippy rim.");
+        });
+
     }
 
     private static LocalMatch Practice()

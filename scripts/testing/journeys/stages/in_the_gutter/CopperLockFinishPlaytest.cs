@@ -67,18 +67,25 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             // The central iris (2026-11-29 arenas) tracks a player, not the flow; the gear, leaves and wakes show the current.
             var gear=AuditDescendants(terrain).OfType<Node3D>().First(n=>n.Name=="CopperLockDriveGear");
-            var leaf=AuditDescendants(terrain).OfType<Node3D>().Where(n=>n.Name.ToString().StartsWith("CopperLockDriftingLeaf")).Last();
+            StandardMaterial3D Lens(string end)=>(StandardMaterial3D)((MeshInstance3D)terrain
+                .FindChild("CopperLock"+end+"Lantern",true,false)!.FindChild("CopperLockTravelLens",true,false)!).MaterialOverride;
+            var east=Lens("East");var west=Lens("West");
+            Check(east.EmissionEnergyMultiplier>west.EmissionEnergyMultiplier+1,"right travel lantern lights while the court pulls left");
             var beforeGear=gear.Basis;float before=State.GetProperty("gutter").GetProperty("x").GetSingle();
             await Frames(12);
             Check(beforeGear.X.Cross(gear.Basis.X).Z<-.025f,"drive gear turns continuously west while the accepted current runs west");
             Check(AuditDescendants(terrain).OfType<Node3D>().Count(n=>n.Name=="CopperLockPressureDial")==1,"one active gantry owns the large round pressure dial");
             await Capture("copper-lock-current-west");
             await WaitState(s=>s.GetProperty("gutter").GetProperty("x").GetSingle()>.5f,"unmodified authority changes flow east",300);
+            // Watch a leaf away from the gate where it wraps to the opposite end.
+            var leaf=AuditDescendants(terrain).OfType<Node3D>().Where(n=>n.Name.ToString().StartsWith("CopperLockDriftingLeaf"))
+                .OrderBy(n=>Mathf.Abs(n.Position.X-terrain.Width/2f)).First();
             float atChange=leaf.Position.X;await Frames(30);
             float after=State.GetProperty("gutter").GetProperty("x").GetSingle();
             var eastStart=gear.Basis;await Frames(12);
             Check(eastStart.X.Cross(gear.Basis.X).Z>.025f,"the same gear reverses continuously east with the accepted current");
             Check(!gear.Basis.IsEqualApprox(beforeGear),"the machine gear ticks in response to the real direction change");
+            Check(west.EmissionEnergyMultiplier>east.EmissionEnergyMultiplier+1,"left travel lantern lights while the court pulls right");
             Check(leaf.Position.X>atChange+.15f,"sparse floating leaves advect east with the accepted current");
             Check(terrain.GutterWakeMaterial!.GetShaderParameter("current").AsSingle()>.5f,"soft wakes receive the new accepted flow");
             await Capture("copper-lock-current-east");

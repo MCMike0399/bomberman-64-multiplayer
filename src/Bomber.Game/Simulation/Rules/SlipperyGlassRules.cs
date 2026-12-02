@@ -5,14 +5,13 @@ using Bomber.Game.Simulation.Stages;
 
 namespace Bomber.Game.Simulation.Rules;
 
-/// <summary>Lost at Sea's ground inertia. Constants are original eight-player tuning,
-/// not recovered Bomberman 64 values. The pale rim always has normal traction.</summary>
+/// <summary>Lost at Sea's ground inertia. The rim and salvage treads use normal traction.</summary>
 public static class SlipperyGlassRules
 {
     public const float Acceleration=7.5f,CoastDeceleration=3.6f;
     public const float BombGlassDeceleration=1.8f,BombRimDeceleration=22f;
     public static bool OnGlass(StageLayout stage,float x,float z,float y=0)=>stage.Id==BlastStages.LostAtSea&&y<.15f&&
-        x>=3&&z>=3&&x<stage.Width-3&&z<stage.Height-3;
+        x>=3&&z>=3&&x<stage.Width-3&&z<stage.Height-3&&!LostAtSeaRules.OnTread(x,z);
 
     public static Vector2 Advance(Vector2 velocity,Vector2 desired,float dt)
     {

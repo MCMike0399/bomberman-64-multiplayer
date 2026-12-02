@@ -6,6 +6,7 @@ using BlastCircuit.UI.Menu;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.Rules;
 
 namespace BlastCircuit.Testing;
 
@@ -219,10 +220,15 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(arena).OfType<TempleStageView>().Single();
             Check(AuditDescendants(terrain).OfType<Node3D>().Count(n=>n.Name.ToString().StartsWith("CoralOrangeTower"))==4,"actual deck renders four tall orange towers");
             Check(AuditDescendants(arena).OfType<Node3D>().Count(n=>n.Name.ToString().StartsWith("ObservationCargo"))==32,"actual accepted cargo renders as thirty-two X-braced crates");
+            Check(AuditDescendants(terrain).OfType<MeshInstance3D>().Count(n=>n.Name.ToString().StartsWith("SalvageGripTread"))==4,
+                "each beacon has a grippy runway connected to the rim");
             Check(AuditDescendants(terrain).OfType<MeshInstance3D>().Any(n=>n.Name=="SlipperyVioletGlass"),"actual play surface uses original violet observation glass");
             CheckClockwiseMeshes(AuditDescendants(terrain).OfType<MeshInstance3D>()
                 .Where(n=>n.Name=="SlipperyVioletGlass"||n.Name.ToString().StartsWith("GlassBuoy")||n.Name=="ObservationSea")
                 .Select(n=>(n.Mesh,n.Name.ToString(),n.Name=="SlipperyVioletGlass"||n.Name=="GlassBuoyRimDeck"||n.Name=="ObservationSea")));
+            CheckClockwiseMeshes(AuditDescendants(terrain).OfType<MeshInstance3D>()
+                .Where(n=>n.Name.ToString().StartsWith("SalvageGripTread")||n.Name=="SalvageBeaconSector")
+                .Select(n=>(n.Mesh,n.Name.ToString(),true)));
             CheckFraming(BlastStages.LostAtSea,GetWindow().Size);await Capture("lost-at-sea-eight-player-opening");
             foreach(var preset in new[]{GraphicsPreset.Low,GraphicsPreset.Medium,GraphicsPreset.High})
             {
@@ -270,12 +276,32 @@ public partial class PlaytestDriver
             {bombs|=State.GetProperty("bombs").GetArrayLength()>0;blasts|=State.GetProperty("hazards").GetArrayLength()>0;await Frames(1);}
             Check(bombs&&blasts,"real eight-player CPUs navigate glass and generate bombs and explosions");await Capture("lost-at-sea-eight-player-combat");
             _root.Back();await Frames(3);
-            _root.StartLocal(new SessionSettings(Stage:BlastStages.LostAtSea,Bots:0,RoundSeconds:60,Ghosts:false),3);
-            await WaitState(s=>s.GetProperty("meteors").GetArrayLength()>0,"observation-deck Hurry publishes a fireball warning",180);
-            Check(State.GetProperty("hurryMode").GetString()=="meteors"&&State.GetProperty("closedLeft").GetInt32()==0,"slippery observation deck preserves meteor Hurry");
-            await Capture("lost-at-sea-fireball-warning");
-            await WaitState(s=>s.GetProperty("hazards").GetArrayLength()>0,"actual fireball reaches the glass court",80);
-            await Capture("lost-at-sea-fireball-impact");
+            if(!_headless)await SelectGraphics(GraphicsPreset.Low);
+            _root.StartLocal(new SessionSettings(Stage:BlastStages.LostAtSea,Bots:0,RoundSeconds:60,Ghosts:false),3,seed:64);
+            await WaitState(s=>s.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Object,
+                "Lost at Sea Hurry publishes its active beacon",180);
+            var warning=State.GetProperty("seaSurge");
+            Check(State.GetProperty("hurryMode").GetString()=="sea-surge"&&warning.GetProperty("beacon").GetInt32()==0&&
+                State.GetProperty("meteors").GetArrayLength()==0&&State.GetProperty("closedLeft").GetInt32()==0,
+                "Hurry selects the northwest beacon and its own surge");
+            var sector=(MeshInstance3D)LightingArena.FindChild("SalvageBeaconSector",true,false)!;
+            await WaitState(_=>sector.Visible,"the northwest hazard footprint is visible before impact on Low",15);
+            var active=(MeshInstance3D)LightingArena.FindChild("CoralOrangeTower6_6",true,false)!.FindChild("BeaconLampLens",true,false)!;
+            var idle=(MeshInstance3D)LightingArena.FindChild("CoralOrangeTower14_6",true,false)!.FindChild("BeaconLampLens",true,false)!;
+            Check(((StandardMaterial3D)active.MaterialOverride).EmissionEnergyMultiplier>
+                ((StandardMaterial3D)idle.MaterialOverride).EmissionEnergyMultiplier+1,"only the active beacon brightens");
+            await Capture("lost-at-sea-beacon-warning-low",0);
+            if(!_headless)await SelectGraphics(GraphicsPreset.High);
+            var deckLight=(OmniLight3D)LightingArena.FindChild("BeaconWarmLight",true,false)!;
+            Check(!deckLight.Visible,"decorative deck light yields to the active beacon");
+            await Capture("lost-at-sea-beacon-warning-high",0);
+            await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=LostAtSeaRules.WarningSeconds,
+                "the accepted beacon warning arrives as a wave",160);
+            Check(!Player.GetProperty("alive").GetBoolean()&&State.GetProperty("players")[1].GetProperty("alive").GetBoolean(),
+                "the wave takes out the player in its footprint and spares the opposite side");
+            await Capture("lost-at-sea-beacon-impact",0);
+            await WaitState(s=>s.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Null&&deckLight.Visible,
+                "decorative deck light returns after the wave recedes",40);
         }
         finally
         {
@@ -309,18 +335,23 @@ public partial class PlaytestDriver
                 Input(0,default);float released=Player.GetProperty("x").GetSingle();clock.Restart();
                 while(Player.GetProperty("x").GetSingle()<released+.35f&&clock.Elapsed.TotalSeconds<3){await Frames(1);await Task.Delay(16);}
                 Check(Player.GetProperty("x").GetSingle()>released+.3f,mode+" authoritative glass inertia survives actual network input release");
-                bool stageSeen=false,coastSeen=false;clock.Restart();
-                while(clock.Elapsed.TotalSeconds<5&&!(stageSeen&&coastSeen))
+                bool stageSeen=false,coastSeen=false,surgeSeen=false;clock.Restart();
+                while(clock.Elapsed.TotalSeconds<22&&!(stageSeen&&coastSeen&&surgeSeen))
                 {
                     await Frames(1);await Task.Delay(16);
                     foreach(var frame in observer.DrainMessages())
                     {
                         var kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
                         if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.LostAtSea;
-                        if(kind=="state")coastSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>released+.3f);
+                        if(kind=="state")
+                        {
+                            coastSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>released+.3f);
+                            surgeSeen|=data.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Object;
+                        }
                     }
                 }
                 Check(stageSeen&&coastSeen,mode+" second client observes the real stage and inertial ground movement");
+                Check(surgeSeen,mode+" second client receives the active beacon warning");
                 await Capture("lost-at-sea-network-"+mode.ToString().ToLowerInvariant());
             }
             finally{Input(0,default);GetTree().ProcessFrame-=pump;if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}

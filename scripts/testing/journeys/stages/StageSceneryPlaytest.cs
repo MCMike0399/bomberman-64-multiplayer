@@ -2,6 +2,7 @@ using BlastCircuit.Rendering;
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.Rules;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Stages;
 using BlastCircuit.Arena.Effects;
@@ -232,6 +233,14 @@ public partial class PlaytestDriver
             if(presentation!=null&&(kind.Contains("Water",StringComparison.Ordinal)||kind is "CopperLockFoamWake" or "CopperLockIrisJet" or "CopperLockIrisSplash"||
                 geometry.GetParent().Name.ToString().StartsWith("CopperLockDriftingLeaf",StringComparison.Ordinal)))continue;
             if(!geometry.IsVisibleInTree())continue;
+            if(presentation!=null&&geometry is MeshInstance3D { Mesh:{} overlay })
+            {
+                var bounds=(inverse*geometry.GlobalTransform)*overlay.GetAabb();
+                // Stream markings and the cap outline are thin surface effects.
+                if(kind=="CopperLockSurfaceStream"&&bounds.Size.Y<.001f&&bounds.End.Y<=.06f)continue;
+                if(geometry.GetParent().Name=="CopperLockPressureWarning"&&bounds.Size.Y<.02f&&
+                    bounds.End.Y<=GutterRules.CapHeight*TempleStageView.HeightScale+.065f)continue;
+            }
             // Test each tuft/star rather than the MultiMesh's union: a perimeter
             // planting surrounds the court but none of its instances occupies it.
             IEnumerable<Aabb> Bounds()

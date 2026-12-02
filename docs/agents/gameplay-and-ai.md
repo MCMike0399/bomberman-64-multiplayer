@@ -14,10 +14,10 @@ all presets retain it. Use the focused `--field-of-grass` authority checks and
 `field-of-grass` / `field-of-grass-network` journeys. Graphical images require
 separate review; headless checks do not approve the art or establish delivery.
 
-## Lost at Sea (2026-11-15 source work)
+## Lost at Sea
 
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
-glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
+glass, rubber salvage runways, eight rim starts and four beacon-triggered waves.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
 throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
@@ -790,6 +790,8 @@ three covered arenas. This changes CPU decision safety, not movement physics.
 elevated starting posts, center marker, eight-seat adaptation and changing
 lateral current. Grounded players and free bombs receive collision-safe drift;
 held/airborne objects and dry caps do not. Bots countersteer and forecast
-ground-bomb advection. Closing grates reuse columns/crush, with continuous
+ground-bomb advection. The lit side is direction of travel, opposite the
+current. The eye warns the entire occupied spawn cap and fires a quick,
+non-damaging push to clear campers. Closing grates reuse columns/crush, with continuous
 closed-column checks after current movement. Current speeds, intervals and
 cover counts are project tuning, not recovered original constants.

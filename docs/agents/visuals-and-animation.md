@@ -38,8 +38,8 @@ judging how much of it survives play.
 | Greedy Trap | A brackish olive moat, dry terracotta chamber, treasury crane and cargo barge distinguish the lock from the open coast. Turning paddles feed a short pale race. The hoist moves on Medium and High. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | A world-fixed lighthouse and basalt shoal sit outside the rolling cutter. Swell breaks on the rock while a porpoise surfaces by the outer reef. |
-| In the Gutter | An enamel eye aims from the center post and sends a pressure puff to the accepted aim point. The lockkeeper's service pipe pulses vertically and the spillway aerates the outboard channel. |
-| Lost at Sea | A salvage tender and tethered diving bell frame the submerged reef and wreck ribs outside the violet observation deck. A school and bubble plume stay outboard. |
+| In the Gutter | The lit lantern points against the flowing water. The eye outlines an occupied cap before a fast shot clears it into the shallow court. |
+| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. The marked sector turns cyan at impact. The tender and diving bell frame the wreck outboard. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
 ## Field of Grass (2026-11-15 source work)
@@ -64,10 +64,10 @@ concealment; no separate decorative knolls or wind tree are added.
 Review all three Night presets in `field-of-grass-shape-study` and both actual
 mid-slope support witnesses. Source checks alone do not qualify the art.
 
-## Lost at Sea (2026-11-15 source work)
+## Lost at Sea
 
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
-glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
+glass, rubber salvage runways, eight rim starts and four beacon-triggered waves.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
 throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys

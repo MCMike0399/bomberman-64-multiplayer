@@ -32,8 +32,11 @@ ledge-fall physics; post sides obstruct actors and bombs. Cover is sampled
 independently in four channel regions, with normal advanced density settings.
 
 GutterRules publishes deterministic left/right/calm flow from public seed,
-round and accepted weather time. Free supported bombs move at up to 1.5 cells/s;
-living grounded players receive 75% of that displacement. Normal input remains
+round and accepted weather time. Both directions take a turn before a calm
+interval. The right lantern signals forward travel
+with a leftward pull. The left lantern signals reverse travel with a rightward
+pull. Free supported bombs move at up to 2.25 cells/s, and living grounded
+players receive 75% of that displacement. Normal input remains
 available upstream/downstream. Collision-safe advection respects posts, cover,
 other bombs and bodies, including a fresh bomb overlapping its owner. Fuse
 clocks and kick momentum are preserved. Airborne bombs/players, carried
@@ -46,10 +49,14 @@ closure, so closed-column lethality is checked every tick as well as on each
 new closure. Practice and disabled sudden death retain the normal exclusions.
 
 Complete snapshots carry time, seed, round, current speed and an optional eye
-aim in the Gutter object. The eye follows a living seat, holds its aim briefly
-and fires a harmless pressure puff at the locked point. The selection rotates
-through the roster. PeerFrameRules bounds the consumed fields and accepts
-older frames that omit the eye.
+aim in the Gutter object. At 4.5 seconds into each nine-second cycle the eye
+locks onto an occupied cap first, rotating seat priority each cycle. A square
+warning marks the whole cap. The jet launches at 5.75 seconds and crosses the
+court in 0.19 seconds. It pushes grounded occupants inward toward clear landing areas
+and leaves their hearts intact. Stepping off the cap before impact evades it. Once
+the caps are clear the eye aims decorative shots at grounded players in the
+court. PeerFrameRules bounds the existing fields and accepts frames without
+an eye.
 
 ## Copper Lock presentation
 
@@ -68,8 +75,9 @@ aerated spillway make the lock read as a working waterway. Front-facing work lam
 restrained warm Night accents. Camera fitting includes the core envelope and
 eight-player HUD clearance; miniatures scale that complete silhouette.
 
-Short soft wakes attached to the actual posts/cover, sparse leaves
-and gear ticks receive accepted current. Gear motion eases toward incremented
+Short wakes at posts and cover, drifting leaves, sparse foam streaks and
+gear motion follow the accepted current. The brighter lantern points opposite
+the water and stays legible on Low. Gear motion eases toward incremented
 target angles; it does not multiply clock time by changing flow. Pause freezes
 those cues and the eye. Paired gate panels follow the authoritative closure
 extents.
@@ -95,7 +103,16 @@ per-pixel march work is added. Other maps retain their shared jitter. This
 reduces reflection undersampling, not a claim of perfect or removed reflections.
 Owned packed surfaces use clockwise winding against their outward normals.
 
-## Verification
+## Current gameplay verification
+
+The December 1 authority run passes 13 focused checks, including both travel
+directions, fuse and attachment preservation, ordinary cap evasion and all
+four idle starts reaching the court with full cover. Its Release-mode CPU
+soak passes all 12 stage cases. The exported Mac client passes 34 assertions
+across dedicated and peer rooms with zero runtime errors. The shared source
+headless profile also passes, including the terrain standing-volume audit.
+
+## Historical verification
 
 - Clean client and server builds, zero warnings/errors.
 - Nine focused In the Gutter integration checks pass, covering safe water,

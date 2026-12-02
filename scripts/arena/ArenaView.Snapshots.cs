@@ -150,6 +150,7 @@ public partial class ArenaView
         Present(_presentation.Read(data));
         if(data.TryGetProperty("blizzard",out var weather))_terrain.SetBlizzard(weather);
         if(data.TryGetProperty("gutter",out var current))_terrain.SetGutter(current);
+        _terrain.SetSeaSurge(data.TryGetProperty("seaSurge",out var surge)?surge:default);
         UpdateClosure(data,(int)F(data,"closedLeft"),(int)F(data,"closedRight"));
     }
 }

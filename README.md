@@ -43,9 +43,9 @@ All ten battle arenas support local, practice and online sessions. Circuit Garde
 | **[Blizzard Battle](docs/blizzard-battle.md)** | Snowfield with sixteen violet ice cones, changing diagonal wind and animated snow. Avalanches advance from both sides. |
 | **[Greedy Trap](docs/greedy-trap.md)** | Upper court and narrow middle ring above a turquoise reward chamber, four inner stairways and two upper exits. Sliding walls compress the arena. |
 | **[Field of Grass](docs/field-of-grass.md)** | A grassy hollow with traversable earth banks, standing stones and foliage that conceals ordinary bombs. Falling fireballs close out the round. |
-| **[In the Gutter](docs/in-the-gutter.md)** | A shallow lock with raised posts, changing currents and connected waterworks. Closing grates compress the court. |
+| **[In the Gutter](docs/in-the-gutter.md)** | A shallow lock with reversing currents, a pressure eye that clears the starting posts, and closing grates. |
 | **[Sea Sick](docs/sea-sick.md)** | A wooden ship deck with a curved hull, barrel cover and side galleries. Gentle visual rocking accompanies falling-fireball sudden death. |
-| **[Lost at Sea](docs/lost-at-sea.md)** | Slippery glass above a submerged wreck, surrounded by a grippy pontoon walkway. Falling fireballs keep the final fight moving. |
+| **[Lost at Sea](docs/lost-at-sea.md)** | Slippery observation glass and grippy salvage runways above a wreck. Four beacons warn of incoming waves. |
 
 ![Rock Garden battle with its orchard mill](docs/images/stages-046/rock-garden/high-midday.png)
 
