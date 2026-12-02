@@ -8,9 +8,11 @@ from pathlib import Path
 import platform
 import re
 import signal
+import socket
 import subprocess
 import sys
 import time
+import urllib.error
 import urllib.request
 import zipfile
 from desktop_rendering import report_matches
@@ -40,9 +42,10 @@ TUNNEL_ATTEMPTS = 3
 # trycloudflare rate-limits bursts (HTTP 429): three immediate attempts all failed within one second
 # (PR #163, run 46358953103). Wait before each replacement tunnel instead.
 TUNNEL_BACKOFF_SECONDS = (15, 45)
+TUNNEL_RATE_LIMIT_BACKOFF_SECONDS = (60, 120)
 TUNNEL_ATTEMPT_SECONDS = 90
 # server-start waits for the owned server (<= 30 s), cloudflared download and every tunnel attempt.
-SERVER_START_SECONDS = 60 + TUNNEL_ATTEMPTS * TUNNEL_ATTEMPT_SECONDS + sum(TUNNEL_BACKOFF_SECONDS) + 60
+SERVER_START_SECONDS = 60 + TUNNEL_ATTEMPTS * TUNNEL_ATTEMPT_SECONDS + sum(TUNNEL_RATE_LIMIT_BACKOFF_SECONDS) + 60
 ARTIFACT_CAP_SECONDS = SERVER_LIFETIME_SECONDS - 300  # server-side wait ends before the server
 CLIENT_SETUP_SECONDS = 600     # checkout, downloads, display/audio fixture, origin
 CLIENT_READINESS_SECONDS = 300
@@ -278,8 +281,11 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
     """
     read = read or read_json; stop = stop or stop_child
     failures = []
+    reason = None
     for attempt in range(1, TUNNEL_ATTEMPTS + 1):
-        if attempt > 1: pause(TUNNEL_BACKOFF_SECONDS[attempt - 2])
+        if attempt > 1:
+            delays = TUNNEL_RATE_LIMIT_BACKOFF_SECONDS if reason == 'provider-rate-limited' else TUNNEL_BACKOFF_SECONDS
+            pause(delays[attempt - 2])
         log_path = output / f'tunnel-{attempt}.log'
         with log_path.open('w') as log:
             tunnel = popen([str(binary), 'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', local],
@@ -291,20 +297,27 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
             while now() < deadline and tunnel.poll() is None:
                 if server.poll() is not None:
                     raise RuntimeError('Owned staging server exited')
-                match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', log_path.read_text(errors='replace'))
+                tunnel_log = log_path.read_text(errors='replace')
+                match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', tunnel_log)
                 if match:
-                    reason = 'public-url-unreachable'
-                    try:
-                        response = read(match[0] + '/game')
-                    except (OSError, ValueError):
-                        response = None
-                    if isinstance(response, dict) and 'release' in response:
-                        if response['release'] != expected:
-                            raise RuntimeError('Staging origin identity differs from candidate')
-                        ready = True
-                        return match[0], tunnel
-                    if response is not None:
-                        reason = 'public-url-returned-no-game-identity'
+                    if 'Registered tunnel connection' in tunnel_log:
+                        try:
+                            response = read(match[0] + '/game')
+                        except urllib.error.HTTPError as error:
+                            reason = f'public-url-http-{error.code}'
+                        except urllib.error.URLError as error:
+                            reason = 'public-dns-unresolved' if isinstance(error.reason, socket.gaierror) else 'public-url-unreachable'
+                        except (OSError, ValueError):
+                            reason = 'public-url-unreachable'
+                        else:
+                            if isinstance(response, dict) and 'release' in response:
+                                if response['release'] != expected:
+                                    raise RuntimeError('Staging origin identity differs from candidate')
+                                ready = True
+                                return match[0], tunnel
+                            reason = 'public-url-returned-no-game-identity'
+                    else:
+                        reason = 'public-url-unregistered'
                 pause(.5)
         finally:
             if not ready:
@@ -312,6 +325,7 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
         if 'provisioning failed with status 429' in log_path.read_text(errors='replace'):
             reason = 'provider-rate-limited'
         failures.append(f'{attempt}:{reason}')
+        print(f'Crossplay staging tunnel attempt {attempt} failed ({reason})', flush=True)
     raise RuntimeError(f'Disposable HTTPS staging origin did not become ready after {TUNNEL_ATTEMPTS} tunnels ({", ".join(failures)})')
 
 
@@ -396,7 +410,8 @@ def main():
         try:
             server_serve(directory, output)
         except RuntimeError as error:
-            (output / 'startup-failure.json').write_text(json.dumps({'error': str(error)}) + '\n')
+            if not (output / 'origin.json').exists():
+                (output / 'startup-failure.json').write_text(json.dumps({'error': str(error)}) + '\n')
             raise
     elif args.operation == 'server-stop':
         if output.exists():

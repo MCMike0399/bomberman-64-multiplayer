@@ -46,8 +46,9 @@ and review workflow/tool changes. The self-hosted Metal job and Mac release
 startup/update gates remain main-only.
 
 Draft PRs run the public profile while their author iterates. Marking a same-repository
-PR ready starts full Verification for its current head. Ready runtime PRs build
-managed/network and headless suites, all three
+PR ready starts full Verification for its current head. It also starts the
+network interruption workflow if the changed paths affect that workflow.
+Ready runtime PRs build managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, installed Mac functional and graphical menu cases, and the real three-OS
 staged match. The `ci:tours` label adds the Mac tour jobs to the PR. Packaged
@@ -57,9 +58,17 @@ For a red public contract, the job log includes bounded failure tails for the
 public boundary, CI contract, startup and desktop updater checks. Raw private
 build logs stay out of those artifacts. The native cohort names the stage,
 target and first changed inventory path for captured-input mismatches. Crossplay
-checks the staged server on loopback before asking the tunnel provider for a URL
-and reports whether each attempt was rate-limited, had no public URL, or could
-not serve the candidate identity. A staging failure leaves crossplay red.
+checks the staged server identity on loopback, then waits for the HTTPS tunnel
+to register before probing the public URL. Retained logs distinguish rate
+limiting, an unregistered tunnel, public DNS or HTTP failures, and a response
+missing the identity. A staging failure leaves crossplay red.
+
+The native cohort reuses each validated builder trace for a stage's captured
+and raw comparisons. On the retained Rock Garden and Greedy Trap inputs from
+run 46786713754, three local trials took 20.0–20.2 seconds, down from
+26.0–26.7 seconds. All nine comparison reports were byte-identical, including
+the failing Windows Greedy Trap comparison. Hosted workflow wall time has its
+own runner and artifact-transfer costs.
 
 On main, two hosted Mac jobs run every catalog tour from the same installed DMG
 and matching server. A third covers the remaining graphical, functional and
