@@ -4,6 +4,29 @@ namespace BlastCircuit.Rendering;
 
 public sealed partial class ArtMaterials
 {
+    private static readonly Dictionary<GraphicsPreset,Shader> TreasuryWaterShaders=[];
+
+    public static Shader TreasuryWaterShaderFor(GraphicsPreset preset)
+    {
+        if(TreasuryWaterShaders.TryGetValue(preset,out var shader))return shader;
+        const string anchor="  ALBEDO=mix(body,foam_color.rgb,foam*.72);";
+        string code=WaterShaderFor(preset).Code;
+        if(!code.Contains(anchor,StringComparison.Ordinal))throw new InvalidOperationException("Shared water accent anchor changed.");
+        code=code.Replace("uniform float wind_strength=1.0;",
+            "uniform float wind_strength=1.0;\nuniform float reservoir_clock=0.0;",StringComparison.Ordinal);
+        code=code.Replace(anchor,"""
+  // Broad, broken reflections run the length of the stillwater canal.
+  vec2 canal=world.xz-NODE_POSITION_WORLD.xz;
+  float bend=noise(canal*vec2(.34,.44)+vec2(0.0,-reservoir_clock*.07));
+  float line=canal.x*3.6+bend*2.1+.55*sin(canal.y*.67-reservoir_clock*.27);
+  float crest=smoothstep(.74,.98,sin(line));
+  float break_up=smoothstep(.38,.68,noise(canal*vec2(.47,1.08)+vec2(.06,-.19)*reservoir_clock));
+  float ripple=crest*break_up*(1.0-smoothstep(.48,1.2,fwidth(line)));
+  ALBEDO=mix(body,foam_color.rgb,max(foam*.52,ripple*.087));
+""",StringComparison.Ordinal);
+        return TreasuryWaterShaders[preset]=new Shader{Code=code};
+    }
+
     /// <summary>Original world-space textures; no extracted game images or external assets.</summary>
     public ShaderMaterial GreedyTrap(int style)
     {

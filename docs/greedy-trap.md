@@ -71,6 +71,11 @@ other maps' animated water: opaque on Low, refracting/caustic on Medium and High
 with the same morning/midday/afternoon/night profiles. The basin inside stays
 opaque safe paving.
 
+The 2026-12-01 canal pass adds a garden quay to the west and an arched
+watergate with a lockkeeper's landing to the east. The canal has its own
+blue-violet palette, long broken ripples and a pale race beneath the wheel.
+The scenery and palette remain visible across the three graphics presets.
+
 Everything is cosmetic and separate from the moving walls. Above-floor scenery
 stays outside a margin around the playable grid; no collision bodies or new exits
 are added. The exterior's root/water level stay fixed during compression. The

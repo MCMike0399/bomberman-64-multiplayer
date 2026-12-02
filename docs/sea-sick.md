@@ -45,18 +45,20 @@ same fixed warning/impact semantics remain on Rock Garden's flat lawn.
 `ArenaView.StageAssembly` contains the ship terrain, players, bombs, cover,
 pickups, explosions, falling fireballs and throw guides. Sea Sick gently rotates
 that single parent around the deck center: at most about 2° roll and 0.20°
-pitch, with approximately 11.4/14.6-second periods. Sea, seabed and exterior
-boats stay in fixed world space. Camera and HUD stay still. This restrained
+pitch, with approximately 11.4/14.6-second periods. Sea, seabed and traffic
+lanes use world space. Camera and HUD stay still. This restrained
 motion is an original comfort/readability adaptation, not recovered timing.
 Other arenas keep an identity parent transform.
 
 Pointer rays are converted into deck-local coordinates before terrain picking;
 forward screen projection and screen-space throw endpoints convert back through
 the parent. Accepted state and aim trajectories stay in authority coordinates.
-Local pause freezes the motion clock and parent transform. Ocean rendering
-retains the existing Low/Medium/High policy. Low hides the escort boats, gulls,
-buoys and distant harbor islet; the playable ship remains. Menu miniatures omit
-the exterior ocean/life and retain the original ship geometry.
+Local pause freezes the parent transform, surface travel, wake and vessel
+movement. A cream-trimmed mail steamer and a dispatch sloop pass on separate
+lanes at different speeds as the cutter leaves the lighthouse shoal astern.
+The ocean and passing boats render on every preset,
+with gulls and shoal surf on Medium and High. Menu miniatures omit the exterior
+ocean and traffic.
 
 The **Tubby Cutter** shape study (2026-11-15) runs the ship left to right:
 left sterncastle and right forecastle reuse the existing raised galleries.
@@ -78,8 +80,8 @@ red-oxide boot-top, honey planks/peg dots, teal/brass gunwales and dark recessed
 castle panels. A solid cap rail and raised bow ridge define the approved cap;
 end bulkhead closures seal its former slit. A single swinging stern lantern
 warms Night, with one pennant and two gulls over open sea. The darker, choppier
-stage-specific ocean retains shared reflection/refraction tiers, depth foam at
-the actual rolling hull, quiet crest tips and a small bow crescent. A restrained
+stage-specific ocean retains shared reflection/refraction tiers and adds
+bow wash, broken foam along the hull and a tapering stern trail. A restrained
 sail shadow follows the roll across the deck. Barrels retain their original
 geometry and finish.
 

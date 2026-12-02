@@ -13,8 +13,7 @@ public sealed partial class ArtMaterials
         GraphicsQuality.ApplyShaderDetail(material);return material;
     }
 
-    /// <summary>Retains the shared water tiers, adding only this ocean's quiet
-    /// whitecaps and bow crescent. Other stages keep their original shader.</summary>
+    /// <summary>Shared water tiers with Sea Sick's directional wash and wake.</summary>
     public static Shader SeaWaterShaderFor(GraphicsPreset preset)
     {
         if(ShipOceanShaders.TryGetValue(preset,out var saved))return saved;
@@ -22,17 +21,36 @@ public sealed partial class ArtMaterials
         const string anchor="  ALBEDO=mix(body,foam_color.rgb,foam*.72);";
         if(!code.Contains(anchor,StringComparison.Ordinal))throw new InvalidOperationException("Shared water accent anchor changed.");
         code=code.Replace("uniform float wind_strength=1.0;","uniform float wind_strength=1.0;\nuniform mat4 ship_inverse=mat4(1.0);\nuniform float ambient_clock=0.0;",StringComparison.Ordinal);
+        code=code.Replace("varying vec3 world;","""
+varying vec3 world;
+vec2 sailing_water(vec2 point){return point+vec2(ambient_clock*.72,0.0);}
+""",StringComparison.Ordinal)
+            .Replace("waves(world.xz)","waves(sailing_water(world.xz))",StringComparison.Ordinal)
+            .Replace("wave(world.xz,","wave(sailing_water(world.xz),",StringComparison.Ordinal)
+            .Replace("noise(world.xz*","noise(sailing_water(world.xz)*",StringComparison.Ordinal)
+            .Replace("TIME","ambient_clock",StringComparison.Ordinal);
         code=code.Replace("float contact=smoothstep(.03,.07,thickness)*(1.0-smoothstep(.13,.2,thickness));",
             "float contact=smoothstep(.02,.05,thickness)*(1.0-smoothstep(.08,.13,thickness));",StringComparison.Ordinal)
             .Replace("float foam=max(contact,band*.55);","float foam=max(contact,band*.15);",StringComparison.Ordinal);
         code=code.Replace(anchor,"""
-  // Sparse crest tips and a small open crescent ahead of the raised bow.
+  // Bow at +X. Foam breaks away from the hull and travels aft in the ship's frame.
   vec3 ship=(ship_inverse*vec4(world,1.0)).xyz;
-  float caps=smoothstep(.047,.070,w.x)*smoothstep(.76,.91,cloud)*.20;
-  float radius=length(ship.xz-vec2(24.1,9.5));
-  float crescent=(1.0-smoothstep(.08,.25,abs(radius-(2.0+sin(ambient_clock*.9)*.05))))
-      *smoothstep(23.7,24.4,ship.x)*.32;
-  foam=max(foam,max(caps,crescent));
+  float aft=25.0-ship.x;
+  float beam=abs(ship.z-9.5);
+  float wash_edge=mix(.6,9.3,smoothstep(-1.0,8.0,aft))+.19*max(0.0,aft-9.0);
+  float wash_dist=abs(beam-wash_edge-.27*sin(aft*.66+ship.z*.33));
+  float wash=(1.0-smoothstep(.08,.64,wash_dist))*smoothstep(-1.0,2.0,aft)*
+      (1.0-smoothstep(29.0,46.0,aft));
+  float turbulence=noise(vec2(aft*.72-ambient_clock*.83,ship.z*1.1));
+  float phase=aft*2.7+ship.z*.79+turbulence*4.7-ambient_clock*5.4;
+  float flecks=smoothstep(.19,.92,sin(phase)*.5+.5)*mix(.25,1.0,turbulence)
+      *(1.0-smoothstep(1.2,2.5,fwidth(phase)));
+  float stern=1.0-smoothstep(.38,1.5+max(0.0,-ship.x)*.17,beam);
+  stern*=smoothstep(-.5,3.0,-ship.x)*(1.0-smoothstep(12.0,22.0,-ship.x));
+  float bow=(1.0-smoothstep(.10,.55,abs(length(vec2(aft,beam*.72))-2.05)))
+      *(1.0-smoothstep(-.8,1.5,aft));
+  float caps=smoothstep(.047,.070,w.x)*smoothstep(.76,.91,cloud)*.17;
+  foam=max(foam,max(caps,max(bow*.50,max(wash*mix(.18,.77,flecks),stern*flecks*.44))));
   ALBEDO=mix(body,foam_color.rgb,foam*.72);
 """,StringComparison.Ordinal);
         return ShipOceanShaders[preset]=new Shader{Code=code};

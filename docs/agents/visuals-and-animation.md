@@ -22,7 +22,7 @@ Medium/Low, Night, joins from behind/below, motion and menu miniatures. A mesh
 census or passing geometry test cannot establish that a landmark is visible,
 well seated or free of distracting intersections.
 
-## Arena surroundings and material pass (2026-11-29)
+## Arena surroundings and materials
 
 The [reference study](../stage-expansion-research.md) pairs original gameplay
 footage with publisher guides and later games. The new scenery is original
@@ -35,9 +35,9 @@ judging how much of it survives play.
 | Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. The igloo entrance clears the snow above a packed step. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
 | Sunken Temple | A broken processional lintel with recessed relief sits in the west shallows. |
 | Up & Down | Open water separates the middle piers and low deck between flights. All four outer rails are open to the sea. |
-| Greedy Trap | A brackish olive moat, dry terracotta chamber, treasury crane and cargo barge distinguish the lock from the open coast. Turning paddles feed a short pale race. The hoist moves on Medium and High. |
+| Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
-| Sea Sick | A world-fixed lighthouse and basalt shoal sit outside the rolling cutter. Swell breaks on the rock while a porpoise surfaces by the outer reef. |
+| Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer and dispatch sloop pass on separate lanes while the cutter leaves a lighthouse and basalt shoal astern. |
 | In the Gutter | An enamel eye aims from the center post and sends a pressure puff to the accepted aim point. The lockkeeper's service pipe pulses vertically and the spillway aerates the outboard channel. |
 | Lost at Sea | A salvage tender and tethered diving bell frame the submerged reef and wreck ribs outside the violet observation deck. A school and bubble plume stay outboard. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
@@ -465,10 +465,13 @@ and rules](../stage-scenery.md).
 
 ### Greedy Trap presentation
 
-The exterior now uses a Blue Resort-informed fortified reservoir: animated teal
-water, quays, blue roofs, sparse rounded trees and a slow waterwheel. It shares
-other outdoor arenas' sky, lighting, water presets and depth cues. The landscape
-is an original extension, not an exterior recovered from Greedy Trap footage.
+The exterior uses a Blue Resort-informed fortified reservoir. The canal runs cobalt
+by day and indigo at Night, with stretched ripples and a pale wheel race. The
+watergate's low deck and shore buildings stay in the side margins of the battle view.
+Blue Resort's masonry and water gates informed the composition, and Super Bomberman
+R's Lagoon illustrates how to keep the waterside values quieter than the play area.
+[Nintendo's Blue Resort illustration](https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_Bomberman64_EN.pdf#page=9) ·
+[Konami's Lagoon screenshot](https://www.konami.com/games/bomberman/r/s/img/ss_battle10_l.jpg)
 The waterwheel rotates alongside the west quay in the canal, on a fixed
 axle and bank-mounted pedestal. Keep the rotating timber clear of the bank
 and fortress throughout its turn; `greedy-canal` retains the geometry regression
@@ -486,13 +489,16 @@ lethal-water plane. [Stage and visual contract](../greedy-trap.md),
 ### Sea Sick ship presentation (2026-11-15 source work)
 
 [Sea Sick](../sea-sick.md) uses one rendered ship parent for terrain, actors,
-cover, effects and throw guides. Its gentle roll/pitch leaves the ocean, sky,
-camera and HUD fixed. Preserve the local/global conversions in `ArenaPoint`,
+cover, effects and throw guides. Its gentle roll/pitch leaves the ocean plane,
+sky, camera and HUD fixed. Preserve the local/global conversions in `ArenaPoint`,
 `ScreenPoint` and the throw reticle. Motion is cosmetic and pauses locally;
 there is no ship-specific drift or gravity. Warm timber, green gunwales, the
 central mast/two forward posts and barrel cover define the stage. The masthead
 may extend beyond the combat frame; playable floors and standing actors remain
-HUD-safe. Low hides exterior life and miniatures omit it.
+HUD-safe. The surface scrolls astern and the bow, side wash and stern wake
+follow the cutter. Passing vessels travel in world space on all presets.
+The sailing motion follows the same pausable clock as the pennant, and the
+menu miniature omits the ocean and traffic.
 
 ### Top Rules castle presentation
 
