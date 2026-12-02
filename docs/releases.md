@@ -195,7 +195,7 @@ native peer-room repeats, and identical DMG, client ZIP and server ZIP hashes.
 Each tour runs its sequence in one process. To exercise transitions between
 tours in a single process, run
 `python3 tools/packaging/verify-mac-archive.py --directory <matching-artifacts>`
-on an owned Apple Silicon test desktop. R11 and R13 qualify the actual Windows
+on an owned Apple Silicon test desktop. R11 qualifies the actual Windows
 and Linux downloads when the release policy requires native GPUs.
 
 The v0.50.0 Windows report exposed two gaps. The desktop archive test supplied

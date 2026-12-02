@@ -1,23 +1,22 @@
 # Workstation hosting, deployment and GPU qualification
 
-User decision, 2026-12-01. R13 (Alienware 2) runs the production game node,
-deployment runner and Linux GPU qualification. R11 runs Windows GPU qualification
-in the `blast-wingpu` VM with its RTX 2080 SUPER reserved from boot. R13 replaces
-R11 for game hosting after R11’s Ethernet link fell to 100 Mb/s.
+User decision, 2026-12-02. R11 runs production, deployment and both GPU
+qualification lanes while R13 is offline. At cutover R11’s wired Ethernet
+negotiated at 1 Gb/s.
 
 ## What runs where
 
 | Role | Host |
 | --- | --- |
-| Production game node `blast-workstation` | R13, via the existing public gateway |
+| Production game node `blast-workstation` | R11, via the existing public gateway |
 | Public gateway and Valkey coordinator | Edge gateway |
-| Deployment runner `blast-deploy` | R13, one single-use runner per job |
-| Linux GPU qualification `blast-gpu` | R13, rootless container on the RTX 3090 |
+| Deployment runner `blast-deploy` | R11, one single-use runner per job |
+| Linux GPU qualification `blast-gpu` | R11, rootless container on the host RTX 2080 SUPER |
 | Windows GPU qualification `blast-gpu` | R11, Windows Server 2025 VM `blast-wingpu` on GPU1 |
 | Functional, Mac regression and crossplay lanes | GitHub-hosted |
 | Trusted main Apple Silicon package and saved-settings startup | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
 
-Public clients use the same game origin and `/nodes/workstation` route. R11,
+Public clients use the same game origin and `/nodes/workstation` route. R13,
 raspberrypi and DiveMac retain stopped game copies for rollback. The game node’s
 configured capacity is nine rooms, three simulations and one peer relay, with
 a 2-CPU, 768 MiB container ceiling. Run the
@@ -64,7 +63,8 @@ Verification run and dispatch a fresh one after clearing the heartbeat.
   Podman. The game container binds only loopback; its wstunnel relay is the only
   public exposure.
 - GPU CI runs as a separate unprivileged account. Linux jobs execute in a fresh
-  Ubuntu 24.04 container with R13’s RTX 3090 injected through NVIDIA CDI.
+  Ubuntu 24.04 container with R11’s host RTX 2080 SUPER injected through NVIDIA CDI.
+  The Linux runner container is capped at 12 CPUs and 20 GiB.
 - Windows jobs execute in the VM `blast-wingpu` on R11. GPU1 is bound to `vfio-pci`
   from boot and belongs to the VM; the host never uses it. The guest also has an
   emulated display adapter (no Vulkan) for VNC, so Vulkan sees only the NVIDIA
@@ -74,9 +74,9 @@ Verification run and dispatch a fresh one after clearing the heartbeat.
 - Service accounts have scoped public-internet egress and DNS on each host.
   The Windows runner broker is available only from the R11 VM network.
 - Every runner is single use (GitHub JIT configuration or `--ephemeral`). The
-  R13 controller issues `blast-gpu-linux-<epoch>-<hex>` runners labelled
-  `[self-hosted, blast-gpu, Linux, X64]`. The R11 controller issues
-  `blast-gpu-windows-<epoch>-<hex>` runners labelled `[self-hosted, blast-gpu, Windows, X64]`. An
+  R11’s GPU controller issues `blast-gpu-linux-<epoch>-<hex>` runners labelled
+  `[self-hosted, blast-gpu, Linux, X64]` and `blast-gpu-windows-<epoch>-<hex>`
+  runners labelled `[self-hosted, blast-gpu, Windows, X64]`. An
   operator job-start guard, outside the checkout, rejects anything other than the
   allowed workflow on trusted `main` before any step runs: `promote.yml`/`release.yml`
   for `blast-deploy`, `gpu-qualification.yml` for `blast-gpu`.
@@ -119,9 +119,9 @@ Finalization stops waiting if main moves past the source.
 Both lanes then run in parallel on their own GPU, each from the exact
 Verification artifacts. Each lane requires its configured physical adapter.
 
-- **Linux** (`native`, R13 RTX 3090): Vulkan device check, original-High core
+- **Linux** (`native`, R11 host RTX 2080 SUPER): Vulkan device check, original-High core
   captures, 2x resources, all-stage strict repeats, then the remaining phase as
-  parallel workers on the RTX 3090 (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
+  parallel workers on the host GPU (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
   variable of that name overrides it, `1` serializes). Each worker owns its Xvfb
   display, PulseAudio sink, server and TMPDIR and starts 90 s after the previous
   one. Workers claim graphical cases from one queue (`verify-desktop.py
@@ -170,7 +170,7 @@ Visual sign-off remains a separate human judgment.
 ## Deployment
 
 The `production` environment's adapter path, state directory, target origins
-and placements point at the R13 game node. Targets are `public` and `primary`,
+and placements point at the R11 game node. Targets are `public` and `primary`,
 both expecting `blast-workstation`. `python3 tools/ci/release.py doctor --publish`
 must pass before dispatch. The adapter drains to zero rooms, stages and verifies
 the server ZIP, swaps the runtime into a fenced container, verifies mounted
@@ -184,17 +184,16 @@ in 28 seconds.
 
 ## Reboot and recovery
 
-R13 starts its game container, relay, deploy controller, Linux GPU controller and
-firewall at boot. After a reboot, verify the public `/realtime/v1/games` endpoint,
-fleet view, deploy and Linux controller heartbeats, and a player placement probe.
-
-R11 starts the Windows GPU controller and its firewall at boot. The controller
-starts `blast-wingpu` on demand. R11’s GPU1 is reserved from boot through
-`vfio-pci`. Reboots require the owner’s approval, and GPU ownership changes
-require a planned reboot. After R11 restarts, verify the Windows controller,
-the VM’s autologon desktop and real GPU qualification.
+R11 starts the game container, relay, deploy and GPU controllers, and firewall
+at boot. Verify the public `/realtime/v1/games` endpoint, the authenticated
+fleet view, both controller heartbeats and a public player placement probe.
+The GPU controller starts `blast-wingpu` on demand. R11’s GPU1 is reserved
+from boot through `vfio-pci`. Reboots require the owner’s approval, and GPU
+ownership changes require a planned reboot. After planned VM maintenance,
+verify the VM’s autologon desktop and real GPU qualification.
 
 Before moving the game origin, drain the active node and verify zero hosted
 lobbies and players in the authenticated fleet view. Keep one server and relay
-active for `blast-workstation` at a time. For rollback, stop the R13 origin before
-starting the retained R11 origin, then verify the public player route.
+active for `blast-workstation` at a time. Before bringing another origin online,
+stage the current runtime and deployment state on it. Drain and stop the
+active origin before starting its replacement, then run a public match.

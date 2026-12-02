@@ -1,8 +1,8 @@
 # Native GPU qualification
 
-> User decision, 2026-12-01. One `gpu-qualification.yml` run qualifies Linux in
-> a container on R13’s RTX 3090 and Windows in R11’s `blast-wingpu` VM on the
-> passed-through RTX 2080 SUPER. [Workstation hosting](workstation-ci.md).
+> Since 2026-12-02, both lanes run on R11. Linux uses the host’s RTX 2080 SUPER
+> in a container. Windows uses the second RTX 2080 SUPER in the `blast-wingpu` VM.
+> [Workstation hosting](workstation-ci.md).
 
 ## Current acceptance — 2026-10-29
 

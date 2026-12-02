@@ -4,7 +4,7 @@ run-name: GPU qualification of Verification ${{ inputs.verification-run-id }}
 
 # One run qualifies both targets on single-use JIT runners guarded to this workflow on trusted main.
 # Windows uses R11's `blast-wingpu` VM with an RTX 2080 SUPER reserved from boot via vfio-pci.
-# Linux uses a fresh Ubuntu container on R13's RTX 3090.
+# Linux uses a fresh Ubuntu container on R11's host RTX 2080 SUPER.
 # Finalization binds both receipts to this run's two runner jobs in one host receipt.
 #
 # Verification starts it (early=true) for major/minor versions as soon as the GPU inputs exist, so both
@@ -80,9 +80,9 @@ jobs:
       GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
       VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
       EARLY: ${{ inputs.early }}
-      EXPECTED_ADAPTER: RTX 3090
+      EXPECTED_ADAPTER: RTX 2080 SUPER
       BLAST_GPU_HOST: workstation
-      # Concurrent remaining-phase workers on the RTX 3090 (default 3); set the repository variable to 1 to serialize.
+      # Concurrent remaining-phase workers on the host GPU (default 3); set the repository variable to 1 to serialize.
       BLAST_GPU_LINUX_WORKERS: ${{ vars.BLAST_GPU_LINUX_WORKERS }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
