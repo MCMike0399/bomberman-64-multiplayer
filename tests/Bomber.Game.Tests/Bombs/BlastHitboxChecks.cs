@@ -72,14 +72,15 @@ internal static class BlastHitboxChecks
             Console.WriteLine($"PASS overhead {pumps}-pump explosion hits the player's body (practice={practice}, heart={heart})");count++;
         }
         void Check(string name,Action test){test();Console.WriteLine("PASS "+name);count++;}
-        Check("player height intersects both halves of a blast without widening its horizontal reach",()=>
+        Check("blast reaches the player's head, feet and sides within its occupied volume",()=>
         {
             var stage=FlatArena([(1,1)]);var soft=new SoftBlockGrid(9,9);
             Assert(!BlastGeometry.Contains(stage,soft,3.5f,2.3f,3.5f,1.3f,3.5f,0,3.5f),"Fixture's feet are already inside the sphere.");
             Assert(BlastGeometry.HitsPlayer(stage,soft,3.5f,2.3f,3.5f,1.3f,3.5f,0,3.5f),"Lower blast hemisphere missed the head.");
             Assert(BlastGeometry.HitsPlayer(stage,soft,3.5f,1.8f,3.5f,1.3f,3.5f,3,3.5f),"Upper blast hemisphere missed an airborne player's feet.");
             Assert(!BlastGeometry.HitsPlayer(stage,soft,3.5f,2.6f,3.5f,1.3f,3.5f,0,3.5f),"Blast reached below its sphere.");
-            Assert(!BlastGeometry.HitsPlayer(stage,soft,3.5f,0,3.5f,1.3f,4.81f,0,3.5f),"Player-height fix increased horizontal reach.");
+            Assert(BlastGeometry.HitsPlayer(stage,soft,3.5f,0,3.5f,1.3f,5.05f,0,3.5f),"Blast missed the player's side.");
+            Assert(!BlastGeometry.HitsPlayer(stage,soft,3.5f,0,3.5f,1.3f,5.21f,0,3.5f),"Blast reached beyond the player's side.");
             Assert(!BlastGeometry.HitsPlayer(stage,soft,3.5f,0,3.5f,1.3f,3.5f,2,3.5f),"Small ground blast hit a player two tiers overhead.");
         });
         Check("player-height blast tests retain stone, soft-cover and solid-deck shielding",()=>
@@ -96,8 +97,51 @@ internal static class BlastHitboxChecks
             foreach(bool red in new[]{false,true})
                 Assert(!BlastGeometry.HitsPlayer(stage,soft,3.5f,2.5f,3.5f,2,3.5f,0,3.5f,red),"Overhead blast passed through a shielding deck.");
         });
+        Check("cover contacts use the block height and keep adjacent shields in both directions",()=>
+        {
+            var stage=FlatArena([(1,1)]);var soft=new SoftBlockGrid(9,9);
+            soft.Set(3,3,true);soft.Set(4,3,true);soft.Set(5,3,true);
+            Assert(BlastGeometry.HitsCover(stage,soft,4.5f,1.75f,3.5f,1.3f,4,3,false),
+                "An airborne blast reached the top of a block without breaking it.");
+            Assert(!BlastGeometry.HitsCover(stage,soft,4.5f,2f,3.5f,1.3f,4,3,false),
+                "Blast broke a block below the bottom of the sphere.");
+            foreach(var (blastX,targetX) in new[]{(2.5f,5),(6.5f,3)})
+            {
+                Assert(!BlastGeometry.HitsCover(stage,soft,blastX,0,3.5f,2.6f,targetX,3,false),
+                    "An intervening block failed to shield the target face on a grid line.");
+                Assert(BlastGeometry.HitsCover(stage,soft,blastX,0,3.5f,2.6f,targetX,3,true),
+                    "Red blast failed to pierce cover and hit the target block.");
+            }
+        });
+        Check("overlapping real explosions consume one heart without killing the protected player", CheckOverlappingBlasts);
         return count;
     }
+
+    private static void CheckOverlappingBlasts()
+    {
+        var stage=new StageLayout {Id="fixture",Width=21,Height=21,Cells=FlatArena([(8,8)],21).Cells,
+            Spawns=[(8,8),(9,9),(19,19)],SoftBlockDensity=0,InitialItems=[(8,8,"remote"),(9,9,"heart")]};
+        var match=new LocalMatch(new MatchOptions {HumanPlayers=3,BotPlayers=0,Ghosts=false,SuddenDeath=false},stage);
+        Fight(match);
+        Assert(Player(match,1).GetProperty("heart").GetBoolean(),"Victim did not collect the heart.");
+        match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);
+        Walk(match,9.5f,8.5f);
+        match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);
+        Assert(State(match).GetProperty("bombs").GetArrayLength()==2,"Thrower did not place two live bombs.");
+        match.SetInput(0,new PlayerInput(0,0,R:true));Step(match,2);
+        var hazards=State(match).GetProperty("hazards").EnumerateArray().ToArray();
+        Assert(hazards.Length==2&&hazards.All(h=>
+        {
+            float dx=h.GetProperty("x").GetSingle()-9.5f,dz=h.GetProperty("z").GetSingle()-9.5f;
+            float r=h.GetProperty("r").GetSingle();
+            return dx*dx+dz*dz<r*r;
+        }),"Both real blast volumes must reach the protected player.");
+        Assert(!Player(match,1).GetProperty("heart").GetBoolean(),"The overlap failed to consume the heart.");
+        Step(match,15);
+        Assert(State(match).GetProperty("hazards").GetArrayLength()==0&&Player(match,1).GetProperty("alive").GetBoolean(),
+            "Overlapping explosions bypassed protection during ignition or the active bloom.");
+    }
+
     private static void CheckLateEntry(int pumps,bool heart,bool expired,int firePickups=0)
     {
         var items=new List<(int,int,string)>{(8,8,"remote")};
@@ -127,13 +171,15 @@ internal static class BlastHitboxChecks
         match.SetInput(0,new PlayerInput(0,0,R:true));Step(match,2);
         Assert(State(match).GetProperty("hazards").GetArrayLength()==1,"Remote did not create the late-entry blast: "+State(match));
         Assert(Player(match,1).GetProperty("alive").GetBoolean(),"Late-entry victim was already inside at ignition.");
+        if(heart)Assert(Player(match,1).GetProperty("heart").GetBoolean(),"Ignition consumed the late-entry victim's heart.");
         if(expired)Step(match,14);
         match.SetInput(1,new PlayerInput(0,-1));Step(match,8);
         match.SetInput(1,default);
         var victim=Player(match,1);var hazards=State(match).GetProperty("hazards");
         float dx=victim.GetProperty("x").GetSingle()-bx,dz=victim.GetProperty("z").GetSingle()-bz;
         Console.WriteLine($"WITNESS late-entry distance={MathF.Sqrt(dx*dx+dz*dz)} radius={radius} hazards={hazards} alive={victim.GetProperty("alive")}");
-        Assert(dx*dx+dz*dz<radius*radius,"Late-entry victim never entered the sphere.");
+        float reach=radius+BlastGeometry.PlayerRadius;
+        Assert(dx*dx+dz*dz<reach*reach,"Late-entry victim's body never reached the sphere.");
         Assert((hazards.GetArrayLength()==0)==expired,"Blast lifetime does not match the entry fixture.");
         Assert(victim.GetProperty("alive").GetBoolean()==(heart||expired),"Player walked inside a still-active explosion and survived, or an expired/protected blast killed them.");
         if(heart)

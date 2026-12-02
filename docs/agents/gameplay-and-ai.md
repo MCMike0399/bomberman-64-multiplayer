@@ -344,15 +344,18 @@ and the input guide; older iteration tables are historical.
 
 ## Contact, terrain and recovery
 
-- Explosion damage tests the player's occupied height (feet through the 1.2-unit
-  head height), rather than only its foot position. An overhead full sphere can
-  hit the upper body while the feet remain outside. `BlastGeometry.HitsPlayer`
-  shares this rule with CPU threats, danger prediction and practice spawn safety;
-  horizontal blast reach, bomb chains, cover destruction and shielding retain
-  their existing rules. `BlastHitboxChecks` and the `blast-hitbox` journey retain
-  ordinary aimed remote throws at zero and three pumps with body-only overlap.
+- Explosion damage tests the player's upright collision cylinder (0.4-unit
+  radius, 1.2-unit height). A sphere can reach the side or upper body while the
+  player's centerline or feet remain outside. CPU danger prediction includes
+  those contacts and measures its existing clearance from the player's
+  centerline. CPU attack aiming favors a reliable centerline hit.
+- A blast can break cover by reaching any face, edge or top of its gameplay
+  volume, which uses the tile footprint and stage-authored cover height.
+  The ray to the contact excludes the target block itself. Intervening cover
+  still shields targets from a normal blast, including when that blast breaks
+  the shield. Bomb chains keep their separate contact rule.
 - Explosion damage persists for the accepted 0.4-second hazard window, including
-  players entering after ignition. The same body-height geometry and heart/respawn
+  players entering after ignition. The same collision cylinder and heart/respawn
   protection apply on every tick; the original owner retains kill credit. Each
   hazard retains cover at ignition so destroying a shield cannot expose players
   to that same blast later in its bloom. Red blasts still pierce soft cover.

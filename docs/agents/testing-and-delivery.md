@@ -511,14 +511,17 @@ A local updater fixture does not prove hosted CI or a public release; the truste
 latest published app to every candidate. Preserve the user's update preference
 and avoid replacement while a match/session is active.
 
-## Overhead explosion verification
+## Explosion contact verification
 
 `dotnet run --project tests/Bomber.Game.Tests -- --blast-hitbox` reproduces
 zero- and three-pump overhead remote explosions whose spheres intersect a
 player's body while excluding its feet. Ordinary throws and remote inputs cover
-normal battle and practice, with and without a heart. Geometry checks retain
-out-of-range, elevated-player, hard-terrain, soft-cover, red-piercing and solid-deck
-boundaries. The AI suite checks the corresponding overhead danger interval.
+normal battle and practice, with and without a heart. Geometry checks cover
+side contact, an airborne blast reaching the top of cover, out-of-range targets,
+elevated players, hard terrain, soft cover, red piercing and solid decks. Both
+directions of cover shielding are checked at tile boundaries. A two-bomb match
+checks that overlapping explosions consume one heart and the player survives
+both active hazards. The AI suite checks the overhead danger interval.
 
 The focused suite also walks players into already-active small, three-pump and
 maximum-level blasts, with expired-blast controls, hearts, owner attribution and
@@ -526,7 +529,13 @@ original-cover/red-piercing regressions. The missed-hit red witness was a player
 3.30 units from a radius-4 center at age 0.33 seconds who survived because only
 ignition applied damage. Retain this temporal case separately from spatial tests.
 
-The `blast-hitbox` native journey walks three humans on the stock Temple, collects
+The `blast-hitbox` native journey uses a seeded four-seat battle on the stock
+Temple. One ordinary aimed, timed throw breaks exposed cover at its face and
+corner, leaves shielded cover standing and credits both player hits to the thrower.
+The corner-hit block and the side-hit player have their centers outside the
+damage sphere. The touchdown and blast captures accompany the live snapshot receipt.
+
+The journey also walks three humans on the stock Temple, collects
 Remote, pumps/aims/throws and detonates over the victim. It checks the actual blast
 event's position and death, and captures the held bomb, overhead flight and
 explosion. It also enters small and three-pump blooms after surviving ignition,

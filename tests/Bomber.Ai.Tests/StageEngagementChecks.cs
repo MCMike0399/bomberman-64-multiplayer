@@ -101,7 +101,7 @@ static class StageEngagementChecks
             human.InvincibleTimer=2;human.Input=default;fixture.Step();active++;Sample();
             foreach(var bomb in fixture.Session.AiTestBombs)
                 if(PressureBombs.NewlyGrounded(bomb,bot.Id,known)&&
-                    BlastGeometry.Contains(stage,soft,bomb.X,bomb.LandingY??stage.SurfaceAt(bomb.X,bomb.Z,bomb.Tier),bomb.Z,
+                    BlastGeometry.HitsPlayer(stage,soft,bomb.X,bomb.LandingY??stage.SurfaceAt(bomb.X,bomb.Z,bomb.Tier),bomb.Z,
                         bomb.BlastRadius,human.X,human.Y,human.Z,bomb.IsRed))
                 {pressure++;if(first<0)first=tick;gap=Math.Max(gap,tick-last);last=tick;}
             if(!bot.Alive||bot.Ghost){deaths++;break;}
