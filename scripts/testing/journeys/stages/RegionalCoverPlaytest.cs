@@ -54,14 +54,16 @@ public partial class PlaytestDriver
                 await GrappleWalk(0,reward.GetProperty("cx").GetInt32(),reward.GetProperty("cz").GetInt32());
                 Check(Player.GetProperty("fire").GetInt32()>fire||Player.GetProperty("bombs").GetInt32()>bombs,"visiting the court yields an actual stacking upgrade");
                 await Capture("regional-court-collected-upgrade");
-                await GrappleWalk(0,opening.Cover.X,opening.Cover.Z);
+                await GrappleWalk(0,opening.From.X,opening.From.Z);
                 await WaitState(s=>s.GetProperty("coverWarnings").EnumerateArray().Any(warning=>
-                    warning.GetProperty("x").GetInt32()==opening.Cover.X&&warning.GetProperty("z").GetInt32()==opening.Cover.Z),
+                    warning.GetProperty("x").GetInt32()==opening.Cover.X&&warning.GetProperty("z").GetInt32()==opening.Cover.Z&&
+                    warning.GetProperty("remaining").GetSingle()<2.2f),
                     "destroyed sandstone warns at the cleared cell before it returns",380);
                 string warningName=$"CoverWarning_{opening.Cover.X}_{opening.Cover.Z}";
                 Check(LightingArena.FindChild(warningName,true,false) is CoverRespawnWarning warning&&warning.IsVisibleInTree(),
                     "white warning particles exist at the accepted sandstone cell");
                 await Capture("block-respawn-warning");
+                await GrappleWalk(0,opening.Cover.X,opening.Cover.Z);
                 await WaitState(s=>s.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="death"&&
                     e.GetProperty("reason").GetString()=="block-respawn"),"standing in the warning causes a real crush",260);
                 bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);

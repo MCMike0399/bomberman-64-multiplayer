@@ -37,9 +37,10 @@ public partial class CoverRespawnWarning : Node3D
         {
             float rise = (age * (1.1f + intensity * .65f) + i * .37f) % 1;
             float angle = i * 2.4f + rise * .7f;
-            float radius = .14f + (i % 3) * .11f + rise * .09f;
-            _particles[i].Position = new(Mathf.Cos(angle) * radius, .12f + rise * (.48f + intensity * .3f), Mathf.Sin(angle) * radius);
-            _particles[i].Scale = Vector3.One * Mathf.Sin(rise * Mathf.Pi) * (.105f + intensity * .075f);
+            float radius = .31f + (i % 3) * .07f + rise * .06f;
+            float height = .16f + rise * (.72f + intensity * .40f + (i % 3) * .12f);
+            _particles[i].Position = new(Mathf.Cos(angle) * radius, height, Mathf.Sin(angle) * radius);
+            _particles[i].Scale = Vector3.One * Mathf.Sin(rise * Mathf.Pi) * (.13f + intensity * .07f);
         }
     }
 }

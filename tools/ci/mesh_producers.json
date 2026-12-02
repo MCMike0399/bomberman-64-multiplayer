@@ -12683,7 +12683,7 @@
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
-    "scripts/arena/effects/CoverRespawnWarning.cs": "7840886035458faca19ee3b09670e710d0b149b4bb9c43b0da7aea83eaf72bd6",
+    "scripts/arena/effects/CoverRespawnWarning.cs": "010156d1558e5f85b9568939a612cddaf3710a9e63282a927a04953e449a89ab",
     "scripts/arena/effects/CrushEffect.cs": "66dde113dd78783597b6d39750ca9a78f3562be929dc3fb1f3ec21675a013d49",
     "scripts/arena/effects/EffectWarmup.cs": "6179ccd175150c114ce8b0fa4c5ce695c97436f9c5d93e174005d7ec61d43f58",
     "scripts/arena/effects/ExitEffect.cs": "4b00bdaed054f06f96c1ae33eeca6f74d5fa36eca89f843d3702bac7e4cbb1a7",
