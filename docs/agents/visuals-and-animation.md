@@ -1157,6 +1157,9 @@ One explicit disposable draw batch spans startup/preset overlay, production
 warmup and all real miniatures. After its first missing normal draw callback,
 remaining fences use the next process update and force a draw only if the
 callback is still missing. A callback arriving during that update completes its
-fence without another draw. The next batch starts normal. Keep the 20-second
-bound, every draw/readback and cancellation.
+fence without another draw. The next batch starts normal. Preserve every
+draw/readback and cancellation. Physical GPU tests keep their 20-second bound.
+Hosted Apple Paravirtual Metal can take longer to compile cold pipelines even
+while draw fences complete. Its preset test allows up to 45 seconds overall
+and still fails after 20 seconds without a completed fence.
 [Retained red/green and standalone roster contract](../history/preparation-draw-batch-20261116.md).

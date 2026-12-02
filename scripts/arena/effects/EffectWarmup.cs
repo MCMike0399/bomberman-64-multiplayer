@@ -21,6 +21,7 @@ public static class EffectWarmup
     }
     private static DrawObservation? _lastDraw;
     private static long _draws,_callbacks,_fallbacks,_returns;
+    internal static long CompletedDrawFences=>_returns;
     private static bool _starveDrawCallbacksForTest;
     private static long _starvedCallbacks;
     internal static long StarvedCallbacksForTest=>Interlocked.Read(ref _starvedCallbacks);

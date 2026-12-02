@@ -106,8 +106,12 @@ public partial class PlaytestDriver
         }
         finally
         {
-            Input(0,default);_root.Navigate("Modes");await Frames(3);
-            await SelectGraphics(quality);await SelectLocalLighting(lighting);
+            Input(0,default);
+            if(!_root.GraphicsPreparing)
+            {
+                _root.Navigate("Modes");await Frames(3);
+                await SelectGraphics(quality);await SelectLocalLighting(lighting);
+            }
         }
     }
     private async Task ShorelineBlast()

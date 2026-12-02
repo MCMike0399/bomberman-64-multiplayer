@@ -4,6 +4,7 @@ using Bomber.Client.Sessions;
 using Bomber.Game.Simulation.Stages;
 using BlastCircuit.App;
 using BlastCircuit.Arena;
+using BlastCircuit.Arena.Effects;
 using BlastCircuit.Rendering;
 using BlastCircuit.UI;
 using BlastCircuit.UI.Menu;
@@ -651,24 +652,39 @@ public partial class PlaytestDriver
             // frames in 20 seconds; WARP once needed 182 seconds for 28 frames.
             // Software renderers get frame-equivalent time (see Waiting).
             bool software=SoftwareRenderer;
-            double budget=20;
+            var adapter=RenderingServer.GetVideoAdapterName();
+            bool virtualMetal=OS.GetName()=="macOS"&&RenderingServer.GetCurrentRenderingDriverName()=="metal"&&
+                adapter.StartsWith("Apple Paravirtual device",StringComparison.Ordinal);
+            const double stallBudget=20;
+            double budget=virtualMetal?45:stallBudget;
+            long completedFences=EffectWarmup.CompletedDrawFences;
+            double lastProgress=0;
             ulong firstFrame=Engine.GetProcessFrames();
             int firstDrawn=Engine.GetFramesDrawn();double nextDiagnostic=0;
             Event("graphics-preparation-start",PreparationDiagnosticSnapshot());
-            while(_root.GraphicsPreparing&&Waiting(warmup,budget,firstFrame))
+            while(_root.GraphicsPreparing)
             {
-                if(warmup.Elapsed.TotalSeconds>=nextDiagnostic)
+                double elapsed=warmup.Elapsed.TotalSeconds;
+                if(virtualMetal)
+                {
+                    long currentFences=EffectWarmup.CompletedDrawFences;
+                    if(currentFences!=completedFences)
+                    {completedFences=currentFences;lastProgress=elapsed;}
+                    if(elapsed>=budget||elapsed-lastProgress>=stallBudget)break;
+                }
+                else if(!Waiting(warmup,budget,firstFrame))break;
+                if(elapsed>=nextDiagnostic)
                 {
                     Event("graphics-preparation-progress",new{seconds=warmup.Elapsed.TotalSeconds,
                         processDelta=Engine.GetProcessFrames()-firstFrame,drawnDelta=Engine.GetFramesDrawn()-firstDrawn,
                         diagnostic=PreparationDiagnosticSnapshot()});
-                    nextDiagnostic=warmup.Elapsed.TotalSeconds+1;
+                    nextDiagnostic=elapsed+1;
                 }
                 await Frames(1);
             }
             var preparation=new {preset=GraphicsQuality.ToWire(preset),seconds=warmup.Elapsed.TotalSeconds,
                 frames=Engine.GetProcessFrames()-firstFrame,budget,finished=!_root.GraphicsPreparing,
-                software,adapter=RenderingServer.GetVideoAdapterName(),adapterType=RenderingServer.GetVideoAdapterType().ToString(),
+                software,adapter,virtualMetal,stallBudget,adapterType=RenderingServer.GetVideoAdapterType().ToString(),
                 drawnFrames=Engine.GetFramesDrawn()-firstDrawn,diagnostic=PreparationDiagnosticSnapshot()};
             _graphicsPreparations.Add(preparation);
             File.WriteAllText(Path.Combine(_output,"graphics-preparation.json"),JsonSerializer.Serialize(_graphicsPreparations));
