@@ -54,11 +54,11 @@ Pointer rays are converted into deck-local coordinates before terrain picking;
 forward screen projection and screen-space throw endpoints convert back through
 the parent. Accepted state and aim trajectories stay in authority coordinates.
 Local pause freezes the parent transform, surface travel, wake and vessel
-movement. A cream-trimmed mail steamer and a dispatch sloop pass on separate
-lanes at different speeds as the cutter leaves the lighthouse shoal astern.
-The ocean and passing boats render on every preset,
-with gulls and shoal surf on Medium and High. Menu miniatures omit the exterior
-ocean and traffic.
+movement. A cream-trimmed mail steamer, a dispatch sloop and a lighthouse
+shoal travel astern in staggered outboard lanes throughout the round. Each
+loops offscreen, and the shoal surf follows its coast through every pass. The
+ocean and passing landmarks render on every preset, with gulls and shoal surf
+on Medium and High. Menu miniatures omit the exterior ocean and traffic.
 
 The **Tubby Cutter** shape study (2026-11-15) runs the ship left to right:
 left sterncastle and right forecastle reuse the existing raised galleries.

@@ -5,13 +5,17 @@ namespace BlastCircuit.Arena.Stages;
 
 public partial class TempleStageView
 {
+    private const float SceneryPassSeconds=48f;
+    private const float ShoalStart=-7f,ShoalLane=-8f;
+
     private void BuildSeaSickExterior()
     {
         var scenery=_scenery!;scenery.TopLevel=true;
         Gull(scenery,new(-6.25f,1.10f,-.6f),1.8f,.14f,0);
         Gull(scenery,new(Width+6,2.8f,Depth-1),2.0f,-.12f,2);
         var surf=new ShaderMaterial{Shader=StageShader(CutterSurfShader),RenderPriority=-12};
-        var breakers=GutterWaterPlane(scenery,"SignalShoalSurf",-10.5f,-5.1f,1.1f,8.7f,ShipWaterline+.045f,surf,10);
+        var breakers=GutterWaterPlane(scenery,"SignalShoalSurf",ShoalStart-4.1f,ShoalStart+1.3f,
+            ShoalLane-3.3f,ShoalLane+4.3f,ShipWaterline+.045f,surf,10);
         var surfRest=breakers.Position;
         _shipLife.Add(t=>
         {
@@ -27,11 +31,12 @@ public partial class TempleStageView
         var wake=new ShaderMaterial{Shader=StageShader(TrafficWakeShader),RenderPriority=-11};
         _shipLife.Add(t=>wake.SetShaderParameter("wake_clock",t));
 
-        BuildPassingVessel(lanes,wake,"CutterMailSteamer",lane:Depth+1.25f,start:12f,speed:.86f,phase:1.1f,steam:true);
-        BuildPassingVessel(lanes,wake,"CutterDispatchSloop",lane:-2.9f,start:-2.6f,speed:.60f,phase:3.2f,steam:false);
+        // Offset the passes so the vessels and coast take turns crossing the frame.
+        BuildPassingVessel(lanes,wake,"CutterMailSteamer",lane:Depth+1.25f,start:12f,fore:46f,aft:-34f,phase:1.1f,steam:true);
+        BuildPassingVessel(lanes,wake,"CutterDispatchSloop",lane:-2.9f,start:34f,fore:50f,aft:-40f,phase:3.2f,steam:false);
     }
 
-    private void BuildPassingVessel(Node3D lanes,Material wake,string name,float lane,float start,float speed,float phase,bool steam)
+    private void BuildPassingVessel(Node3D lanes,Material wake,string name,float lane,float start,float fore,float aft,float phase,bool steam)
     {
         var route=Prop(lanes,name,new(start,ShipWaterline,lane),Mathf.Pi);
         var boat=Prop(route,"FloatingHull",Vector3.Zero);
@@ -70,10 +75,7 @@ public partial class TempleStageView
 
         _shipLife.Add(t=>
         {
-            // Both endpoints sit beyond the ordinary battle frame.
-            const float eastEdge=48f,travelLength=88f;
-            float distance=Mathf.PosMod(eastEdge-start+t*speed,travelLength);
-            route.Position=new(eastEdge-distance,ShipWaterline,lane);
+            route.Position=new(PassingSceneryX(t,start,fore,aft),ShipWaterline,lane);
             boat.Position=new(0,PresentationMath.Sin(t*1.32f+phase)*.075f,0);
             PresentationMath.Orient(boat,new(PresentationMath.Sin(t*1.15f+phase)*.08f,0,PresentationMath.Sin(t*1.65f+phase)*.06f));
             PresentationMath.Orient(pennant,new(0,PresentationMath.Sin(t*3.7f+phase)*.29f,0));
@@ -113,7 +115,7 @@ void fragment(){
 
     private void BuildShipSignalCoast()
     {
-        var shoal=Prop(this,"CutterSignalShoal",new(-6.4f,ShipWaterline+.03f,4.4f));
+        var shoal=Prop(this,"CutterSignalShoal",new(ShoalStart,ShipWaterline+.03f,ShoalLane));
         shoal.TopLevel=true;
         var shoalRest=shoal.Position;
         _shipLife.Add(t=>shoal.Position=shoalRest+ShoalTravel(t));
@@ -142,5 +144,12 @@ void fragment(){
             Bead(shoal,new(x,.07f,z),new(size,.16f,size*.67f),strata);
     }
 
-    private static Vector3 ShoalTravel(float seconds)=>Vector3.Left*Mathf.Min(seconds*.48f,44f);
+    private static Vector3 ShoalTravel(float seconds)=>new(PassingSceneryX(seconds,ShoalStart,56f,-43f)-ShoalStart,0,0);
+
+    private static float PassingSceneryX(float seconds,float start,float fore,float aft)
+    {
+        // Each lane includes the extra distance its hull, wake or surf needs to clear the camera.
+        float length=fore-aft;
+        return fore-Mathf.PosMod(fore-start+seconds*(length/SceneryPassSeconds),length);
+    }
 }
