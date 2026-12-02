@@ -1,7 +1,9 @@
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
-using System.Text.Json;
+using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.State;
+using System.Numerics;
 
 namespace BlastCircuit.Testing;
 
@@ -10,6 +12,7 @@ public partial class PlaytestDriver
     private async Task BlastHitbox()
     {
         Event("blast-hitbox-policy",new{stage="sunken-temple",ordinaryInput=true,stateMutation=false});
+        await ThrownBlastContacts();
         foreach(int pumps in new[]{3,0})
         {
             if(_root.ActiveSession!=null){_root.Back();await Frames(3);}
@@ -66,6 +69,74 @@ public partial class PlaytestDriver
         await BlastLateEntry();
         _root.Back();await Frames(3);
     }
+
+    private async Task ThrownBlastContacts()
+    {
+        if(_root.ActiveSession!=null){_root.Back();await Frames(3);}
+        for(int seat=0;seat<4;seat++)Input(seat,default);
+        _root.StartLocal(new SessionSettings(Stage:BlastStages.SunkenTemple,Bots:0,SuddenDeath:false,Ghosts:false)
+        {
+            Advanced = new AdvancedRules { DropPercent = 0, BlockRespawnSeconds = 0 }
+        },4,seed:64);
+        await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"blast contact battle reaches fight",150);
+        await GrappleWalk(0,12,20);
+        await GrappleWalk(1,13,20);
+        await GrappleWalk(2,16,20);
+        Input(1,new PlayerInput(.4f,0));
+        await WaitState(_=>AimNumber(GrapplePlayer(1),"x")>=14.1f,"victim positions its side at the blast rim",20);
+        Input(1,default);
+        await Frames(2);
+
+        (int X,int Z) near=(15,21),corner=(14,21),shielded=(15,22);
+        var stage=BlastStages.Get(BlastStages.SunkenTemple);
+        byte[] cover=[];
+        void ReadCover()=>cover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
+        bool HasCover((int X,int Z) cell)
+        {
+            int index=cell.Z*stage.Width+cell.X;
+            return (cover[index/8]&(1<<(index%8)))!=0;
+        }
+        ReadCover();
+        Check(HasCover(near)&&HasCover(corner)&&HasCover(shielded),"seeded stock Temple has three live blocks at the target");
+        Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);
+        Input(0,new PlayerInput(0,0,B:true,AimTarget:new(15.86f,20.78f)));await Frames(2);
+        Input(0,default);
+        bool BombIs(BombState expected)=>State.GetProperty("bombs").EnumerateArray()
+            .Any(b=>b.GetProperty("state").GetInt32()==(int)expected);
+        await WaitState(_=>BombIs(BombState.Flying),"aimed bomb takes flight",12);
+        await WaitState(_=>BombIs(BombState.Resting),"aimed timed bomb touches down before ignition",65);
+        await Capture("thrown-contact-touchdown",0);
+        await WaitState(s=>s.GetProperty("hazards").GetArrayLength()==1,"ordinary thrown fuse produces one blast",90);
+
+        var hazard=State.GetProperty("hazards")[0];
+        Vector2 center=new(AimNumber(hazard,"x"),AimNumber(hazard,"z"));
+        float radius=AimNumber(hazard,"r");
+        var rim=GrapplePlayer(1);var inside=GrapplePlayer(2);
+        float rimDistance=Vector2.Distance(center,new(AimNumber(rim,"x"),AimNumber(rim,"z")));
+        float insideDistance=Vector2.Distance(center,new(AimNumber(inside,"x"),AimNumber(inside,"z")));
+        float cornerCenter=Vector2.Distance(center,new(corner.X+.5f,corner.Z+.5f));
+        float cornerEdge=Vector2.Distance(center,new(corner.X+1,corner.Z));
+        float shieldedEdge=Vector2.Distance(center,new(Math.Clamp(center.X,shielded.X,shielded.X+1),shielded.Z));
+        Check(AimNumber(hazard,"y")==0&&insideDistance<radius&&rimDistance>radius&&rimDistance<radius+.4f&&
+            cornerCenter>radius&&cornerEdge<radius&&shieldedEdge<radius,
+            "the landed sphere reaches a block corner and a player side while excluding their centers");
+        ReadCover();
+        var events=State.GetProperty("events").EnumerateArray().ToArray();
+        int blastTick=events.Single(e=>e.GetProperty("kind").GetString()=="blast").GetProperty("tick").GetInt32();
+        var deaths=events.Where(e=>e.GetProperty("kind").GetString()=="death").ToArray();
+        Event("thrown-blast-contacts",new{hazard,rimDistance,insideDistance,cornerCenter,cornerEdge,shieldedEdge,
+            nearSurvived=HasCover(near),cornerSurvived=HasCover(corner),shieldedSurvived=HasCover(shielded),deaths});
+        await Capture("thrown-contact-blast");
+        Check(!HasCover(near)&&!HasCover(corner)&&HasCover(shielded),
+            "one thrown blast breaks both exposed blocks and leaves the block behind the shield");
+        Check(deaths.Length==2&&deaths.Select(e=>e.GetProperty("playerId").GetString()).ToHashSet()
+                .SetEquals(new[]{rim.GetProperty("id").GetString(),inside.GetProperty("id").GetString()})&&
+            deaths.All(e=>e.GetProperty("reason").GetString()=="explosion"&&
+                e.GetProperty("tick").GetInt32()==blastTick&&
+                e.GetProperty("causedBy").GetString()==GrapplePlayer(0).GetProperty("id").GetString()),
+            "the same blast hits both victims once and credits its thrower");
+    }
+
     private async Task BlastLateEntry()
     {
         foreach(int pumps in new[]{3,0})
@@ -80,7 +151,7 @@ public partial class PlaytestDriver
             await GrappleWalk(1,8,12);await GrappleWalk(1,8,20);
             await GrappleWalk(1,12,20);await GrappleWalk(1,12,25);
             var thrower=GrapplePlayer(0);
-            var target=new System.Numerics.Vector2(AimNumber(thrower,"x"),AimNumber(thrower,"z"));
+            var target=new Vector2(AimNumber(thrower,"x"),AimNumber(thrower,"z"));
             Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);
             for(int pump=0;pump<pumps;pump++)
             {
@@ -111,7 +182,8 @@ public partial class PlaytestDriver
             var death=State.GetProperty("events").EnumerateArray().Single(e=>e.GetProperty("kind").GetString()=="death"&&
                 e.GetProperty("playerId").GetString()==id);
             float dx=AimNumber(death,"x")-bx,dz=AimNumber(death,"z")-bz;
-            Check(dx*dx+dz*dz<=radius*radius,"late-entry death lies inside the actual blast sphere");
+            float reach=radius+BlastGeometry.PlayerRadius;
+            Check(dx*dx+dz*dz<=reach*reach,"late-entry death overlaps the actual blast sphere");
             Event("late-entry-hit",new{pumps,hazard,death});
             await Capture($"blast-late-entry-{pumps}-hit",0);
         }

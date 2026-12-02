@@ -1,3 +1,4 @@
+using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.State;
 
 namespace Bomber.Game.Simulation;
@@ -130,6 +131,7 @@ public sealed partial class BlastSession
         if(!CollidesWithSolid(x,z+dz*step,bot))z+=dz*step;
         float minimumProgress=step*MathF.Sqrt(dx*dx+dz*dz)*.1f;
         if(Dist2(x,z,bot.X,bot.Z)<minimumProgress*minimumProgress)return false;
+        if(BotSteersIntoBlast(bot,x,z))return false;
         foreach(var other in _players.Values)
         {
             if(other.Id==bot.Id||!HasBody(other)||Math.Abs(other.Y-bot.Y)>=HeadHeight-.05f)continue;
@@ -152,6 +154,40 @@ public sealed partial class BlastSession
         // a doomed bot otherwise jittered in place instead of taking its best chance.
         return BotSafe(_aiDanger,next,0,horizon)||planned&&_aiDanger.Begin(next,bot.Id)>=_aiDanger.Begin(start,bot.Id);
     }
+
+    private bool BotSteersIntoBlast(BlastPlayer bot,float x,float z)
+    {
+        // A step can reach the blast rim before the next reaction without leaving its graph cell.
+        const float tickSeconds = BombThrowRules.SimulationStep;
+        int ticks = (int)MathF.Round(_aiSteeringInterval / tickSeconds);
+        bool Enters(float bx,float by,float bz,float radius,SoftBlockGrid cover,bool red,float begin,float end)
+        {
+            if(BlastGeometry.HitsPlayer(_stage,cover,bx,by,bz,radius,bot.X,bot.Y,bot.Z,red))
+                return end>tickSeconds&&Dist2(x,z,bx,bz)<Dist2(bot.X,bot.Z,bx,bz)&&
+                    BlastGeometry.HitsPlayer(_stage,cover,bx,by,bz,radius,x,bot.Y,z,red);
+
+            for(int tick=1;tick<=ticks;tick++)
+            {
+                float time=tick*tickSeconds;
+                if(time>=end)break;
+                if(time<begin)continue;
+                float fraction=(float)tick/ticks;
+                float px=bot.X+(x-bot.X)*fraction,pz=bot.Z+(z-bot.Z)*fraction;
+                if(BlastGeometry.HitsPlayer(_stage,cover,bx,by,bz,radius,px,bot.Y,pz,red))return true;
+            }
+            return false;
+        }
+
+        foreach(var hazard in _hazards)
+            if(Enters(hazard.X,hazard.Y,hazard.Z,hazard.Radius,hazard.CoverAtIgnition,hazard.IsRed,0,hazard.LifeTimer))return true;
+        // Once inside a fuse's reach, leave time to react again and get back out.
+        float escapeWindow=2*_aiSteeringInterval;
+        foreach(var bomb in _bombs)
+            if(!bomb.Exploded&&bomb.State==BombState.Resting&&!bomb.IsRemote&&bomb.FuseTimer<=escapeWindow&&
+                Enters(bomb.X,BombY(bomb),bomb.Z,bomb.BlastRadius,_softBlocks,bomb.IsRed,bomb.FuseTimer,float.PositiveInfinity))return true;
+        return false;
+    }
+
     private InputState BotUnblockedInput(BlastPlayer bot,int start,InputState desired)
     {
         var motion=BotMotionFor(bot);

@@ -18,13 +18,14 @@ public sealed partial class BlastSession
         DecrementOwnerBombs(bomb.OwnerId);
 
         var r = bomb.BlastRadius;
+        var y = BombY(bomb);
         PresentBomb("blast", bomb, bomb.OwnerId, bomb.EffectiveLevel);
 
         // Create hazard sphere.
         _hazards.Add(new BlastHazard
         {
             Id = NextHazardId(),
-            X = bomb.X, Z = bomb.Z, Tier = bomb.Tier, Y = BombY(bomb),
+            X = bomb.X, Z = bomb.Z, Tier = bomb.Tier, Y = y,
             Radius = r, IsRed = bomb.IsRed,
             OwnerId = bomb.OwnerId, CoverAtIgnition = _softBlocks.Copy(),
         });
@@ -32,10 +33,10 @@ public sealed partial class BlastSession
         // Resolve visibility before destroying cover: the same explosion cannot remove a shield and
         // retroactively hit a player behind it. Chain candidates obey hard terrain/cover too.
         var victims = _players.Values.Where(p => p.InvincibleTimer <= 0 &&
-            BlastGeometry.HitsPlayer(_stage, _softBlocks, bomb.X, BombY(bomb), bomb.Z, r, p.X, p.Y, p.Z, bomb.IsRed)).ToArray();
+            BlastGeometry.HitsPlayer(_stage, _softBlocks, bomb.X, y, bomb.Z, r, p.X, p.Y, p.Z, bomb.IsRed)).ToArray();
         var chains = _bombs.Where(other => !other.Exploded && other.State != BombState.Carried &&
-            InBlast(bomb.X, bomb.Z, BombY(bomb), r + .5f, other.X, other.Z, BombY(other), bomb.IsRed)).ToArray();
-        DestroyBlocksInBlast(context, bomb.X, bomb.Z, r, bomb.IsRed, BombY(bomb));
+            InBlast(bomb.X, bomb.Z, y, r + .5f, other.X, other.Z, BombY(other), bomb.IsRed)).ToArray();
+        DestroyBlocksInBlast(context, bomb.X, bomb.Z, r, bomb.IsRed, y);
         foreach (var player in victims) HitPlayer(context, player, "explosion", bomb.OwnerId);
         foreach (var other in chains) ExplodeBomb(context, other);
         // A carried fuse can end overhead; the carrier no longer holds anything to throw.
@@ -47,9 +48,9 @@ public sealed partial class BlastSession
     private void DestroyBlocksInBlast(ISessionContext context, float bx, float bz, float r, bool red, float y)
     {
         var hits = new List<(int X, int Z)>();
-        for (var x = Math.Max(0, (int)MathF.Floor(bx - r)); x <= Math.Min(_stage.Width - 1, (int)MathF.Floor(bx + r)); x++)
-            for (var z = Math.Max(0, (int)MathF.Floor(bz - r)); z <= Math.Min(_stage.Height - 1, (int)MathF.Floor(bz + r)); z++)
-                if (_softBlocks.IsAlive(x, z) && InBlast(bx, bz, y, r, x + .5f, z + .5f, _stage.SurfaceAt(x + .5f, z + .5f), red))
+        for (var x = Math.Max(0, (int)MathF.Ceiling(bx - r) - 1); x <= Math.Min(_stage.Width - 1, (int)MathF.Floor(bx + r)); x++)
+            for (var z = Math.Max(0, (int)MathF.Ceiling(bz - r) - 1); z <= Math.Min(_stage.Height - 1, (int)MathF.Floor(bz + r)); z++)
+                if (_softBlocks.IsAlive(x, z) && BlastGeometry.HitsCover(_stage, _softBlocks, bx, y, bz, r, x, z, red))
                     hits.Add((x, z));
         if(red && hits.Count>0 && _tutorialLesson?.Id=="red")_tutorialSignals.Add("red-cover");
         foreach (var (x, z) in hits)
