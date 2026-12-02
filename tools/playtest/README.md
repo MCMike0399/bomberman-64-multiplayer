@@ -368,7 +368,8 @@ Mouse click witnesses use the documented screen transform and feed ordinary pres
 
 `aim-inputs` drives the native mouse, clickable bomb and carry bindings, and
 synthetic Xbox, Switch and PlayStation events through the real desktop adapter.
-It verifies aim while walking and checks the actual landing against the guide.
+It checks a light tilt on a fresh carry, a spring-back through intermediate
+positions, aim while walking, and the actual landing against the guide.
 `precision-aim` checks the protocol-compatible planted-aim command through the
 stock Temple authority path, including retained intent and the actual landing.
 Custom input scripts can still send `"aim": true` to exercise that command.

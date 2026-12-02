@@ -31,7 +31,6 @@ public partial class ControllerHub : Node
     private readonly HashSet<(int Device,JoyAxis Axis)> _triggersHeld=[];
     private const float TriggerThreshold=.35f;
     private readonly AimStickPointer[] _aimSticks=Enumerable.Range(0,8).Select(_=>new AimStickPointer()).ToArray();
-    private readonly ulong[] _aimStickClock=new ulong[8];
     private readonly bool[] _aimStickReady=new bool[8];
     private readonly MouseAimGate _mouseAim=new();
     private bool _focused=true,_inMatch,_vibrationEnabled;
@@ -40,14 +39,14 @@ public partial class ControllerHub : Node
     public void RearmControls()
     {
         ClearEdges();Array.Fill(_armed,false);
-        Array.Clear(_aimStickReady);Array.Clear(_aimStickClock);
+        Array.Clear(_aimStickReady);
         foreach(var stick in _aimSticks)stick.Reset();
         _mouseAim.Reset();
         _mouseMovedAt=double.NegativeInfinity;
     }
     /// <summary>Right-stick landing offset for a seat's carried bomb, in arena cells; null at rest.
-    /// Call once per frame: the filter uses real elapsed time to recognize a released stick.</summary>
-    public System.Numerics.Vector2? AimStickOffset(int seat)
+    /// Pass the frame delta so the response and release detection follow elapsed time.</summary>
+    public System.Numerics.Vector2? AimStickOffset(int seat,bool carrying,float delta)
     {
         if(seat is <0 or >=8)return null;
         if(!_focused||!_inMatch||Bindings?.DeviceIdForSeat(seat) is not {} pad)return null;
@@ -58,8 +57,10 @@ public partial class ControllerHub : Node
             _aimStickReady[seat]=InputPolicy.Direction(x,y,InputPolicy.StickDeadzone)==System.Numerics.Vector2.Zero;
             return null;
         }
-        ulong now=Time.GetTicksUsec(),last=_aimStickClock[seat];_aimStickClock[seat]=now;
-        return _aimSticks[seat].Step(x,y,last==0?0:(now-last)/1e6f);
+        var stick=_aimSticks[seat];
+        if(carrying)return stick.Step(x,y,delta);
+        stick.Reset();
+        return null;
     }
     /// <summary>Whether the mouse/trackpad points the first keyboard seat's carried bomb.</summary>
     public bool MouseAimActive(int seat,bool carrying,bool stickAiming=false)
@@ -194,7 +195,7 @@ public partial class ControllerHub : Node
                 if(oldBindings[seat]!=Bindings.DeviceIdForSeat(seat))
                 {
                     _armed[seat]=false;
-                    _aimStickReady[seat]=false;_aimStickClock[seat]=0;_aimSticks[seat].Reset();
+                    _aimStickReady[seat]=false;_aimSticks[seat].Reset();
                 }
         DevicesChanged?.Invoke();
     }

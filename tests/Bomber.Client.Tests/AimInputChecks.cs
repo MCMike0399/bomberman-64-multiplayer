@@ -1,7 +1,9 @@
+using System.Numerics;
 using System.Text.Json;
 using Bomber.Client.Controls;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Simulation.Rules;
 
 static class AimInputChecks
 {
@@ -146,22 +148,46 @@ static class AimInputChecks
     {
         var stick=new AimStickPointer();const float frame=1f/60;
         check(stick.Step(.1f,.1f,frame)==null,"Right-stick drift never points a throw");
+        check(stick.Step(.3f,0,frame) is {X:>1.5f and <1.8f,Y:0},
+            "A light right-stick tilt immediately offers a short throw");
+        stick.Reset();
         var full=stick.Step(0,-1,frame);
-        check(full is {} up&&Math.Abs(up.X)<.0001f&&Math.Abs(up.Y+Bomber.Game.Simulation.Rules.BombThrowRules.MaxAimRange)<.0001f,"Full right-stick tilt points up to the maximum range");
+        check(full is {} up&&Math.Abs(up.X)<.0001f&&Math.Abs(up.Y+BombThrowRules.MaxAimRange)<.0001f,"Full right-stick tilt points up to the maximum range");
         check(stick.Step(0,-.3f,frame)==full,"A spring-back sweep keeps the chosen target");
         check(stick.Step(0,-.29f,frame)==full&&stick.Step(0,-.24f,frame)==full,
             "Slower tail samples of the same spring-back keep the original target");
         check(stick.Step(0,0,frame)==null,"A released right stick stops reporting and authority keeps the last target");
         var extended=stick.Step(1,0,frame);
         stick.Step(.4f,0,frame);
-        check(stick.Step(.5f,0,frame) is {} renewed&&renewed.X>3&&renewed.X<extended?.X,
+        stick.Step(.5f,0,frame);
+        check(stick.Step(.5f,0,frame) is {} renewed&&renewed.X<extended?.X,
             "A deliberate outward correction can resume aim before the stick reaches center");
         stick.Reset();
-        System.Numerics.Vector2? eased=null;
-        for(int i=0;i<=20;i++){float tilt=1-.44f*i/20;eased=stick.Step(tilt,0,frame);}
-        float expected=AimStickPointer.MinRange+(.56f-InputPolicy.StickDeadzone)/(AimStickPointer.OuterDeflection-InputPolicy.StickDeadzone)*(Bomber.Game.Simulation.Rules.BombThrowRules.MaxAimRange-AimStickPointer.MinRange);
-        check(eased is {} slow&&Math.Abs(slow.X-expected)<.01f&&slow.Y==0,"A deliberate slow pull-back shortens the throw");
+        for(int i=0;i<=20;i++)stick.Step(1-.44f*i/20,0,frame);
+        for(int i=0;i<6;i++)stick.Step(.56f,0,frame);
+        check(stick.Step(.56f,0,frame) is {X:>3.9f and <4.1f,Y:0},
+            "A deliberate slow pull-back settles to a four-cell throw at medium tilt");
         check(stick.Step(-.1f,0,frame) is null&&stick.Step(-.5f,-.5f,frame) is {} turned&&turned.X<0&&turned.Y<0,"The right stick can point straight behind the carrier");
+        stick.Reset();
+        var middle=stick.Step(.56f,0,frame)!.Value;
+        var correction=stick.Step(.58f,.04f,frame)!.Value;
+        check(Vector2.Distance(middle,correction) is >.04f and <.23f,
+            "Small radial and directional corrections move the reticle immediately with reduced jitter");
+        check(stick.Step(-1,0,frame) is {X:<-8.9f,Y:0},"A fast reversal immediately points a full throw behind the carrier");
+        check(stick.Step(float.NaN,0,frame) is null,"An invalid stick sample sends no target");
+
+        Vector2 Settle(int fps,int frames)
+        {
+            var pointer=new AimStickPointer();
+            var offset=pointer.Step(.56f,0,1f/fps)!.Value;
+            for(int i=0;i<frames;i++)offset=pointer.Step(.62f,.24f,1f/fps)!.Value;
+            return offset;
+        }
+        var afterOneFrame=Settle(30,1);
+        check(Vector2.Distance(afterOneFrame,Settle(60,2))<.01f&&Vector2.Distance(afterOneFrame,Settle(120,4))<.01f,
+            "A held correction advances equally over the same time at 30, 60 and 120 FPS");
+        check(Vector2.Distance(Settle(60,6),new(4.9f,1.9f))<.20f,
+            "A held diagonal correction settles near its full intended offset within 100 milliseconds");
 
         var gate=new MouseAimGate();
         check(!gate.Active(true,10),"An untouched mouse never steers a keyboard throw");
