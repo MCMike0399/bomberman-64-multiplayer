@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Bomber.Game.Simulation;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 
@@ -33,6 +34,14 @@ public static class PeerFrameRules
                     return Array(d,"players",8,p=>Fields(p,
                         "i:slot i:appearance s:id s:name b:bot n:x n:y n:z n:fx n:fz b:alive b:ghost ?s:latchedTo b:carryFromPrimary b:aiming b:aimSet n:aimX n:aimZ n:aimRange n:primaryHoldProgress n:kickWindup n:kickRecovery b:stunned ?s:knockdownReason n:recoveryRemaining n:recoveryTotal ?s:carriedBy ?s:carryingPlayerId b:airborne b:falling ?s:carrying b:heart i:fire i:bombs i:activeBombs i:pickupSerial ?s:lastPickup i:pumpSerial s:bombType s:ability s:statusEffect n:statusRemaining n:statusScale i:maxFire i:maxBombs b:red b:remote i:wins ?l:ack")&&p.GetProperty("slot").GetInt32() is >=0 and <=7&&p.GetProperty("statusScale").GetSingle() is >0 and <=2) &&
                         Array(d,"bombs",64,b=>Fields(b,"s:id s:ownerId b:ownerCanExit ?s:carrierId i:effectiveLevel n:x n:y n:z i:level i:pumps s:mode i:bounces n:motionRate n:gravityScale n:charge b:charging b:red b:remote n:fuse i:state")) &&
+                        (!d.TryGetProperty("coverWarnings", out _) || Array(d, "coverWarnings", 1024, warning =>
+                            Fields(warning, "i:x i:z n:remaining") &&
+                            warning.GetProperty("x").GetInt32() is >= 0 and < 32 &&
+                            warning.GetProperty("z").GetInt32() is >= 0 and < 32 &&
+                            warning.GetProperty("remaining").GetSingle() is >= 0 and <= BlastSession.CoverWarningSeconds)) &&
+                        (!d.TryGetProperty("seaSurge",out var surge)||surge.ValueKind==JsonValueKind.Null||
+                            Fields(surge,"i:beacon n:age")&&surge.GetProperty("beacon").GetInt32() is >=0 and <LostAtSeaRules.BeaconCount&&
+                            surge.GetProperty("age").GetSingle() is >=0 and <LostAtSeaRules.WarningSeconds+LostAtSeaRules.WashSeconds) &&
                         (!d.TryGetProperty("meteors",out _)||Array(d,"meteors",8,m=>Fields(m,"s:id n:x n:z n:remaining")&&
                             m.GetProperty("x").GetSingle() is >=0 and <32&&m.GetProperty("z").GetSingle() is >=0 and <32&&
                             m.GetProperty("remaining").GetSingle() is >=0 and <=BlastStages.MeteorWarningSeconds)) &&

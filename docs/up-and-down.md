@@ -7,13 +7,13 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
 
 ## Authored layout
 
-- A 24×26 grid contains a narrow high square ring and a broad green crown at
+- A 24×26 grid contains a narrow high ring and a broad green crown at
   elevation 4. Pale staggered north/south links connect crown and perimeter.
 - Long pale middle piers sit at elevation 2. Six purple flights connect crown
   to both piers and both piers to the two ends of the low central reward deck
   at elevation 0. Each flight spans three cells and two elevation units.
-- Water fills the gaps. Piers/deck continue beneath the front ring, and the
-  south link passes above the low deck. These are independently walkable
+- Water fills the gaps. The piers continue beneath both end rails. The low deck
+  runs beneath the front rail and south link. These are independently walkable
   surfaces. Exposed edges have ordinary gravity and lethal water contact.
 - The first four spawns occupy the ring corners; four additional starts support
   this project's eight-player matches on the upper perimeter.
@@ -24,7 +24,9 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
 - Sudden death uses the shared rising-water policy, beginning at the one-minute
   warning. Low terrain submerges before the piers; the ring is the last refuge.
 
-The middle piers catch inward falls from the upper side rails. Open water
+The rear rail moved three cells toward the center, and the piers extend back
+under it. The middle piers catch inward drops from both end rails when players
+line up above a pier. The long side rails also have inward drop routes. Open water
 separates the middle piers and central lower deck between stair flights.
 The outside of the upper ring also opens onto the water. Destructible
 blocks use original procedural gray stone cubes with pale worn rims and square
@@ -38,6 +40,8 @@ budget is requested gameplay tuning; the former twelve-block layout followed
 a plausible visual reading, not a verified original coordinate census. No original textures, models, music or reference scans ship in the game.
 
 ## Rendered views
+
+These reference views predate the rear-rail realignment.
 
 ![Ordinary battle camera](images/up-and-down-overview.png)
 

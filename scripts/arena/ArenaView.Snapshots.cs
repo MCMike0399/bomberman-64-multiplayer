@@ -17,6 +17,7 @@ public partial class ArenaView
     public void State(JsonElement data,long tick=-1)
     {
         if(_terrain==null)return;
+        ObserveMovementPreviewState(data);
         if(PrimeFirstUseGeometry)PrimeInArena();
         _snapshotTick=tick<0?_snapshotTick+2:tick;
         int round=(int)F(data,"round");
@@ -42,6 +43,26 @@ public partial class ArenaView
             }
         }
         var seen=_seenEntities;seen.Clear();
+        if (data.TryGetProperty("coverWarnings", out var warnings))
+            foreach (var warning in warnings.EnumerateArray())
+            {
+                int x = warning.GetProperty("x").GetInt32(), z = warning.GetProperty("z").GetInt32();
+                string id = $"cover-warning:{x}:{z}";
+                seen.Add(id);
+                if (!_entities.TryGetValue(id, out var node))
+                {
+                    float centerX = x + .5f, centerZ = z + .5f;
+                    node = new CoverRespawnWarning(_art)
+                    {
+                        Name = $"CoverWarning_{x}_{z}",
+                        Position = new(centerX, _terrain.Surface(centerX, centerZ), centerZ)
+                    };
+                    _effects.AddChild(node);
+                    _entities[id] = node;
+                    node.SetProcess(BattleMotionActive);
+                }
+                ((CoverRespawnWarning)node).SetRemaining(F(warning, "remaining"));
+            }
         _livingBombers.Clear();
         foreach(var p in data.GetProperty("players").EnumerateArray())
         {
@@ -103,14 +124,17 @@ public partial class ArenaView
                 if(carrier!=null&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel bomber)bomber.Pump(model.Charge);
             }
         }
+        _snapshotHazards.Clear();
         foreach(var h in data.GetProperty("hazards").EnumerateArray())
         {
             string id=h.GetProperty("id").GetString()!;
-            if(_explosions.TryGetValue(id,out var active)&&GodotObject.IsInstanceValid(active))continue;
+            _snapshotHazards.Add(id);
+            if(_explosions.ContainsKey(id))continue;
             float y=h.TryGetProperty("y",out var yValue)?yValue.GetSingle()*TempleStageView.HeightScale:_terrain.Surface(F(h,"x"),F(h,"z"));
             float radius=F(h,"r"),age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
             bool red=h.TryGetProperty("red",out var redValue)&&redValue.GetBoolean();
-            var blast=new ExplosionView(_art,radius,red,age,_explosions.Count>=16){Position=new(F(h,"x"),y+.3f,F(h,"z"))};
+            bool reducedDetail=_explosions.Count>=16&&_explosions.Values.Count(GodotObject.IsInstanceValid)>=16;
+            var blast=new ExplosionView(_art,radius,red,age,reducedDetail){Position=new(F(h,"x"),y+.3f,F(h,"z"))};
             float verticalRadius = BlastGeometry.VerticalRadius(_terrain.Layout, radius);
             if (verticalRadius < radius)
                 blast.Scale = new(1, verticalRadius / radius, 1);
@@ -150,6 +174,7 @@ public partial class ArenaView
         Present(_presentation.Read(data));
         if(data.TryGetProperty("blizzard",out var weather))_terrain.SetBlizzard(weather);
         if(data.TryGetProperty("gutter",out var current))_terrain.SetGutter(current);
+        _terrain.SetSeaSurge(data.TryGetProperty("seaSurge",out var surge)?surge:default);
         UpdateClosure(data,(int)F(data,"closedLeft"),(int)F(data,"closedRight"));
     }
 }

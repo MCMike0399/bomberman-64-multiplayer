@@ -1,5 +1,6 @@
 """Free exact packaged replay and captured-input checks; no graphics qualification."""
 import argparse
+from functools import cache
 import json
 import re
 from pathlib import Path
@@ -35,6 +36,9 @@ def compare_inputs(directory, output):
     targets = ('macos-arm64', 'windows-x64', 'linux-x64')
     inputs = []; stages = []; bindings = {}
     for stage in mesh_inputs.STAGES:
+        # Both comparisons consume the same validated traces, including the
+        # Mac reference shared by the two OS pairs. Bound the cache to one stage.
+        read_trace = cache(mesh_inputs.load)
         folders = {t: directory / ('native-contracts-' + t) / 'inputs' / stage for t in targets}
         valid = {}; errors = {}
         for target, folder in folders.items():
@@ -58,12 +62,20 @@ def compare_inputs(directory, output):
                 mesh_inputs.require(len({v['revision'] for v in valid.values()}) == 1, 'Stage native source identities differ')
                 reference = folders[targets[0]] / 'run-0'; candidate = folders[target] / 'run-0'
                 destination = output / stage / target
-                captured = mesh_inputs.compare_captured(reference, candidate, destination / 'captured',
-                                                       stage=stage, expected_revision=valid[target]['revision'])
-                raw = mesh_inputs.compare(reference, candidate, destination / 'unused-builders')
+                captured_output = destination / 'captured'
+                captured = mesh_inputs.compare_captured(reference, candidate, captured_output,
+                                                       stage=stage, expected_revision=valid[target]['revision'], read_trace=read_trace)
+                if captured:
+                    report = json.loads((captured_output / 'report.json').read_text())
+                    difference = next((report[field]['path'] for field in (
+                        'firstInventoryDifference', 'firstCapturedMeshDifference', 'firstSceneDifference')
+                        if report.get(field) and 'path' in report[field]), None)
+                    print(f'FAIL captured inputs {stage}/{target}: {difference or "see captured comparison"}', flush=True)
+                raw = mesh_inputs.compare(reference, candidate, destination / 'unused-builders', read_trace=read_trace)
                 row.update(exactCapturedInputExitCode=captured, rawUnusedBuilderExitCode=raw)
             except (OSError, ValueError, KeyError, TypeError) as error:
                 row['error'] = str(error)
+                print(f'FAIL captured input evidence {stage}/{target}: {error}', flush=True)
             comparisons.append(row); inputs.append(row)
         stages.append({'stage': stage, 'passed': len(valid) == 3 and all(r['exactCapturedInputExitCode'] == 0 for r in comparisons),
                        'collectionErrors': errors, 'comparisons': comparisons})

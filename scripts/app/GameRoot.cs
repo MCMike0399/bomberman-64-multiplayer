@@ -98,9 +98,12 @@ public partial class GameRoot : Node3D
     public void ConfigureRosterSlot(int slot,string role,int appearance)=>_menu.ConfigureRosterSlot(slot,role.ToLowerInvariant() switch {"human"=>RosterRole.Human,"cpu"=>RosterRole.Cpu,"off"=>RosterRole.Off,_=>throw new ArgumentException("Role must be human, cpu or off.")},appearance);
     public void SetOnlineAppearance(int appearance)=>_menu.SetOnlineAppearance(appearance);
 
+    internal bool PreviewOnlineMovement { get; set; }
+    internal Vector3? RenderedPlayerPosition(string id) => _arena.RenderedPlayerPosition(id);
     public override async void _Ready()
     {
         var args=OS.GetCmdlineUserArgs();
+        PreviewOnlineMovement = args.Contains("--preview-online-movement");
         _crashVulkanFirstFrame=OperatingSystem.IsWindows()&&args.Contains("--qa-vulkan-first-frame-crash");
         if(args.Contains("--generate-bomber-meshes"))
         {
@@ -435,12 +438,12 @@ public partial class GameRoot : Node3D
         ScreenName="Lobby";_arena.Visible=false;_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen("Lobby",restoreFocus);
     }
     /// <summary>Adds a right-stick offset or mouse/trackpad point for a seat's carried bomb.</summary>
-    private PlayerInput WithPointer(PlayerInput input,int seat,string? playerId)
+    private PlayerInput WithPointer(PlayerInput input,int seat,string? playerId,float delta)
     {
         var hub=ControllerHub.Current;
-        var offset=hub.AimStickOffset(seat);
-        if(playerId==null||!_arena.LocalCarrier(playerId,out _)){hub.MouseAimActive(seat,false);return input;}
-        bool mouse=hub.MouseAimActive(seat,true,stickAiming:offset.HasValue);
+        bool carrying=playerId!=null&&_arena.LocalCarrier(playerId,out _);
+        var offset=hub.AimStickOffset(seat,carrying,delta);
+        bool mouse=hub.MouseAimActive(seat,carrying,stickAiming:offset.HasValue);
         if(offset is {} stick)return input with {AimTarget=stick,AimRelative=true};
         return mouse?input with {AimTarget=_arena.ArenaPoint(GetViewport().GetMousePosition())}:input;
     }
@@ -511,13 +514,20 @@ public partial class GameRoot : Node3D
         var session=_session;if(session==null)return;
         if(session is NetworkSession reconnecting&&reconnecting.ConnectionGeneration!=_networkGeneration)
         {_networkGeneration=reconnecting.ConnectionGeneration;_fixtureInputPublication.Invalidate();session.ReleaseInputs();ControllerHub.Current.RearmControls();}
-        if(ScreenName=="Match" && !_preparingStageForPlay && !(_tutorialLessonId is not null && _tutorialHud.Finished))for(int i=0;i<session.LocalPlayerCount;i++)
+        bool takesInput = ScreenName=="Match" && !_preparingStageForPlay && !(_tutorialLessonId is not null && _tutorialHud.Finished);
+        var previewSession = PreviewOnlineMovement && takesInput &&
+            session is NetworkSession { Party: { Hosting: "cluster", Phase: "playing" }, Status: "Connected", ConnectionNotice: null } dedicated
+            ? dedicated : null;
+        if (previewSession is null) _arena.ObserveMovementPreview(null, 0, default, null);
+        if(takesInput)for(int i=0;i<session.LocalPlayerCount;i++)
         {
             var playerId=session is NetworkSession network?network.PlayerId:$"local-{i}";
             var publication=_fixtureInputPublication.Capture(session,i);
-            var input=_injected.TryGetValue(i,out var injected)?injected():WithPointer(PlayerControls.Read(i,session.LocalPlayerCount,SupportsLatchedBombCarry),i,playerId);
+            var input=_injected.TryGetValue(i,out var injected)?injected():WithPointer(PlayerControls.Read(i,session.LocalPlayerCount,SupportsLatchedBombCarry),i,playerId,(float)delta);
             _fixtureInputPublication.PublishFrame(publication,input);
             if(playerId!=null)_arena.SetLocalInput(playerId,input);
+            if (previewSession is not null)
+                _arena.ObserveMovementPreview(playerId, previewSession.ConnectionGeneration, input, previewSession.LatestInputSend);
         }
         if(session is not LocalSession || ScreenName=="Match")session.Advance(delta);
         foreach(var envelope in session.DrainMessages())

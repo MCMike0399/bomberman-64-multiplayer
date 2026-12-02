@@ -14,10 +14,10 @@ all presets retain it. Use the focused `--field-of-grass` authority checks and
 `field-of-grass` / `field-of-grass-network` journeys. Graphical images require
 separate review; headless checks do not approve the art or establish delivery.
 
-## Lost at Sea (2026-11-15 source work)
+## Lost at Sea
 
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
-glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
+glass, rubber salvage runways, eight rim starts and four beacon-triggered waves.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
 throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
@@ -26,7 +26,7 @@ throw aiming, recovery and reset keep their normal safeguards. Use focused
 ## Expanded-roster AI validation (2026-11-15)
 
 The historical agency policy comparison keeps its original six arenas, 72 runs,
-three-bomb reference loadout and unchanged thresholds. CLI diagnostics and the
+three-bomb reference loadout, permanent cover destruction and original thresholds. CLI diagnostics and the
 full gameplay soak keep all ten arenas/120 cases at current resources. The
 24 new-stage engagement fixtures walk the human from the real spawn into a
 reachable court: an actual Gutter cap drop and actual Lost glass inertia are
@@ -57,6 +57,30 @@ ordering continue. Dedicated and peer hosts use the same deadline. The local
 adapter refreshes its in-process input heartbeat without replaying old payloads;
 respawn-cleared controls must stay cleared. Fresh input resumes immediately.
 `StaleInputChecks` covers silence, fresh resumption and local/peer parity.
+
+## Block respawn
+
+In normal battles, broken cover returns in its original cell 30 seconds after
+destruction by default. The host can select Off or 5–60 seconds in five-second
+steps. The final three seconds publish a white particle warning. The block
+becomes solid at the end of the cooldown and eliminates living occupants whose
+bodies intersect its volume, including players with a heart. A held player
+above the block survives and lands on top if their carrier is crushed. Ghosts
+caught inside move to nearby safe land, with distance measured in three
+dimensions. The block clears embedded pickups and bombs, releasing bomb
+capacity for their owners. Closed or submerged cells cancel pending returns.
+Round end clears cooldowns. Practice and lessons have no cover respawns.
+CPU navigation responds to the same three-second warning players see.
+Blast ignition can break the restored block and starts a new cooldown with a
+fresh item roll. Lingering flames from earlier ignitions leave the new block solid.
+
+In the 1997 Rock Garden footage, the rocks north-west of the cross, east of
+the center pillar and by the south end disappear during the round. White puffs
+pulse at these positions from approximately 2:14 and the rocks return around
+2:18, as the round clock moves from 1:14 to 1:12. Nearby bomb blasts make the
+cause of individual eliminations ambiguous. Blast Circuit's per-block timing,
+lethal overlap and handling of embedded entities are project rules.
+[Earlier destruction](https://www.youtube.com/watch?v=TM25Xa0DgCI&t=89s) · [Warning and return](https://www.youtube.com/watch?v=TM25Xa0DgCI&t=133s)
 
 ## Authority, transport and presentation
 
@@ -154,10 +178,11 @@ relay capacity before starting, and retain ordinary guest departure/reconnect
 without resetting a healthy peer match. The cluster pool excludes legacy IDs
 so they cannot bypass active-execution budgets.
 
-Quick Play's 2026-10-27 source policy is a service-owned 60-second countdown
-for a stable roster of at least two connected humans. Joins, departures and
-reconnects restart it while two remain; otherwise cancel it. Anonymous leaders
-have no start/rule-edit privileges, including before a second player arrives.
+Quick Play runs on the dedicated server in source as of 2026-12-01. Its
+service-owned 60-second countdown waits for a dedicated slot after the deadline.
+Joins, departures and reconnects restart the countdown while at least two
+humans remain connected. It cancels below two. Anonymous leaders have no
+start/rule-edit privileges, including before a second player arrives.
 Public matches exclude new strangers during gameplay/results while retained
 seats can reconnect. Preserve the fresh countdown after results and cancellation
 of expired capacity retries on roster changes. `PublicMatchmakingChecks` retains
@@ -790,6 +815,8 @@ three covered arenas. This changes CPU decision safety, not movement physics.
 elevated starting posts, center marker, eight-seat adaptation and changing
 lateral current. Grounded players and free bombs receive collision-safe drift;
 held/airborne objects and dry caps do not. Bots countersteer and forecast
-ground-bomb advection. Closing grates reuse columns/crush, with continuous
+ground-bomb advection. The lit side is direction of travel, opposite the
+current. The eye warns the entire occupied spawn cap and fires a quick,
+non-damaging push to clear campers. Closing grates reuse columns/crush, with continuous
 closed-column checks after current movement. Current speeds, intervals and
 cover counts are project tuning, not recovered original constants.

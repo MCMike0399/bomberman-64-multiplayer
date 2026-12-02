@@ -125,7 +125,7 @@ public partial class ArcadeMenu
     {
         var screen=Screen("Advanced");var box=Card(screen,new(64,42),new(1312,758));
         StudioTheme.Heading(box,"Advanced match settings",38);
-        Copy(box,"Each destroyed block rolls independently. Uncollected items disappear after their lifetime.",18);
+        Copy(box,"White particles warn that a block is about to return and crush anyone in its way.",18).Name="BlockRespawnHint";
         var columns=StudioTheme.Row(box,40);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
         var rules=StudioTheme.Column(columns,4);rules.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         var items=StudioTheme.Column(columns,10);items.SizeFlagsHorizontal=SizeFlags.ExpandFill;
@@ -133,6 +133,9 @@ public partial class ArcadeMenu
         {parent.AddChild(new ArcadeRuleDial{Name=name.Replace(" ",""),Caption=name,ReadValue=read,ChangeValue=change,ValueWidth=125});}
         Rule(rules,"Item drop chance",()=>$"{_advanced.DropPercent}%",d=>_advanced=_advanced with{DropPercent=Cycle(_advanced.DropPercent,d*5,0,100)});
         Rule(rules,"Block amount",()=>$"{_advanced.BlockPercent}%",d=>_advanced=_advanced with{BlockPercent=Cycle(_advanced.BlockPercent,d*5,0,100)});
+        Rule(rules,"Block respawn",() => _advanced.BlockRespawnSeconds == 0 ? "Off" : $"{_advanced.BlockRespawnSeconds}s",
+            d => _advanced = _advanced with { BlockRespawnSeconds = Cycle(_advanced.BlockRespawnSeconds,
+                d * AdvancedRules.BlockRespawnStepSeconds, 0, AdvancedRules.MaxBlockRespawnSeconds) });
         Rule(rules,"Item lifetime",()=>$"{_advanced.ItemSeconds}s",d=>_advanced=_advanced with{ItemSeconds=Cycle(_advanced.ItemSeconds,d*5,5,60)});
         Rule(rules,"Blast stack cap",()=>_advanced.MaxFire.ToString(),d=>_advanced=_advanced with{MaxFire=Cycle(_advanced.MaxFire,d,1,5)});
         Rule(rules,"Bomb stack cap",()=>_advanced.MaxBombs.ToString(),d=>_advanced=_advanced with{MaxBombs=Cycle(_advanced.MaxBombs,d,1,8)});
@@ -160,6 +163,8 @@ public partial class ArcadeMenu
     public void ShowAdvanced()
     {
         _advancedReturn=_page=="RematchSetup"?"RematchSetup":_practice?"Practice":_hostBotBox.Visible?"HostSetup":"Setup";
+        ((Control)_screens["Advanced"].FindChild("Blockrespawn",true,false)).Visible=!_practice;
+        ((Control)_screens["Advanced"].FindChild("BlockRespawnHint",true,false)).Visible=!_practice;
         ShowScreen("Advanced");
         foreach(string type in AdvancedRules.ItemTypes)
             ((CheckButton)_screens["Advanced"].FindChild("Allow_"+type,true,false)).SetPressedNoSignal(_advanced.Allows(type));
@@ -193,6 +198,6 @@ public partial class ArcadeMenu
     {
         _background.SelectArena(StageIds[_stage.Selected]);
         if(_onlineStage!=null){_onlineStage.StageIndex=_stage.Selected;_onlineStage.QueueRedraw();}
-        _stageDescription.Text=_stage.Selected switch {0=>"Climb the outer walkways. Send a pumped bomb\nover the ledge. Watch the water below.",1=>"An open arena with pillars and breakable blocks.\nFind an escape before lighting the fuse.",2=>"Battle over the sea on three suspended levels.\nUse purple stairs to reach the lower item decks.",4=>"Brave changing winds on a frozen snowfield.\nBreak ice cones. Escape the closing avalanches.",3=>"Rule the castle bridges or fight beneath them.\nFour corner staircases connect both floors.",6=>"Hide normal bombs in the swaying meadow.\nUse the side banks. Dodge falling fireballs.",7=>"Ride changing currents through shallow water.\nUse the posts and escape closing grates.",8=>"Battle on a gently rocking pirate deck.\nUse the mast and barrels for cover.",9=>"Anticipate turns on the slippery violet glass.\nThe pale outer rim gives your boots a grip.",_=>"Risk the recessed chamber for its eight blocks.\nOnly two stairways lead back to the upper court."};
+        _stageDescription.Text=_stage.Selected switch {0=>"Climb the outer walkways. Send a pumped bomb\nover the ledge. Watch the water below.",1=>"An open arena with pillars and breakable blocks.\nFind an escape before lighting the fuse.",2=>"Battle over the sea on three suspended levels.\nUse purple stairs to reach the lower item decks.",4=>"Brave changing winds on a frozen snowfield.\nBreak ice cones. Escape the closing avalanches.",3=>"Rule the castle bridges or fight beneath them.\nFour corner staircases connect both floors.",6=>"Hide normal bombs in the swaying meadow.\nUse the side banks. Dodge falling fireballs.",7=>"Ride the shifting current through the lock.\nDrop when the eye marks your post.",8=>"Battle on a gently rocking pirate deck.\nUse the mast and barrels for cover.",9=>"Slide across glass or brake on rubber treads.\nWhen a beacon lights up, clear its sector.",_=>"Risk the recessed chamber for its eight blocks.\nOnly two stairways lead back to the upper court."};
     }
 }

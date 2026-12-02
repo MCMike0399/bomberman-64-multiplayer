@@ -46,8 +46,10 @@ public partial class PlaytestDriver
         async Task SelfBomb(bool final,string label)
         {
             int cues=_root.BattleAudio.Counts.GetValueOrDefault("round-win");
+            int blastEffects=BlastEffects();
             Input(0,new PlayerInput(0,0,A:true));await Frames(4);Input(0,default);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"real self-elimination reaches "+label,200);
+            Check(BlastEffects()==blastEffects+1&&Presentation.GetProperty("explosions").GetArrayLength()==1,"deciding bomb starts one visible blast for "+label);
             Check(_root.ScreenName=="Match","finish stays in the arena before "+label+" results");
             var winner=State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("alive").GetBoolean());
             var name=PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32());
@@ -55,12 +57,17 @@ public partial class PlaytestDriver
             Check(_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.Hud.BattleHud>().Single().Visible,"finish HUD remains visible for "+label);
             await Frames(12);await Capture("finish-"+label);
             Input(1,new PlayerInput(1,0,A:true));
-            await Frames(30);Input(1,default);
+            await Frames(8);await Capture("finish-"+label+"-after-blast",0);
+            await Frames(22);Input(1,default);
             Check(_root.ScreenName=="Match"&&State.GetProperty("phase").GetInt32()==3,"finish remains visible after 1.4 seconds for "+label);
             var still=State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==winner.GetProperty("id").GetString());
             Check(still.GetProperty("x").GetSingle()==winner.GetProperty("x").GetSingle()&&State.GetProperty("bombs").GetArrayLength()==0,"movement and bomb inputs cannot alter finished "+label);
             Check(_root.BattleAudio.Counts.GetValueOrDefault("round-win")==cues+1,"repeated finish snapshots play one fanfare for "+label);
+            int played=BlastEffects()-blastEffects;
+            Check(played==1&&Presentation.GetProperty("explosions").GetArrayLength()==0,$"deciding blast expires without replay during {label} (played {played} times)");
         }
+        int BlastEffects()=>Presentation.GetProperty("effects").EnumerateObject()
+            .Where(effect=>effect.Name.StartsWith("blast-",StringComparison.Ordinal)).Sum(effect=>effect.Value.GetInt32());
         Label Announcement()=>(Label)_root.FindChild("RoundAnnouncement",true,false)!;
         Label Detail()=>(Label)_root.FindChild("RoundAnnouncementDetail",true,false)!;
     }

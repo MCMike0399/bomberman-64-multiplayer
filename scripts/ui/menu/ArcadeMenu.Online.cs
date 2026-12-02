@@ -26,7 +26,7 @@ public partial class ArcadeMenu
         var columns=StudioTheme.Row(box,36);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
         var identity=StudioTheme.Column(columns,8);identity.CustomMinimumSize=new(330,0);
         Section(identity,"Your bomber");
-        _onlinePreview=new CharacterPreview {CustomMinimumSize=new(300,196),Selected=true};identity.AddChild(_onlinePreview);
+        _onlinePreview=new CharacterPreview {CustomMinimumSize=new(300,196),Selected=true,UseTheatreLighting=true};identity.AddChild(_onlinePreview);
         // A dial like the setup rules: left/right walks the suits both ways, confirm steps forward.
         _onlineAppearanceButton=new ArcadeRuleDial {Name="OnlineAppearance",Caption="Suit",ValueWidth=150,
             ReadValue=()=>ArcadeTheme.Word(RosterSelection.AppearanceNames[_onlineAppearance]),ChangeValue=direction=>SetOnlineAppearance((_onlineAppearance+direction+8)%8)};
@@ -57,7 +57,7 @@ public partial class ArcadeMenu
         Hint(join,"A one-minute countdown starts once two players are in; new arrivals restart it.",15);
         _onlineButtons.Add(StudioTheme.Button(join,"Play online",()=>OnlineRequested?.Invoke(NetworkMode.QuickPlay)));
         _onlineButtons[2].Name="PlayOnline";
-        Hint(join,"Quick Play may use a player host, so direct peers share connection addresses. Server only rooms stay on the cluster.",14);
+        Hint(join,"Private rooms with direct peer connections share connection addresses between players.",14);
         var download=StudioTheme.Quiet(StudioTheme.Button(join,"Get latest release",()=>OS.ShellOpen("https://github.com/MCMike0399/bomberman-64-multiplayer/releases/latest")));
         download.Name="ManualDownload";
         var status=Copy(box,"Choose a room or find other players.",15);status.Name="OnlineNotice";status.AddThemeColorOverride("font_color",StudioTheme.Clay);

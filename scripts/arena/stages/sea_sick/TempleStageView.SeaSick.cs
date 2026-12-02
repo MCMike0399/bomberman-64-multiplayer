@@ -7,6 +7,7 @@ namespace BlastCircuit.Arena.Stages;
 
 public partial class TempleStageView
 {
+    private const float ShipWaterline=-2.1f;
     private static readonly Dictionary<string,ArrayMesh> ShipMeshes=[];
 
     private void BuildSeaSick()
@@ -96,10 +97,12 @@ public partial class TempleStageView
             // Fixed world sea; the complete ship, actors and effects rock together
             // above it in ArenaView's StageAssembly, leaving the horizon steady.
             _water=new MeshInstance3D{Name="ShipOcean",TopLevel=true,Mesh=PrimitiveTemplates.Get("PlaneMesh",("size",new Vector2(160,160)),("subdivide_width",180),("subdivide_depth",180)),
-                MaterialOverride=new ShaderMaterial{Shader=ArtMaterials.SeaWaterShaderFor(GraphicsQuality.Current),RenderPriority=-16},Position=new(Width/2f,-2.1f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
+                MaterialOverride=new ShaderMaterial{Shader=ArtMaterials.SeaWaterShaderFor(GraphicsQuality.Current),RenderPriority=-16},Position=new(Width/2f,ShipWaterline,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
             AddChild(new MeshInstance3D{Name="Seabed",TopLevel=true,Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),
                 MaterialOverride=_art.Color(new("0f3a46"),.95f),Position=new(Width/2f,-4.5f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
             BuildShipSignalCoast();
+            var authored=BlastStages.Get(BlastStages.SeaSick);
+            if(Width==authored.Width&&Depth==authored.Height)BuildShipTraffic();
         }
     }
 
@@ -108,7 +111,7 @@ public partial class TempleStageView
     public void FitSeaSickMiniature(float radius)
     {
         if(!_seaSick||IncludeScenery)return;
-        var disc=ShipLathe(this,new(12.2f,-2.1f,9.5f),[(-.06f,radius),(0,radius)],_art.Color(new("24586b"),.72f),"miniature-sea:"+radius);
+        var disc=ShipLathe(this,new(12.2f,ShipWaterline,9.5f),[(-.06f,radius),(0,radius)],_art.Color(new("24586b"),.72f),"miniature-sea:"+radius);
         disc.Name="SeaSickMiniatureSea";disc.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
@@ -147,17 +150,22 @@ public partial class TempleStageView
         if(WeatherActive){_shipLifeClock+=delta;foreach(var motion in _shipLife)motion(_shipLifeClock);}
         var inverse=GlobalTransform.AffineInverse();float roll=-GlobalBasis.Z.Y;
         foreach(var paint in _shipMaterials){paint.SetShaderParameter("ship_inverse",inverse);paint.SetShaderParameter("ship_roll",roll);}
-        if(_water?.MaterialOverride is ShaderMaterial sea)
-        {sea.SetShaderParameter("ship_inverse",inverse);sea.SetShaderParameter("ambient_clock",_shipLifeClock);}
         if(_shipLanternLight!=null)_shipLanternLight.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
-        if(_graphicsRevision==GraphicsQuality.Revision)return;
-        foreach(var paint in _shipMaterials)GraphicsQuality.ApplyShaderDetail(paint);
+        bool qualityChanged=_graphicsRevision!=GraphicsQuality.Revision;
         if(_water?.MaterialOverride is ShaderMaterial ocean)
         {
-            ocean.Shader=ArtMaterials.SeaWaterShaderFor(GraphicsQuality.Current);
-            GraphicsQuality.ApplyShaderDetail(ocean);if(_lighting is {} look){look.ApplyWater(ocean);ApplyShipLighting(look);}
-            ocean.SetShaderParameter("seabed_height",-4.5f);
+            if(qualityChanged)
+            {
+                ocean.Shader=ArtMaterials.SeaWaterShaderFor(GraphicsQuality.Current);
+                GraphicsQuality.ApplyShaderDetail(ocean);
+                if(_lighting is {} look){look.ApplyWater(ocean);ApplyShipLighting(look);}
+                ocean.SetShaderParameter("seabed_height",-4.5f);
+            }
+            ocean.SetShaderParameter("ship_inverse",inverse);
+            ocean.SetShaderParameter("ambient_clock",_shipLifeClock);
         }
+        if(!qualityChanged)return;
+        foreach(var paint in _shipMaterials)GraphicsQuality.ApplyShaderDetail(paint);
         _graphicsRevision=GraphicsQuality.Revision;
     }
 

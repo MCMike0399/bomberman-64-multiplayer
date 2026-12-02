@@ -14,7 +14,7 @@ static class AgencyDiagnostics
     // Fixed 2026-10-26 algorithm comparison. New maps have different traversal
     // contracts and are measured separately; CLI/full-soak coverage remains independent of this fixed reference.
     internal static readonly string[] ComparisonStages=["sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle","greedy-trap"];
-    internal static List<Result> ComparisonMatrix()=>Matrix(3,ComparisonStages);
+    internal static List<Result> ComparisonMatrix()=>Matrix(3,ComparisonStages,blockRespawnSeconds:0);
     internal sealed record Result(string Stage,string Difficulty,int Seed,string Scenario,int ActiveTicks,
         int CellChanges,int PingPongs,int LongestPingPongStreak,int DistinctCells,int Bombs,int HumanPressureBombs,
         int FirstPressureTick,int LongestPressureGapTicks,int LongestStillTicks,
@@ -29,9 +29,9 @@ static class AgencyDiagnostics
 
     /// <summary>One bot against one idle, renewed-invulnerable player on a stock arena:
     /// the reported "neutral" situation where nothing forces the CPU to react.</summary>
-    internal static Result IdleHuman(string stageId,string level,int seed,int ticks=1800,bool trace=false,int? startingBombs=null)
+    internal static Result IdleHuman(string stageId,string level,int seed,int ticks=1800,bool trace=false,int? startingBombs=null,int? blockRespawnSeconds=null)
     {
-        var arena=BlastStages.Get(stageId);var f=new Fixture(arena,2,seed,level,startingBombs:startingBombs);
+        var arena=BlastStages.Get(stageId);var f=new Fixture(arena,2,seed,level,startingBombs:startingBombs,blockRespawnSeconds:blockRespawnSeconds);
         f.Session.AiTestAddHuman("cpu-0",0);
         var spawn=arena.Spawns[0];f.Session.AiTestPosition("cpu-0",spawn.X+.5f,spawn.Z+.5f);f.Step(61);
         var human=f.Session.AiTestPlayers.Single(p=>p.Id=="cpu-0");
@@ -40,9 +40,9 @@ static class AgencyDiagnostics
     }
 
     /// <summary>Ordinary all-CPU match observed from the first bot slot.</summary>
-    internal static Result AllBots(string stageId,string level,int seed,int bots,int ticks=1800,bool trace=false,int? startingBombs=null)
+    internal static Result AllBots(string stageId,string level,int seed,int bots,int ticks=1800,bool trace=false,int? startingBombs=null,int? blockRespawnSeconds=null)
     {
-        var arena=BlastStages.Get(stageId);var f=new Fixture(arena,bots,seed,level,startingBombs:startingBombs);f.Step(61);
+        var arena=BlastStages.Get(stageId);var f=new Fixture(arena,bots,seed,level,startingBombs:startingBombs,blockRespawnSeconds:blockRespawnSeconds);f.Step(61);
         var bot=f.Session.AiTestPlayers.Single(p=>p.Id=="cpu-0");
         return Observe(f,arena,level,seed,$"{bots}-bots",ticks,bot,null,trace);
     }
@@ -180,15 +180,15 @@ static class AgencyDiagnostics
 
     /// <summary>Every stock battle arena, level and both soak seeds: one bot facing an idle
     /// player, and the first of four CPUs in an ordinary match. 60 seconds each.</summary>
-    internal static List<Result> Matrix(int? startingBombs=null,IReadOnlyList<string>? stages=null)
+    internal static List<Result> Matrix(int? startingBombs=null,IReadOnlyList<string>? stages=null,int? blockRespawnSeconds=null)
     {
         var results=new List<Result>();
         foreach(string stage in stages??new[]{"sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle","greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"})
         foreach(string level in new[]{"easy","medium","hard"})
         foreach(int seed in new[]{64,9876})
         {
-            results.Add(IdleHuman(stage,level,seed,startingBombs:startingBombs));
-            results.Add(AllBots(stage,level,seed,4,startingBombs:startingBombs));
+            results.Add(IdleHuman(stage,level,seed,startingBombs:startingBombs,blockRespawnSeconds:blockRespawnSeconds));
+            results.Add(AllBots(stage,level,seed,4,startingBombs:startingBombs,blockRespawnSeconds:blockRespawnSeconds));
         }
         return results;
     }

@@ -1,5 +1,6 @@
 using Godot;
 using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.Rules;
 namespace BlastCircuit.UI.Menu;
 
 public partial class StagePreview : Control
@@ -35,7 +36,7 @@ public partial class StagePreview : Control
             if(StageIndex!=3&&x%3==0&&z%3==0&&x>0&&z>0)
             {DrawRect(new Rect2(p-new Vector2(.41f*s,1.35f*s),new Vector2(.82f*s,1.35f*s)),new Color("d1b879"));DrawRect(new Rect2(p-new Vector2(.53f*s,1.53f*s),new Vector2(1.06f*s,.3f*s)),new Color("fff0b6"));}
         }
-        string name=StageIndex==0?"Sunken Temple":StageIndex==1?"Rock Garden":StageIndex==2?"Up & Down":StageIndex==4?"Blizzard Battle":StageIndex==3?"Top Rules":StageIndex==6?"Field of Grass":StageIndex==8?"Sea Sick":StageIndex==7?"In the Gutter":StageIndex==9?"Lost at Sea":"Greedy Trap",detail=StageIndex==0?"4 levels":StageIndex==1?"Walled garden":StageIndex==2?"3 levels":StageIndex==4?"Wind & avalanches":StageIndex==3?"Castle bridges":StageIndex==6?"Hidden bombs":StageIndex==8?"Pirate deck":StageIndex==7?"Changing currents":StageIndex==9?"Slippery glass":"Reward pit";
+        string name=StageIndex==0?"Sunken Temple":StageIndex==1?"Rock Garden":StageIndex==2?"Up & Down":StageIndex==4?"Blizzard Battle":StageIndex==3?"Top Rules":StageIndex==6?"Field of Grass":StageIndex==8?"Sea Sick":StageIndex==7?"In the Gutter":StageIndex==9?"Lost at Sea":"Greedy Trap",detail=StageIndex==0?"4 levels":StageIndex==1?"Walled garden":StageIndex==2?"3 levels":StageIndex==4?"Wind & avalanches":StageIndex==3?"Castle bridges":StageIndex==6?"Hidden bombs":StageIndex==8?"Pirate deck":StageIndex==7?"Changing currents":StageIndex==9?"Glass & beacon surges":"Reward pit";
         var at=new Vector2(20,Size.Y-14);
         DrawStringOutline(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,6,StudioTheme.Paper);DrawString(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,ink);
         float width=ArcadeTheme.Display.GetStringSize(name,HorizontalAlignment.Left,-1,18).X;
@@ -90,7 +91,7 @@ public partial class StagePreview : Control
         {
             var cell=layout.At(x,z);bool rim=x<3||z<3||x>=18||z>=18;
             var point=origin+new Vector2(x*scale,z*scale*.6f);
-            DrawRect(new Rect2(point,new(scale,scale*.6f)),rim?new Color("d8e2dc"):new Color((x+z)%4==0?"71659c":"5a4a86"));
+            DrawRect(new Rect2(point,new(scale,scale*.6f)),rim?new Color("d8e2dc"):LostAtSeaRules.OnTread(x+.5f,z+.5f)?new Color("283b4c"):new Color((x+z)%4==0?"71659c":"5a4a86"));
             if(cell.Kind==CellKind.Pillar&&!rim)DrawRect(new Rect2(point-new Vector2(0,scale*2),new(scale,scale*2.6f)),new Color("d48764"));
         }
     }

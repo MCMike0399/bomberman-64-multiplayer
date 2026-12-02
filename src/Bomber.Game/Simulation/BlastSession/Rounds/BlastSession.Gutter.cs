@@ -11,30 +11,67 @@ public sealed partial class BlastSession
 {
     private (float X,float Y,float Z)? _gutterIrisLock;
 
+    private bool _gutterIrisFired;
+
+    private bool GutterIrisEligible(BlastPlayer player)=>player.Alive&&!player.Ghost&&!player.PendingRoundStart&&
+        player.CarriedById is null&&!player.Airborne&&player.X>=_closedLeft+1&&player.X<_stage.Width-_closedRight-1&&
+        player.Z>=1&&player.Z<_stage.Height-1;
+
     private (float X,float Y,float Z)? GutterIrisTarget()
     {
-        int cycle=(int)(_weatherTime/GutterRules.IrisCycleSeconds);
-        int first=cycle%8;
-        BlastPlayer? target=null;
-        int nearest=8;
+        int first=(int)(_weatherTime/GutterRules.IrisCycleSeconds)%8;
+        (float X,float Y,float Z)? aim=null;
+        int bestRank=16;
         foreach(var player in _players.Values)
         {
-            if(!player.Alive||player.Ghost||player.PendingRoundStart||player.CarriedById is not null||
-                player.X<0||player.X>=_stage.Width||player.Z<0||player.Z>=_stage.Height||player.Y is <0 or >12)continue;
-            int rank=(player.Slot-first+8)%8;
-            if(rank>=nearest)continue;
-            target=player;
-            nearest=rank;
+            if(!GutterIrisEligible(player))continue;
+            var cap=GutterRules.SpawnCapAt(player.X,player.Y,player.Z);
+            int rank=(player.Slot-first+8)%8+(cap.HasValue?0:8);
+            if(rank>=bestRank)continue;
+            aim=cap is {} top?(top.X,GutterRules.CapHeight,top.Y):(player.X,player.Y,player.Z);
+            bestRank=rank;
         }
-        return target is null?null:(target.X,target.Y,target.Z);
+        return aim;
     }
 
     private void UpdateGutterIris()
     {
         float age=_weatherTime%GutterRules.IrisCycleSeconds;
-        float end=GutterRules.IrisShotAt+GutterRules.IrisShotSeconds+GutterRules.IrisSplashSeconds;
-        if(age<GutterRules.IrisChargeAt||age>=end)_gutterIrisLock=null;
-        else if(age<GutterRules.IrisShotAt)_gutterIrisLock??=GutterIrisTarget();
+        if(age<GutterRules.IrisChargeAt||age>=GutterRules.IrisImpactAt+GutterRules.IrisSplashSeconds)
+        {
+            _gutterIrisLock=null;
+            _gutterIrisFired=false;
+        }
+        else if(age<GutterRules.IrisShotAt&&_gutterIrisLock is null)
+        {
+            _gutterIrisLock=GutterIrisTarget();
+            if(_gutterIrisLock is {} cap&&cap.Y==GutterRules.CapHeight)
+                Present("gutter-charge",x:cap.X,y:cap.Y,z:cap.Z);
+        }
+    }
+
+    private void ResolveGutterIris()
+    {
+        if(_gutterIrisFired||_gutterIrisLock is not {} aim||_weatherTime%GutterRules.IrisCycleSeconds<GutterRules.IrisImpactAt)
+            return;
+        _gutterIrisFired=true;
+        if(aim.Y!=GutterRules.CapHeight)return;
+
+        var cap=new Vector2(aim.X,aim.Z);
+        var inward=Vector2.Normalize(new Vector2(_stage.Width/2f,_stage.Height/2f)-cap);
+        foreach(var player in _players.Values)
+        {
+            if(!GutterIrisEligible(player)||GutterRules.SpawnCapAt(player.X,player.Y,player.Z)!=cap)continue;
+            if(player.CarryingPlayerId is {} carriedId&&_players.TryGetValue(carriedId,out var carried))ReleaseHeld(carried,"pressure");
+            ClearKick(player);
+            ClearThrowAim(player);
+            player.Airborne=true;
+            player.Falling=false;
+            player.AirVY=3.25f;
+            player.AirVX=inward.X*5.8f;
+            player.AirVZ=inward.Y*5.8f;
+            Present("gutter-pressure",playerId:player.Id,x:player.X,y:player.Y,z:player.Z);
+        }
     }
 
     private object? SnapshotGutterIris()

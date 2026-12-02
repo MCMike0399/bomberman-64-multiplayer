@@ -11,7 +11,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
     private readonly List<Vector3> _bounds=[],_compositionBounds=[],_shipFitBounds=[],_shipCompositionBounds=[];
     private Vector3 _center=new(10.5f,2,11.5f);
     private Vector2 _offset;
-    private bool _training, _castle, _blizzard, _pyramid, _garden, _ship, _buoy, _hollow;
+    private bool _training, _castle, _blizzard, _pyramid, _portableFit, _ship, _buoy, _hollow;
     /// <summary>Presentation-only map transform, used when measuring the rocking ship.</summary>
     public Transform3D MapTransform {get;set;}=Transform3D.Identity;
     /// <summary>View depth of the closest/farthest playable point; depth cues stay outside this range.</summary>
@@ -23,7 +23,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         _bounds.Clear();_compositionBounds.Clear();_shipFitBounds.Clear();_shipCompositionBounds.Clear();
         _buoy=stage.GetProperty("id").GetString()=="lost-at-sea";
         _hollow=stage.GetProperty("id").GetString()=="field-of-grass";
-        _garden=stage.GetProperty("id").GetString()=="rock-garden";
+        _portableFit=stage.GetProperty("id").GetString() is BlastStages.RockGarden or BlastStages.UpAndDown;
         _ship=stage.GetProperty("id").GetString()==BlastStages.SeaSick;
         _blizzard=stage.GetProperty("id").GetString()=="blizzard-battle";
         _castle=stage.GetProperty("id").GetString() is "top-rules" or "greedy-trap" or "field-of-grass" or "in-the-gutter" or "lost-at-sea";
@@ -99,20 +99,21 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         var viewport=camera.GetViewport().GetVisibleRect().Size;
         if(viewport.X<=0||viewport.Y<=0)return;
         // The tall Pyramid otherwise hits the vertical limit with sea filling its sides.
-        // A 30-degree elevation lets the same HUD-safe fit bring its terraces closer.
+        // A shallower elevation lets the HUD-safe fit bring its terraces closer.
+        const float pyramidRise=.44f;
         var direction=_castle||_blizzard?new Vector3(0,.72f,.694f):
-            _pyramid?new Vector3(0,.5f,Mathf.Sqrt(.75f)):new Vector3(0,.60f,.80f);
-        var projection=_garden?default:camera.GetCameraProjection();
+            _pyramid?new Vector3(0,pyramidRise,Mathf.Sqrt(1-pyramidRise*pyramidRise)):new Vector3(0,.60f,.80f);
+        var projection=_portableFit?default:camera.GetCameraProjection();
         // Centered frontal view keeps the broad stepped silhouette and visible vertical risers.
         bool Place(float distance)
         {
             camera.Position=_center+direction*distance;
-            if(_garden)camera.Basis=new(Vector3.Right,new(0,.8f,-.6f),new(0,.6f,.8f));
+            if(_portableFit)camera.Basis=new(Vector3.Right,new(0,.8f,-.6f),new(0,.6f,.8f));
             else camera.LookAt(_center);
             camera.HOffset=0;camera.VOffset=0;
             for(int pass=0;pass<5;pass++)
             {
-                var project=_garden?PortableProjection(viewport):BatchProjection(viewport,projection);
+                var project=_portableFit?PortableProjection(viewport):BatchProjection(viewport,projection);
                 Vector2 min=new(float.MaxValue,float.MaxValue),max=new(float.MinValue,float.MinValue);
                 foreach(var point in _ship?_shipFitBounds:_bounds){var screen=project(point)/viewport;min=min.Min(screen);max=max.Max(screen);}
                 // Keep the full playable silhouette inside the HUD-safe band while using more
@@ -148,7 +149,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
     public void MeasureDepth()
     {
         if(_bounds.Count==0)return;
-        if(_garden){MeasurePortableDepth();return;}
+        if(_portableFit){MeasurePortableDepth();return;}
         float nearest=float.MaxValue,farthest=0,distance=0;
         var view=camera.GetCameraTransform().AffineInverse();
         foreach(var point in _bounds)

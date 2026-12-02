@@ -132,6 +132,11 @@ public partial class PlaytestDriver
                 }
                 void Carry(bool down){if(pad is null)Click(MouseButton.Right,down);else CtlButton(pad.RuntimeId,carry,down);}
                 void Primary(bool down){if(pad is null)Click(MouseButton.Left,down);else CtlButton(pad.RuntimeId,primary,down);}
+                if(!mouse)
+                {
+                    Axis(JoyAxis.RightX,1);await ControllerFrames(3);
+                    Axis(JoyAxis.RightX,.3f);
+                }
                 Carry(true);Carry(false);await ControllerFrames(5);
                 Check(Player.GetProperty("carrying").GetString()=="bomb"&&Player.GetProperty("latchedBombCarry").GetBoolean(),
                     name+": a brief carry tap readies a bomb that stays overhead after release");
@@ -202,16 +207,19 @@ public partial class PlaytestDriver
                 }
                 else
                 {
-                    float Reach(float tilt)=>AimStickPointer.MinRange+Math.Clamp((tilt-InputPolicy.StickDeadzone)/(AimStickPointer.OuterDeflection-InputPolicy.StickDeadzone),0,1)*(BombThrowRules.MaxAimRange-AimStickPointer.MinRange);
-                    Axis(JoyAxis.RightX,.56f);await ControllerFrames(4);
-                    target=Carrier()+new System.Numerics.Vector2(Reach(.56f),0);
+                    var near=Carrier()+new System.Numerics.Vector2(1.65f,0);
+                    Check(At(near),name+$": a fresh carry uses the light tilt instead of the earlier full tilt ({Ring()} vs {near})");
+                    Axis(JoyAxis.RightX,.56f);await ControllerFrames(5);
+                    target=Carrier()+new System.Numerics.Vector2(4,0);
                     Check(Player.GetProperty("aimSet").GetBoolean()&&!Player.GetProperty("aiming").GetBoolean()&&AimNumber(Player,"aimX")>.999f&&At(target),
                         name+$": partial right-stick tilt places the ring east without the trigger ({Ring()} vs {target})");
                     Axis(JoyAxis.RightX,-1);await ControllerFrames(4);
                     Check(AimNumber(Player,"aimX")<-.999f&&AimNumber(Player,"aimRange")>=BombThrowRules.MaxAimRange-.6f,name+": full right-stick tilt points behind the carrier near maximum reach");
                     Axis(JoyAxis.RightX,.56f);await ControllerFrames(4);target=Ring();
+                    Axis(JoyAxis.RightX,.32f);await ControllerFrames(1);
+                    Axis(JoyAxis.RightX,.22f);await ControllerFrames(1);
                     Axis(JoyAxis.RightX,0);await ControllerFrames(4);
-                    Check(AimNumber(Player,"aimX")>.999f&&At(target),name+$": releasing the right stick keeps the chosen target ({Ring()} vs {target})");
+                    Check(AimNumber(Player,"aimX")>.999f&&At(target),name+$": spring-back through partial tilt keeps the chosen target ({Ring()} vs {target})");
                     float before=AimNumber(Player,"x");
                     Axis(JoyAxis.TriggerRight,1);Axis(JoyAxis.LeftX,-1);Axis(JoyAxis.RightX,.56f);await ControllerFrames(6);
                     Axis(JoyAxis.TriggerRight,0);

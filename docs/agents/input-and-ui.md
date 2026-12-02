@@ -14,10 +14,10 @@ all presets retain it. Use the focused `--field-of-grass` authority checks and
 `field-of-grass` / `field-of-grass-network` journeys. Graphical images require
 separate review; headless checks do not approve the art or establish delivery.
 
-## Lost at Sea (2026-11-15 source work)
+## Lost at Sea
 
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
-glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
+glass, rubber salvage runways, eight rim starts and four beacon-triggered waves.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
 throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
@@ -206,11 +206,14 @@ A deliberate primary kick commits through its wind-up.
   hides after two seconds of inactivity. A deliberate right-stick aim takes over
   for that carry. Click to take aim back with the mouse.
 - **Right stick** (all pads). Stick direction sets the aim direction. Tilt
-  chooses 1–9 cells with a .2 radial deadzone and full reach at .92. A fast inward
-  spring-back and its tail keep the last deliberate target. Slow pull-backs and
-  new outward or directional motion remain available for corrections. Movement
-  stays on the left stick or D-pad. Center the aim stick after returning from
-  a menu or after focus loss before its input acquires a new target.
+  chooses 1–9 cells with a .2 radial deadzone and full reach at .92. The range
+  grows slowly for light tilts, giving short throws more stick travel. Small
+  changes in range and direction ease over time, and the first tilt and sharp
+  reversals respond immediately. A fast inward spring-back keeps the last
+  target. Slow pull-backs and new deliberate motion can still adjust it.
+  The filter starts fresh on each carry. Movement stays on the left stick or
+  D-pad. Center the aim stick after returning from a menu or after focus loss
+  before its input acquires a new target.
 - **Free camera** is available in the in-match menu. The right stick orbits
   with finer control near center. The left stick pans and the triggers zoom.
   Local sessions pause and online authority keeps running.
@@ -371,10 +374,10 @@ can be Automatic, Server only or Player hosted. Quick Play source policy
 (2026-10-27) shows a one-minute countdown with at least two connected humans.
 Roster changes restart it; below two, it disappears. Public Start game and Room
 settings controls are hidden, and the authority rejects their commands. Shared
-rules replace anonymous owner controls; personal Settings stays available.
-Expired timers show host/capacity waiting instead of a frozen zero. Private
-owners still start manually. Changing simulation host does not
-transfer the room-owner controls. Reconnects rearm physical input. See
+rules replace anonymous owner controls. Personal Settings stays available.
+Quick Play waits for dedicated server capacity when the countdown expires.
+Private owners start manually and retain their controls when the simulation
+host changes. Reconnects rearm physical input. See
 [adaptive rooms](../smart-multiplayer.md) for privacy and recovery boundaries.
 
 ## Historical party menus and player settings (v0.21)
@@ -617,7 +620,9 @@ Match/Practice/Room settings → Advanced settings provides independent item dro
 chance, authored block budget percentage, item lifetime, blast/bomb stack caps,
 temporary effect duration and eleven per-item toggles. Escape/Back restores the
 originating setup without disconnecting the room or losing edits. Restore defaults
-updates both values and toggles. Status text and remaining seconds appear in the
+updates both values and toggles. Local battle setup and private room hosts also
+get a Block respawn dial (Off or 5–60 seconds in five-second steps, default 30).
+Status text and remaining seconds appear in the
 player HUD; pickups blink for their final three seconds. `advanced-settings`
 exercises native navigation, toggles, ordinary pickups, size restoration and
 authoritative/rendered expiration.

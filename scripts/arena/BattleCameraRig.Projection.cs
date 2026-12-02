@@ -22,8 +22,8 @@ public sealed partial class BattleCameraRig
         };
     }
 
-    // Rock Garden's measured fit crossed one binary-search step through native
-    // projection arithmetic. Evaluate this fit in a single managed operation order.
+    // Rock Garden and Up & Down use one managed operation order for the fit and
+    // depth cues so native projection and basis rounding cannot change their inputs.
     private Func<Vector3,(double X,double Y,double Z)> PortableView()
     {
         var basis=camera.GlobalBasis;var origin=camera.GlobalPosition;
@@ -40,7 +40,7 @@ public sealed partial class BattleCameraRig
     }
     private Func<Vector3,Vector2> PortableProjection(Vector2 viewport)
     {
-        if(camera.Projection!=Camera3D.ProjectionType.Perspective)throw new InvalidOperationException("Rock Garden fit requires its perspective camera");
+        if(camera.Projection!=Camera3D.ProjectionType.Perspective)throw new InvalidOperationException("Portable arena fit requires a perspective camera");
         var (sin,cos)=PresentationMath.SinCos(camera.Fov*(Mathf.Pi/180)*.5f);
         double tangent=(double)sin/cos,aspect=(double)viewport.X/viewport.Y;
         double xScale=1/tangent,yScale=1/tangent;

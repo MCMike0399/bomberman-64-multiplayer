@@ -229,8 +229,14 @@ class CrossplayRendezvousTests(unittest.TestCase):
                 output = Path(directory)
                 def popen(command, **kwargs):
                     kind = behaviours[len(started)]
-                    if kind != 'silent': kwargs['stdout'].write(f'INF https://try-{len(started)}.trycloudflare.com\n'); kwargs['stdout'].flush()
-                    process = Process(exits=kind == 'exits'); started.append(process); return process
+                    if kind == 'limited':
+                        kwargs['stdout'].write('quick tunnel provisioning failed with status 429\n')
+                    elif kind != 'silent':
+                        kwargs['stdout'].write(f'INF https://try-{len(started)}.trycloudflare.com\n')
+                        if kind != 'registering':
+                            kwargs['stdout'].write('INF Registered tunnel connection\n')
+                    kwargs['stdout'].flush()
+                    process = Process(exits=kind in ('exits', 'limited')); started.append(process); return process
                 def stop(process): process.stopped = True; stopped.append(process)
                 try:
                     result = crossplay.open_tunnel('cloudflared', 'http://127.0.0.1:1', output, expected, server, popen=popen,
@@ -249,6 +255,16 @@ class CrossplayRendezvousTests(unittest.TestCase):
         # Every attempt exhausted is an explicit failure with all tunnels stopped.
         error, started, stopped, _ = run(['silent'] * crossplay.TUNNEL_ATTEMPTS, good)
         self.assertIn(f'after {crossplay.TUNNEL_ATTEMPTS} tunnels', str(error)); self.assertEqual(stopped, started)
+        def unavailable(url):
+            if 'try-1.' in url:
+                raise OSError('edge unreachable')
+            return {'error': 'edge warming up'}
+        error, started, stopped, _ = run(['limited', 'serves', 'serves'], unavailable)
+        self.assertIn('1:provider-rate-limited, 2:public-url-unreachable, 3:public-url-returned-no-game-identity', str(error))
+        self.assertEqual(stopped, started)
+        probes = []
+        (origin, _), _, _, _ = run(['registering', 'silent', 'serves'], lambda url: probes.append(url) or good(url))
+        self.assertEqual(probes, [origin + '/game'])
         # The coordinator, clients' origin wait and retained logs cover every attempt.
         self.assertGreaterEqual(crossplay.SERVER_START_SECONDS, crossplay.TUNNEL_ATTEMPTS * crossplay.TUNNEL_ATTEMPT_SECONDS + 30)
         text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
@@ -427,10 +443,13 @@ class TunnelBackoffTests(unittest.TestCase):
         class Alive:
             def poll(self): return None
         with tempfile.TemporaryDirectory() as folder:
+            def rate_limited(*args, **kwargs):
+                kwargs['stdout'].write('quick tunnel provisioning failed with status 429\n')
+                return Exited()
             with self.assertRaisesRegex(RuntimeError, 'did not become ready'):
                 crossplay.open_tunnel(Path('cloudflared'), 'http://127.0.0.1:1', Path(folder), {}, Alive(),
-                                      popen=lambda *a, **k: Exited(), pause=pauses.append, stop=lambda child: None)
-        self.assertEqual(pauses, list(crossplay.TUNNEL_BACKOFF_SECONDS))
+                                      popen=rate_limited, pause=pauses.append, stop=lambda child: None)
+        self.assertEqual(pauses, list(crossplay.TUNNEL_RATE_LIMIT_BACKOFF_SECONDS))
 
 
 class CrossplayServerRerunTests(unittest.TestCase):

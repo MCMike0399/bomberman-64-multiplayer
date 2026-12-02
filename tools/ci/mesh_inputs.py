@@ -92,9 +92,9 @@ def difference(a, b, path='$'):
     return None
 
 
-def compare(reference, candidate, output):
+def compare(reference, candidate, output, *, read_trace=load):
     output.mkdir(parents=True, exist_ok=False)
-    a, b = load(reference), load(candidate)
+    a, b = read_trace(reference), read_trace(candidate)
     require(a['header']['shared'] == b['header']['shared'], 'Incompatible source/engine/recipe')
     managed = difference(a['managed'], b['managed']); stages = []
     for x, y in zip(a['stages'], b['stages']):
@@ -206,10 +206,10 @@ def inventory(directory, label='base-a', binding=None):
     return description, blob
 
 
-def compare_captured(reference, candidate, output, stage=None, expected_revision=None):
+def compare_captured(reference, candidate, output, stage=None, expected_revision=None, *, read_trace=load):
     """Strict actual scene inputs; fresh unused builders retain their own verdict."""
     output.mkdir(parents=True, exist_ok=False)
-    a, b = load(reference), load(candidate)
+    a, b = read_trace(reference), read_trace(candidate)
     require(a['header']['shared'] == b['header']['shared'], 'Incompatible source/engine/recipe')
     require(a['meshSource'] == b['meshSource'] == 'canonical-mac-resource', 'Expected canonical geometry in both packages')
     if expected_revision is not None:

@@ -35,9 +35,15 @@ internal static class PeerFrameChecks
         Check(PeerFrameRules.Valid(grassStage.RootElement)&&PeerFrameRules.Valid(grassState.RootElement),"Field of Grass slopes and live meteor state cross peer validation");
         Check(new SessionSettings(Stage:"field-of-grass").ToWireSettings()["stage"]=="field-of-grass","Field of Grass room setting survives the wire");
         var sea=new LocalMatch(new MatchOptions{Stage="lost-at-sea",HumanPlayers=8,BotPlayers=0,RoundSeconds=60});
-        for(int tick=0;tick<65;tick++)sea.Tick();
+        for(int tick=0;tick<100;tick++)sea.Tick();
         using var seaStage=JsonDocument.Parse(sea.StageJson!);using var seaState=JsonDocument.Parse(sea.StateJson!);
-        Check(PeerFrameRules.Valid(seaStage.RootElement)&&PeerFrameRules.Valid(seaState.RootElement),"Lost at Sea real stage and meteor state cross peer validation");
+        Check(PeerFrameRules.Valid(seaStage.RootElement)&&PeerFrameRules.Valid(seaState.RootElement),"Lost at Sea real stage and beacon warning cross peer validation");
+        foreach(string field in new[]{"beacon","age"})
+        {
+            var invalidSurge=JsonNode.Parse(sea.StateJson!)!;
+            invalidSurge["d"]!["seaSurge"]![field]=field=="beacon"?4:99;
+            Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalidSurge)),"reject invalid Lost at Sea surge "+field);
+        }
         Check(new SessionSettings(Stage:"lost-at-sea").ToWireSettings()["stage"]=="lost-at-sea","Lost at Sea room setting survives the wire");
         var snow=new LocalMatch(new MatchOptions{Stage="blizzard-battle",HumanPlayers=2,BotPlayers=0});
         for(int tick=0;tick<110;tick++)snow.Tick();
@@ -55,6 +61,17 @@ internal static class PeerFrameChecks
         using var state=JsonDocument.Parse(match.StateJson!);
         Check(PeerFrameRules.Valid(stage.RootElement),"real authored peer stage accepted");
         Check(PeerFrameRules.Valid(state.RootElement),"real peer snapshot accepted");
+        var warningState = JsonNode.Parse(match.StateJson!)!;
+        warningState["d"]!["coverWarnings"] = JsonSerializer.SerializeToNode(new[] { new { x = 3, z = 5, remaining = 3f } });
+        Check(PeerFrameRules.Valid(JsonSerializer.SerializeToElement(warningState)), "valid cover warning crosses the peer boundary");
+        foreach (var (field, value) in new[] { ("x", 32), ("z", -1), ("remaining", 4) })
+        {
+            var invalidWarning = warningState.DeepClone();
+            invalidWarning["d"]!["coverWarnings"]![0]![field] = value;
+            Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalidWarning)), "reject invalid cover warning " + field);
+        }
+        warningState["d"]!["coverWarnings"] = new JsonObject();
+        Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(warningState)), "reject malformed cover warning list");
         int valid=0;
         match.Message+=json=>{using var d=JsonDocument.Parse(json);if(d.RootElement.GetProperty("t").GetString()=="state"){Check(PeerFrameRules.Valid(d.RootElement),"actual bomb/bot snapshots satisfy peer boundary");valid++;}};
         for(int i=0;i<300;i++){match.SetInput(0,new PlayerInput(1,0,A:i%30==0));match.Tick();}

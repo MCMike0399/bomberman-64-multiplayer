@@ -28,6 +28,7 @@ public partial class ArenaView : Node3D
         if(!active && _tutorialTarget!=null)_tutorialTarget.Visible=false;
         if(!active)ClearThrowPreviews();
         foreach(var meteor in _entities.Values.OfType<MeteorView>())meteor.SetProcess(BattleMotionActive);
+        foreach(var warning in _entities.Values.OfType<CoverRespawnWarning>())warning.SetProcess(BattleMotionActive);
     }
     public IReadOnlyList<ThrowPreviewState> ThrowPreviews {get;private set;}=[];
     public void SetLocalInput(string playerId,PlayerInput input)=>_localInputs[playerId]=input;
@@ -52,6 +53,7 @@ public partial class ArenaView : Node3D
     private long _snapshotTick;
     private readonly Dictionary<int,Node3D> _blocks=[];
     private readonly Dictionary<string,ExplosionView> _explosions=[];
+    private readonly HashSet<string> _snapshotHazards=[];
     private readonly List<string> _expiredExplosions=[];
     private string? _softBlockEncoding;
     private byte[] _softBlockBits=[];
@@ -215,9 +217,10 @@ public partial class ArenaView : Node3D
     }
     public void ResetMatch()
     {
+        ClearMovementPreview();
         if(_tutorialTarget!=null)_tutorialTarget.Visible=false;
         _localInputs.Clear();ClearThrowPreviews();
-        _seenEntities.Clear();_staleEntities.Clear();_expiredExplosions.Clear();
+        _seenEntities.Clear();_staleEntities.Clear();_snapshotHazards.Clear();_expiredExplosions.Clear();
         _softBlockEncoding=null;_softBlockBits=[];
         _playerMotion.Clear();_facings.Clear();_ghostHosts.Clear();_holders.Clear();_lastLooks.Clear();_snapshotTick=0;
         _audio.StopAll();
@@ -244,6 +247,7 @@ public partial class ArenaView : Node3D
         _terrain.WeatherActive=BattleMotionActive;
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
+        _snapshotHazards.Clear();
         _entities.Clear();_livingBombers.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
         long cameraStart=System.Diagnostics.Stopwatch.GetTimestamp();
         _cameraRig.SetStage(data);
@@ -306,6 +310,7 @@ public partial class ArenaView : Node3D
             if(node is BombModel {CarrierId:not null})continue;
             Vector3 previous=node.Position;
             var position=_playerMotion.TryGetValue(id,out var motion)?motion.Advance(dt):previous.DistanceSquaredTo(target)>16?target:previous.Lerp(target,positionBlend);
+            if (id == _previewPlayer) position = PreviewMovement(position, target, dt);
             node.Position=position;
             if(_facings.TryGetValue(id,out var angle))node.Rotation=new Vector3(0,Mathf.LerpAngle(node.Rotation.Y,angle,facingBlend),0);
             if(node is BomberModel model)
@@ -328,8 +333,9 @@ public partial class ArenaView : Node3D
             else if(entity is BombModel {CarrierId: { } carrier} bomb&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel actor)
                 bomb.Position=bomb.Position.Lerp(_dynamic.ToLocal(actor.BombSocket),carryBlend);
         }
+        // Finish snapshots can keep advertising a hazard after its effect has faded.
         foreach(var (id,explosion) in _explosions)
-            if(!GodotObject.IsInstanceValid(explosion))_expiredExplosions.Add(id);
+            if(!GodotObject.IsInstanceValid(explosion)&&!_snapshotHazards.Contains(id))_expiredExplosions.Add(id);
         foreach(var id in _expiredExplosions)_explosions.Remove(id);
         _expiredExplosions.Clear();
         AdvanceClosure(dt);

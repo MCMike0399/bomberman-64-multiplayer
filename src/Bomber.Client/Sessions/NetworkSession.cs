@@ -122,7 +122,6 @@ public sealed partial class NetworkSession : ISession
     private async Task InitializeAsync(string name, SessionSettings settings, NetworkMode mode, string? code, CancellationToken ct)
     {
         var wireSettings = settings.ToWireSettings();
-        if (mode == NetworkMode.CreatePrivate) wireSettings["party"] = "on";
         var guest = await RequestAsync(HttpMethod.Post, "guests", new { displayName = string.IsNullOrWhiteSpace(name)?PlayerNames.UnnamedGuest:name.Trim() }, ct);
         _token = guest.GetProperty("token").GetString()!;
         PlayerId = guest.GetProperty("playerId").GetString();

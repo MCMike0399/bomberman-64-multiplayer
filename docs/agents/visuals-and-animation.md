@@ -22,7 +22,7 @@ Medium/Low, Night, joins from behind/below, motion and menu miniatures. A mesh
 census or passing geometry test cannot establish that a landmark is visible,
 well seated or free of distracting intersections.
 
-## Arena surroundings and material pass (2026-11-29)
+## Arena surroundings and materials
 
 The [reference study](../stage-expansion-research.md) pairs original gameplay
 footage with publisher guides and later games. The new scenery is original
@@ -32,14 +32,14 @@ judging how much of it survives play.
 | Arena | Current design |
 | --- | --- |
 | Rock Garden | Dry mineral mottling, broken pale veins and patchy lichen on the boulders. The orchard proportions carry the familiar silhouette. |
-| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. The igloo entrance clears the snow above a packed step. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
-| Sunken Temple | A broken processional lintel with recessed relief sits in the west shallows. |
-| Up & Down | Open water separates the middle piers and low deck between flights. All four outer rails are open to the sea. |
-| Greedy Trap | A brackish olive moat, dry terracotta chamber, treasury crane and cargo barge distinguish the lock from the open coast. Turning paddles feed a short pale race. The hoist moves on Medium and High. |
+| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. A level snow shelf exposes the igloo's step and footprints, with the drift behind the shelter. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
+| Sunken Temple | A closer battle camera gives the pyramid more screen width. The lagoon landmarks sit farther out, including the broken processional lintel in the west shallows. |
+| Up & Down | Both end rails have inward landings on the middle piers. Open water separates the piers and low deck between flights. All four outer rails are open to the sea. |
+| Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
-| Sea Sick | A world-fixed lighthouse and basalt shoal sit outside the rolling cutter. Swell breaks on the rock while a porpoise surfaces by the outer reef. |
-| In the Gutter | An enamel eye aims from the center post and sends a pressure puff to the accepted aim point. The lockkeeper's service pipe pulses vertically and the spillway aerates the outboard channel. |
-| Lost at Sea | A salvage tender and tethered diving bell frame the submerged reef and wreck ribs outside the violet observation deck. A school and bubble plume stay outboard. |
+| Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer and dispatch sloop pass on separate lanes while the cutter leaves a lighthouse and basalt shoal astern. |
+| In the Gutter | The lit lantern points against the flowing water. The eye outlines an occupied cap before a fast shot clears it into the shallow court. |
+| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. The marked sector turns cyan at impact. The tender and diving bell frame the wreck outboard. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
 ## Field of Grass (2026-11-15 source work)
@@ -64,10 +64,10 @@ concealment; no separate decorative knolls or wind tree are added.
 Review all three Night presets in `field-of-grass-shape-study` and both actual
 mid-slope support witnesses. Source checks alone do not qualify the art.
 
-## Lost at Sea (2026-11-15 source work)
+## Lost at Sea
 
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
-glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
+glass, rubber salvage runways, eight rim starts and four beacon-triggered waves.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
 throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
@@ -124,6 +124,11 @@ These are original code-generated meshes/materials/audio, not imported original
 Bomberman assets. Menus and matches reuse the same character. Locate the actual
 node/viewport being inspected: a hidden preview instance can make a geometry or
 animation assertion pass while the visible player remains wrong.
+
+An explosion effect fades on the render clock. The arena remembers its hazard
+ID while snapshots still advertise it, including during the frozen finish.
+The `round-ending` journey checks that a deciding bomb plays once and fades
+during both round and match announcements.
 
 ## Free Camera
 
@@ -324,6 +329,11 @@ specific composition, not a universal camera constant.
 
 ## Materials, stage depth and effects
 
+Returning cover uses small rising white particles for the last three seconds.
+The [warning effect](../../scripts/arena/effects/CoverRespawnWarning.cs) follows
+the remaining time in accepted snapshots and uses the same arena transform as
+the restored block. First-use warmup draws its shared sphere material.
+
 Circuit Garden has its own grass, range marks, banners and low-terrace composition; its camera leaves room for tutorial instructions. [Tutorial visuals and ownership](../tutorial.md) keep this local training arena separate from the battle-map rebuilds.
 
 The user's direction combines the original pyramid's terrace/courtyard composition
@@ -338,14 +348,14 @@ ramps, shoreline, actors, bombs and previews consistent. Foundation/water art ma
 suggest the pyramid grows from the ground without inventing a safe floor. A prettier
 waterline cannot change where authority actually kills or supports a player.
 
-Pyramid (Sunken Temple) uses a 30-degree battle-camera elevation so the tall
+Pyramid (Sunken Temple) uses a roughly 26-degree battle-camera elevation so the tall
 terraces fit closer without filling the sides with sea. Keep the complete
 playable terrain and standing-character headroom inside the existing HUD-safe
 band; do not crop the outer walkways to zoom. Other arenas retain their own
 camera directions. The graphical `framing` journey checks 16:9 and 16:10 and
-requires Pyramid to occupy at least 60% of the view width. Recheck
+requires Pyramid to occupy at least 67% of the view width. Recheck
 `graphics-settings` after camera edits because blur/haze bounds follow the fit.
-[Before/after captures and measured framing](../images/pyramid-framing/README.md).
+[Earlier framing comparison](../images/pyramid-framing/README.md).
 
 Temple stair backing must end below the pale .036-unit tread, whose top retains
 its authored step height. Full-height backing shares the tread's top plane and
@@ -372,11 +382,14 @@ its coarse crossing. At an opaque silhouette, bisection can converge on a screen
 pixel boundary even when the ray never meets that surface. Sampling its bright
 stone color created isolated white particles across Up & Down's open water,
 especially at Night. Fade hits whose final view-depth residual exceeds .04–.16
-world units; misses retain the existing sky reflection. Keep the march jitter:
-removing it did not fix the particles and can reintroduce reflected-deck banding.
-The graphical `water-surface` journey pins the water clock at three wave phases,
-checks clear water patches across all lighting profiles/presets, and compares a
-reflection-disabled control to ensure High still mirrors actual columns. Its
+world units. A crossing can still land on a silhouette with a small residual.
+Refine it to five steps and fade it when the scene depths on either side differ
+by .20–.55 world units. Misses retain the existing sky reflection. Keep the march
+jitter to avoid reflected-deck banding.
+The graphical `water-surface` journey pins the water clock at three wave phases
+and samples clear water across all lighting profiles and presets. High samples
+above the speckle limit use a matched reflection-off frame to measure added
+contrast. A separate paired column check requires visible scene reflections. Its
 fixed 1600×1000 pixel probes require the ordinary battle camera; inspect the
 captures as well. `visual-glitches` separately protects foam/fire depth ordering.
 Godot's [screen-reading contract](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html)
@@ -465,10 +478,13 @@ and rules](../stage-scenery.md).
 
 ### Greedy Trap presentation
 
-The exterior now uses a Blue Resort-informed fortified reservoir: animated teal
-water, quays, blue roofs, sparse rounded trees and a slow waterwheel. It shares
-other outdoor arenas' sky, lighting, water presets and depth cues. The landscape
-is an original extension, not an exterior recovered from Greedy Trap footage.
+The exterior uses a Blue Resort-informed fortified reservoir. The canal runs cobalt
+by day and indigo at Night, with stretched ripples and a pale wheel race. The
+watergate's low deck and shore buildings stay in the side margins of the battle view.
+Blue Resort's masonry and water gates informed the composition, and Super Bomberman
+R's Lagoon illustrates how to keep the waterside values quieter than the play area.
+[Nintendo's Blue Resort illustration](https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_8/Manual_Nintendo64_Bomberman64_EN.pdf#page=9) ·
+[Konami's Lagoon screenshot](https://www.konami.com/games/bomberman/r/s/img/ss_battle10_l.jpg)
 The waterwheel rotates alongside the west quay in the canal, on a fixed
 axle and bank-mounted pedestal. Keep the rotating timber clear of the bank
 and fortress throughout its turn; `greedy-canal` retains the geometry regression
@@ -486,13 +502,16 @@ lethal-water plane. [Stage and visual contract](../greedy-trap.md),
 ### Sea Sick ship presentation (2026-11-15 source work)
 
 [Sea Sick](../sea-sick.md) uses one rendered ship parent for terrain, actors,
-cover, effects and throw guides. Its gentle roll/pitch leaves the ocean, sky,
-camera and HUD fixed. Preserve the local/global conversions in `ArenaPoint`,
+cover, effects and throw guides. Its gentle roll/pitch leaves the ocean plane,
+sky, camera and HUD fixed. Preserve the local/global conversions in `ArenaPoint`,
 `ScreenPoint` and the throw reticle. Motion is cosmetic and pauses locally;
 there is no ship-specific drift or gravity. Warm timber, green gunwales, the
 central mast/two forward posts and barrel cover define the stage. The masthead
 may extend beyond the combat frame; playable floors and standing actors remain
-HUD-safe. Low hides exterior life and miniatures omit it.
+HUD-safe. The surface scrolls astern and the bow, side wash and stern wake
+follow the cutter. Passing vessels travel in world space on all presets.
+The sailing motion follows the same pausable clock as the pennant, and the
+menu miniature omits the ocean and traffic.
 
 ### Top Rules castle presentation
 
@@ -650,9 +669,11 @@ and redraw cached plaques when their state, size, visibility or preset changes.
 Opaque menus disable the hidden arena's root 3D pass; paused-match overlays retain it.
 Animated menu worlds (backdrop theatre, lobby/online/winner `CharacterPreview`)
 render every display frame on Medium/High and at 30 Hz on Low
-(`GraphicsQuality.MenuFrameInterval`). Character previews use a small studio rig:
-shadowed warm key, cool fill, a rear rim light, sky-fed reflections behind a
-transparent background, and SSAO except on Low.
+(`GraphicsQuality.MenuFrameInterval`). The local roster, Online Battle suit
+preview and Results podium share [the dusk lighting rig](../../scripts/ui/menu/MenuTheatreLighting.cs),
+with a shadowed warm key, cool fill, violet ambient light and High-only SSAO.
+The small online room roster previews use their studio rig with sky-fed
+reflections and SSAO on Medium/High.
 
 Low uses 2× MSAA, 75% 3D resolution with spatial FSR, 1024 shadows and no SSAO/glow.
 Medium uses native resolution, 2× MSAA, 2048 shadows and half-resolution low-quality SSAO.
@@ -991,9 +1012,9 @@ angles/bases; Rock Garden rock and drifting-leaf bases; pennant and fire-pickup
 motion; Blizzard snow X drift; and Rock Garden camera projection/fit/depth cues.
 `PresentationMath` uses a fixed managed series and direct YXZ basis columns, so
 identical angles are not sent back through native sin/cos. Explicit local scales
-preserve each prop's proportions. Rock Garden uses a fixed equivalent camera
-basis and one managed projection order; fog and DOF are still derived from the
-playable bounds. Other stage camera fits retain their existing path.
+preserve each prop's proportions. Rock Garden and Up & Down use a fixed
+camera basis and one managed projection order. Their playable bounds still
+determine the fog and depth of field distances.
 
 2026-10-31 (v0.45.0 sign-off review): the census missed Rock Garden's
 `WindGrass` MultiMesh, whose `Basis.FromEuler` yaw differed by 1–2 float steps
@@ -1127,7 +1148,8 @@ The Sunken Temple gateway now carries a small gold/pale/teal sun disc; one lotus
 ruin replaces the second palm/obelisk setting. `SunkenGateCore` and the single
 copper `TempleTideFloat` remain on Low, outside the court. The float follows the
 accepted rendered water plane with a pausable core clock; the normal miniature
-omits both outboard landmarks. The pyramid/frieze layout and camera stay fixed.
+omits both outboard landmarks. That finishing pass kept the pyramid/frieze
+layout and camera in place.
 [Composition and current evidence](../stage-scenery.md#returning-tide-finishing-2026-11-16).
 
 ### Preparation callback fallback (2026-11-16)
@@ -1136,6 +1158,9 @@ One explicit disposable draw batch spans startup/preset overlay, production
 warmup and all real miniatures. After its first missing normal draw callback,
 remaining fences use the next process update and force a draw only if the
 callback is still missing. A callback arriving during that update completes its
-fence without another draw. The next batch starts normal. Keep the 20-second
-bound, every draw/readback and cancellation.
+fence without another draw. The next batch starts normal. Preserve every
+draw/readback and cancellation. Physical GPU tests keep their 20-second bound.
+Hosted Apple Paravirtual Metal can take longer to compile cold pipelines even
+while draw fences complete. Its preset test allows up to 45 seconds overall
+and still fails after 20 seconds without a completed fence.
 [Retained red/green and standalone roster contract](../history/preparation-draw-batch-20261116.md).

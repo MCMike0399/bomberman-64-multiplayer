@@ -25,10 +25,10 @@ public partial class TempleStageView
         quay.SetShaderParameter("mortar_color",new Color("737768"));
         quay.SetShaderParameter("water_height",GreedyMoatHeight);
         var paving=_art.GardenSurface();paving.SetShaderParameter("stone_color",new Color("b6b8a2"));
-        var bed=_art.Color(new("495338"),.94f);
+        var bed=_art.Color(new("424c65"),.94f);
         _greedyExteriorMaterials.AddRange([quay,paving]);
         var coping=_art.Color(new("e3d6b8"),.9f);
-        var slate=_art.Color(new("6b423c"),.82f);
+        var slate=_art.Color(new("435779"),.82f);
         _greedyHouseWindows=new StandardMaterial3D {AlbedoColor=new("354d4b"),Roughness=.64f,EmissionEnabled=true};
         var rail=_art.Color(new("587968"),.78f);
         float cx=Width*.5f,cz=Depth*.5f;
@@ -39,7 +39,8 @@ public partial class TempleStageView
         Box(_greedyExterior,new(cx,-2.55f,cz),new(160,.3f,160),bed).Name="GreedyReservoirBed";
         _greedyMoat=new MeshInstance3D{Name="GreedyReservoirWater",
             Mesh=PrimitiveTemplates.Get("PlaneMesh",("size",new Vector2(160,160)),("subdivide_width",160),("subdivide_depth",160)),
-            MaterialOverride=_art.Water(),Position=new(cx,GreedyMoatHeight,cz),
+            MaterialOverride=new ShaderMaterial{Shader=ArtMaterials.TreasuryWaterShaderFor(GraphicsQuality.Current),
+                RenderPriority=-16},Position=new(cx,GreedyMoatHeight,cz),
             CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};
         _greedyExterior.AddChild(_greedyMoat);
 
@@ -117,6 +118,8 @@ public partial class TempleStageView
         {
             BuildTreasuryQuay(coping,timber,rim);
             BuildTreasuryWheelRace(wheelZ);
+            BuildTreasuryWatergate(quay,coping,timber,rim);
+            BuildTreasuryGarden(coping,paving,timber);
         }
         int floatOrdinal=0;
         foreach(var (x,z,phase) in new[]{(-3.0f,Depth*.51f,.2f),(-3.4f,Depth*.57f,2.0f),(Width+3.2f,Depth*.43f,4.1f)})
@@ -148,6 +151,8 @@ public partial class TempleStageView
         foreach(var(node,rest,phase) in _greedyFloats)
             node.Position=rest+Vector3.Up*(PresentationMath.Sin(_greedyReservoirClock*.65f+phase)*.045f);
         _greedySluicePaint?.SetShaderParameter("water_clock",_greedyReservoirClock);
+        if(_greedyMoat?.MaterialOverride is ShaderMaterial water)
+            water.SetShaderParameter("reservoir_clock",_greedyReservoirClock);
         if(GraphicsQuality.Current!=GraphicsPreset.Low)
             _greedyRacePaint?.SetShaderParameter("race_clock",_greedyReservoirClock);
         if(_greedyHoistLine is null||_greedyHoistLoad is null)return;
@@ -165,7 +170,7 @@ uniform float quality_detail=1.0;
 uniform float quality_premium=0.0;
 void fragment(){
     float ribbon=.5+.5*sin(UV.y*11.0+water_clock*2.1);
-    ALBEDO=mix(vec3(.14,.44,.44),vec3(.61,.82,.72),smoothstep(.65,.95,ribbon)*.38);
+    ALBEDO=mix(vec3(.12,.25,.53),vec3(.64,.76,.89),smoothstep(.65,.95,ribbon)*.45);
     ROUGHNESS=.32;SPECULAR=.45;ALPHA=.74;
 }
 """;
@@ -196,7 +201,7 @@ void fragment(){
         run=smoothstep(.60,.82,ridge)*(1.0-smoothstep(.88,1.0,ridge));
     }
     float strand=quality_premium>.5?.67+.33*sin(UV.x*39.0-travel*13.0):.67;
-    ALBEDO=mix(vec3(.30,.48,.37),vec3(.59,.71,.55),run);
+    ALBEDO=mix(vec3(.34,.47,.68),vec3(.64,.77,.91),run);
     ALPHA=plume*(.18+.39*run*strand);
 }
 """;
@@ -216,7 +221,7 @@ void fragment(){
         foreach(var material in _greedyExteriorMaterials)GraphicsQuality.ApplyShaderDetail(material);
         if(_greedyMoat?.MaterialOverride is ShaderMaterial water)
         {
-            water.Shader=ArtMaterials.WaterShaderFor(GraphicsQuality.Current);
+            water.Shader=ArtMaterials.TreasuryWaterShaderFor(GraphicsQuality.Current);
             GraphicsQuality.ApplyShaderDetail(water);
             ApplyGreedyWaterLighting();
         }
@@ -226,11 +231,93 @@ void fragment(){
     {
         if(_lighting is null||_greedyMoat?.MaterialOverride is not ShaderMaterial water)return;
         _lighting.ApplyWater(water);
-        var surface=water.GetShaderParameter("surface_color").AsColor();
-        var deep=water.GetShaderParameter("deep_color").AsColor();
-        water.SetShaderParameter("surface_color",surface.Lerp(new Color("707751"),.58f));
-        water.SetShaderParameter("deep_color",deep.Lerp(new Color("434c31"),.70f));
-        water.SetShaderParameter("wind_strength",.24f);
+        bool night=_lighting.Label=="Night";
+        water.SetShaderParameter("surface_color",new Color(night?"536da6":"648bc2").Lerp(_lighting.ShallowWater,.12f));
+        water.SetShaderParameter("deep_color",new Color(night?"242c59":"293f7c").Lerp(_lighting.DeepWater,.12f));
+        water.SetShaderParameter("foam_color",new Color(night?"a5bee5":"cfdef2"));
+        water.SetShaderParameter("wind_strength",.23f);
+        water.SetShaderParameter("surface_roughness",.36f);
+        water.SetShaderParameter("seabed_height",-2.4f);
+    }
+
+    private void BuildTreasuryWatergate(Material stone,Material coping,Material timber,Material brass)
+    {
+        var gate=Prop(_greedyExterior!,"TreasuryWatergate",new(Width+5.7f,GreedyMoatHeight,Depth*.15f),-.23f);
+        var brick=_greedyMaterials[1];
+        var roof=_art.Color(new("3b537c"),.84f);
+        var iron=_art.Color(new("485361"),.82f);
+        foreach(int side in new[]{-1,1})
+        {
+            float x=side*2.10f;
+            RoundedBox(gate,new(x,-.24f,0),new(1.55f,.64f,2.85f),brick,.14f);
+            Box(gate,new(x,.5f,0),new(1.28f,1.08f,2.49f),stone,.08f);
+            Box(gate,new(x,1.06f,0),new(1.39f,.17f,2.59f),coping,.04f);
+            Box(gate,new(x,1.65f,0),new(1.24f,1.16f,1.53f),brick,.06f);
+        }
+        const int stones=11;
+        const float spring=.54f,inner=1.47f,outer=1.79f;
+        for(int i=0;i<stones;i++)
+        {
+            float a=i*Mathf.Pi/stones+.009f,b=(i+1)*Mathf.Pi/stones-.009f;
+            Vector2 At(float radius,float angle)
+            {
+                var (sin, cos) = PresentationMath.SinCos(angle);
+                return new(radius * cos, spring + radius * sin);
+            }
+            var left=At(outer,a);var right=At(outer,b);
+            Plate(gate,Vector3.Zero,[At(inner,a),left,right,At(inner,b)],1.58f,i==stones/2?brass:stone);
+            left=At(outer-.025f,a-.01f);right=At(outer-.025f,b+.01f);
+            Plate(gate,Vector3.Zero,[left,new(left.X,2.39f),new(right.X,2.39f),right],1.50f,brick);
+        }
+        Box(gate,new(0,2.32f,0),new(5.38f,.18f,1.73f),coping,.042f);
+        foreach(float z in new[]{-.74f,.74f})
+        {
+            Box(gate,new(0,2.68f,z),new(5.25f,.08f,.10f),iron,.025f);
+            for(int post=-4;post<=4;post++)Box(gate,new(post*.62f,2.52f,z),new(.075f,.34f,.09f),iron,.016f);
+        }
+        for(int bar=-4;bar<=4;bar++)
+        {
+            float x=bar*.30f,top=spring+Mathf.Sqrt(inner*inner-x*x);
+            Box(gate,new(x,top*.60f,.30f),new(.065f,top*.80f,.075f),iron);
+        }
+        Box(gate,new(0,.91f,.31f),new(2.74f,.09f,.10f),iron);
+
+        var landing=Prop(gate,"TreasuryLockkeepersLanding",new(3.7f,0,-.65f));
+        RoundedBox(landing,new(.68f,-.22f,-.5f),new(3.41f,.68f,3.23f),brick,.14f);
+        Box(landing,new(.68f,.17f,-.5f),new(3.48f,.16f,3.29f),coping,.045f);
+        Box(landing,new(.70f,.98f,-.56f),new(1.91f,1.51f,1.69f),stone,.063f);
+        Plate(landing,new(.70f,1.72f,-.56f),[new(-1.06f,0),new(1.06f,0),new(.05f,.76f)],1.92f,roof);
+        Box(landing,new(.70f,.64f,.30f),new(.43f,.87f,.10f),timber,.025f);
+        foreach(float x in new[]{.22f,1.18f})
+            Box(landing,new(x,1.25f,.31f),new(.27f,.47f,.087f),_greedyHouseWindows!,.043f);
+        foreach(float x in new[]{-.68f,2.02f})
+        {
+            Box(landing,new(x,.52f,.91f),new(.14f,.69f,.14f),timber,.02f);
+            Box(landing,new(x,.90f,.91f),new(.25f,.23f,.25f),_greedyHouseWindows!,.045f);
+            Box(landing,new(x,1.04f,.91f),new(.31f,.09f,.31f),brass,.035f);
+        }
+    }
+
+    private void BuildTreasuryGarden(Material coping,Material paving,Material timber)
+    {
+        var garden=Prop(_greedyExterior!,"TreasuryGardenQuay",new(-5.8f,GreedyMoatHeight,Depth*.10f));
+        var leaves=_art.Color(new("718757"),.88f);
+        var tips=_art.Color(new("9baa65"),.87f);
+        var soil=_art.Color(new("595149"),.98f);
+        Box(garden,new(0,-.20f,0),new(3.5f,.92f,2.78f),_greedyMaterials[1],.12f);
+        Box(garden,new(0,.26f,0),new(3.55f,.15f,2.83f),coping,.05f);
+        Box(garden,new(0,.34f,0),new(3.28f,.07f,2.55f),paving,.024f);
+        Box(garden,new(0,.05f,2.08f),new(1.62f,.42f,1.80f),_greedyMaterials[1],.045f);
+        Box(garden,new(0,.28f,2.08f),new(1.68f,.10f,1.80f),coping,.025f);
+        foreach(int side in new[]{-1,1})
+        {
+            float x=side*.88f,z=side*.28f;
+            RoundedBox(garden,new(x,.49f,z),new(1.14f,.30f,1.08f),coping,.22f);
+            Box(garden,new(x,.65f,z),new(.86f,.05f,.80f),soil,.04f);
+            Box(garden,new(x,.84f,z),new(.16f,.43f,.17f),timber,.035f);
+            Bead(garden,new(x,1.36f,z),new(1.0f,1.01f,.94f),leaves);
+            Bead(garden,new(x-.19f,1.60f,z+.13f),new(.69f,.64f,.69f),tips);
+        }
     }
 
     private void BuildTreasuryQuay(Material coping,Material timber,Material brass)

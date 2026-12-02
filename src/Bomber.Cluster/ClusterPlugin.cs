@@ -44,7 +44,12 @@ public sealed class PreferredServerPlacement : ILobbyPlacementStrategy
     public string? Choose(IReadOnlyList<LobbyServerStatus> candidates, PlacementRequest request)
     {
         var excluded = _pressure.ExcludedServers();
-        string preference = request.GameId == "blast-room" ? request.Settings.GetValueOrDefault("hosting", "auto") : "auto";
+        string preference = request.GameId switch
+        {
+            "blast-online" => "server",
+            "blast-room" => request.Settings.GetValueOrDefault("hosting", "auto"),
+            _ => "auto",
+        };
         bool adaptive = request.GameId is "blast-room" or "blast-online";
         return candidates.Where(c => c.HasCapacity && _rank.ContainsKey(c.ServerId) && !excluded.Contains(c.ServerId) &&
                 (!adaptive || SupportsPreference(c, preference)))

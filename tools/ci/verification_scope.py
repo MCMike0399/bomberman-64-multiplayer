@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Skip trusted builds only for a proven documentation-only main push."""
+"""Select trusted runtime verification for ready PRs and main changes."""
 import argparse
 import os
 from pathlib import Path, PurePosixPath
@@ -38,12 +38,15 @@ def main():
     parser.add_argument('--base', default='')
     args = parser.parse_args()
     # Dispatch is the explicit way to request every lane, regardless of the diff.
-    required = os.environ.get('GITHUB_EVENT_NAME') != 'push' or runtime_required(args.base)
+    event = os.environ.get('GITHUB_EVENT_NAME')
+    draft = event == 'pull_request' and os.environ.get('DRAFT_PR') == 'true'
+    required = not draft and (event != 'push' or runtime_required(args.base))
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write('runtime=' + str(required).lower() + '\n')
             stream.write('divemac-ready=' + str(divemac_ready(os.environ, int(time.time()))).lower() + '\n')
-    print('Trusted runtime verification: ' + ('required' if required else 'skipped (documentation-only push; public contracts still run)'))
+    reason = 'required' if required else 'skipped (draft PR)' if draft else 'skipped (documentation-only push)'
+    print('Trusted runtime verification: ' + reason)
 
 
 if __name__ == '__main__':

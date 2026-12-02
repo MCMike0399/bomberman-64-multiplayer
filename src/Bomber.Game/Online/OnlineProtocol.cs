@@ -1,6 +1,6 @@
 namespace Bomber.Game.Online;
 
-/// <summary>Every release has an exact admission token; schema 6 includes both new arenas and authoritative Blizzard weather.</summary>
+/// <summary>Every release has an exact admission token. Schema 9 requires clients that can show cover respawn warnings.</summary>
 public static class OnlineProtocol
 {
     private static string Metadata(string key) => typeof(OnlineProtocol).Assembly

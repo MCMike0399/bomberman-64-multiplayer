@@ -12,7 +12,8 @@ public sealed partial class BlastSession
 {
     // ─── movement ─────────────────────────────────────────────────────────────
 
-    private const float PlayerSpeed = 4.5f;  // cells/sec
+    public const float OrdinaryPlayerSpeed = 4.5f;  // cells/sec
+    private const float PlayerSpeed = OrdinaryPlayerSpeed;
     private const float PlayerRadius = 0.4f;
     private const float MaxCornerCorrection = .08f;
     // Ledge falls have a short, weighty descent and limited correction. These
@@ -198,8 +199,11 @@ public sealed partial class BlastSession
 
     private float SoftBlockTop(int x,int z)=>_stage.SurfaceAt(x+.5f,z+.5f)+_stage.SoftBlockHeight;
 
-    private bool PlayerOverlapsSoftBlock(int x,int z,float y)=>_softBlocks.IsAlive(x,z)&&
-        y<SoftBlockTop(x,z)-.001f&&y+HeadHeight>_stage.SurfaceAt(x+.5f,z+.5f)+.001f;
+    private bool OverlapsCoverHeight(int x, int z, float bottom, float height) =>
+        bottom < SoftBlockTop(x,z)-.001f && bottom+height > _stage.SurfaceAt(x+.5f,z+.5f)+.001f;
+
+    private bool PlayerOverlapsSoftBlock(int x,int z,float y)=>
+        _softBlocks.IsAlive(x,z) && OverlapsCoverHeight(x,z,y,HeadHeight);
 
     private bool CollidesWithSolid(float x, float z, BlastPlayer mover) =>
         CollidesWithSolid(x, z, mover, identifySingleTerrainBlocker: false, out _);
@@ -263,13 +267,13 @@ public sealed partial class BlastSession
             (_stage.CanCross(ax, az, ax, bz,y) && _stage.CanCross(ax, bz, bx, bz,y));
     }
 
-    private static bool CircleOverlapsCell(float x, float z, int cx, int cz)
+    private static bool CircleOverlapsCell(float x, float z, int cx, int cz, float radius = PlayerRadius)
     {
         var nx = Math.Clamp(x, cx, cx + 1f);
         var nz = Math.Clamp(z, cz, cz + 1f);
         var ddx = x - nx;
         var ddz = z - nz;
-        return ddx * ddx + ddz * ddz < PlayerRadius * PlayerRadius - .00001f;
+        return ddx * ddx + ddz * ddz < radius * radius - .00001f;
     }
 
     private static bool EscapingCell(float x,float z,BlastPlayer p,int cx,int cz)

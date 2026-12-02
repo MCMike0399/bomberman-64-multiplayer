@@ -23,6 +23,7 @@ await using var app = BurbujaApplication.CreateApp(new WebApplicationOptions
         builder.Services.AddSingleton<IRealtimeGame, PublicAdaptiveRoomGame>();
         builder.Services.AddHostedService<Bomber.Server.PerformanceReporter>();
         builder.Services.AddHostedService<Bomber.Server.InputSilenceReporter>();
+        builder.Services.AddHostedService<Bomber.Server.QuickPlayReporter>();
         builder.Services.AddSingleton<Bomber.Server.SocketProgressReporter>();
         builder.Services.AddHostedService(services => services.GetRequiredService<Bomber.Server.SocketProgressReporter>());
     },

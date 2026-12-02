@@ -1,6 +1,7 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Simulation.Stages;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Stages;
 using BlastCircuit.Rendering;
@@ -14,6 +15,8 @@ public partial class PlaytestDriver
         var quality=_root.Preferences.Graphics;
         var lighting=_root.Preferences.StageLighting;
         var defects=new List<string>();
+        const float rearRingX=11.5f;
+        float rearRingZ=BlastStages.Get(BlastStages.UpAndDown).Spawns[0].Z+.5f;
         try
         {
             if(!_headless)
@@ -25,9 +28,9 @@ public partial class PlaytestDriver
             foreach(var preset in Enum.GetValues<GraphicsPreset>())
             {
                 _root.Navigate("Modes");await Frames(3);await SelectGraphics(preset);
-                _root.StartLocal(new SessionSettings(Stage:"up-and-down",Bots:0),1,practice:true);
+                _root.StartLocal(new SessionSettings(Stage:BlastStages.UpAndDown,Bots:0),1,practice:true);
                 await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"rear-ring practice starts: "+preset,150);
-                await MoveTo(11.5f,2.5f,300);
+                await MoveTo(rearRingX,rearRingZ,300);
                 Check(Math.Abs(Player.GetProperty("y").GetSingle()-4)<.01f,"ordinary movement reaches the raised rear ring");
                 await Capture("ring-before-"+preset);
                 Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);
@@ -61,9 +64,10 @@ public partial class PlaytestDriver
                 {
                     // Repeat the accepted placement for an explicitly labelled close view.
                     // Capturing a fresh blast avoids stretching an expired effect for evidence.
-                    await MoveTo(11.5f,2.5f,300);
+                    await MoveTo(rearRingX,rearRingZ,300);
                     var inspection=GetViewport().GetCamera3D()!;var originalPose=inspection.Transform;
-                    inspection.Position=new(11.5f,13,15);inspection.LookAt(new(11.5f,5.4f,2.5f));
+                    inspection.Position=new(rearRingX,13,rearRingZ+12.5f);
+                    inspection.LookAt(new(rearRingX,5.4f,rearRingZ));
                     Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);
                     await WaitState(s=>s.GetProperty("hazards").GetArrayLength()>0,"inspection observes a fresh real rear-ring detonation",130);
                     await Frames(9);await Capture("ring-blast-inspection",0);
@@ -102,8 +106,12 @@ public partial class PlaytestDriver
         }
         finally
         {
-            Input(0,default);_root.Navigate("Modes");await Frames(3);
-            await SelectGraphics(quality);await SelectLocalLighting(lighting);
+            Input(0,default);
+            if(!_root.GraphicsPreparing)
+            {
+                _root.Navigate("Modes");await Frames(3);
+                await SelectGraphics(quality);await SelectLocalLighting(lighting);
+            }
         }
     }
     private async Task ShorelineBlast()

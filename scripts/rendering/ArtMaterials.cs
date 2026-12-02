@@ -423,17 +423,20 @@ void fragment(){
         if(gap>0.0&&gap<max(.5,(t-t_previous)*1.5)){
           // Bisect between the last miss and this hit for a stable contact.
           vec3 a=previous,b=p;
-          for(int j=0;j<3;j++){
+          for(int j=0;j<5;j++){
             vec3 m=(a+b)*.5;vec4 mc=PROJECTION_MATRIX*vec4(m,1.0);vec2 muv=mc.xy/mc.w*.5+.5;
             if(view_position(muv,INV_PROJECTION_MATRIX).z>m.z)b=m;else a=m;
           }
           vec4 hc=PROJECTION_MATRIX*vec4(b,1.0);vec2 huv=hc.xy/hc.w*.5+.5;
           vec2 border=smoothstep(vec2(0.0),vec2(.08),huv)*smoothstep(vec2(0.0),vec2(.08),1.0-huv);
-          // A depth discontinuity can make bisection converge on an occluder's
-          // silhouette rather than an intersection. Reject that false hit before
-          // fetching its bright color; jitter otherwise scatters it over open water.
-          float hit_error=abs(view_position(huv,INV_PROJECTION_MATRIX).z-b.z);
+          // A small residual can still come from landing on a silhouette.
+          // Both sides of the refined crossing must see compatible scene depths.
+          vec4 ac=PROJECTION_MATRIX*vec4(a,1.0);vec2 auv=ac.xy/ac.w*.5+.5;
+          float hit_depth=view_position(huv,INV_PROJECTION_MATRIX).z;
+          float hit_error=abs(hit_depth-b.z);
+          float depth_jump=abs(hit_depth-view_position(auv,INV_PROJECTION_MATRIX).z);
           float confidence=1.0-smoothstep(.04,.16,hit_error);
+          confidence*=1.0-smoothstep(.20,.55,depth_jump);
           mirror=fresnel*border.x*border.y*(1.0-smoothstep(.6,1.0,f))*confidence;
           if(mirror>0.0)mirrored=textureLod(screen_texture,huv,0.0).rgb;
           break;

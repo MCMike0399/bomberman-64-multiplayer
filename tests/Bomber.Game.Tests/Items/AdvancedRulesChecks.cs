@@ -18,6 +18,8 @@ internal static class AdvancedRulesChecks
         PowerUpRules.Reset(fresh);
         Check(fresh.BombCapacity==2&&fresh.FireLevel==1,"Round/respawn reset must remove collected upgrades.");
         var defaults=new AdvancedRules();Check(defaults.DropPercent==40&&defaults.MaxFire==5&&defaults.MaxBombs==5,"Unexpected defaults.");
+        Check(AdvancedRules.FromSettings(new Dictionary<string,string>()).BlockRespawnSeconds == 30,
+            "A room without the new setting should use the 30-second default.");
         Check(AdvancedRules.ItemTypes.Where(PowerUpRules.IsBombType).Order().SequenceEqual(new[]{"bounce","red","remote"}),"Only Bounce, Red and Remote should occupy the bomb slot.");
         Check(!AdvancedRules.ItemTypes.Contains("fast")&&!PowerUpRules.CanCollect(new BlastPlayer(),"fast"),"Removed Fast bomb still exists as a pickup.");
         foreach(string stage in new[]{BlastStages.SunkenTemple,BlastStages.RockGarden,BlastStages.UpAndDown,BlastStages.TopRules,BlastStages.CircuitGarden})
@@ -29,13 +31,19 @@ internal static class AdvancedRulesChecks
             for(int i=0;i<100;i++)Check(PowerUpRules.ChooseDrop(new Random(i),only)==type,"Disabled item leaked through the pool.");
         }
         Check(PowerUpRules.ChooseDrop(new Random(1),defaults with{DisabledItems=string.Join(',',AdvancedRules.ItemTypes)}) is null,"Empty pool creates items.");
-        var rules=defaults with{DropPercent=0,BlockPercent=45,ItemSeconds=5,MaxBombs=2,MaxFire=4,EffectSeconds=5,DisabledItems="red,big"};
+        var rules=defaults with{DropPercent=0,BlockPercent=45,BlockRespawnSeconds=15,ItemSeconds=5,MaxBombs=2,MaxFire=4,EffectSeconds=5,DisabledItems="red,big"};
         var wire=new MatchOptions{Advanced=rules}.ToSettings();
         Check(AdvancedRules.FromSettings(wire)==rules,"Rules did not round trip.");
         using(var edit=JsonDocument.Parse(JsonSerializer.Serialize(wire)))
             Check(RoomRules.TryUpdate(new Dictionary<string,string>(),edit.RootElement,out var accepted)&&AdvancedRules.FromSettings(accepted)==rules,"Room rejected valid advanced edit.");
         foreach(var json in new[]{"{\"drop-percent\":\"101\"}","{\"item-seconds\":\"0\"}","{\"max-fire\":\"6\"}","{\"disabled-items\":\"unknown\"}","{\"max-bombs\":\"99999999999999999\"}"})
         {using var edit=JsonDocument.Parse(json);Check(!RoomRules.TryUpdate(wire,edit.RootElement,out var result)&&ReferenceEquals(wire,result),"Invalid edit changed room rules.");}
+        foreach (string invalid in new[] { "-5", "2", "65", "one" })
+        {
+            var edit = JsonSerializer.SerializeToElement(new Dictionary<string,string> { ["block-respawn-seconds"] = invalid });
+            Check(!RoomRules.TryUpdate(wire, edit, out var rejected) && ReferenceEquals(wire, rejected),
+                $"Invalid respawn value {invalid} changed room rules.");
+        }
         foreach(string effect in new[]{"tiny","big","haste","slow"})
         {
             var match=Match(effect,rules with{DisabledItems=""});Step(match,64);

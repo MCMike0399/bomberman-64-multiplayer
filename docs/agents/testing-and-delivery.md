@@ -15,10 +15,10 @@ all presets retain it. Use the focused `--field-of-grass` authority checks and
 `field-of-grass` / `field-of-grass-network` journeys. Graphical images require
 separate review; headless checks do not approve the art or establish delivery.
 
-## Lost at Sea (2026-11-15 source work)
+## Lost at Sea
 
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
-glass, nonslip silver rim, four orange towers, eight rim starts and meteor Hurry.
+glass, rubber salvage runways, eight rim starts and four beacon-triggered waves.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
 planted aim, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
@@ -410,8 +410,9 @@ cycle. Retry a failed publication with the same run; the durable successful
 deployment is rechecked without reapplying it. Preserve the archived startup/update
 gates and record actual hosted timings before claiming delivery-time gains.
 
-**Pull-request feedback and merging (2026-11-30).** A same-repository pull
-request now starts every lane about six minutes in, and no lane hides another:
+**Pull-request feedback and merging.** Drafts run the public profile. Marking a
+same-repository PR ready starts the trusted checks for its current head. On a
+ready PR the trusted lanes start independently of the public result:
 read the whole run once and fix every red lane in one push instead of one per
 cycle. Before calling a red job a flake, check whether it has ever passed on that
 branch; a job that an earlier failure used to skip has no history. The Mac job
@@ -564,10 +565,12 @@ round trips, underpass navigation nodes, bridge slab/blast collision, layered
 stage messages, underside throw projection and low-to-middle flood elimination.
 The 2026-10-25 regression adds eight ordinary side-rail drops (both piers), authored
 cover/density checks, native falling/landing and real stone-block destruction.
+The rear-rail realignment adds managed inward drops from both end rails onto each
+pier and windowed falling and landing captures for both ends.
 Native geometry checks reject coplanar paving/slab tops; setup checks the circular
 miniature sea and trimmed supports. Actual original and corrected renderer
 captures remain necessary. Server-hosted and peer-hosted network smoke also
-observes the side drop from another client. The CPU checks reject stair recovery
+observe a rear-rail drop from another client. The CPU checks reject stair recovery
 that is safe for one tick but reaches water before the next steering reaction;
 `Bomber.Ai.Tests -- --front-placement` reruns the ordinary stock combat witness.
 The initial topology failure is retained in ignored task artifacts.
@@ -584,6 +587,15 @@ These fixtures do not establish original-game numerical physics or physical-pad
 input. See the [stage contract](../up-and-down.md) for the accepted adaptation.
 
 ## Advanced rules verification (v0.25)
+
+Block respawn coverage runs through `dotnet run --project tests/Bomber.Game.Tests -- --cover-respawn`
+for timer, warning, crush, held-player clearance, restored collision, ghost
+comeback, closed cells, Off/practice and same-tick bomb capacity.
+The windowed `cover-layout` journey breaks real Sunken Temple cover, then captures
+the white warning and the crush at the returned block. `advanced-settings` checks
+dial navigation and reset. The live room smoke creates a room with a custom
+cooldown and checks that its guest receives both the initial value and a later
+edit. The windowed `network` journey saves the dial through the room editor.
 
 `AdvancedRulesChecks` covers validation, empty/filtered pools, custom caps and real
 status pickup/movement/expiry; `ItemExpirationChecks` retains the formerly
@@ -910,8 +922,10 @@ authority, input or rendering behavior.
 
 `visual-glitches` uses ordinary practice movement, placement and charged throws
 for Up & Down rear-ring effects and Temple stairs/shoreline. It is included in
-`all` and `stage-fidelity`. Pixel probes normalize logical camera coordinates to
-actual capture pixels; headless mode only establishes gameplay/geometry checks.
+`all` and `stage-fidelity`. The rear-ring walk and inspection camera use the
+same rail row as the rear spawn so both follow layout changes. Pixel probes
+normalize logical camera coordinates to actual capture pixels; headless mode
+only establishes gameplay/geometry checks.
 `shore-blast` is the tight standalone shoreline case. `visual-regression` runs
 fourteen affected rendering/stage journeys, keeping first-use preparation first.
 Inspect the actual before/after images separately from numeric checks. The
@@ -1331,6 +1345,13 @@ Proxy pause/reset rows remain explicitly distinct from Linux TCP/RTO evidence.
 Preserve failed baseline behavior, healthy controls, fresh state/acknowledged
 movement latency and reconnect generations. Compare the same candidate with its
 experimental receive watchdog OFF and ON; healthy candidate 600 s is mandatory.
+
+The manual `network-movement-preview` journey exercises the opt-in dedicated
+Rock Garden motion preview in the composition root. It compares the two render
+paths during an upstream pause, then checks an arena wall, an accepted bomb
+escape, proxy jitter and a socket reset. The proxy changes TCP forwarding.
+Use the port-scoped netem campaign for packet-loss and retransmission timings.
+
 A separate 30 s terminal bound persists across transport generations until useful
 authoritative state and outgoing input acknowledgment health recover. Socket-only
 handshakes and incoming-only progress do not renew it. The experimental receive

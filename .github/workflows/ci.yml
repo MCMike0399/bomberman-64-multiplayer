@@ -2,6 +2,7 @@ name: Verification
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
   push:
     branches: [main]
   workflow_dispatch:
@@ -33,6 +34,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.before }}
           DIVEMAC_READY_AT: ${{ vars.BLAST_DIVEMAC_READY_AT }}
+          DRAFT_PR: ${{ github.event.pull_request.draft }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"
 
   public:
@@ -51,17 +53,23 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - run: python3 tools/qa/run.py --profile public
-      - name: Show bounded public startup failure evidence
+      - name: Show bounded public contract failure evidence
         if: failure()
         run: |
           python3 - <<'PYLOG'
           from pathlib import Path
-          # This public-only executable has no kernel, credentials or network
-          # inputs. Keep its actual assertion/exception when QA exits nonzero;
-          # arbitrary build/bootstrap/runtime logs remain private.
-          for path in sorted(Path('artifacts/qa').glob('*/15-startup-guard.log')):
-              print(f'--- {path} (last 16 KiB) ---', flush=True)
-              print(path.read_bytes()[-16384:].decode('utf-8', errors='replace'), flush=True)
+          import json
+          failed_logs = {'public-boundaries', 'ci-contracts', 'startup-guard', 'desktop-update'}
+          for summary in sorted(Path('artifacts/qa').glob('*/summary.json')):
+              for index, step in enumerate(json.loads(summary.read_text())['steps']):
+                  name = step['name']
+                  if step['passed'] or name not in failed_logs:
+                      continue
+                  path = summary.parent / f'{index:02}-{name}.log'
+                  if path.is_file() and not path.is_symlink():
+                      print(f'--- {name} (last 16 KiB) ---', flush=True)
+                      for line in path.read_bytes()[-16384:].decode('utf-8', errors='replace').splitlines():
+                          print('  ' + line)
           PYLOG
       - if: always()
         run: python3 tools/ci/stage_reports.py
@@ -83,7 +91,7 @@ jobs:
             echo 'Public checks run without the private dependency on every PR.'
             echo "Trusted private build enabled: ${PRIVATE_ENABLED:-false}."
             echo "Metal graphical runner enabled: ${GRAPHICAL_ENABLED:-false}."
-            echo 'Private functional builds run only for same-repository PRs or main. Fork PRs and self-hosted graphical PR jobs remain excluded.'
+            echo 'Private functional builds run on ready same-repository PRs and main. Draft and fork PRs run public contracts.'
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Builds the server archive every native lane and the workstation GPU lanes consume, in about two
