@@ -95,8 +95,19 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
     var clock = Stopwatch.StartNew();
     try
     {
-        if (!image && !string.Equals(old.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase))
-            throw new IOException("The shortcut did not start the installed launcher.");
+        if (!image)
+        {
+            // ShellExecute can return the launcher handle before its main module
+            // is visible. The unique engine log proves the shortcut reached the game.
+            while (!File.Exists(shortcutLog))
+            {
+                if (old.HasExited) throw new IOException("The shortcut exited before starting the game.");
+                await Task.Delay(25, timeout.Token);
+            }
+            string? launcherPath = old.MainModule?.FileName;
+            if (!string.Equals(launcherPath, executable, StringComparison.OrdinalIgnoreCase))
+                throw new IOException($"The shortcut did not start the installed launcher ({launcherPath ?? "module unavailable"}).");
+        }
         await DesktopUpdateInstaller.Schedule(prepared, old.Id, timeout.Token, windowed: !testCase.High,
             windowsRendererOverride: image ? null : "d3d12");
         await Task.Delay(300, timeout.Token);
