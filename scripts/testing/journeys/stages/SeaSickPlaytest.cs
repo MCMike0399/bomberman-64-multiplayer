@@ -25,6 +25,7 @@ public partial class PlaytestDriver
         Check(menu.Settings.Stage==BlastStages.SeaSick,"native arena selector reaches Sea Sick");
         var miniature=AuditDescendants(_root).OfType<TempleStageView>().Single(t=>t.GetParent().Name=="ArenaDiorama"&&t.IsVisibleInTree());
         Check(miniature.Layout.Id==BlastStages.SeaSick&&miniature.Scenery==null,"Sea Sick miniature uses the actual ship without exterior life");
+        Check(miniature.FindChild("CutterShippingLanes",true,false)==null,"setup miniature skips the passing traffic");
         Check(AuditDescendants(miniature).Any(n=>n.Name.ToString().StartsWith("MainMast")),"setup miniature retains the ship's signature mast");
         await Capture("sea-sick-menu-miniature");
 
@@ -38,9 +39,19 @@ public partial class PlaytestDriver
         Check(problems.Count==0&&meshes>100,$"ship geometry is finite, correctly wound and textured: {string.Join("; ",problems.Take(4))}");
         var ocean=terrain.GetNode<MeshInstance3D>("ShipOcean");var seaPose=ocean.GlobalTransform;
         var signal=terrain.GetNode<Node3D>("MastSignalPennant");var signalPose=signal.Transform;
+        var lanes=terrain.GetNode<Node3D>("CutterShippingLanes");var lanesPose=lanes.GlobalTransform;
+        var steamer=lanes.GetNode<Node3D>("CutterMailSteamer");var steamerStart=steamer.Position;
+        var sloop=lanes.GetNode<Node3D>("CutterDispatchSloop");var sloopStart=sloop.Position;
+        var shoal=terrain.GetNode<Node3D>("CutterSignalShoal");var shoalStart=shoal.GlobalPosition;
+        Check(!AuditDescendants(lanes).OfType<CollisionObject3D>().Any()&&steamerStart.Z>terrain.Depth+1f&&sloopStart.Z<-2f,
+            "both traffic lanes are outboard and collision free");
 
         var shipPose=arena.StageAssemblyTransform;var actor=Player.Clone();await Frames(70);
         Check(!arena.StageAssemblyTransform.IsEqualApprox(shipPose)&&ocean.GlobalTransform.IsEqualApprox(seaPose),"ship rocks coherently against a stationary ocean");
+        Check(lanes.GlobalTransform.IsEqualApprox(lanesPose)&&steamer.Position.X<steamerStart.X-.4f&&sloop.Position.X<sloopStart.X-.3f,
+            "both vessels sail past the cutter in fixed ocean space");
+        Check(shoal.GlobalPosition.X<shoalStart.X-.25f&&shoal.GlobalPosition.Z==shoalStart.Z,
+            "the lighthouse shoal passes astern outside the rocking ship");
         Check(!signal.Transform.IsEqualApprox(signalPose),"core mast signal pennant shares the pausable ship life clock");
         if(!_headless)
         {
@@ -63,18 +74,26 @@ public partial class PlaytestDriver
             await SelectGraphics(preset);
             Check(terrain.Scenery!.IsVisibleInTree()==(preset!=GraphicsPreset.Low),"Sea Sick scenery follows "+preset);
             Check(signal.IsVisibleInTree(),"signal pennant remains core on "+preset);
+            Check(steamer.IsVisibleInTree()&&sloop.IsVisibleInTree(),"passing traffic remains visible on "+preset);
             Check(((ShaderMaterial)ocean.MaterialOverride).Shader==ArtMaterials.SeaWaterShaderFor(preset),"thin hull contact keeps all shared ocean features at "+preset);
             Check(terrain.GetNode<OmniLight3D>("SternLantern/SternLanternGlow").IsVisibleInTree()==(preset!=GraphicsPreset.Low),"stern lantern keeps emissive-only Low policy at "+preset);
             await Capture("sea-sick-"+GraphicsQuality.ToWire(preset));
         }
         await SelectLocalLighting(StageTime.Night);await Capture("sea-sick-night");await SelectLocalLighting(lighting);
         await KeyPress(Key.Escape);Check(_root.ScreenName=="Pause","Sea Sick pauses through the ordinary menu");
-        var paused=arena.StageAssemblyTransform;int snapshots=_root.SnapshotCount;await Frames(20);
+        var paused=arena.StageAssemblyTransform;int snapshots=_root.SnapshotCount;
+        var pausedTraffic=steamer.Position;var pausedShoal=shoal.GlobalPosition;var sea=(ShaderMaterial)ocean.MaterialOverride;
+        float pausedWake=sea.GetShaderParameter("ambient_clock").AsSingle();
+        await Frames(20);
         Check(arena.StageAssemblyTransform.IsEqualApprox(paused)&&_root.SnapshotCount==snapshots,"local pause freezes both ship motion and authority");
+        Check(steamer.Position==pausedTraffic&&shoal.GlobalPosition==pausedShoal&&sea.GetShaderParameter("ambient_clock").AsSingle()==pausedWake,
+            "local pause freezes the passing coast, traffic and cutter wake");
         var pausedSignal=signal.Transform;await Frames(12);
         Check(signal.Transform.IsEqualApprox(pausedSignal),"ordinary pause freezes the core signal pennant too");
         await ActivateNamed("ResumeGame");await Frames(12);
         Check(!arena.StageAssemblyTransform.IsEqualApprox(paused),"resuming restarts the gentle ship sway");
+        Check(steamer.Position.X<pausedTraffic.X&&sea.GetShaderParameter("ambient_clock").AsSingle()>pausedWake,
+            "resuming restarts both the traffic and directional wake");
         if(!_headless)
         {
             var camera=GetViewport().GetCamera3D()!;var pose=camera.Transform;

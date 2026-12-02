@@ -23,6 +23,13 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"canal inspection enters a real local battle",180);
         var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
         var wheel=terrain.GetNode<Node3D>("GreedyExterior/GreedyWaterwheelMount/GreedyWaterwheel");
+        var gate=terrain.GetNode<Node3D>("GreedyExterior/TreasuryWatergate");
+        var reservoir=(ShaderMaterial)terrain.GetNode<MeshInstance3D>("GreedyExterior/GreedyReservoirWater").MaterialOverride;
+        var gateBounds=AuditSubtreeBounds(gate,terrain.GlobalTransform.AffineInverse()*gate.GetParent<Node3D>().GlobalTransform);
+        Check(gateBounds.Position.X>terrain.Width+2&&gateBounds.Position.Y<TempleStageView.GreedyMoatHeight&&
+            !AuditDescendants(gate).OfType<CollisionObject3D>().Any(),"the watergate is founded in the canal and clear of play");
+        var gateProblems=AuditModelProblems(gate,out int gateMeshes,out _);
+        Check(gateProblems.Count==0&&gateMeshes>0,"watergate geometry is finite and correctly wound: "+string.Join("; ",gateProblems.Take(3)));
         var camera=_root.GetViewport().GetCamera3D()!;
         var pose=camera.Transform;float size=camera.Size,h=camera.HOffset,v=camera.VOffset;
         try
@@ -31,6 +38,11 @@ public partial class PlaytestDriver
             foreach(var preset in presets)
             {
                 if(!_headless)await SelectGraphics(preset);
+                await Frames(2);
+                var shallow=reservoir.GetShaderParameter("surface_color").AsColor();
+                var deep=reservoir.GetShaderParameter("deep_color").AsColor();
+                Check(gate.IsVisibleInTree()&&shallow.B>shallow.G&&deep.B>deep.G,
+                    "the visible watergate and blue canal survive "+preset);
                 var boats=new[]{terrain.Scenery!.GetNode<Node3D>("GreedyWestRowboat"),terrain.Scenery.GetNode<Node3D>("GreedyEastRowboat")};
                 Check(boats.All(boat=>AuditDescendants(boat).OfType<MeshInstance3D>().All(n=>
                 {
@@ -79,6 +91,7 @@ public partial class PlaytestDriver
         Check(menu.Settings.Stage==BlastStages.GreedyTrap,"native arena selector reaches Greedy Trap");
         var miniature=AuditDescendants(_root).OfType<TempleStageView>().Single(t=>t.GetParent().Name=="ArenaDiorama"&&t.IsVisibleInTree());
         Check(!miniature.GetNode<Node3D>("GreedyExterior").IsVisibleInTree(),"menu miniature trims the exterior to keep the display plinth readable");
+        Check(miniature.FindChild("TreasuryWatergate",true,false)==null,"setup miniature skips the outboard watergate");
         await Capture("greedy-trap-menu-miniature");
         _root.StartLocal(new SessionSettings(Stage:BlastStages.GreedyTrap,Bots:0),4);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"ordinary four-player Greedy Trap battle starts",150);
@@ -151,7 +164,14 @@ public partial class PlaytestDriver
             Check(materials.Count(m=>m.Shader.Code.Contains("uniform int surface_style"))==6&&materials.All(m=>m.GetShaderParameter("quality_detail").AsSingle()==(preset==GraphicsPreset.Low?0:1)),"arena and exterior textures follow "+preset);
             Check(!terrain.GetChildren().OfType<MeshInstance3D>().Any(n=>PrimitiveTemplates.Is(n.Mesh,"PlaneMesh")),"turquoise pit has no water plane at "+preset);
             var moat=terrain.GetNode<MeshInstance3D>("GreedyExterior/GreedyReservoirWater");
-            Check(((ShaderMaterial)moat.MaterialOverride).Shader==ArtMaterials.WaterShaderFor(preset),"decorative reservoir follows the shared water quality policy at "+preset);
+            var waterShader=((ShaderMaterial)moat.MaterialOverride).Shader;
+            Check(waterShader==ArtMaterials.TreasuryWaterShaderFor(preset)&&
+                waterShader.Code.Contains("#define CLEAR_WATER")== (preset!=GraphicsPreset.Low)&&
+                waterShader.Code.Contains("#define SCENE_REFLECTIONS")== (preset==GraphicsPreset.High),
+                "blue canal keeps the shared refraction and reflection tiers at "+preset);
+            Check(terrain.GetNode<Node3D>("GreedyExterior/TreasuryWatergate").IsVisibleInTree()&&
+                  terrain.GetNode<Node3D>("GreedyExterior/TreasuryGardenQuay").IsVisibleInTree(),
+                "watergate and garden quay remain visible on "+preset);
             Check(terrain.GetNode<Node3D>("GreedyExterior/GreedyCountingHouse").IsVisibleInTree()&&
                 terrain.GetNode<Node3D>("GreedyExterior/GreedyCountingHouse/GreedyFloatGaugeWindow").IsVisibleInTree(),
                 "hero counting house and its round gauge remain core at "+preset);

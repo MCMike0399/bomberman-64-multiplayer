@@ -11,27 +11,89 @@ public partial class TempleStageView
         Gull(scenery,new(-6.25f,1.10f,-.6f),1.8f,.14f,0);
         Gull(scenery,new(Width+6,2.8f,Depth-1),2.0f,-.12f,2);
         var surf=new ShaderMaterial{Shader=StageShader(CutterSurfShader),RenderPriority=-12};
-        GutterWaterPlane(scenery,"SignalShoalSurf",-9.3f,-3.9f,-2.2f,5.4f,-2.055f,surf,10);
-        _sceneryMotion.Add(t=>surf.SetShaderParameter("swell_clock",t));
-
-        var drift=Prop(scenery,"CutterPorpoise",new(Width+3.3f,-2.23f,Depth-2.5f));
-        var slate=_art.Color(new("547b88"),.60f);
-        Bead(drift,Vector3.Zero,new(.61f,.41f,1.62f),slate);
-        Bead(drift,new(0,-.028f,.63f),new(.37f,.28f,.73f),slate);
-        PresentationMath.Orient(Plate(drift,new(0,.22f,0),[new(-.05f,-.09f),new(.05f,.31f),new(.24f,-.09f)],.065f,slate),
-            new(0,Mathf.Pi/2,0));
-        Bead(drift,new(0,-.071f,-.72f),new(.71f,.17f,.45f),slate);
-        _sceneryMotion.Add(t=>
+        var breakers=GutterWaterPlane(scenery,"SignalShoalSurf",-10.5f,-5.1f,1.1f,8.7f,ShipWaterline+.045f,surf,10);
+        var surfRest=breakers.Position;
+        _shipLife.Add(t=>
         {
-            float age=(t+1.35f)%18.7f;
-            float u=Mathf.Clamp(age/4.2f,0,1);
-            drift.Visible=u<1;
-            if(!drift.Visible)return;
-            float arc=PresentationMath.Sin(u*Mathf.Pi);
-            drift.Position=new(Width+3.75f+u*.65f,-2.43f+.49f*arc,Depth-5.2f+u*3.3f);
-            drift.Basis=PresentationMath.Rotation(new(-.26f+u*.61f,.18f,arc*.12f));
+            breakers.Position=surfRest+ShoalTravel(t);
+            if(scenery.Visible)surf.SetShaderParameter("swell_clock",t);
         });
     }
+
+    private void BuildShipTraffic()
+    {
+        var lanes=new Node3D{Name="CutterShippingLanes",TopLevel=true};
+        AddChild(lanes);
+        var wake=new ShaderMaterial{Shader=StageShader(TrafficWakeShader),RenderPriority=-11};
+        _shipLife.Add(t=>wake.SetShaderParameter("wake_clock",t));
+
+        BuildPassingVessel(lanes,wake,"CutterMailSteamer",lane:Depth+1.25f,start:12f,speed:.86f,phase:1.1f,steam:true);
+        BuildPassingVessel(lanes,wake,"CutterDispatchSloop",lane:-2.9f,start:-2.6f,speed:.60f,phase:3.2f,steam:false);
+    }
+
+    private void BuildPassingVessel(Node3D lanes,Material wake,string name,float lane,float start,float speed,float phase,bool steam)
+    {
+        var route=Prop(lanes,name,new(start,ShipWaterline,lane),Mathf.Pi);
+        var boat=Prop(route,"FloatingHull",Vector3.Zero);
+        var paint=_art.Color(new(steam?"973f36":"3e635f"),.70f);
+        var trim=_art.Color(new("dfc99f"),.78f);
+        var wood=_art.Color(new("735741"),.84f);
+        var iron=_art.Color(new("384652"),.85f);
+        var glass=_art.Color(new("405569"),.56f);
+        var sail=Cloth(new("d9ddd4"));
+        var flag=Cloth(new(steam?"c5864f":"a65544"));
+
+        var hull=Bead(boat,new(0,.02f,0),new(steam?4.25f:3.55f,.68f,steam?1.46f:1.20f),paint);
+        var gunwale=Bead(boat,new(0,.24f,0),new(steam?4.18f:3.51f,.21f,steam?1.45f:1.19f),trim);
+        hull.Name="PaintedHull";gunwale.Name="CreamGunwale";
+        if(steam)
+        {
+            Box(boat,new(.33f,.48f,0),new(1.49f,.47f,1.03f),trim,.07f);
+            Box(boat,new(.33f,.74f,0),new(1.58f,.14f,1.12f),paint,.055f);
+            for(int i=-1;i<=1;i++)foreach(int side in new[]{-1,1})
+                Box(boat,new(.33f+i*.37f,.55f,side*.516f),new(.24f,.22f,.03f),glass,.035f);
+            ShipLathe(boat,new(-.47f,.32f,0),[(0,.18f),(1.15f,.18f)],iron,"steamer-stack");
+            ShipLathe(boat,new(-.47f,1.39f,0),[(0,.22f),(.12f,.22f)],trim,"steamer-stack-rim");
+            Box(boat,new(-1.22f,.40f,0),new(.56f,.21f,.78f),wood,.055f);
+        }
+        else
+        {
+            ShipLathe(boat,new(.12f,.23f,0),[(0,.062f),(2.64f,.051f)],wood,"sloop-mast");
+            Plate(boat,new(.12f,.48f,0),[new(0,0),new(0,2.18f),new(-1.42f,.16f)],.06f,sail);
+            Plate(boat,new(.17f,.42f,0),[new(.18f,1.46f),new(.18f,.10f),new(1.41f,.10f)],.04f,sail);
+            Box(boat,new(-.59f,.45f,0),new(.86f,.09f,.10f),wood,.018f);
+        }
+        var pennant=Plate(boat,new(steam?1.27f:.12f,steam?1.17f:2.80f,0),
+            [Vector2.Zero,new(-.47f,-.11f),new(0,-.22f)],.024f,flag);
+        if(steam)ShipLathe(boat,new(1.27f,.29f,0),[(0,.04f),(.94f,.035f)],wood,"steamer-flagstaff");
+        GutterWaterPlane(route,"PassingVesselWash",-8.2f,-1.05f,-1.8f,1.8f,.11f,wake,1);
+
+        _shipLife.Add(t=>
+        {
+            // Both endpoints sit beyond the ordinary battle frame.
+            const float eastEdge=48f,travelLength=88f;
+            float distance=Mathf.PosMod(eastEdge-start+t*speed,travelLength);
+            route.Position=new(eastEdge-distance,ShipWaterline,lane);
+            boat.Position=new(0,PresentationMath.Sin(t*1.32f+phase)*.075f,0);
+            PresentationMath.Orient(boat,new(PresentationMath.Sin(t*1.15f+phase)*.08f,0,PresentationMath.Sin(t*1.65f+phase)*.06f));
+            PresentationMath.Orient(pennant,new(0,PresentationMath.Sin(t*3.7f+phase)*.29f,0));
+        });
+    }
+
+    private const string TrafficWakeShader="""
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled;
+uniform float wake_clock=0.0;
+void fragment(){
+    float trail=1.0-UV.x;
+    float width=mix(.08,.43,trail);
+    float edge=abs(abs(UV.y-.5)-width);
+    float spread=1.0-smoothstep(.007,.065,edge);
+    float run=sin(trail*38.0-wake_clock*2.5)*.5+.5;
+    ALBEDO=vec3(.51,.68,.76);
+    ALPHA=spread*mix(.34,1.0,run)*smoothstep(0.0,.13,trail)*(1.0-smoothstep(.33,1.0,trail))*.58;
+}
+""";
 
     private const string CutterSurfShader="""
 shader_type spatial;
@@ -51,8 +113,10 @@ void fragment(){
 
     private void BuildShipSignalCoast()
     {
-        var shoal=Prop(this,"CutterSignalShoal",new(-5.2f,-2.07f,1.1f));
+        var shoal=Prop(this,"CutterSignalShoal",new(-6.4f,ShipWaterline+.03f,4.4f));
         shoal.TopLevel=true;
+        var shoalRest=shoal.Position;
+        _shipLife.Add(t=>shoal.Position=shoalRest+ShoalTravel(t));
         var slate=_art.Color(new("3d5365"),.91f);
         var strata=_art.Color(new("648078"),.91f);
         var lime=_art.Color(new("cecbb3"),.84f);
@@ -76,16 +140,7 @@ void fragment(){
         Box(lighthouse,new(0,.37f,.45f),new(.25f,.51f,.075f),dark,.04f);
         foreach(var (x,z,size) in new[]{(-1.4f,2.1f,.90f),(2.2f,1.0f,.68f),(-1.1f,-2.2f,1.06f)})
             Bead(shoal,new(x,.07f,z),new(size,.16f,size*.67f),strata);
-
-        var breakers=Prop(this,"CutterBreakerReef",new(Width+4.7f,-2.05f,Depth-.1f));
-        breakers.TopLevel=true;
-        var foam=_art.Color(new("afc8bf"),.90f);
-        for(int i=0;i<4;i++)
-        {
-            float x=i*.64f,z=i*.72f;
-            Bead(breakers,new(x,-.15f,z),new(1.37f,.58f-i*.09f,1.17f),i<2?slate:strata);
-            var crest=Bead(breakers,new(x-.41f,.013f,z+.19f),new(.65f,.029f,.38f),foam);
-            crest.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-        }
     }
+
+    private static Vector3 ShoalTravel(float seconds)=>Vector3.Left*Mathf.Min(seconds*.48f,44f);
 }
