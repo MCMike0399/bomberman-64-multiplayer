@@ -43,6 +43,7 @@ if(args.Contains("--pyramid-ledges")){PyramidLedgeChecks.Run();return;}
 if(args.Contains("--party-polish")){PartyPolishChecks.Run();return;}
 
 if(args.Contains("--advanced")){AdvancedRulesChecks.Run();return;}
+if(args.Contains("--cover-respawn")){CoverRespawnChecks.Run((name,check)=>{check();Console.WriteLine("PASS "+name);});return;}
 
 if(args.Contains("--item-expiration")){ItemExpirationChecks.Run();return;}
 
@@ -62,6 +63,7 @@ passed += PublicMatchmakingChecks.Run();
 passed += RoundEndingChecks.Run();
 MatchRulesChecks.Run(Run);
 TerrainChecks.Run(Run);
+CoverRespawnChecks.Run(Run);
 GreedyTrapChecks.Run(Run);
 SeaSickChecks.Run(Run);
 UpAndDownChecks.Run(Run);

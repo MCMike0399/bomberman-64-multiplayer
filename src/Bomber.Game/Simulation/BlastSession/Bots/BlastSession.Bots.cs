@@ -75,6 +75,7 @@ public sealed partial class BlastSession
     {
         if(_aiFieldTick==_tickCount)return;
         _aiFieldTick=_tickCount;_aiDanger.Build(_softBlocks,_bombs,_hazards,_meteors);BotAddKickLanes(_aiDanger,_bombs);Array.Clear(_aiItemKind);Array.Clear(_aiItemDropper);
+        AddCoverWarnings(_aiDanger);
         foreach(var bomb in _bombs)if(bomb.IsRemote&&!bomb.Exploded)_aiRemoteSeen.TryAdd(bomb.Id,_roundTimer);
         foreach(var item in _items)
         {
@@ -299,6 +300,7 @@ public sealed partial class BlastSession
         _aiCandidate.FuseTimer=(_aiCandidate.IsBouncy?3.5f:BlastBomb.FuseSeconds)-.25f;_aiCandidate.State=BombState.Resting;
         _aiCandidateBombs.Clear();_aiCandidateBombs.AddRange(_bombs);_aiCandidateBombs.Add(_aiCandidate);
         _aiPlacementDanger.Build(_softBlocks,_aiCandidateBombs,_hazards,_meteors);BotAddKickLanes(_aiPlacementDanger,_aiCandidateBombs);
+        AddCoverWarnings(_aiPlacementDanger);
         escape=BotSearch(bot,start,_aiPlacementDanger,true,_aiProfile.EscapeDepth);
         return escape>=0&&escape!=start;
     }
@@ -484,6 +486,7 @@ public sealed partial class BlastSession
             int cell=_aiGraph.Cell(bot.X,bot.Z,bot.Y);if(cell<0)return false;
             // Triggering the oldest remote can ignite a second bomb beside its owner.
             _aiPlacementDanger.Build(_softBlocks,_bombs,_hazards,_meteors,b);
+            AddCoverWarnings(_aiPlacementDanger);
             return BotSafe(_aiPlacementDanger,cell,0,.3f);
         }
         return false;

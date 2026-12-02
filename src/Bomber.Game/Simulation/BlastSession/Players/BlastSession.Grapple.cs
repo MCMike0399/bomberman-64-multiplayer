@@ -76,7 +76,9 @@ public sealed partial class BlastSession
             victim.X=carrier.X;victim.Z=carrier.Z;
         }
         victim.CarriedById=null;victim.HoldRemaining=0;victim.StunTimer=0;victim.KnockdownReason=null;
-        victim.SurfaceY=_stage.SurfaceAt(victim.X,victim.Z,victim.Y);victim.Tier=(int)MathF.Round(victim.Y);
+        var floor = _stage.AtHeight((int)MathF.Floor(victim.X), (int)MathF.Floor(victim.Z), victim.Y);
+        victim.SurfaceY = floor.IsPassable ? PlayerLandingHeight(victim.X, victim.Z, victim.Y) : _stage.SurfaceAt(victim.X, victim.Z, victim.Y);
+        victim.Tier=(int)MathF.Round(victim.Y);
         victim.ImpactProtectionTimer=Math.Max(victim.ImpactProtectionTimer,.6f);
         Present("player-release",victim.Id,victim.Id,victim.X,victim.Y,victim.Z,reason:reason,causedBy:carrierId);
     }

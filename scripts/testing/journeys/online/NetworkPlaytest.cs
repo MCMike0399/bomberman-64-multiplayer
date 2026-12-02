@@ -123,7 +123,7 @@ public partial class PlaytestDriver
         Check(_root.ScreenName=="Setup"&&host.LobbyId==roomIdentity,"leader opens existing rules editor without leaving room");
         await ActivateNamed("AdvancedSettings");
         Check(_root.ScreenName=="Advanced"&&ReferenceEquals(host,_root.ActiveSession),"online advanced page retains the live room");
-        await ActivateNamed("Itemdropchance");await ActivateNamed("Allow_slow");
+        await ActivateNamed("Itemdropchance");await ActivateNamed("Blockrespawn");await ActivateNamed("Allow_slow");
         await Capture("network-advanced-rules");await ActivateNamed("AdvancedBack");
         Check(_root.ScreenName=="Setup"&&host.LobbyId==roomIdentity,"advanced Back preserves existing room identity");
         var rules=_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.ArcadeRuleDial>().First(d=>d.Caption=="Wins to victory");
@@ -137,7 +137,8 @@ public partial class PlaytestDriver
         Check(host.Party?.Settings?.GetValueOrDefault("wins")=="3"&&_root.ScreenName=="Lobby"&&host.LobbyId==roomIdentity,"saved match rules are accepted by server in the same room");
         for(int i=0;i<180&&peer.Party?.Settings?.GetValueOrDefault("wins")!="3";i++){await Frames(1);await Task.Delay(16);}
         Check(peer.Party?.Settings?.GetValueOrDefault("wins")=="3","room guest receives the leader's saved rules");
-        Check(peer.Party?.Settings?.GetValueOrDefault("drop-percent")=="45"&&peer.Party.Settings.GetValueOrDefault("disabled-items")=="slow","advanced room settings reach the peer");
+        Check(peer.Party?.Settings?.GetValueOrDefault("drop-percent")=="45"&&peer.Party.Settings.GetValueOrDefault("disabled-items")=="slow"&&
+            peer.Party.Settings.GetValueOrDefault("block-respawn-seconds")=="35","advanced room settings reach the peer");
         Check(host.Party?.Settings?.GetValueOrDefault("bot-difficulty")=="hard"&&peer.Party?.Settings?.GetValueOrDefault("bot-difficulty")=="hard","real server and peer retain selected Hard CPU difficulty");
         CtlButton(0,JoyButton.Start,true);await Frames(1);CtlButton(0,JoyButton.Start,false);await Frames(2);
         Check(NamedButton("StartRoom").HasFocus()&&_root.ScreenName=="Lobby","Start focuses Start game without starting it");

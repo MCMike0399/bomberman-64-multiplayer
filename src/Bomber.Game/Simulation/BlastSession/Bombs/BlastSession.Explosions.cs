@@ -55,6 +55,7 @@ public sealed partial class BlastSession
         foreach (var (x, z) in hits)
         {
             _softBlocks.Set(x, z, false);
+            ScheduleCoverRespawn(x, z);
             DropCoverItem(context, x, z);
         }
     }

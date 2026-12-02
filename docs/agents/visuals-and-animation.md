@@ -324,6 +324,11 @@ specific composition, not a universal camera constant.
 
 ## Materials, stage depth and effects
 
+Returning cover uses small rising white particles for the last three seconds.
+The [warning effect](../../scripts/arena/effects/CoverRespawnWarning.cs) follows
+the remaining time in accepted snapshots and uses the same arena transform as
+the restored block. First-use warmup draws its shared sphere material.
+
 Circuit Garden has its own grass, range marks, banners and low-terrace composition; its camera leaves room for tutorial instructions. [Tutorial visuals and ownership](../tutorial.md) keep this local training arena separate from the battle-map rebuilds.
 
 The user's direction combines the original pyramid's terrace/courtyard composition

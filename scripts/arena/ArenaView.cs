@@ -28,6 +28,7 @@ public partial class ArenaView : Node3D
         if(!active && _tutorialTarget!=null)_tutorialTarget.Visible=false;
         if(!active)ClearThrowPreviews();
         foreach(var meteor in _entities.Values.OfType<MeteorView>())meteor.SetProcess(BattleMotionActive);
+        foreach(var warning in _entities.Values.OfType<CoverRespawnWarning>())warning.SetProcess(BattleMotionActive);
     }
     public IReadOnlyList<ThrowPreviewState> ThrowPreviews {get;private set;}=[];
     public void SetLocalInput(string playerId,PlayerInput input)=>_localInputs[playerId]=input;

@@ -32,6 +32,7 @@ public sealed partial class BlastSession
         _presentedKickContacts.Clear();
         _hazards.Clear();
         _items.Clear();
+        _coverRespawns.Clear();
         foreach(var item in _stage.InitialItems.Concat(_practice&&_tutorialLesson is null ? PracticeItems(context.Random) : []).Where(item=>_advanced.Allows(item.Type)))
             _items.Add(new BlastItem { Id=NextItemId(),CellX=item.X,CellZ=item.Z,Tier=_stage.At(item.X,item.Z).Tier,Type=item.Type,LifeRemaining=_advanced.ItemSeconds });
 
@@ -180,6 +181,8 @@ public sealed partial class BlastSession
         if(_phase==RoundPhase.Hurry&&_stage.Id is BlastStages.BlizzardBattle or BlastStages.InTheGutter)KillInClosedColumns(context);
         TickBombs(context, dt);
         TickHazards(context, dt);
+        // Only blast ignition breaks cover, so a lingering bloom cannot undo a scheduled return.
+        TickCoverRespawns();
         TickItems(context);
 
         TickTutorial(dt);
@@ -215,6 +218,7 @@ public sealed partial class BlastSession
     private void EndRound(ISessionContext context, string? winnerId, string reason)
     {
         _phase = RoundPhase.Over;
+        _coverRespawns.Clear();
         _phaseTimer = 3f;
         Present("round-over", playerId: winnerId, reason: reason);
 

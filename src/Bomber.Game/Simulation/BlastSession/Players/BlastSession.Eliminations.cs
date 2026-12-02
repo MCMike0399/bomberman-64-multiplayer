@@ -57,15 +57,16 @@ public sealed partial class BlastSession
         if(reason is "water" or "fall") ReturnGhostToLand(p);
     }
 
-    private void ReturnGhostToLand(BlastPlayer p)
+    private void ReturnGhostToLand(BlastPlayer p, float referenceY = float.PositiveInfinity)
     {
-        var cells=Enumerable.Range(0,_stage.Width).SelectMany(x=>Enumerable.Range(0,_stage.Height).Select(z=>(X:x,Z:z)))
-            .Where(c=>_stage.At(c.X,c.Z).IsPassable&&!_softBlocks.IsAlive(c.X,c.Z)&&
-                !WaterUnsafe(c.X+.5f,c.Z+.5f))
-            .OrderBy(c=>Dist2(p.X,p.Z,c.X+.5f,c.Z+.5f)).ToArray();
+        var cells=Enumerable.Range(_closedLeft,_stage.Width-_closedLeft-_closedRight)
+            .SelectMany(x=>Enumerable.Range(0,_stage.Height).Select(z=>(X:x,Z:z,Y:_stage.SurfaceAt(x+.5f,z+.5f,referenceY))))
+            .Where(c=>_stage.AtHeight(c.X,c.Z,referenceY).IsPassable&&!PlayerOverlapsSoftBlock(c.X,c.Z,c.Y)&&
+                !WaterUnsafe(c.X+.5f,c.Z+.5f,y:referenceY))
+            .OrderBy(c=>Dist2(p.X,p.Z,c.X+.5f,c.Z+.5f)+(float.IsFinite(referenceY)?MathF.Pow(c.Y-referenceY,2):0)).ToArray();
         if(cells.Length==0){p.Alive=false;return;}
         var cell=cells[0];p.X=cell.X+.5f;p.Z=cell.Z+.5f;
-        p.SurfaceY=_stage.SurfaceAt(p.X,p.Z);p.Tier=(int)MathF.Round(p.SurfaceY);
+        p.SurfaceY=cell.Y;p.Tier=(int)MathF.Round(p.SurfaceY);
         ClearKick(p);p.PrimaryBombCandidateId=null;p.PrimaryHoldTimer=0;
         Present("respawn",p.Id,p.Id,p.X,p.Y,p.Z,reason:"ghost");
     }

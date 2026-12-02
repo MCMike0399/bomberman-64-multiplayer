@@ -68,6 +68,11 @@ public partial class ArenaView
                         _effects.AddChild(new CrushEffect(_art,look.Suit,left,()=>left?_closedLeftView+_closureFront:width-_closedRightView-_closureFront){Position=pos});
                         CountEffect("crush");
                     }
+                    else if (reason == "block-respawn")
+                    {
+                        _effects.AddChild(new ExitEffect(_art,false){Position=pos+Vector3.Up*.55f});
+                        CountEffect("crush");
+                    }
                     else
                     {
                         // Blasts leave a charred, flailing stand-in; the real actor is already gone or ghosted.

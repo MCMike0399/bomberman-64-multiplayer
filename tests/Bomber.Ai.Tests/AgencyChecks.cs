@@ -47,7 +47,7 @@ static class AgencyChecks
             Check(placed>=8,$"four Hard CPUs break lane standoffs on {stage} seed {seed} ({placed} bombs in 20 seconds; prior policy 0)");
         }
 
-        // Preserve the original algorithm-comparison loadout; current defaults are
+        // Preserve the original loadout and permanently cleared cover; current defaults are
         // exercised independently by PressureChecks, StockHumanPressureChecks and the soak.
         var matrix=AgencyDiagnostics.ComparisonMatrix();
         Check(matrix.Count==72&&matrix.Select(r=>r.Stage).Distinct().Count()==6&&

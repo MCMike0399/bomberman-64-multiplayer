@@ -40,6 +40,13 @@ internal sealed class TimedDangerField
     /// <summary>Latest visible threat to <paramref name="viewer"/> in a cell.</summary>
     public float End(int cell,string? viewer) => RemoteApplies(cell,viewer)?Math.Max(Ends[cell],_remoteEnds[cell]):Ends[cell];
     private bool RemoteApplies(int cell,string? viewer) => _remoteOwners[cell] is {} owner&&(viewer is null||owner!=viewer);
+
+    public void AddClosingCell(int cell, float begins)
+    {
+        Begins[cell] = Math.Min(Begins[cell], begins);
+        Ends[cell] = float.PositiveInfinity;
+    }
+
     public void Build(SoftBlockGrid soft,IReadOnlyList<BlastBomb> bombs,IReadOnlyList<BlastHazard> hazards,IReadOnlyList<BlastMeteor>? meteors=null,BlastBomb? detonate=null)
     {
         Clear();
