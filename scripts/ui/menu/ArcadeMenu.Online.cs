@@ -26,7 +26,7 @@ public partial class ArcadeMenu
         var columns=StudioTheme.Row(box,36);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
         var identity=StudioTheme.Column(columns,8);identity.CustomMinimumSize=new(330,0);
         Section(identity,"Your bomber");
-        _onlinePreview=new CharacterPreview {CustomMinimumSize=new(300,196),Selected=true};identity.AddChild(_onlinePreview);
+        _onlinePreview=new CharacterPreview {CustomMinimumSize=new(300,196),Selected=true,UseTheatreLighting=true};identity.AddChild(_onlinePreview);
         // A dial like the setup rules: left/right walks the suits both ways, confirm steps forward.
         _onlineAppearanceButton=new ArcadeRuleDial {Name="OnlineAppearance",Caption="Suit",ValueWidth=150,
             ReadValue=()=>ArcadeTheme.Word(RosterSelection.AppearanceNames[_onlineAppearance]),ChangeValue=direction=>SetOnlineAppearance((_onlineAppearance+direction+8)%8)};

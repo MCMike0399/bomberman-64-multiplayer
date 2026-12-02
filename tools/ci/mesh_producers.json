@@ -8231,7 +8231,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Sphere:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 69,
+      "line": 65,
       "call": "Sphere(_turntable,new(Mathf.Cos(a)*4.56f,-.08f,Mathf.Sin(a)*4.56f),Vector3.One*.2f,butter)",
       "callSha256": "4d86c468251ed8356114ecd026f2c84a1e7978cc8c4ce3b1f6255dcb3673bc79",
       "domain": "owned-generator-or-helper"
@@ -8239,7 +8239,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 80,
+      "line": 76,
       "call": "ChamferBox(_bench,new(0,.14f,1.55f),new(22.4f,.8f,3.3f),clay,.12f)",
       "callSha256": "023272c1be913d7210b37234d0ab12fad1fe624d11dcdfe3a22ca8853e55757e",
       "domain": "owned-generator-or-helper"
@@ -8247,7 +8247,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 81,
+      "line": 77,
       "call": "ChamferBox(_bench,new(0,.56f,1.55f),new(22.1f,.06f,3.05f),cream,.04f)",
       "callSha256": "3a2a78ca44e85e6f7209768a780cf0a9c8995a69bfda48d5084242d3715f5512",
       "domain": "owned-generator-or-helper"
@@ -8255,7 +8255,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 90,
+      "line": 86,
       "call": "Cylinder(_arenaMount,new(0,-.60f,0),4.7f,.3f,clay)",
       "callSha256": "ba4b4eccc64c3eda069392dba947be1c17e8c39204b165c12efbed240834803b",
       "domain": "owned-generator-or-helper"
@@ -8263,7 +8263,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 91,
+      "line": 87,
       "call": "Cylinder(_arenaMount,new(0,-.39f,0),4.55f,.15f,cream)",
       "callSha256": "7504f30d347a36ff5c7dabb3799f0eae6afe68dcf96a8a6c9f7d501769ad696b",
       "domain": "owned-generator-or-helper"
@@ -8271,7 +8271,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Sphere:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 95,
+      "line": 91,
       "call": "Sphere(_arenaMount,new(Mathf.Cos(a)*4.72f,-.6f,Mathf.Sin(a)*4.72f),Vector3.One*.17f,butter)",
       "callSha256": "698e6a2d6093d91e1973544c87333552ff03ab5b269f782438eb2360b3edb84f",
       "domain": "owned-generator-or-helper"
@@ -8279,7 +8279,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:3",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 105,
+      "line": 101,
       "call": "ChamferBox(_resultsStage,new(-5.1f,-.1f,1.0f),new(7.2f,.42f,5.7f),clay,.14f)",
       "callSha256": "d06b6ad632d3eb324bbb99a84d22b6620e9562d9e98928ac1f5fb91d4b963f8f",
       "domain": "owned-generator-or-helper"
@@ -8287,7 +8287,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:4",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 106,
+      "line": 102,
       "call": "ChamferBox(_resultsStage,new(-5.1f,.14f,1.0f),new(6.7f,.10f,5.2f),cream,.08f)",
       "callSha256": "c2b6dc3d0551e7725eadaecd0a126bdcd873d6ef060929d4bb064ce1a5617c04",
       "domain": "owned-generator-or-helper"
@@ -8295,7 +8295,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:3",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 109,
+      "line": 105,
       "call": "Cylinder(_resultsStage,new(x,1.55f,3.8f),.43f,4.0f,sage)",
       "callSha256": "aae782b5e222dff6824fbbe243dfe86581327401dda9010a09f0c7067f1b639e",
       "domain": "owned-generator-or-helper"
@@ -8303,7 +8303,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:4",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 110,
+      "line": 106,
       "call": "Cylinder(_resultsStage,new(x,-.34f,3.8f),.65f,.25f,clay)",
       "callSha256": "83c7c32cc01294214e0533a287c0ac703e1b7513bc8ce6ac9e79071b6044b6bb",
       "domain": "owned-generator-or-helper"
@@ -8311,7 +8311,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:5",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 111,
+      "line": 107,
       "call": "Cylinder(_resultsStage,new(x,3.4f,3.8f),.57f,.20f,cream)",
       "callSha256": "67a25ab68cfe54e6eed0c18452b8abd9e334c4d739d8608b6e79590f65254a6b",
       "domain": "owned-generator-or-helper"
@@ -8319,7 +8319,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Sphere:3",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 112,
+      "line": 108,
       "call": "Sphere(_resultsStage,new(x,3.75f,3.8f),Vector3.One*.58f,butter)",
       "callSha256": "144d915b08cf8ba495f78efbbea19eede16792ee7b364458488ce46238712354",
       "domain": "owned-generator-or-helper"
@@ -8327,7 +8327,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 117,
+      "line": 113,
       "call": "PrimitiveTemplates.Get(\"TorusMesh\",(\"inner_radius\",radius-.055f),(\"outer_radius\",radius+.055f),(\"rings\",72),(\"ring_segments\",12))",
       "callSha256": "8a21cccd7faaaab741ccd932779991b06693a291f77943e8b50833b3fb68db5c",
       "domain": "TorusMesh",
@@ -8339,7 +8339,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Box:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 122,
+      "line": 118,
       "call": "Box(_resultsStage,new(-5.15f+Mathf.Cos(a)*3.55f,2.55f+Mathf.Sin(a)*3.55f,-2.9f),new(.13f,.45f,.13f),i%2==0?clay:butter)",
       "callSha256": "1f473ca5cbc8a2b5adce306daf6d6a060170e4efb1bedb350f7ee4b6c354ffec",
       "domain": "owned-generator-or-helper"
@@ -8347,7 +8347,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:5",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 135,
+      "line": 131,
       "call": "ChamferBox(_resultsBoard,new(4,center,.45f),new(11,height,.55f),Surface(\"ad5232\",.6f),.16f)",
       "callSha256": "db7d1e1cac17316692af4060d88305e19c0c060a6892c1fcabe135e5a655cad7",
       "domain": "owned-generator-or-helper"
@@ -8355,7 +8355,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:6",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 136,
+      "line": 132,
       "call": "ChamferBox(_resultsBoard,new(4,center,.76f),new(10.78f,height-.21f,.13f),Surface(\"f2c158\",.35f,.3f),.12f)",
       "callSha256": "54bbcb3f2a4296f16453dbce8d4a7e740df3b672f43c7e6f54c5c9bb3b8e35eb",
       "domain": "owned-generator-or-helper"
@@ -8363,7 +8363,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:7",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 137,
+      "line": 133,
       "call": "ChamferBox(_resultsBoard,new(4,center,.85f),new(10.53f,height-.44f,.1f),Surface(\"2a2428\",.8f),.10f)",
       "callSha256": "84b9c4c0a33d2fe835d7b67e677967b4d2b6dc6cc8d3271d26b2a49a5012c2df",
       "domain": "owned-generator-or-helper"
@@ -8371,7 +8371,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Sphere:4",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 138,
+      "line": 134,
       "call": "Sphere(_resultsBoard,new(x,y,.97f),Vector3.One*.11f,Surface(\"d96f4b\",.5f))",
       "callSha256": "fbae69f1abea46e872a05f23c5c0da02371f48079b8a5044ce939d7f6a424f32",
       "domain": "owned-generator-or-helper"
@@ -8379,7 +8379,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.With:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 256,
+      "line": 252,
       "call": "PrimitiveTemplates.With(water.Mesh,\"size\",new Vector2(layout.Width+.8f,layout.Height+.8f))",
       "callSha256": "3d4cf840c3f5e3748f701efd2ac617caa4c58602a0fda11aa05936243c8e59d2",
       "domain": "owned-generator-or-helper"
@@ -8387,7 +8387,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.With:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 260,
+      "line": 256,
       "call": "PrimitiveTemplates.With(exterior.Mesh,\"size\",new Vector3(layout.Width+.8f,PrimitiveTemplates.Parameter(exterior.Mesh,\"size\").AsVector3().Y,layout.Height+.8f))",
       "callSha256": "fa6cdd78883d334a085d95daa8d6e6bfeaba395ba954376a3d23fb6e29432d2d",
       "domain": "owned-generator-or-helper"
@@ -8395,7 +8395,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Box:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 286,
+      "line": 282,
       "call": "Box(Node parent,Vector3 position,Vector3 size,Material material)",
       "callSha256": "5599077d2bb9f6d4e2d02f9644538f84d91e0a6cfbbbf75e7000ea726f153611",
       "domain": "owned-generator-or-helper"
@@ -8403,7 +8403,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 287,
+      "line": 283,
       "call": "PrimitiveTemplates.Get(\"BoxMesh\",(\"size\",size))",
       "callSha256": "03ead86cab08ecf8e15d67ed4e38eaa0f66940d9af5a811f6932e3669fc8fcbd",
       "domain": "BoxMesh",
@@ -8594,7 +8594,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:8",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 288,
+      "line": 284,
       "call": "ChamferBox(Node parent,Vector3 position,Vector3 size,Material material,float bevel=.08f)",
       "callSha256": "00c885caa690a2799ca33da832df86ae4b38b7a838e8dbd53f2ef05071245a56",
       "domain": "owned-generator-or-helper"
@@ -8602,7 +8602,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:newSurfaceTool:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 290,
+      "line": 286,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "owned-generator-or-helper"
@@ -8610,7 +8610,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:builder.Commit:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 310,
+      "line": 306,
       "call": "builder.Commit()",
       "callSha256": "0fa9eba8369cdf50d554b3a90c44727dd10e15710247b9152b3f1d6e88fde9e6",
       "domain": "owned-generator-or-helper"
@@ -8618,7 +8618,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Sphere:5",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 312,
+      "line": 308,
       "call": "Sphere(Node parent,Vector3 position,Vector3 scale,Material material)",
       "callSha256": "6c6f1a79b819d9830c0383124de59fdbd15a7c793bf3d9770e21f61db86d56d0",
       "domain": "owned-generator-or-helper"
@@ -8626,7 +8626,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:3",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 313,
+      "line": 309,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",32),(\"rings\",16))",
       "callSha256": "57225ceddb5e8b543ed40890b4b1af5b932946dd2dbe272ca74e51478f072aa6",
       "domain": "SphereMesh",
@@ -8637,7 +8637,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:6",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 314,
+      "line": 310,
       "call": "Cylinder(Node parent,Vector3 position,float radius,float height,Material material)",
       "callSha256": "feb343d801dddcd663eaae457c7a72af22886c96f759adc99111a44baaf953af",
       "domain": "owned-generator-or-helper"
@@ -8645,7 +8645,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:4",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 315,
+      "line": 311,
       "call": "PrimitiveTemplates.Get(\"CylinderMesh\",(\"top_radius\",radius),(\"bottom_radius\",radius),(\"height\",height),(\"radial_segments\",48))",
       "callSha256": "fba7dc5591f4d63f8bf28c54421d6a6ce513828b47c11de441fb801890755fbe",
       "domain": "CylinderMesh",
@@ -8666,7 +8666,7 @@
     {
       "id": "scripts/ui/menu/CharacterPreview.cs:Cylinder:1",
       "file": "scripts/ui/menu/CharacterPreview.cs",
-      "line": 53,
+      "line": 43,
       "call": "Cylinder(_world,new Vector3(0,-.04f,0),.7f,.07f,Materials.Color(new Color(\"e7835c\")))",
       "callSha256": "f95f5fc4865a655d5bb865fb1cdf17d6cf7af2ad9cbbea7114ab214167628cac",
       "domain": "owned-generator-or-helper"
@@ -8674,7 +8674,7 @@
     {
       "id": "scripts/ui/menu/CharacterPreview.cs:Cylinder:2",
       "file": "scripts/ui/menu/CharacterPreview.cs",
-      "line": 58,
+      "line": 48,
       "call": "Cylinder(_world,new(0,-.24f,0),.92f,.42f,ArcadeBackdrop.Surface(\"d96f4b\",.55f))",
       "callSha256": "039a13410ad62b2d42504d9c8c261baf24001f15806ac1e8e0833b2a95892d34",
       "domain": "owned-generator-or-helper"
@@ -8682,7 +8682,7 @@
     {
       "id": "scripts/ui/menu/CharacterPreview.cs:Cylinder:3",
       "file": "scripts/ui/menu/CharacterPreview.cs",
-      "line": 59,
+      "line": 49,
       "call": "Cylinder(_world,new(0,-.035f,0),.88f,.08f,ArcadeBackdrop.Surface(\"f6ead6\",.6f))",
       "callSha256": "afb4319503cfd42e6a7dda65495ddacb9b2455c1c370e084f9429e58c5fe1f1b",
       "domain": "owned-generator-or-helper"
@@ -8690,7 +8690,7 @@
     {
       "id": "scripts/ui/menu/CharacterPreview.cs:Cylinder:4",
       "file": "scripts/ui/menu/CharacterPreview.cs",
-      "line": 60,
+      "line": 50,
       "call": "Cylinder(_world,new(0,-.47f,0),1.12f,.14f,ArcadeBackdrop.Surface(\"2d2723\",.5f))",
       "callSha256": "83f686bdab024e3d43c22a7a2e2eaddd88d9ab60b1c27b75a0a967f3d1492570",
       "domain": "owned-generator-or-helper"
@@ -12729,8 +12729,8 @@
     "scripts/testing/journeys/rendering/PickupShowcasePlaytest.cs": "3c142760084075f88141b82a8f45d77d6e3c4fc56fce2896750b2158fd7dce77",
     "scripts/ui/ArcadeModeButton.cs": "0f3acdbe7a7d9077dba141ee301dd2aabbb35d18f0687b3d3df14fa401093317",
     "scripts/ui/menu/ArcadeBackdrop.Landscape.cs": "6803881ec21a937dee8ef6fd17b1a08e6a1b813e4703f623d849524d8709f7e5",
-    "scripts/ui/menu/ArcadeBackdrop.cs": "176e5a11c31d380aa2702bbe2bc0392acd9c9c09a5b5a5d04e03f111500d7da9",
-    "scripts/ui/menu/CharacterPreview.cs": "14e4ffab2843af92d851a785f7d5683220cade8034ac693952b589f6ca753704",
+    "scripts/ui/menu/ArcadeBackdrop.cs": "1f81be87f2409c248c0c24a7009c97f4288f6997fcd29fcbb5ea69a90f556acf",
+    "scripts/ui/menu/CharacterPreview.cs": "d8da7f6154dd6851b53b54fb194f6ed0b54645ef91d08fc7125f33740c2bb9a8",
     "scripts/ui/menu/ResultMedals.cs": "30d9ff94b7895686819efb5ca9b558edf7eb69782c8a4b149cbac3064971e860",
     "src/Bomber.Game/Simulation/Stages/BlastStages.BlizzardBattle.cs": "cc2be4d216d1267ecf1d9530be526e8b0d9859c15934865bd9e78c83cd9450c6",
     "src/Bomber.Game/Simulation/Stages/BlastStages.CircuitGarden.cs": "f2ca38d2b9657faa917221e164377c1c5644f2d597a10f10dcfe252ec57016e3",

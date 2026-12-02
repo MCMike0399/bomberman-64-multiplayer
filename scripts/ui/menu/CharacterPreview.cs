@@ -22,6 +22,7 @@ public partial class CharacterPreview : RenderSurface
     public bool EnabledSeat {get;set;}=true;
     public bool Platform {get;set;}=true;
     public bool ResultsPresentation {get;set;}
+    internal bool UseTheatreLighting {get;init;}
     public double AnimationTime=>_clock;
     public int Appearance=>_appearance;
     public float WalkPose=>_model?.WalkPose??0;
@@ -37,18 +38,7 @@ public partial class CharacterPreview : RenderSurface
         MouseFilter=MouseFilterEnum.Ignore;
         _viewport=new SubViewport {Size=new Vector2I(320,240),TransparentBg=true,OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled};SetViewport(_viewport);
         _world=new Node3D();_viewport.AddChild(_world);
-        // A small studio: warm key with soft contact shadows, cool fill, and a rim that separates the helmet
-        // from the navy menus. A sky feeds reflections only, so glossy suits and gloves catch highlights
-        // while the transparent background still shows the menu behind.
-        var studio=new ProceduralSkyMaterial {SkyTopColor=new Color("8fa2e8"),SkyHorizonColor=new Color("fff0d2"),GroundHorizonColor=new Color("e6cf9c"),GroundBottomColor=new Color("3a3f6e"),SunAngleMax=20,UseDebanding=true};
-        _environment=new Godot.Environment {BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color("fff6dc"),Sky=new Sky {SkyMaterial=studio},
-            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new Color("f6ebd2"),AmbientLightEnergy=.42f,ReflectedLightSource=Godot.Environment.ReflectionSource.Sky,
-            TonemapMode=Godot.Environment.ToneMapper.Filmic,TonemapExposure=1.05f,AdjustmentEnabled=true,AdjustmentContrast=1.06f,AdjustmentSaturation=1.06f,
-            SsaoRadius=.35f,SsaoIntensity=1.1f,SsaoPower=1.3f};
-        _world.AddChild(new WorldEnvironment {Environment=_environment});
-        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-38,-32,0),LightColor=new Color("fff0c8"),LightEnergy=1.45f,ShadowEnabled=true,ShadowBias=.03f,ShadowNormalBias=.6f,ShadowBlur=1.6f,DirectionalShadowMaxDistance=12,DirectionalShadowMode=DirectionalLight3D.ShadowMode.Orthogonal});
-        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-18,145,0),LightColor=new Color("bcd2ff"),LightEnergy=.5f});
-        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-28,172,0),LightColor=new Color("ffe2f1"),LightEnergy=.75f});
+        _environment=UseTheatreLighting?MenuTheatreLighting.AddTo(_world):AddStudioLighting();
         var camera=_camera=new Camera3D {Position=new(0,1.52f,3.9f),Projection=Camera3D.ProjectionType.Orthogonal,Size=2.05f,Current=true};_world.AddChild(camera);camera.LookAt(new Vector3(0,.86f,0));
         if(Platform)ArtGeometry.Cylinder(_world,new Vector3(0,-.04f,0),.7f,.07f,Materials.Color(new Color("e7835c")));
         if(ResultsPresentation)
@@ -62,6 +52,20 @@ public partial class CharacterPreview : RenderSurface
             _camera.Position=new(.1f,1.45f,4.8f);_camera.LookAt(new Vector3(0,.68f,0));
         }
         RebuildModel();
+    }
+    private Godot.Environment AddStudioLighting()
+    {
+        // Room roster miniatures use a brighter studio with sky-fed reflections.
+        var studio=new ProceduralSkyMaterial {SkyTopColor=new Color("8fa2e8"),SkyHorizonColor=new Color("fff0d2"),GroundHorizonColor=new Color("e6cf9c"),GroundBottomColor=new Color("3a3f6e"),SunAngleMax=20,UseDebanding=true};
+        var environment=new Godot.Environment {BackgroundMode=Godot.Environment.BGMode.Color,BackgroundColor=new Color("fff6dc"),Sky=new Sky {SkyMaterial=studio},
+            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new Color("f6ebd2"),AmbientLightEnergy=.42f,ReflectedLightSource=Godot.Environment.ReflectionSource.Sky,
+            TonemapMode=Godot.Environment.ToneMapper.Filmic,TonemapExposure=1.05f,AdjustmentEnabled=true,AdjustmentContrast=1.06f,AdjustmentSaturation=1.06f,
+            SsaoRadius=.35f,SsaoIntensity=1.1f,SsaoPower=1.3f};
+        _world.AddChild(new WorldEnvironment {Environment=environment});
+        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-38,-32,0),LightColor=new Color("fff0c8"),LightEnergy=1.45f,ShadowEnabled=true,ShadowBias=.03f,ShadowNormalBias=.6f,ShadowBlur=1.6f,DirectionalShadowMaxDistance=12,DirectionalShadowMode=DirectionalLight3D.ShadowMode.Orthogonal});
+        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-18,145,0),LightColor=new Color("bcd2ff"),LightEnergy=.5f});
+        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-28,172,0),LightColor=new Color("ffe2f1"),LightEnergy=.75f});
+        return environment;
     }
     private void RebuildModel()
     {
@@ -80,8 +84,9 @@ public partial class CharacterPreview : RenderSurface
         _camera.Size=ResultsPresentation?2.85f:Math.Max(2.05f,1.05f/Math.Max(.2f,Size.X/Math.Max(1,Size.Y)));
         if(_graphicsRevision!=GraphicsQuality.Revision)
         {
-            // Contact shading reads on the close-up winner and lobby seats; Low keeps the cheaper look.
-            _environment.SsaoEnabled=GraphicsQuality.Current!=GraphicsPreset.Low;_graphicsRevision=GraphicsQuality.Revision;
+            if(UseTheatreLighting)MenuTheatreLighting.ApplyGraphics(_environment);
+            else _environment.SsaoEnabled=GraphicsQuality.Current!=GraphicsPreset.Low;
+            _graphicsRevision=GraphicsQuality.Revision;
         }
         _clock+=delta;_untilDraw+=delta;if(_untilDraw<GraphicsQuality.MenuFrameInterval)return;
         float dt=(float)Math.Min(_untilDraw,.1);_untilDraw=0;
