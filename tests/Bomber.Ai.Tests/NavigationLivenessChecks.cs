@@ -52,6 +52,8 @@ static class NavigationLivenessChecks
         var obstacle=threatened.Session.AiTestPlayers.Single(p=>p.Id=="cpu-1");
         threatened.Session.AiTestPosition(evader.Id,3.5f,5.5f);threatened.Session.AiTestPosition(obstacle.Id,5.5f,5.5f);
         evader.BombCapacity=0;obstacle.BombCapacity=0;obstacle.BotThinkTimer=10000;obstacle.Input=default;
+        // Keep the blocker in the fight while its body overlaps the timed blast.
+        obstacle.InvincibleTimer=6f;
         threatened.Session.AiTestAddItem(5,8,"heart");
         threatened.Session.AiTestAddBomb(new BlastBomb {Id="route-danger",OwnerId="visible-enemy",X=4.5f,Z=4.5f,CellX=4,CellZ=4,FuseTimer=.9f});
         threatened.Step(180);

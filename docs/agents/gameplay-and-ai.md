@@ -721,6 +721,10 @@ and full-type assertions when integrating that change.
   planned step to a cell that burns no sooner than the current one. A tight-margin
   escape precedes the one-step least-risk fallback. These remove the step-forward,
   step-back pattern that three disagreeing horizons produced in CPU-versus-CPU fights.
+- Steering checks the projected hurtbox on each tick before the next reaction.
+  It uses the remaining lifetime of active blasts and the fuse of resting bombs.
+  A CPU can enter a blast while its center stays in a graph cell marked safe.
+  A CPU already in a blast can still steer out.
 - Remotes: `TimedDangerField` keeps waiting remotes in an owner-aware layer, so an owner
   does not flee its own uncommitted remote. A remote any visible fuse, warned meteor or
   rival remote can ignite stays an ordinary timed threat for everyone (two-pass chain
