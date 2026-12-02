@@ -50,6 +50,19 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
     }
     string history = Path.Combine(folder, "History");
     var initialInventory = Inventory(target, image);
+    string shortcut = Path.Combine(runtimeFolder, "My Blast Circuit.lnk");
+    string shortcutLog = Path.Combine(folder, "shortcut-gameplay.log");
+    byte[]? shortcutBytes = null;
+    if (OperatingSystem.IsWindows())
+    {
+        dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell", throwOnError: true)!)!;
+        dynamic link = shell.CreateShortcut(shortcut);
+        link.TargetPath = executable;
+        link.WorkingDirectory = target;
+        link.Arguments = $"--rendering-driver d3d12 --headless --log-file \"{shortcutLog}\" -- --smoke --smoke-seconds=2";
+        link.Save();
+        shortcutBytes = File.ReadAllBytes(shortcut);
+    }
     using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
     byte[] manifest = JsonSerializer.SerializeToUtf8Bytes(new { schemaVersion = 1, version, sha256 = Convert.ToHexStringLower(SHA256.HashData(archive)), size = archive.LongLength });
     byte[] signature = System.Text.Encoding.ASCII.GetBytes(Convert.ToBase64String(key.SignData(manifest, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence)));
@@ -140,6 +153,15 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
         }
         if (!image)
         {
+            if (!File.ReadAllBytes(shortcut).SequenceEqual(shortcutBytes!))
+                throw new Exception("Update or rollback changed the player-created shortcut.");
+            using var linkedGame = Process.Start(new ProcessStartInfo(shortcut) { UseShellExecute = true })
+                ?? throw new IOException("The player-created shortcut did not start the installed game.");
+            try { await linkedGame.WaitForExitAsync(timeout.Token); }
+            finally { if (!linkedGame.HasExited) { linkedGame.Kill(true); await linkedGame.WaitForExitAsync(); } }
+            string linkedLog = File.ReadAllText(shortcutLog);
+            if (linkedGame.ExitCode != 0 || !linkedLog.Contains("GODOT_SMOKE_OK") || linkedLog.Contains("ERROR:"))
+                throw new Exception("The unchanged player shortcut did not complete error-free gameplay.");
             var installedFiles = Inventory(target, false).Keys.Where(name => !Path.GetFileName(name).StartsWith("unins", StringComparison.Ordinal)).ToArray();
             string note = Path.Combine(target, "unrelated-user-note.txt");
             File.WriteAllText(note, "Keep this unrelated file.");

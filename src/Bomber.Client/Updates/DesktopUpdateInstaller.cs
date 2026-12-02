@@ -138,13 +138,14 @@ public static class DesktopUpdateInstaller
                 throw new InvalidDataException("Windows update archive is incomplete.");
     }
 
-    public static async Task Schedule(PreparedUpdate update, int currentPid, CancellationToken ct, bool windowed = false)
+    public static async Task Schedule(PreparedUpdate update, int currentPid, CancellationToken ct, bool windowed = false,
+        string? windowsRendererOverride = null)
     {
         ct.ThrowIfCancellationRequested();
         using var parent = Process.GetProcessById(currentPid);
         var request = new DesktopUpdateRequest(update.Target, update.Stage, update.Version, update.Token,
             update.History, currentPid, parent.StartTime.ToUniversalTime().Ticks, windowed, OperatingSystem.IsLinux(),
-            DesktopProcessIdentity.StartToken(parent));
+            DesktopProcessIdentity.StartToken(parent), windowsRendererOverride);
         string path = Path.Combine(update.Stage, "request.json");
         File.WriteAllText(path, JsonSerializer.Serialize(request));
         string helper = Path.Combine(update.Stage, OperatingSystem.IsWindows() ? "BlastUpdater.exe" : "BlastUpdater");

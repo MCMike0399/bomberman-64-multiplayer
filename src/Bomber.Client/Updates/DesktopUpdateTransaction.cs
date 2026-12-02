@@ -18,6 +18,9 @@ public static class DesktopUpdateTransaction
             Path.GetFullPath(requestPath) != Path.Combine(stage, "request.json") ||
             new DirectoryInfo(stage).LinkTarget is not null || new DirectoryInfo(parent).LinkTarget is not null)
             throw new InvalidDataException("Invalid update transaction paths.");
+        if (request.WindowsRendererOverride is not null &&
+            (request.AppImage || request.WindowsRendererOverride is not ("vulkan" or "d3d12")))
+            throw new InvalidDataException("Invalid Windows update renderer override.");
         string next = Path.Combine(stage, request.AppImage ? "next.AppImage" : "next");
         string previous = Path.Combine(stage, request.AppImage ? "previous.AppImage" : "previous");
         string lockPath = Path.Combine(parent, ".blast-update-lock");
@@ -58,7 +61,7 @@ public static class DesktopUpdateTransaction
             replaced = true;
             await Move(next, target, request.AppImage, ct);
             failureKind = "launch";
-            launched = Launch(target, request.AppImage, request.Windowed, request.Token);
+            launched = Launch(target, request, request.Token);
             failureKind = "health";
             string healthy = Path.Combine(stage, "healthy");
             var clock = Stopwatch.StartNew();
@@ -118,7 +121,7 @@ public static class DesktopUpdateTransaction
             }
             // The player already exited after readiness. Even a first rename
             // failure must reopen the still-installed previous game.
-            using var restored = Launch(restoreTarget, request.AppImage, request.Windowed, null,restoreTarget!=target);
+            using var restored = Launch(restoreTarget, request, null, recovery: restoreTarget != target);
             DesktopProcessIdentity.WriteMarker(Path.Combine(stage, "restoredpid"), restored);
             bool quarantine=failureKind is "launch" or "health";
             WriteHistory(request.History, quarantine?"failed "+request.Version+" launch-rollback "+failureKind:"retry "+request.Version+" install-rollback");
@@ -147,15 +150,20 @@ public static class DesktopUpdateTransaction
         }
     }
 
-    private static Process Launch(string target, bool appImage, bool windowed, string? token,bool recovery=false)
+    private static Process Launch(string target, DesktopUpdateRequest request, string? token, bool recovery = false)
     {
-        var start = new ProcessStartInfo(appImage ? target : Path.Combine(target, "BlastCircuit.exe"))
+        var start = new ProcessStartInfo(request.AppImage ? target : Path.Combine(target, "BlastCircuit.exe"))
         { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(target)! };
         // Do not inherit the previous AppImage's temporary mount environment.
         foreach (string name in new[] { "APPIMAGE", "APPDIR", "OWD", "ARGV0" }) start.Environment.Remove(name);
-        if (windowed) start.ArgumentList.Add("--windowed");
+        if (request.Windowed) start.ArgumentList.Add("--windowed");
+        if (request.WindowsRendererOverride is { } renderer)
+        {
+            start.ArgumentList.Add("--rendering-driver");
+            start.ArgumentList.Add(renderer);
+        }
         start.ArgumentList.Add("--");
-        if (windowed) start.ArgumentList.Add("--display-windowed");
+        if (request.Windowed) start.ArgumentList.Add("--display-windowed");
         if (token is not null) start.ArgumentList.Add("--update-token=" + token);
         if(recovery)start.ArgumentList.Add("--update-recovery");
         return Process.Start(start) ?? throw new IOException("Could not launch installed game.");

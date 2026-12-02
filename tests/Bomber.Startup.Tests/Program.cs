@@ -1,6 +1,14 @@
 using System.Diagnostics;
 using Bomber.Client.Startup;
+using Bomber.Client.Updates;
 
+if(WindowsLaunchGuard.Argument(args,"--hold-output")is {} releaseFile)
+{
+    using(var self=Process.GetCurrentProcess())DesktopProcessIdentity.WriteMarker(releaseFile+".ready",self);
+    using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(10));
+    while(!File.Exists(releaseFile))await Task.Delay(10,timeout.Token);
+    return 0;
+}
 if(args.Contains("--fixture"))
 {
     string output=args.First(a=>a.StartsWith("--fixture-output="))[17..];
@@ -8,6 +16,15 @@ if(args.Contains("--fixture"))
     string? marker=args.FirstOrDefault(a=>a.StartsWith("--launcher-marker="))?[18..];
     File.AppendAllText(output,driver+" marker="+(marker is not null&&File.Exists(marker))+"\n");
     if(WindowsLaunchGuard.Argument(args,"--launcher-engine-driver")!=driver)return 25;
+    if(WindowsLaunchGuard.Argument(args,"--launcher-renderer-override")!=WindowsLaunchGuard.Argument(args,"--fixture-expected-override"))return 26;
+    if(WindowsLaunchGuard.Argument(args,"--start-output-holder")is {} release)
+    {
+        var start=new ProcessStartInfo(Environment.ProcessPath!){UseShellExecute=false};
+        start.ArgumentList.Add("--hold-output="+release);
+        using var holder=Process.Start(start)??throw new IOException("Could not start the handoff fixture");
+        using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        while(!File.Exists(release+".ready"))await Task.Delay(10,timeout.Token);
+    }
     if(args.Contains("--fixture-healthy"))
     {
         // The parent records the child identity just after Process.Start.
@@ -54,6 +71,28 @@ try
     bool restored=false;
     Check(await guard.RunAsync(engine,["--headless",..childArgs],deadline.Token,_=>new EngineScope(()=>restored=true))==23,"The owned engine may fail after creating its lifetime guard");
     Check(restored,"Launcher-owned state is restored after an abnormal engine exit");
+    Check(await guard.RunAsync(engine,["--rendering-driver","d3d12",..childArgs,"--fixture-expected-override=d3d12"],deadline.Token)==0,
+        "An explicit DirectX 12 shortcut choice reaches the game as an update override");
+    Check(guard.ReadPreference().Renderer=="auto","A shortcut's renderer choice does not change the saved preference");
+    string release=Path.Combine(root,"release-output-holder");
+    var handoff=guard.RunAsync(engine,["--rendering-driver","d3d12",..childArgs,"--fixture-expected-override=d3d12","--start-output-holder="+release],deadline.Token);
+    Process? outputHolder=null;
+    try
+    {
+        using var witnessTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        while(!File.Exists(release+".ready"))await Task.Delay(10,witnessTimeout.Token);
+        outputHolder=DesktopProcessIdentity.OpenMarker(release+".ready");
+        Check(await handoff.WaitAsync(TimeSpan.FromSeconds(2))==0,
+            "The launcher exits while the engine's detached child still owns its inherited output handles");
+    }
+    finally
+    {
+        File.WriteAllText(release,"");
+        using var cleanupTimeout=new CancellationTokenSource(TimeSpan.FromSeconds(4));
+        using(outputHolder)
+            if(outputHolder is not null)await outputHolder.WaitForExitAsync(cleanupTimeout.Token);
+        await handoff;
+    }
     WindowsHotkeyChecks.Run(Check,args);
     FinalizerDrainChecks.Run(Check);
     Console.WriteLine($"PASS {checks} crash-safe renderer startup checks");

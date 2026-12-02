@@ -21,6 +21,8 @@ if (args.Contains("--fixture"))
 // deliberately independent of Godot; archived-game transactions are a separate OS gate.
 if (args.Contains("--") || args.Any(a => a.StartsWith("--update-token=")))
 {
+    string fixtureFolder = Path.GetDirectoryName(Path.GetDirectoryName(Environment.ProcessPath!))!;
+    File.WriteAllLines(Path.Combine(fixtureFolder, "fixture-args-" + Environment.ProcessId), args);
     MarkStarted();
     if (File.Exists(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath!)!, "fail-launch")))
     {
@@ -136,8 +138,9 @@ foreach (var (failedLaunch, lockedHealth) in transactions)
         start.ArgumentList.Add("--fixture");
         using var old = Process.Start(start)!;
         children.Add(old);
+        string? rendererOverride = lockedHealth ? null : "d3d12";
         var request = new DesktopUpdateRequest(target, stage, "99.0.0", token, Path.Combine(root, "history/result.txt"),
-            old.Id, old.StartTime.ToUniversalTime().Ticks, true, false, DesktopProcessIdentity.StartToken(old));
+            old.Id, old.StartTime.ToUniversalTime().Ticks, true, false, DesktopProcessIdentity.StartToken(old), rendererOverride);
         string path = Path.Combine(stage, "request.json"); File.WriteAllText(path, JsonSerializer.Serialize(request));
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         if (OperatingSystem.IsWindows())
@@ -183,6 +186,16 @@ foreach (var (failedLaunch, lockedHealth) in transactions)
         }
         while (Directory.GetFiles(root, "fixture-pid-*").Length < (failedLaunch ? 3 : 2))
             await Task.Delay(20, timeout.Token);
+        var launchArguments = Directory.GetFiles(root, "fixture-args-*");
+        Check(launchArguments.Length == (failedLaunch ? 2 : 1), "Candidate and rollback launches recorded their arguments");
+        foreach (string argumentsPath in launchArguments)
+        {
+            string[] arguments = File.ReadAllLines(argumentsPath);
+            int rendererFlag = Array.IndexOf(arguments, "--rendering-driver");
+            Check(rendererOverride is null ? rendererFlag < 0 :
+                rendererFlag >= 0 && rendererFlag + 1 < Array.IndexOf(arguments, "--") && arguments[rendererFlag + 1] == rendererOverride,
+                "Updater relaunch preserves the shortcut's explicit renderer before the user arguments");
+        }
         Check(true, "Replacement or restored executable actually started before cleanup");
         Check(!File.Exists(Path.Combine(root, ".blast-update-lock")), "Completed helper must release its lock");
         Check(failedLaunch || !Directory.Exists(Path.Combine(stage, "previous")), "Successful update must remove previous payload");

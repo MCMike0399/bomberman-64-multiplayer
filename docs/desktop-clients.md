@@ -64,6 +64,12 @@ retryable. Only an explicit replacement launch or health failure quarantines
 that version. Online menus provide a manual latest-release download link.
 The Windows updater waits for the verified launcher parent, which in turn
 waits for its engine child, before replacing the installation directory.
+The engine inherits the launcher's console handles directly. A detached
+helper can outlive the engine without delaying launcher exit or the update.
+Successful updates and completed rollbacks return `BlastCircuit.exe` to the
+same install path. Desktop and other player-created shortcuts can keep that
+target. When launched with an explicit Vulkan or DirectX 12 choice, both the
+update restart and the rollback restart reuse that choice for this launch.
 
 ZIPs remain available as portable runtimes and updater/archive inputs. Online
 clients must match the server's exact version/build. Enabled packages, native

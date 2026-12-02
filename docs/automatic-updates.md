@@ -120,6 +120,15 @@ reopens the previous payload. Windows retains installer-owned uninstall data
 and updates its per-user Apps & Features version. Completed staging is removed
 on a later ordinary launch after the helper releases its lock.
 
+Windows update restarts retain a shortcut's explicit Vulkan or DirectX 12
+choice across both replacement and rollback. The launcher carries this choice
+for the current session. An ordinary launch still reads the saved preference.
+The update uses the launcher and helper shipped with the installed version.
+If an older release closes without installing, or starts from its recovery
+copy, close any running game and run the official Windows Setup in the original
+installation folder. Shortcuts to that folder can then open `BlastCircuit.exe`
+again.
+
 The game publishes its version marker only after closing the file. If a Windows
 sharing or lock violation briefly prevents a read, the helper keeps polling
 within the same health deadline. The process fixture holds the marker open and

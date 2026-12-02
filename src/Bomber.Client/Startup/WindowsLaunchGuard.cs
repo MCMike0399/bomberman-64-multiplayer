@@ -68,15 +68,17 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         using var self=Process.GetCurrentProcess();string selfIdentity=DesktopProcessIdentity.StartToken(self);
         var marker=new Marker(token,selected,self.Id,selfIdentity,DateTime.UtcNow);
         if(guarded)Atomic(markerPath,marker); // Durable BEFORE Process.Start can enter a Vulkan layer.
-        var start=new ProcessStartInfo(engine){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(engine)!,RedirectStandardOutput=true,RedirectStandardError=true};
+        // Inherit console handles directly. Waiting for pipe EOF would let the
+        // detached update helper keep this launcher alive while it waits for it.
+        var start=new ProcessStartInfo(engine){UseShellExecute=false,WorkingDirectory=Path.GetDirectoryName(engine)!};
         start.ArgumentList.Add("--rendering-driver");start.ArgumentList.Add(selected);
         foreach(string arg in before)start.ArgumentList.Add(arg);
         start.ArgumentList.Add("--");foreach(string arg in user)start.ArgumentList.Add(arg);
         foreach(string arg in new[]{"--launcher-state-dir="+_directory,"--launcher-parent-pid="+self.Id,"--launcher-parent-identity="+selfIdentity,"--launcher-engine-driver="+selected,"--launcher-requested-driver="+requested})start.ArgumentList.Add(arg);
+        if(explicitDriver is "vulkan" or "d3d12")start.ArgumentList.Add("--launcher-renderer-override="+explicitDriver);
         if(reason is not null)start.ArgumentList.Add("--launcher-fallback-reason="+reason);
         if(guarded)foreach(string arg in new[]{"--launcher-marker="+markerPath,"--launcher-ready="+readyPath,"--launcher-token="+token})start.ArgumentList.Add(arg);
         using var child=Process.Start(start)??throw new IOException("Engine did not start.");
-        Task output=child.StandardOutput.BaseStream.CopyToAsync(Console.OpenStandardOutput(),ct),error=child.StandardError.BaseStream.CopyToAsync(Console.OpenStandardError(),ct);
         bool healthy=false;
         try
         {
@@ -109,7 +111,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
                 }
                 await Task.WhenAny(exited,Task.Delay(50,ct));ct.ThrowIfCancellationRequested();
             }
-            await exited;await Task.WhenAll(output,error);
+            await exited;
             // A clean early user close is not a renderer crash.
             if(guarded&&(healthy||child.ExitCode==0)){File.Delete(markerPath);File.Delete(readyPath);}
             return child.ExitCode;

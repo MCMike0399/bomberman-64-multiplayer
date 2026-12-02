@@ -103,13 +103,20 @@ public partial class GameUpdater : Node
         _busy=true;Status="Restarting to install the update…";
         try
         {
-            bool windowed=OS.GetCmdlineUserArgs().Contains("--display-windowed");
+            var args=OS.GetCmdlineUserArgs();
+            bool windowed=args.Contains("--display-windowed");
             if(_desktop)
             {
                 int pid=(int)OS.GetProcessId();
-                if(OperatingSystem.IsWindows()&&_bundle is not null)
-                    pid=WindowsLaunchGuard.VerifiedLauncherPid(OS.GetCmdlineUserArgs(),Path.Combine(_bundle,"BlastCircuit.exe"))??pid;
-                await DesktopUpdateInstaller.Schedule(ready,pid,_stop.Token,windowed);
+                string? windowsRendererOverride=null;
+                if(OperatingSystem.IsWindows()&&_bundle is not null&&
+                    WindowsLaunchGuard.VerifiedLauncherPid(args,Path.Combine(_bundle,"BlastCircuit.exe")) is int launcherPid)
+                {
+                    pid=launcherPid;
+                    string? renderer=WindowsLaunchGuard.Argument(args,"--launcher-renderer-override");
+                    if(renderer is "vulkan" or "d3d12")windowsRendererOverride=renderer;
+                }
+                await DesktopUpdateInstaller.Schedule(ready,pid,_stop.Token,windowed,windowsRendererOverride);
             }
             else await MacUpdateInstaller.Schedule(ready,(int)OS.GetProcessId(),_stop.Token,windowed);
             _installing=true;return true;
