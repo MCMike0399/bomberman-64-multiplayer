@@ -206,11 +206,14 @@ A deliberate primary kick commits through its wind-up.
   hides after two seconds of inactivity. A deliberate right-stick aim takes over
   for that carry. Click to take aim back with the mouse.
 - **Right stick** (all pads). Stick direction sets the aim direction. Tilt
-  chooses 1–9 cells with a .2 radial deadzone and full reach at .92. A fast inward
-  spring-back and its tail keep the last deliberate target. Slow pull-backs and
-  new outward or directional motion remain available for corrections. Movement
-  stays on the left stick or D-pad. Center the aim stick after returning from
-  a menu or after focus loss before its input acquires a new target.
+  chooses 1–9 cells with a .2 radial deadzone and full reach at .92. The range
+  grows slowly for light tilts, giving short throws more stick travel. Small
+  changes in range and direction ease over time, and the first tilt and sharp
+  reversals respond immediately. A fast inward spring-back keeps the last
+  target. Slow pull-backs and new deliberate motion can still adjust it.
+  The filter starts fresh on each carry. Movement stays on the left stick or
+  D-pad. Center the aim stick after returning from a menu or after focus loss
+  before its input acquires a new target.
 - **Free camera** is available in the in-match menu. The right stick orbits
   with finer control near center. The left stick pans and the triggers zoom.
   Local sessions pause and online authority keeps running.
