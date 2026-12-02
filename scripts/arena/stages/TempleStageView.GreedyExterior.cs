@@ -259,7 +259,11 @@ void fragment(){
         for(int i=0;i<stones;i++)
         {
             float a=i*Mathf.Pi/stones+.009f,b=(i+1)*Mathf.Pi/stones-.009f;
-            Vector2 At(float radius,float angle)=>new(radius*Mathf.Cos(angle),spring+radius*Mathf.Sin(angle));
+            Vector2 At(float radius,float angle)
+            {
+                var (sin, cos) = PresentationMath.SinCos(angle);
+                return new(radius * cos, spring + radius * sin);
+            }
             var left=At(outer,a);var right=At(outer,b);
             Plate(gate,Vector3.Zero,[At(inner,a),left,right,At(inner,b)],1.58f,i==stones/2?brass:stone);
             left=At(outer-.025f,a-.01f);right=At(outer-.025f,b+.01f);
