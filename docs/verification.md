@@ -67,7 +67,7 @@ byte of 138.2 ms (58.4–140.8 ms). R13 loopback HTTP measured 0.75 ms (0.38–0
 An off-site comparison over established WSS connections is needed to isolate
 the effect of the gateway route.
 
-The dedicated-only Quick Play candidate passed 46 public matchmaking checks and
+The initial dedicated-only Quick Play candidate passed 46 public matchmaking checks and
 the managed product Quick Play journey, including the full countdown and roster
 changes. The Linux native `peer-adaptive-regression` journey passed 30 assertions,
 including direct loss and relay fallback, a replacement host starting a fresh
@@ -94,6 +94,9 @@ The source movement preview passed the manual headless Godot journey on R11.
 Under a short upstream pause, the enabled pose moved while the received
 server position stayed fixed. The journey checked the arena wall, accepted
 bomb escape and return to the same match after proxy jitter and a socket reset.
+Review follow-up passed 51 public matchmaking checks and 12 movement preview
+checks. The 14-assertion headless journey also confirmed that a neutral pose
+settles on acknowledged authority after reconnect.
 
 # v0.49.0 delivered
 

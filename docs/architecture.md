@@ -106,7 +106,9 @@ lead to the local player on clear Rock Garden floor in a dedicated match.
 It reduces the lead as snapshot acknowledgments advance. An acknowledgment
 refers to input receipt. The base position comes from the authority snapshot.
 The preview yields near terrain boundaries, cover, actors, bombs and active
-blasts, and during action input, unstable connections and reconnect. Collision,
+blasts. It eases ordinary corrections and limits retraction while the base
+position advances in the same direction. Unstable connections and reconnect
+clear the preview. Collision,
 pickups, bombs and outcomes use authority state. The experiment needs visual
 review and WAN testing before it can become a default.
 

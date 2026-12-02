@@ -16,6 +16,8 @@ public partial class ArenaView
     private InputSendObservation? _previewSend;
     private long _previewAcknowledgment, _previewSnapshotAt;
     private Vector3 _previewOffset;
+    private Vector3? _previewBase;
+    private readonly List<(Vector2 Center, float Radius)> _previewBlasts = [];
 
     internal void ObserveMovementPreview(string? player, int generation, PlayerInput input, InputSendObservation? send)
     {
@@ -32,15 +34,18 @@ public partial class ArenaView
     {
         _previewSnapshotAt = 0;
         _previewOffset = Vector3.Zero;
+        _previewBase = null;
+        _previewBlasts.Clear();
     }
 
     private void ObserveMovementPreviewState(JsonElement state)
     {
         if (_previewPlayer is null) return;
         _previewSnapshotAt = 0;
-        if (_stage != BlastStages.RockGarden || state.GetProperty("phase").GetInt32() != (int)RoundPhase.Fight ||
-            state.GetProperty("hazards").GetArrayLength() != 0)
-            return;
+        _previewBlasts.Clear();
+        if (_stage != BlastStages.RockGarden || state.GetProperty("phase").GetInt32() != (int)RoundPhase.Fight) return;
+        foreach (var blast in state.GetProperty("hazards").EnumerateArray())
+            _previewBlasts.Add((new(F(blast, "x"), F(blast, "z")), F(blast, "r")));
         foreach (var player in state.GetProperty("players").EnumerateArray())
         {
             if ("p:" + player.GetProperty("id").GetString() != _previewPlayer) continue;
@@ -62,23 +67,48 @@ public partial class ArenaView
 
     private Vector3 PreviewMovement(Vector3 interpolated, Vector3 authority, float dt)
     {
-        if (_previewSnapshotAt == 0 || _terrain is null)
+        if (_terrain is null)
         {
             ClearMovementPreview();
             return interpolated;
         }
         var lead = LocalMovementPreview.Offset(_previewInput, _previewGeneration, _previewAcknowledgment,
             _previewSend, _previewSnapshotAt, Stopwatch.GetTimestamp());
-        var desired = new Vector3(lead.X, 0, lead.Y);
-        _previewOffset = _previewOffset.MoveToward(desired, 9 * Math.Clamp(dt, 0, .05f));
-        if (_previewOffset == Vector3.Zero) return interpolated;
-        if (!ClearPreviewPath(interpolated, interpolated + _previewOffset) ||
-            !ClearPreviewPath(authority, authority + _previewOffset))
+        foreach (var (center, radius) in _previewBlasts)
         {
-            _previewOffset = Vector3.Zero;
-            return interpolated;
+            var start = new Vector2(authority.X, authority.Z);
+            float clearance = radius + .7f;
+            if (start.DistanceSquaredTo(center) <= clearance * clearance)
+            {
+                lead = System.Numerics.Vector2.Zero;
+                break;
+            }
+        }
+        Vector3 advance = _previewBase is { } previous ? interpolated - previous : Vector3.Zero;
+        _previewBase = interpolated;
+        var reconciled = LocalMovementPreview.Reconcile(new(_previewOffset.X, _previewOffset.Z), lead,
+            new(advance.X, advance.Z), dt);
+        _previewOffset = new(reconciled.X, 0, reconciled.Y);
+        if (_previewOffset == Vector3.Zero) return interpolated;
+        if (!Allowed(_previewOffset))
+        {
+            float safe = 0;
+            if (Allowed(Vector3.Zero))
+            {
+                float blocked = 1;
+                for (int i = 0; i < 5; i++)
+                {
+                    float candidate = (safe + blocked) * .5f;
+                    if (Allowed(_previewOffset * candidate)) safe = candidate;
+                    else blocked = candidate;
+                }
+            }
+            _previewOffset *= safe;
         }
         return interpolated + _previewOffset;
+
+        bool Allowed(Vector3 offset) => ClearPreviewPath(interpolated, interpolated + offset) &&
+            ClearPreviewPath(authority, authority + offset);
     }
 
     private bool ClearPreviewPath(Vector3 from, Vector3 to)

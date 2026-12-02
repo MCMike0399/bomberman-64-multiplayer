@@ -80,6 +80,9 @@ public partial class PlaytestDriver
             await Until(() => guest.ConnectionGeneration > generation && guest.ConnectionNotice is null &&
                 guest.LobbyId == lobby && guest.Party is { Phase: "playing" } restored && restored.Match == match,
                 "the same match recovers after jitter and a socket reset");
+            await Until(() => Player().GetProperty("ack") is { ValueKind: JsonValueKind.Number } sample &&
+                sample.TryGetInt64(out long ack) && ack > 0 &&
+                Math.Abs(DrawnX() - X()) < .04f, "the neutral pose settles on fresh authority after reconnect");
         }
         finally
         {

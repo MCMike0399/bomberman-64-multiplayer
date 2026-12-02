@@ -50,11 +50,13 @@ dedicated capacity, then a qualified peer if available. Player hosted explicitly
 waits for a qualified peer and a reserved relay slot. Authority stays stable
 during a healthy match; this is not continuous mid-round migration.
 
-The `Blast.QuickPlay` meter tracks connected room wait until match start,
-capacity wait ending on start or roster change, countdown resets and departures
-while waiting. A disconnect followed by seat expiry counts as one departure.
-The tags describe capacity outcome and departure reason. Use the dedicated wait
-measurements to decide whether to reserve public slots within R13's total capacity.
+The `Blast.QuickPlay` meter tracks time from entering the room until match start
+or departure, capacity wait ending on start or roster change, and countdown
+resets and cancellations. Reconnecting before seat expiry retains the original
+arrival time. An expired seat records one departure. The server emits
+`quick_play_metric` records through its existing logger with name, value, unit
+and outcome. Use these records and fleet slot occupancy to decide whether to
+reserve public slots within R13's total capacity.
 
 ## Peer handshake recovery (source work after v0.45.0)
 

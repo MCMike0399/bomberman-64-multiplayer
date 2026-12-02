@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compare paired capacity receipts from two socket routes to the same worker."""
 import argparse
+from datetime import datetime
 import json
 import math
 from pathlib import Path
@@ -41,7 +42,11 @@ def read_trial(path, origin, server):
     workload = (receipt["admissionToken"], receipt["seconds"], receipt["inputHz"], receipt["count"],
                 receipt["humans"], receipt["bots"], tuple(room["stage"] for room in rooms),
                 tuple(client["compressed"] for client in clients))
-    return receipt["started"], workload, {
+    started = datetime.fromisoformat(receipt["started"])
+    completed = datetime.fromisoformat(receipt["completed"])
+    if started.utcoffset() is None or completed.utcoffset() is None or completed <= started:
+        raise ValueError(f"Invalid trial timing in {path.name}.")
+    return started, completed, workload, {
         "inputAckP95Ms": max(statistic(c, "inputAckLatencyMs", "p95") for c in clients),
         "snapshotGapP99Ms": max(statistic(c, "arrivalGapMs", "p99") for c in clients),
         "reconnectMs": reconnect,
@@ -54,14 +59,24 @@ def compare(pairs, edge, direct, server):
     runs = []
     starts = set()
     reference = None
+    previous_end = None
+    previous_first = None
     for edge_file, direct_file in pairs:
         row = {}
+        timing = []
         for name, path, origin in (("edge", edge_file, edge), ("direct", direct_file, direct)):
-            started, workload, row[name] = read_trial(path, origin, server)
+            started, completed, workload, row[name] = read_trial(path, origin, server)
             if started in starts or reference is not None and workload != reference:
                 raise ValueError("Trial receipts must be distinct and have identical workloads and compression.")
             starts.add(started)
             reference = workload
+            timing.append((started, completed, name))
+        first, second = sorted(timing)
+        if first[1] > second[0] or (previous_end is not None and previous_end > first[0]):
+            raise ValueError("Trials must run sequentially on the shared worker.")
+        if first[2] == previous_first:
+            raise ValueError("Alternate which socket route runs first in each pair.")
+        previous_end, previous_first = second[1], first[2]
         runs.append(row)
 
     gains = [row["edge"]["inputAckP95Ms"] - row["direct"]["inputAckP95Ms"] for row in runs]

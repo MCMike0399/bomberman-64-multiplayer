@@ -67,7 +67,7 @@ public sealed class AdaptiveRoomSession : GameSession
         CancelPendingStart();
         _members.Remove(p.PlayerId); _joined.Remove(p.PlayerId); _quality.Remove(p.PlayerId); _budgets.Remove(p.PlayerId); ElectLeader(c);
         _connections.Remove(p.PlayerId);
-        RecordWaitingDeparture(p.PlayerId, "left");
+        RecordWaitingDeparture(p.PlayerId, c.Now, reason == LeaveReason.Disconnected ? "expired" : "left");
         RefreshPublicCountdown(c);
         _server.OnPlayerLeft(Wrap(c, false), p, reason); _peer.OnPlayerLeft(Wrap(c, true), p, reason);
         Publish(c);
@@ -78,7 +78,6 @@ public sealed class AdaptiveRoomSession : GameSession
         CancelPendingStart();
         if (connected) _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
         if (connected && _active is null && _phase == "lobby") _waitingSince?.TryAdd(p.PlayerId, c.Now);
-        if (!connected) RecordWaitingDeparture(p.PlayerId, "disconnected");
         _quality.Remove(p.PlayerId); ElectLeader(c);
         RefreshPublicCountdown(c, reconnect: connected);
         _server.OnPlayerConnectionChanged(Wrap(c, false), p, connected);
@@ -201,7 +200,11 @@ public sealed class AdaptiveRoomSession : GameSession
         foreach (var id in players) _waitingSince!.TryAdd(id, c.Now);
         // Removing a disconnected seat later is cleanup, not another roster change.
         if (!reconnect && players.SequenceEqual(_countdownRoster) && (players.Length < 2 || _countdown is not null)) return false;
-        if (_countdown is not null) QuickPlayMetrics.CountdownResets.Add(1);
+        if (_countdown is not null)
+        {
+            if (players.Length >= 2) QuickPlayMetrics.CountdownResets.Add(1);
+            else QuickPlayMetrics.CountdownCancellations.Add(1);
+        }
         EndCapacityWait(c.Now, "roster_changed");
         _countdownRoster = players;
         _countdown = players.Length >= 2 ? c.Now.AddMinutes(1) : null;
@@ -209,10 +212,12 @@ public sealed class AdaptiveRoomSession : GameSession
         _notice = "";
         return true;
     }
-    private void RecordWaitingDeparture(string playerId, string reason)
+    private void RecordWaitingDeparture(string playerId, DateTimeOffset now, string reason)
     {
-        if (_waitingSince?.Remove(playerId) == true)
-            QuickPlayMetrics.WaitingDepartures.Add(1, new KeyValuePair<string, object?>("reason", reason));
+        if (_waitingSince?.Remove(playerId, out var since) != true) return;
+        var tag = new KeyValuePair<string, object?>("reason", reason);
+        QuickPlayMetrics.WaitingDepartures.Add(1, tag);
+        QuickPlayMetrics.WaitBeforeDeparture.Record(Math.Max(0, (now - since).TotalSeconds), tag);
     }
     private void EndCapacityWait(DateTimeOffset now, string outcome)
     {

@@ -31,4 +31,24 @@ public static class LocalMovementPreview
         }
         return direction * (ticks * Bomber.Game.Simulation.BlastSession.OrdinaryPlayerSpeed / LocalMatch.TickRate);
     }
+
+    public static Vector2 Reconcile(Vector2 current, Vector2 desired, Vector2 authorityAdvance, float seconds)
+    {
+        if (Vector2.Dot(current, desired) < 0) desired = Vector2.Zero;
+        var change = desired - current;
+        float distance = change.Length();
+        if (distance == 0) return current;
+        bool correcting = Vector2.Dot(change, current) < 0;
+        float step = Math.Min(distance, (correcting ? 4.5f : 9f) * Math.Clamp(seconds, 0, .05f));
+        if (correcting)
+        {
+            var heading = Vector2.Normalize(current);
+            float advance = Vector2.Dot(authorityAdvance, heading);
+            float retract = -Vector2.Dot(change / distance, heading);
+            // An acknowledgment can consume the lead, but should not turn a
+            // still-advancing authoritative pose into a backwards footstep.
+            if (advance > 0 && retract > 0) step = Math.Min(step, advance / retract);
+        }
+        return current + change / distance * step;
+    }
 }

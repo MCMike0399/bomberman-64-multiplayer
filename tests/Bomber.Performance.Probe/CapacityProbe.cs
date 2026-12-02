@@ -137,15 +137,16 @@ internal static class CapacityProbe
             int match = original.Match;
             await original.Stop();
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            deadline.CancelAfter(TimeSpan.FromSeconds(10));
+            deadline.CancelAfter(TimeSpan.FromSeconds(25));
             var started = Stopwatch.GetTimestamp();
             var replacement = new Client(original.Token, original.PlayerId, original.Seat);
+            replacement.Leader = original.Leader;
             try
             {
                 var reservation = await Api($"lobbies/{_id}/join", new { }, original.Token, deadline.Token);
                 await replacement.Connect(origin, reservation, directNode, socketOrigin, deadline.Token);
                 replacement.Start();
-                while (replacement.Match != match || !replacement.HasAcknowledgedState)
+                while (replacement.Match < match || !replacement.HasAcknowledgedState)
                     await Task.Delay(20, deadline.Token);
                 _reconnectMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
             }

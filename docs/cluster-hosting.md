@@ -226,7 +226,9 @@ The probe times the latest acknowledged input from send attempt to the receipt
 of a state snapshot on the same socket. It reports snapshot gaps and checks a
 retained seat with fresh input after opening a replacement socket. Qualification
 also needs the product client's automatic reconnect check and representative WAN
-and mobile paths. The comparator looks for worst-client p95 acknowledgment
+and mobile paths. A normal rematch during reconnect can supply the fresh state
+in the same room. The comparator checks sequential trials and alternating order,
+and looks for worst-client p95 acknowledgment
 improvement of at least 15 ms in every pair, larger than the observed spread.
 It allows up to 10 ms of added p99 snapshot gap and 250 ms of added reconnect
 time per pair. Compare the receipts and protected-service health before changing

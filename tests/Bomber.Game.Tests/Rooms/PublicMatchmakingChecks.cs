@@ -172,10 +172,14 @@ internal static class PublicMatchmakingChecks
         var measured = new Fixture(); measured.Context.Limits["simulation"] = 0;
         var departed = measured.Join("departed"); measured.At(2); measured.Join("waiting");
         measured.At(62); measured.At(64); measured.At(65); measured.Disconnect(departed);
+        Check(counts.GetValueOrDefault("blast.quickplay.waiting_departures") == 0,
+            "a retained-seat outage is not an abandonment");
         measured.At(66); measured.Leave(departed);
         Check(counts.GetValueOrDefault("blast.quickplay.waiting_departures") == 1 &&
-            counts.GetValueOrDefault("blast.quickplay.countdown_resets") == 1,
-            "metrics count one departure and one reset across disconnect and later seat retirement");
+            counts.GetValueOrDefault("blast.quickplay.countdown_cancellations") == 1 &&
+            counts.GetValueOrDefault("blast.quickplay.countdown_resets") == 0 &&
+            waits["blast.quickplay.wait_before_departure"].SequenceEqual(new[] { 66d }),
+            "the departed seat records its entire wait and one cancellation without counting a roster reset");
         Check(waits["blast.quickplay.capacity_wait.roster_changed"].SequenceEqual(new[] { 3d }),
             "capacity retries report one continuous wait ending on roster change");
         measured.At(67); measured.Join("replacement"); measured.At(127);
@@ -183,6 +187,14 @@ internal static class PublicMatchmakingChecks
         Check(waits["blast.quickplay.capacity_wait.started"].SequenceEqual(new[] { 2d }) &&
             waits["blast.quickplay.time_to_match"].Order().SequenceEqual(new[] { 62d, 127d }),
             "starting the match records capacity delay and each connected player's room wait");
+        var retained = new Fixture();
+        var returning = retained.Join("returning"); retained.Join("steady");
+        retained.At(50); retained.Disconnect(returning);
+        retained.At(52); retained.Reconnect(returning);
+        retained.At(112);
+        Check(waits["blast.quickplay.time_to_match"].TakeLast(2).SequenceEqual(new[] { 112d, 112d }) &&
+            counts.GetValueOrDefault("blast.quickplay.waiting_departures") == 1,
+            "reconnecting before seat expiry preserves both players' original arrival times");
 
         Console.WriteLine($"PASS {passed} public matchmaking checks");
         return passed;

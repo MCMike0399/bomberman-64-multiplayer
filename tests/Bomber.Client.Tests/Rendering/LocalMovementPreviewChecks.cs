@@ -24,6 +24,16 @@ internal static class LocalMovementPreviewChecks
         Check(Lead(east, 12, sent with { CapturedAt = now - Stopwatch.Frequency }) == Vector2.Zero, "A stalled sender suppresses prediction.");
         Check(Lead(east with { A = true }, 12, sent) == Vector2.Zero && Lead(default, 12, sent) == Vector2.Zero, "Action and neutral input add no lead.");
         Check(Math.Abs(Lead(new(1, 1), 12).Length() - .15f) < .0001f, "Diagonal movement respects the fixed distance bound.");
+        Vector2 offset = new(.3f, 0);
+        foreach (Vector2 desire in new[] { Vector2.Zero, new Vector2(-.3f, 0) })
+        {
+            Vector2 forward = new(.03f, 0);
+            Vector2 corrected = LocalMovementPreview.Reconcile(offset, desire, forward, 1f / 30);
+            Check(forward.X + corrected.X >= offset.X - .0001f && corrected.X < offset.X,
+                "Stopping or reversing consumes the lead while the drawn pose continues forward.");
+        }
+        Check(LocalMovementPreview.Reconcile(offset, Vector2.Zero, Vector2.Zero, 1f / 30).X is > 0 and < .3f,
+            "An ineligible preview fades its lead over multiple frames.");
         return checks;
     }
 }
