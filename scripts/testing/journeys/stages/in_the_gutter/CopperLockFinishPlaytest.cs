@@ -67,7 +67,6 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             // The central iris (2026-11-29 arenas) tracks a player, not the flow; the gear, leaves and wakes show the current.
             var gear=AuditDescendants(terrain).OfType<Node3D>().First(n=>n.Name=="CopperLockDriveGear");
-            var leaf=AuditDescendants(terrain).OfType<Node3D>().Where(n=>n.Name.ToString().StartsWith("CopperLockDriftingLeaf")).Last();
             StandardMaterial3D Lens(string end)=>(StandardMaterial3D)((MeshInstance3D)terrain
                 .FindChild("CopperLock"+end+"Lantern",true,false)!.FindChild("CopperLockTravelLens",true,false)!).MaterialOverride;
             var east=Lens("East");var west=Lens("West");
@@ -78,6 +77,9 @@ public partial class PlaytestDriver
             Check(AuditDescendants(terrain).OfType<Node3D>().Count(n=>n.Name=="CopperLockPressureDial")==1,"one active gantry owns the large round pressure dial");
             await Capture("copper-lock-current-west");
             await WaitState(s=>s.GetProperty("gutter").GetProperty("x").GetSingle()>.5f,"unmodified authority changes flow east",300);
+            // Watch a leaf away from the gate where it wraps to the opposite end.
+            var leaf=AuditDescendants(terrain).OfType<Node3D>().Where(n=>n.Name.ToString().StartsWith("CopperLockDriftingLeaf"))
+                .OrderBy(n=>Mathf.Abs(n.Position.X-terrain.Width/2f)).First();
             float atChange=leaf.Position.X;await Frames(30);
             float after=State.GetProperty("gutter").GetProperty("x").GetSingle();
             var eastStart=gear.Basis;await Frames(12);
