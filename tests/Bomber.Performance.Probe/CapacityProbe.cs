@@ -87,6 +87,7 @@ internal static class CapacityProbe
         private string? _placedRegion;
         private string _stage = "";
         private double? _reconnectMs;
+        private bool? _reconnectAdvancedMatch;
         public async Task Open(CancellationToken cancel)
         {
             for (int i = 0; i < humans; i++)
@@ -146,9 +147,11 @@ internal static class CapacityProbe
                 var reservation = await Api($"lobbies/{_id}/join", new { }, original.Token, deadline.Token);
                 await replacement.Connect(origin, reservation, directNode, socketOrigin, deadline.Token);
                 replacement.Start();
-                while (replacement.Match < match || !replacement.HasAcknowledgedState)
+                int acknowledgedMatch;
+                while ((acknowledgedMatch = replacement.AcknowledgedMatch) < match)
                     await Task.Delay(20, deadline.Token);
                 _reconnectMs = Stopwatch.GetElapsedTime(started).TotalMilliseconds;
+                _reconnectAdvancedMatch = acknowledgedMatch > match;
             }
             finally { await replacement.Stop(); }
         }
@@ -205,7 +208,7 @@ internal static class CapacityProbe
             foreach (string error in _cleanupErrors) yield return $"room {index} cleanup: {error}";
         }
 
-        public object Summary() => new { index, id = _id, node = _node, server = _server, region = _placedRegion, stage = _stage, reconnectMs = _reconnectMs, clients = _clients.Select(c => c.Summary()).ToArray(), cleanupErrors = _cleanupErrors };
+        public object Summary() => new { index, id = _id, node = _node, server = _server, region = _placedRegion, stage = _stage, reconnectMs = _reconnectMs, reconnectAdvancedMatch = _reconnectAdvancedMatch, clients = _clients.Select(c => c.Summary()).ToArray(), cleanupErrors = _cleanupErrors };
     }
 
     private sealed record Sample(double At, long ServerAt, long Tick, int Match, int Bytes, int Bombs, int Hazards, int Items, int Events, int Alive, int Phase);
@@ -216,7 +219,7 @@ internal static class CapacityProbe
         public int Seat => seat;
         public string PlayerId => playerId;
         public int Match => Volatile.Read(ref _match);
-        public bool HasAcknowledgedState => Volatile.Read(ref _lastAck) > 0;
+        public int AcknowledgedMatch => Volatile.Read(ref _acknowledgedMatch);
         public readonly List<Sample> Samples = [];
         public readonly Dictionary<string, int> UniqueEvents = [];
         public int LastHumans, LastBots;
@@ -230,6 +233,7 @@ internal static class CapacityProbe
         private readonly SentInput?[] _sendTimes = new SentInput[256];
         private readonly List<double> _inputAckTimes = [];
         private long _lastAck;
+        private int _acknowledgedMatch = -1;
         private readonly CancellationTokenSource _stop = new();
         private readonly ClientWebSocket _socket = new();
         private readonly Stopwatch _clock = Stopwatch.StartNew();
@@ -334,7 +338,8 @@ internal static class CapacityProbe
                                     var sent = Volatile.Read(ref _sendTimes[(int)(sequence % _sendTimes.Length)]);
                                     if (sent?.Sequence == sequence)
                                     {
-                                        Volatile.Write(ref _lastAck, sequence);
+                                        _lastAck = sequence;
+                                        Volatile.Write(ref _acknowledgedMatch, _match);
                                         if (_clock.Elapsed.TotalSeconds >= 10)
                                             _inputAckTimes.Add(Stopwatch.GetElapsedTime(sent.Timestamp).TotalMilliseconds);
                                     }
