@@ -20,7 +20,7 @@ def artifacts():
 
 
 class WorkstationWorkflow(unittest.TestCase):
-    """One run qualifies both GPU lanes on R11 and binds both promotion artifacts."""
+    """One run qualifies Windows on R11 and Linux on R13 and binds both promotion artifacts."""
 
     def setUp(self):
         self.source = (ROOT / '.github/workflows/gpu-qualification.yml').read_text()
@@ -45,7 +45,7 @@ class WorkstationWorkflow(unittest.TestCase):
     def test_linux_job_runs_in_the_workstation_container_on_the_real_adapter(self):
         native = self.job('native', 'native-windows')
         self.assertIn('runs-on: [self-hosted, blast-gpu, Linux, X64]', native)
-        self.assertIn('EXPECTED_ADAPTER: RTX 2080 SUPER', native)
+        self.assertIn('EXPECTED_ADAPTER: RTX 3090', native)
         self.assertIn('BLAST_GPU_HOST: workstation', native)
         self.assertIn('name: Workstation GPU linux-x64', native)
         self.assertIn('TARGET: linux-x64', native)

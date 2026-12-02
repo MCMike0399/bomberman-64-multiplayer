@@ -50,8 +50,8 @@ update the current guide rather than silently reviving old behavior.
 
 ## Current decisions that supersede earlier experiments
 
-- 2026-12-02: R11 hosts the production game node, deployment runner and both
-  GPU qualification lanes while R13 is offline.
+- 2026-12-01: R13 (Alienware 2) hosts the production game node, deploy runner
+  and Linux GPU qualification. R11 hosts the Windows GPU VM and its controller.
   [Hosting, isolation and procedures](../workstation-ci.md).
 
 - v0.45.1 delivers Connecting retry and interruption resilience, including the

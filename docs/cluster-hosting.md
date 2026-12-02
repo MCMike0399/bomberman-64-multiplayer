@@ -4,8 +4,8 @@ The shared service is `https://blast.burbuja-lab.dev`. Players use that address 
 Quick Play and private rooms. A previously saved custom server address remains a
 device-local choice.
 
-R11 hosts the sole game node `blast-workstation`, reached through
-`/nodes/workstation`. R13, raspberrypi and DiveMac retain stopped copies for
+R13 (Alienware 2) hosts the sole game node `blast-workstation`, reached through
+`/nodes/workstation`. R11, raspberrypi and DiveMac retain stopped copies for
 rollback. The two-node procedures below are historical. `Blast.Cluster`
 registers the `blast-primary-fallback` placement policy.
 [Workstation hosting](workstation-ci.md).
@@ -21,7 +21,7 @@ When those workers are busy, their configured order decides where the room waits
 ```mermaid
 flowchart LR
     Players --> Gateway[blast.burbuja-lab.dev: HTTPS gateway]
-    Gateway --> Origin[R11: blast-workstation]
+    Gateway --> Origin[R13: blast-workstation]
     Origin <--> Coordinator[Private gateway Valkey]
 ```
 
@@ -31,7 +31,7 @@ join codes and matchmaking through a dedicated authenticated Valkey backplane.
 Reservations route sockets to `/nodes/workstation/realtime/v1/connect`. The
 gateway strips that prefix and exposes only the player endpoints.
 
-The gateway hosts the coordinator. Losing R11 ends its active matches and
+The gateway hosts the coordinator. Losing R13 ends its active matches and
 prevents new rooms until the game node recovers.
 
 ## Resource and service boundaries
@@ -189,13 +189,10 @@ primary preference after recovery. Do not stop an entire machine or its other
 services to simulate a game-node failure. Final resource limits and measured results
 belong in the dated verification receipt, not extrapolations from idle lobby counts.
 
-<a id="r13-capacity-and-gameplay-route-qualification"></a>
+### R13 capacity and gameplay route qualification
 
-### Workstation capacity and gameplay route qualification
-
-Use a disposable worker on the production workstation with the release
-candidate, a 2-CPU quota, 768 MiB, compression enabled, nine room slots, six
-simulation slots and one relay slot.
+Use a disposable R13 worker with the release candidate, a 2-CPU quota, 768 MiB,
+compression enabled, nine room slots, six simulation slots and one relay slot.
 Give it its own lobby namespace and guest signing key. Use an off-host generator
 and record the worker identity, CPU throttling, tick drops, memory pressure, GPU
 qualification job, production health and seat cleanup. Measure 120 seconds of
