@@ -382,8 +382,10 @@ its coarse crossing. At an opaque silhouette, bisection can converge on a screen
 pixel boundary even when the ray never meets that surface. Sampling its bright
 stone color created isolated white particles across Up & Down's open water,
 especially at Night. Fade hits whose final view-depth residual exceeds .04–.16
-world units; misses retain the existing sky reflection. Keep the march jitter:
-removing it did not fix the particles and can reintroduce reflected-deck banding.
+world units. A crossing can still land on a silhouette with a small residual.
+Refine it to five steps and fade it when the scene depths on either side differ
+by .20–.55 world units. Misses retain the existing sky reflection. Keep the march
+jitter to avoid reflected-deck banding.
 The graphical `water-surface` journey pins the water clock at three wave phases,
 checks clear water patches across all lighting profiles/presets, and compares a
 reflection-disabled control to ensure High still mirrors actual columns. Its

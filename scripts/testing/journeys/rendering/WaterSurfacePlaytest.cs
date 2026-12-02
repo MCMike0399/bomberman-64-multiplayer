@@ -52,9 +52,9 @@ public partial class PlaytestDriver
                             using(var image=Image.LoadFromFile(reflected))
                             {
                                 Check(image.GetWidth()==1600&&image.GetHeight()==1000,"water probes use the expected output composition");
-                                // Water between the upper piers and crown, away from silhouettes,
-                                // foam and real reflected columns. Count isolated high-contrast points.
-                                foreach(int left in new[]{655,890})
+                                // Keep the right patch clear of the deck edge in the current layout.
+                                // Both patches sample open water between the piers and crown.
+                                foreach(int left in new[]{655,905})
                                 {
                                     int speckles=WaterSpeckles(image,new Rect2I(left,410,55,45));
                                     Event("water-speckles",new{preset=preset.ToString(),lighting=time.ToString(),clock,left,speckles});
