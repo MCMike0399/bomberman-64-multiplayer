@@ -386,9 +386,10 @@ world units. A crossing can still land on a silhouette with a small residual.
 Refine it to five steps and fade it when the scene depths on either side differ
 by .20–.55 world units. Misses retain the existing sky reflection. Keep the march
 jitter to avoid reflected-deck banding.
-The graphical `water-surface` journey pins the water clock at three wave phases,
-checks clear water patches across all lighting profiles/presets, and compares a
-reflection-disabled control to ensure High still mirrors actual columns. Its
+The graphical `water-surface` journey pins the water clock at three wave phases
+and samples clear water across all lighting profiles and presets. High samples
+above the speckle limit use a matched reflection-off frame to measure added
+contrast. A separate paired column check requires visible scene reflections. Its
 fixed 1600×1000 pixel probes require the ordinary battle camera; inspect the
 captures as well. `visual-glitches` separately protects foam/fire depth ordering.
 Godot's [screen-reading contract](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html)
