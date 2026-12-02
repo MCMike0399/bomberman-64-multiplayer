@@ -922,8 +922,10 @@ authority, input or rendering behavior.
 
 `visual-glitches` uses ordinary practice movement, placement and charged throws
 for Up & Down rear-ring effects and Temple stairs/shoreline. It is included in
-`all` and `stage-fidelity`. Pixel probes normalize logical camera coordinates to
-actual capture pixels; headless mode only establishes gameplay/geometry checks.
+`all` and `stage-fidelity`. The rear-ring walk and inspection camera use the
+same rail row as the rear spawn so both follow layout changes. Pixel probes
+normalize logical camera coordinates to actual capture pixels; headless mode
+only establishes gameplay/geometry checks.
 `shore-blast` is the tight standalone shoreline case. `visual-regression` runs
 fourteen affected rendering/stage journeys, keeping first-use preparation first.
 Inspect the actual before/after images separately from numeric checks. The
