@@ -25,8 +25,11 @@ public static class BlastGeometry
         if (distanceSquared > reach * reach) return false;
         float distance = MathF.Sqrt(distanceSquared);
         float fraction = distance > PlayerRadius ? 1 - PlayerRadius / distance : 0;
-        return Contains(stage, soft, bx, by, bz, radius,
-            bx + dx * fraction, Math.Clamp(by, y, y + PlayerHeight), bz + dz * fraction, piercing);
+        float hitX = bx + dx * fraction, hitY = Math.Clamp(by, y, y + PlayerHeight), hitZ = bz + dz * fraction;
+        // The body's edge can touch a shielding tile. Exclude only the tile occupied by its center.
+        return WithinVolume(stage, bx, by, bz, radius, hitX, hitY, hitZ) &&
+            !Occluded(stage, soft, bx, by + .35f, bz, hitX, hitY + .35f, hitZ, piercing,
+                (int)MathF.Floor(x), (int)MathF.Floor(z));
     }
 
     internal static bool IncludesPlayerCenterline(StageLayout stage, SoftBlockGrid soft, float bx, float by, float bz, float radius,
@@ -47,10 +50,13 @@ public static class BlastGeometry
         float x = Math.Clamp(bx, cellX, cellX + 1);
         float y = Math.Clamp(by, floor, floor + stage.SoftBlockHeight);
         float z = Math.Clamp(bz, cellZ, cellZ + 1);
-        // A face on a grid line can belong to the shielding tile when rounded down.
-        // Exempt the target block by its own coordinates.
+        // Aim the visibility sample just inside the footprint. A ray grazing a
+        // shared grid edge should approach the target from the side it occupies.
+        const float inset = .001f;
+        float rayX = Math.Clamp(x, cellX + inset, cellX + 1 - inset);
+        float rayZ = Math.Clamp(z, cellZ + inset, cellZ + 1 - inset);
         return WithinVolume(stage, bx, by, bz, radius, x, y, z) &&
-            !Occluded(stage, soft, bx, by + .35f, bz, x, y + .35f, z, piercing, cellX, cellZ);
+            !Occluded(stage, soft, bx, by + .35f, bz, rayX, y + .35f, rayZ, piercing, cellX, cellZ);
     }
 
     public static bool Contains(StageLayout stage, SoftBlockGrid soft, float bx, float by, float bz, float radius,

@@ -351,9 +351,10 @@ and the input guide; older iteration tables are historical.
   centerline. CPU attack aiming favors a reliable centerline hit.
 - A blast can break cover by reaching any face, edge or top of its gameplay
   volume, which uses the tile footprint and stage-authored cover height.
-  The ray to the contact excludes the target block itself. Intervening cover
-  still shields targets from a normal blast, including when that blast breaks
-  the shield. Bomb chains keep their separate contact rule.
+  The visibility ray approaches a contact from inside the target footprint.
+  Intervening cover shields against a normal blast, even when the shield breaks.
+  A clear path around the shield can reach an exposed corner. Bomb chains use a
+  separate proximity check.
 - Explosion damage persists for the accepted 0.4-second hazard window, including
   players entering after ignition. The same collision cylinder and heart/respawn
   protection apply on every tick; the original owner retains kill credit. Each

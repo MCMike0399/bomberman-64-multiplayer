@@ -113,6 +113,27 @@ internal static class BlastHitboxChecks
                     "Red blast failed to pierce cover and hit the target block.");
             }
         });
+        Check("cover still shields a player standing flush against its face",()=>
+        {
+            var stage=FlatArena([(1,1)]);var soft=new SoftBlockGrid(9,9);
+            soft.Set(4,3,true);
+            foreach(float playerX in new[]{3.6f,3.60001f})
+            {
+                Assert(!BlastGeometry.HitsPlayer(stage,soft,6.5f,0,3.5f,2.5f,playerX,0,3.5f),
+                    "The player's nearest point on the shield face erased its shielding.");
+                Assert(BlastGeometry.HitsPlayer(stage,soft,6.5f,0,3.5f,2.5f,playerX,0,3.5f,true),
+                    "The exposed hurtbox is in range of a piercing blast.");
+            }
+        });
+        Check("cover shields along a shared grid edge and leaves an open corner reachable",()=>
+        {
+            var stage=FlatArena([(1,1)]);var soft=new SoftBlockGrid(9,9);
+            soft.Set(4,3,true);soft.Set(5,3,true);
+            Assert(!BlastGeometry.HitsCover(stage,soft,6.5f,0,4f,2.2f,4,3,false),
+                "A ray along the shield's boundary broke the block behind it.");
+            Assert(BlastGeometry.HitsCover(stage,soft,6.5f,0,4.05f,2.2f,4,3,false),
+                "A blast with an open path around the shield missed the exposed corner.");
+        });
         Check("overlapping real explosions consume one heart without killing the protected player", CheckOverlappingBlasts);
         return count;
     }
