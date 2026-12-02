@@ -39,6 +39,11 @@ def read_trial(path, origin, server):
     reconnect = rooms[0]["reconnectMs"]
     if type(reconnect) not in (int, float) or not math.isfinite(reconnect) or reconnect <= 0:
         raise ValueError(f"Missing reconnect result in {path.name}.")
+    advanced = rooms[0].get("reconnectAdvancedMatch")
+    if advanced is True:
+        raise ValueError(f"Reconnect includes a rematch in {path.name}. Repeat the pair.")
+    if advanced is not False:
+        raise ValueError(f"Missing reconnect match result in {path.name}.")
     workload = (receipt["admissionToken"], receipt["seconds"], receipt["inputHz"], receipt["count"],
                 receipt["humans"], receipt["bots"], tuple(room["stage"] for room in rooms),
                 tuple(client["compressed"] for client in clients))
