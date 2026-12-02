@@ -724,7 +724,8 @@ and full-type assertions when integrating that change.
 - Steering checks the projected hurtbox on each tick before the next reaction.
   It uses the remaining lifetime of active blasts and the fuse of resting bombs.
   A CPU can enter a blast while its center stays in a graph cell marked safe.
-  A CPU already in a blast can still steer out.
+  A CPU already in a blast can steer out. It rejects a move that ends deeper
+  inside an active blast or the reach of a resting fuse due within two reactions.
 - Remotes: `TimedDangerField` keeps waiting remotes in an owner-aware layer, so an owner
   does not flee its own uncommitted remote. A remote any visible fuse, warned meteor or
   rival remote can ignite stays an ordinary timed threat for everyone (two-pass chain

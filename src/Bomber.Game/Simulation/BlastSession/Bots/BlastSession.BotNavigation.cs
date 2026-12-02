@@ -162,7 +162,10 @@ public sealed partial class BlastSession
         int ticks = (int)MathF.Round(_aiSteeringInterval / tickSeconds);
         bool Enters(float bx,float by,float bz,float radius,SoftBlockGrid cover,bool red,float begin,float end)
         {
-            if(BlastGeometry.HitsPlayer(_stage,cover,bx,by,bz,radius,bot.X,bot.Y,bot.Z,red))return false;
+            if(BlastGeometry.HitsPlayer(_stage,cover,bx,by,bz,radius,bot.X,bot.Y,bot.Z,red))
+                return end>tickSeconds&&Dist2(x,z,bx,bz)<Dist2(bot.X,bot.Z,bx,bz)&&
+                    BlastGeometry.HitsPlayer(_stage,cover,bx,by,bz,radius,x,bot.Y,z,red);
+
             for(int tick=1;tick<=ticks;tick++)
             {
                 float time=tick*tickSeconds;
@@ -177,8 +180,10 @@ public sealed partial class BlastSession
 
         foreach(var hazard in _hazards)
             if(Enters(hazard.X,hazard.Y,hazard.Z,hazard.Radius,hazard.CoverAtIgnition,hazard.IsRed,0,hazard.LifeTimer))return true;
+        // Once inside a fuse's reach, leave time to react again and get back out.
+        float escapeWindow=2*_aiSteeringInterval;
         foreach(var bomb in _bombs)
-            if(!bomb.Exploded&&bomb.State==BombState.Resting&&!bomb.IsRemote&&bomb.FuseTimer<=_aiSteeringInterval&&
+            if(!bomb.Exploded&&bomb.State==BombState.Resting&&!bomb.IsRemote&&bomb.FuseTimer<=escapeWindow&&
                 Enters(bomb.X,BombY(bomb),bomb.Z,bomb.BlastRadius,_softBlocks,bomb.IsRed,bomb.FuseTimer,float.PositiveInfinity))return true;
         return false;
     }
