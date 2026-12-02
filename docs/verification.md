@@ -1,3 +1,34 @@
+# v0.50.1 delivered
+
+Blast Circuit v0.50.1, build 64, was published on **2026-12-02 at 03:37:59 UTC**.
+The source is `b5c359de81941523d133d35282c9310aa0ade07e` with protocol token
+`8/0.50.1/64`. [Signed downloads and Windows recovery instructions](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.50.1)
+
+The Windows launcher exits with the engine during an update. The updater
+preserves a shortcut's explicit Vulkan or DirectX 12 choice across the update
+restart and rollback. Players whose older release stalls can run Windows Setup
+in the original installation folder.
+
+- Exact-main Verification passed on attempt two. The packaged Windows shortcut
+  gate covered installation, rollback and saved High/fullscreen. Both Mac tour
+  parts, nine saved-settings startups and three signed Mac update transactions
+  from v0.50.0 passed. Attempt one hit an unavailable crossplay staging origin.
+  The failed-jobs rerun reused the successful packages and checks and passed
+  the three-platform Quick Play match.
+  [Verification 46791455823](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46791455823)
+- Protected deployment verified the release token, connections and room
+  placement on both production targets. Anonymous verification of all 39
+  published assets confirmed signatures, CI byte equality, the tag and the
+  latest stable channel.
+  [Publication 46803263132](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46803263132)
+
+| Archive | SHA-256 |
+| --- | --- |
+| Mac | `248b39ec2309d99c77499ec32fbbbb74f83e465f4eea96544f064bbcfa8120e2` |
+| Windows | `5c6026aa7429f4396e22db32bbeb1d8e1f3e2c8ed01a77713ed68e0f7bb52d62` |
+| Linux | `fbe9746205b7a166460144f7d89d13b06a8caf7934a42864c41fab67c0a29ed4` |
+| Server | `94fea4a1c8d659986eb5762d61dc32d88000531a20f9d83289f6ed7609539567` |
+
 # v0.50.0 delivered
 
 Blast Circuit v0.50.0, build 63, was published on **2026-12-01 at 23:22:35 UTC**.
