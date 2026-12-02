@@ -252,12 +252,13 @@ public partial class TempleStageView
     {
         var lamp=Prop(this,position.X<Width/2f?"CopperLockWestLantern":"CopperLockEastLantern",position);
         RoundedBox(lamp,Vector3.Zero,new(.56f,.75f,.48f),verdigris,.4f);
-        Box(lamp,new(0,.01f,.25f),new(.46f,.59f,.035f),Glow(new Color("ffc078"),1.55f),.025f);
+        var lens=Glow(new Color("956139"),.09f);
+        Box(lamp,new(0,.01f,.25f),new(.46f,.59f,.035f),lens,.025f).Name="CopperLockTravelLens";
         RoundedBox(lamp,new(0,.43f,0),new(.69f,.14f,.61f),brass,.6f);
         var light=new OmniLight3D{Name="CopperLockWorkLight",Position=new(0,0,.4f),
             LightColor=new Color("eac084"),LightEnergy=.7f,OmniRange=4.5f,ShadowEnabled=false,
             Visible=GraphicsQuality.Current!=GraphicsPreset.Low};
-        lamp.AddChild(light);_gutterWorkLights.Add(light);
+        lamp.AddChild(light);_gutterWorkLights.Add((position.X<Width/2f?-1:1,lens,light));
     }
 
     public void SetGutterCompression(float left,float right)

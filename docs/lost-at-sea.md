@@ -1,11 +1,9 @@
 # Lost at Sea
 
-Lost at Sea is a flat battle arena with slippery violet observation glass, a pale
-nonslip perimeter, four coral-orange towers and breakable shipping crates. Local,
-dedicated-server and player-hosted sessions run the same authority. The current Glass Buoy shape study replaces the initial presentation with a
-chamfered enamel pontoon, four fat corner floats, deep violet glass, shared premium
-ocean and three large marine forms: a wreck, slow manta and distant bell buoy.
-Fine finishing is pending independent shape review. Reference media never ships.
+Lost at Sea is a flat salvage observatory over a submerged wreck. Violet
+glass rewards long slides, while the rubber treads and pale rim let players
+stop sharply. Four corner-sector beacons announce incoming waves. The same
+authority governs local, dedicated-server and player-hosted matches.
 
 ## Inspected source and explicit adaptations
 
@@ -25,21 +23,39 @@ throwing, and identifies the outer rim as nonslip. The 0:58 inset shows meteor
 Hurry. The [all-stage recording around 8:13–8:42](https://www.youtube.com/watch?v=88xIYg29HlA&t=493s)
 is supplementary footage for the composition.
 
-The 21×21 footprint, two-cell-wide rim, eight starts, tower positions/heights,
-32 seeded crates and all acceleration/braking constants are explicit Blast
-Circuit tuning for eight players. They are not recovered original constants.
-The pontoon, marine geometry and surface artwork are original interpretations.
-The arena retains a continuous flat floor and four isolated towers, with no
-invented permanent pillar grid, raised combat level, flooding or closing walls.
+The 21×21 footprint, eight starts, sector beacons, cargo and traction constants
+are Blast Circuit tuning. The salvage pontoon, submerged forms and layout
+are independently authored. The deck stays flat, so its routing decisions
+come from traction and the beacon signals.
+
+Konami's *Super Bomberman R* update describes Desert Fort and Classic Conveyor
+Belt as stages where terrain movement creates a positioning decision. For
+Lost at Sea, four rubber runs give players a predictable place to brake inside
+the glass, and kicked bombs still have long unobstructed glass routes.
+[Konami's stage announcement](https://www.konami.com/games/us/en/topics/831/)
+
+Nintendo's *Splatoon 3* Salmon Run guide explains that the size of the water
+during the countdown announces the incoming tide and footing changes. Lost
+at Sea uses a related warning principle. A bright tower and the actual water
+footprint cue the same event. The warning stays fixed even as players move.
+[Nintendo's tide guide](https://www.nintendo.com/jp/games/feature/splatoonqa/salmonrun/water/index.html)
+
+The Opus 5.5 design consultation at baseline `ee8ec1da` compared fixed beacon
+flares with a rotating searchlight. The grip islands and clear fixed warning
+carry forward from its recommendation. A sector wash covers the outer rim as
+well as the glass and forces a route change from any part of the board across
+four activations. Narrow flares would give shorter dodges and more bomb chain
+opportunities. They also leave rim corners outside every firing line.
 
 ## Authority contract
 
 `BlastStages.LostAtSea` owns the closed court, terrain, supported rim starts and
-four regional cargo pools. Block density scales the budget; seeds reproduce it;
-Practice clears it. The rim and protected approach/cross lanes remain clear.
+four regional cargo pools. Block density scales the budget and seeds reproduce
+it. Practice clears the cargo. The rim, grippy treads and protected crossing
+lanes stay clear.
 
 `SlipperyGlassRules` applies ground inertia only inside this stage's glass region.
-Ordinary rim movement retains direct traction. The same movement function handles
+The rim and the four rubber runways provide direct traction. The same movement function handles
 humans, CPUs and carriers. Release coasts to a bounded stop; countersteering changes
 velocity gradually. Solid contact removes momentum on the blocked axis. Planted
 aim and kick anticipation stop movement, and input/reset/recovery/respawn paths
@@ -48,19 +64,28 @@ uses its grippy wooden support. Other arenas retain their original movement
 arithmetic and physics.
 
 Only kicked rolling bombs receive stage-specific drag: mild braking on glass and
-strong braking on the rim. Resting placements and carried bombs stay stable;
+strong braking on the rim and rubber treads. Resting placements and carried bombs stay stable;
 ordinary throws land normally. Collision, finite fuses, remote ownership, bounce,
 Stop and blast shielding retain the shared authority paths. CPU steering brakes
 before turns and compensates its own observed lateral momentum; timed searches
 budget extra traversal time. Every difficulty uses the same physical traction.
 
-Hurry uses the existing seeded Rock Garden meteor schedule. There is no random
-player drift, changing wind or render-only movement. Complete snapshots already
-carry accepted player/bomb positions; the new internal velocity does not add a
-wire field. Exact-release admission prevents an old published client from
-receiving an unsupported stage after a coordinated release.
+The first beacon is seeded by match and round. The warning rotates clockwise
+through all four sectors, one at a time. The amber lens, audible cue and marked
+footprint stay committed for 3.2 seconds. The wash contacts the marked area
+once at the start of its 0.62-second splash. In ordinary fights it knocks
+players down. In Hurry it consumes a heart or eliminates a player and returns
+more quickly. A warning already under way keeps its original timing when Hurry
+starts. Practice has no surges. The wave leaves free bombs and crates in place,
+and ordinary knockdown or elimination handles anything held by the victim.
+CPU planning reads the same footprint and impact timing as players.
 
-## Presentation and verification
+The authoritative snapshot carries the active beacon index and its elapsed time.
+The client bounds both values and uses the shared sector geometry to draw the
+warning. Published clients and servers need a coordinated release so both
+show and resolve the same floor hazard.
+
+## Presentation and checks
 
 The violet glass is translucent and writes depth before transparent combat effects,
 exposing marine geometry beneath the playable plane without a new water hazard.
@@ -69,20 +94,36 @@ The shared water material surrounds the sealed viewing window, retaining preset
 refraction, reflection and foam policies. The pale enamel body and four rounded
 floats remain visible on Low; black rubber treads show the grippy route. Coamings
 stay inside the authored wall cells, dry footing stays at authority elevation and
-new outboard mass sits below it. A pausable CPU clock drives the glass finish and
-large manta. Menu miniatures omit the world ocean, scenery and deep seabed.
+new outboard mass sits below it. The deck carries four dark ribbed runways
+with hazard-striped edges, orange rescue beacons and a submerged winch hatch.
+The orange warning footprint turns into a cyan wash at the accepted impact.
+Both cues appear on Low. A pausable clock drives the glass finish and manta.
+Menu miniatures show the traction routes and omit the outboard scenery.
 
 Focused `Bomber.Game.Tests -- --lost-at-sea` checks terrain, eight rim seats,
 ordinary-input coasting/countersteering, immediate rim stops, unchanged ordinary
 arenas, planted carried aim, finite settling/reset, real kicked-bomb glass/rim
-contrast with unchanged fuses, seeded scalable cargo and meteor casualties.
+contrast with unchanged fuses, seeded scalable cargo, all four warnings,
+an ordinary knockdown and Hurry escape/impact.
 The `lost-at-sea` journey adds actual menu/scene construction, presets/lighting,
 moving fish, rim/glass input comparison, a real kicked-bomb slide, eight-player CPU
-combat and meteor impact. `lost-at-sea-network` drives real dedicated and peer
-rooms, with a second client witnessing the stage and post-release inertia.
+combat and the warning/impact on the rendered deck. `lost-at-sea-network`
+drives real dedicated and peer rooms, with a second client witnessing the stage,
+post-release inertia and the active beacon.
 Both are in `tour-25`, included in `all`; the local case is also in core headless
 and stage fidelity. Headless assertions cannot approve the glass appearance,
 under-floor fish visibility, gameplay readability or art quality.
+
+## Current gameplay verification
+
+The December 1 authority run passes ten focused checks, including all four
+beacons, warning before impact, ordinary knockdown and an input-driven escape
+from Hurry. Its Release-mode CPU soak passes all 12 stage cases. The exported
+Mac client passes 44 assertions across dedicated and peer rooms with zero
+runtime errors. The remote observer sees an active beacon and actual glass
+inertia. The shared source headless profile also passes.
+
+## Historical verification
 
 Source verification on 2026-11-15: all 4,052 game and 494 client checks passed;
 the eight focused authority checks and twelve 2,700-tick CPU soaks passed (longest

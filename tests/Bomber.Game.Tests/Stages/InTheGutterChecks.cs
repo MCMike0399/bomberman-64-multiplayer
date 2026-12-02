@@ -62,22 +62,55 @@ internal static class InTheGutterChecks
             var match=Match();Fight(match);match.SetInput(0,new PlayerInput(0,1));Step(match,35);match.SetInput(0,default);
             Assert(Player(match).GetProperty("alive").GetBoolean()&&Player(match).GetProperty("y").GetSingle()==0,"Dropping into shallow water kills or leaves the player floating.");
         });
-        Check("iris follows live movement, briefly locks a safe pressure shot and releases",()=>
+        Check("the iris warns on occupied caps and dislodges campers who stay",()=>
         {
             var match=Match();Fight(match);
             System.Text.Json.JsonElement Eye()=>State(match).GetProperty("gutter").GetProperty("eye");
-            float startZ=Eye().GetProperty("z").GetSingle();
             match.SetInput(0,new PlayerInput(0,1));Step(match,38);match.SetInput(0,default);
-            Assert(Eye().GetProperty("z").GetSingle()>startZ+1,"The central eye failed to follow the first seat off its post.");
             for(int tick=0;tick<160&&!Eye().GetProperty("locked").GetBoolean();tick++)match.Tick();
-            Assert(Eye().GetProperty("locked").GetBoolean(),"No pressure warning appeared before the shot.");
-            float aimZ=Eye().GetProperty("z").GetSingle();
-            match.SetInput(0,new PlayerInput(0,1));Step(match,20);match.SetInput(0,default);
-            Assert(Eye().GetProperty("locked").GetBoolean()&&Eye().GetProperty("z").GetSingle()==aimZ&&
-                Player(match).GetProperty("z").GetSingle()>aimZ+.5f,"Pressure warning did not commit its aim before firing.");
-            Step(match,35);
-            Assert(!Eye().GetProperty("locked").GetBoolean()&&Player(match).GetProperty("alive").GetBoolean()&&
-                State(match).GetProperty("hazards").GetArrayLength()==0,"Pressure splash became a combat hazard or remained locked.");
+            Assert(Eye().GetProperty("locked").GetBoolean()&&Eye().GetProperty("y").GetSingle()==2&&
+                Eye().GetProperty("x").GetSingle()>15,"The iris ignored the occupied cap in favor of a player in the court.");
+            var camper=State(match).GetProperty("players")[1];
+            Assert(camper.GetProperty("y").GetSingle()==2,"The pressure shot landed before its warning.");
+            Step(match,85);
+            camper=State(match).GetProperty("players")[1];
+            Assert(camper.GetProperty("alive").GetBoolean()&&camper.GetProperty("y").GetSingle()==0,
+                "The pressure shot did not shove a stationary camper into the safe court.");
+            Assert(State(match).GetProperty("hazards").GetArrayLength()==0,"The pressure shot created an ordinary damaging blast.");
+        });
+        Check("all four idle cap starts are cleared even with full cover",()=>
+        {
+            var match=new LocalMatch(new MatchOptions{Stage=stage.Id,HumanPlayers=4,BotPlayers=0,Seed=64,
+                SuddenDeath=false,Advanced=new(){BlockPercent=100}});
+            Fight(match);
+            var pressureEvents=new HashSet<long>();
+            for(int sample=0;sample<36*3;sample++)
+            {
+                Step(match,10);
+                foreach(var e in State(match).GetProperty("events").EnumerateArray())
+                    if(e.GetProperty("kind").GetString()=="gutter-pressure")pressureEvents.Add(e.GetProperty("seq").GetInt64());
+            }
+            var players=State(match).GetProperty("players");
+            Assert(players.GetArrayLength()==4&&players.EnumerateArray().All(p=>
+                p.GetProperty("alive").GetBoolean()&&p.GetProperty("y").GetSingle()==0),
+                "One of the four campers was left above the safe court or eliminated.");
+            Assert(pressureEvents.Count==4,"An iris shot repeated or skipped a camper.");
+        });
+        Check("leaving the warned cap avoids the pressure hit",()=>
+        {
+            var match=Match();Fight(match);
+            System.Text.Json.JsonElement Eye()=>State(match).GetProperty("gutter").GetProperty("eye");
+            for(int tick=0;tick<160&&!Eye().GetProperty("locked").GetBoolean();tick++)match.Tick();
+            Assert(Eye().GetProperty("locked").GetBoolean()&&Eye().GetProperty("y").GetSingle()==2,"Missing cap warning.");
+            var aim=Eye();
+            match.SetInput(0,new PlayerInput(-1,0));Step(match,22);match.SetInput(0,default);
+            Assert(Eye().GetProperty("locked").GetBoolean()&&Eye().GetProperty("x").GetSingle()==aim.GetProperty("x").GetSingle(),
+                "The shot followed a player after locking.");
+            Step(match,40);
+            Assert(Player(match).GetProperty("alive").GetBoolean()&&Player(match).GetProperty("y").GetSingle()==0,
+                "The ordinary exit did not reach the safe court.");
+            Assert(!State(match).GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="gutter-pressure"&&
+                e.GetProperty("playerId").GetString()==Player(match).GetProperty("id").GetString()),"The shot hit after the player left the cap.");
         });
         Check("current advects free bombs without changing fuse or held attachment",()=>
         {
@@ -92,6 +125,23 @@ internal static class InTheGutterChecks
             Assert(carrier.CarryingBombId is not null,"Ordinary button input did not lift a real bomb.");
             var held=session.AiTestBombs.Single(b=>b.Id==carrier.CarryingBombId);Step(match,12);
             Assert(held.State==BombState.Carried&&Math.Abs(held.X-carrier.X)<.01f,"Water separates a held bomb from its carrier.");
+        });
+        Check("reversing travel reverses the pull on players and bombs",()=>
+        {
+            var match=Match();Fight(match);var session=Session(match);
+            var player=session.AiTestPlayers.First();
+            foreach(int direction in new[]{-1,1})
+            {
+                for(int tick=0;tick<1200&&State(match).GetProperty("gutter").GetProperty("x").GetSingle()*direction<1.8f;tick++)
+                    match.Tick();
+                Assert(State(match).GetProperty("gutter").GetProperty("x").GetSingle()*direction>=1.8f,
+                    "The accepted flow never reached the other direction.");
+                session.AiTestPosition(player.Id,10.5f,6.5f);
+                var bomb=Bomb("direction-"+direction,10.5f,9.5f);session.AiTestAddBomb(bomb);
+                Step(match,20);
+                Assert((player.X-10.5f)*direction>.85f&&(bomb.X-10.5f)*direction>1.15f,
+                    "Players and free bombs did not follow the strengthened flow together.");
+            }
         });
         Check("posts and bodies obstruct bomb advection",()=>
         {

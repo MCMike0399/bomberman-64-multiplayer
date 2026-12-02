@@ -68,6 +68,10 @@ public partial class PlaytestDriver
             // The central iris (2026-11-29 arenas) tracks a player, not the flow; the gear, leaves and wakes show the current.
             var gear=AuditDescendants(terrain).OfType<Node3D>().First(n=>n.Name=="CopperLockDriveGear");
             var leaf=AuditDescendants(terrain).OfType<Node3D>().Where(n=>n.Name.ToString().StartsWith("CopperLockDriftingLeaf")).Last();
+            StandardMaterial3D Lens(string end)=>(StandardMaterial3D)((MeshInstance3D)terrain
+                .FindChild("CopperLock"+end+"Lantern",true,false)!.FindChild("CopperLockTravelLens",true,false)!).MaterialOverride;
+            var east=Lens("East");var west=Lens("West");
+            Check(east.EmissionEnergyMultiplier>west.EmissionEnergyMultiplier+1,"right travel lantern lights while the court pulls left");
             var beforeGear=gear.Basis;float before=State.GetProperty("gutter").GetProperty("x").GetSingle();
             await Frames(12);
             Check(beforeGear.X.Cross(gear.Basis.X).Z<-.025f,"drive gear turns continuously west while the accepted current runs west");
@@ -79,6 +83,7 @@ public partial class PlaytestDriver
             var eastStart=gear.Basis;await Frames(12);
             Check(eastStart.X.Cross(gear.Basis.X).Z>.025f,"the same gear reverses continuously east with the accepted current");
             Check(!gear.Basis.IsEqualApprox(beforeGear),"the machine gear ticks in response to the real direction change");
+            Check(west.EmissionEnergyMultiplier>east.EmissionEnergyMultiplier+1,"left travel lantern lights while the court pulls right");
             Check(leaf.Position.X>atChange+.15f,"sparse floating leaves advect east with the accepted current");
             Check(terrain.GutterWakeMaterial!.GetShaderParameter("current").AsSingle()>.5f,"soft wakes receive the new accepted flow");
             await Capture("copper-lock-current-east");

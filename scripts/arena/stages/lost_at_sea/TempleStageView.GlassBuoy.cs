@@ -84,9 +84,7 @@ public partial class TempleStageView
         var glass=new SurfaceTool();glass.Begin(Mesh.PrimitiveType.Triangles);
         BuoyQuad(glass,new(3,0,3),new(Width-3,0,3),new(Width-3,0,Depth-3),new(3,0,Depth-3),Vector3.Up);
         glass.Index();AddChild(new MeshInstance3D{Name="SlipperyVioletGlass",Mesh=glass.Commit(),MaterialOverride=_seaGlass});
-        for(int z=1;z<Depth-1;z++)for(int x=1;x<Width-1;x++)
-            if(Layout.At(x,z).Kind==Bomber.Game.Simulation.Stages.CellKind.Pillar)
-                BuildBuoyBeacon(x,z,enamel,rubber,orange);
+        BuildSeaSalvageDeck(enamel,rubber,orange);
 
         // Menu miniatures have their own plinth. The world ocean is terrain,
         // including on Low, but never spreads across the menu theatre.
@@ -176,7 +174,13 @@ public partial class TempleStageView
         if(WeatherActive)_seaClock+=delta;
         float pulse=.5f+.5f*PresentationMath.Sin(_seaClock*.70f);
         bool night=_lighting?.Label=="Night";
-        foreach(var lens in _buoyBeaconPaint)lens.EmissionEnergyMultiplier=night?1.12f+pulse*.36f:.06f+pulse*.04f;
+        foreach(var lens in _buoyBeaconPaint)
+        {
+            lens.AlbedoColor=new Color(night?"f2c992":"dbad72");
+            lens.Emission=new Color("ffc07a");
+            lens.EmissionEnergyMultiplier=night?.56f+pulse*.16f:.04f+pulse*.025f;
+        }
+        ProcessSeaSurge(delta);
         ProcessObservatoryBuoy();
         _seaGlass?.SetShaderParameter("ambient_clock",_seaClock);
         if(_graphicsRevision==GraphicsQuality.Revision)return;
@@ -194,7 +198,7 @@ public partial class TempleStageView
         _graphicsRevision=GraphicsQuality.Revision;
     }
 
-    private void BuildBuoyBeacon(int x,int z,Material enamel,Material rubber,Material orange)
+    private StandardMaterial3D BuildBuoyBeacon(int x,int z,Material enamel,Material rubber,Material orange)
     {
         float height=Layout.At(x,z).ObstacleHeight!.Value*HeightScale;
         var root=new Node3D{Name=$"CoralOrangeTower{x}_{z}",Position=new(x+.5f,0,z+.5f)};AddChild(root);
@@ -210,11 +214,12 @@ public partial class TempleStageView
         foreach(float side in new[]{-.3f,.3f})
             Box(root,new(side,height-.32f,.3f),new(.12f,.43f,.12f),rubber,.025f);
         Bead(root,new(0,height-.034f,0),new(.44f,.08f,.44f),lens).Name="BeaconCapLens";
-        if(IncludeScenery&&x==Width/2&&z<Depth/2)
+        if(IncludeScenery&&x>Width/2&&z<Depth/2)
         {
             var light=new OmniLight3D{Name="BeaconWarmLight",Position=new(0,height+.12f,0),LightColor=new("ffb65a"),
                 LightEnergy=.05f,OmniRange=4.2f,OmniAttenuation=2.0f,ShadowEnabled=false};
             root.AddChild(light);_buoyLights.Add(light);
         }
+        return lens;
     }
 }

@@ -25,6 +25,7 @@ public partial class TempleStageView
         {
             _gutterClock+=delta;
             ProcessGutterIris(delta);
+            _gutterTravelDistance+=_gutterFlow*delta;
             _gutterGearPose+=_gutterFlow/GutterRules.CurrentSpeed*.22f*delta;
             if(_gutterDialNeedle!=null)
             {
@@ -53,13 +54,23 @@ public partial class TempleStageView
                 GraphicsQuality.ApplyShaderDetail(_gutterOceanWater);ApplyGutterOceanLighting();
             }
             foreach(var material in _gutterMaterials)GraphicsQuality.ApplyShaderDetail(material);
-            foreach(var light in _gutterWorkLights)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
+            foreach(var (_,_,light) in _gutterWorkLights)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
             _graphicsRevision=GraphicsQuality.Revision;
         }
+        // The lit end is the direction of travel through the water.
+        foreach(var (side,lens,light) in _gutterWorkLights)
+        {
+            float driving=Mathf.Clamp(-side*_gutterFlow/.55f,0,1);
+            lens.AlbedoColor=new Color("956139").Lerp(new Color("ffda8b"),driving);
+            lens.EmissionEnergyMultiplier=.09f+driving*2.1f;
+            light.LightEnergy=.18f+driving*.92f;
+        }
+        _gutterStreamMaterial?.SetShaderParameter("distance_travelled",_gutterTravelDistance);
+        _gutterStreamMaterial?.SetShaderParameter("flow",_gutterFlow/GutterRules.CurrentSpeed);
         if(_gutterWakeMaterial!=null)
         {
             _gutterWakeMaterial.SetShaderParameter("current_clock",_gutterClock);
-            _gutterWakeMaterial.SetShaderParameter("current",_gutterFlow);
+            _gutterWakeMaterial.SetShaderParameter("current",_gutterFlow/GutterRules.CurrentSpeed);
         }
     }
 
@@ -82,6 +93,7 @@ public partial class TempleStageView
         _gutterWater=new ShaderMaterial{Shader=ArtMaterials.GutterWaterShaderFor(GraphicsQuality.Current),RenderPriority=-16};
         _gutterWater.SetShaderParameter("wind_strength",.2f);_gutterWater.SetShaderParameter("seabed_height",-1f);
         GutterWaterPlane(this,"GutterShallowWater",1,Width-1,1,Depth-1,.035f,_gutterWater);
+        if(IncludeScenery)BuildGutterStream();
 
         // These perimeter cells are not walkable: a half-round coping
         // communicates a barrier while staying within the authored crown.
@@ -96,7 +108,7 @@ public partial class TempleStageView
         GutterGantry(this,1,verdigris,brass,cream);
         GutterWorkLantern(new(.24f,2.35f,Depth+.42f),verdigris,brass);
         GutterWorkLantern(new(Width-.24f,2.35f,Depth+.42f),verdigris,brass);
-        foreach(int x in new[]{4,15})foreach(int z in new[]{4,15})GutterBollard(x,z,brick,cream,brass,algae);
+        foreach(var (x,z) in GutterRules.SpawnCaps)GutterBollard(x,z,brick,cream,brass,algae);
         BuildGutterIris(brick,cream,brass,dark);
         BuildCopperLockEnds(brick,cream,verdigris,brass,dark,mosaic);
         BuildGutterLeaves();

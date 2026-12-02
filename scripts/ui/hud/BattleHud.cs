@@ -101,7 +101,8 @@ public partial class BattleHud : Control
         _clock.Fuse=Practice||_roundSeconds<=0?1:Math.Clamp(timeLeft/_roundSeconds,0,1);
         bool meteors=state.TryGetProperty("hurryMode",out var hazardMode)&&hazardMode.GetString()=="meteors";
         bool avalanche=state.TryGetProperty("hurryMode",out var snowMode)&&snowMode.GetString()=="avalanche";
-        _clock.Caption=Practice?"Practice":phase==2&&flood?(waterDelay>0?$"Flood in {waterDelay}":"Water rising"):phase==2&&meteors?"Fireballs falling":phase==2&&avalanche?"Avalanche closing":"Round "+round;
+        bool surge=state.TryGetProperty("hurryMode",out var waveMode)&&waveMode.GetString()=="sea-surge";
+        _clock.Caption=Practice?"Practice":phase==2&&flood?(waterDelay>0?$"Flood in {waterDelay}":"Water rising"):phase==2&&meteors?"Fireballs falling":phase==2&&avalanche?"Avalanche closing":phase==2&&surge?"Beacon surges":"Round "+round;
         _clock.QueueRedraw();
         // Accepted outcome, rather than score order: the leader may have lost this round.
         var ending=state.GetProperty("events").EnumerateArray().LastOrDefault(e=>e.GetProperty("round").GetInt32()==round&&e.GetProperty("kind").GetString()=="round-over");

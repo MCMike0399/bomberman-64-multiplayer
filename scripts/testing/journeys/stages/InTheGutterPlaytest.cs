@@ -1,6 +1,7 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Stages;
@@ -70,14 +71,20 @@ public partial class PlaytestDriver
             var splash=(MeshInstance3D)LightingArena.FindChild("CopperLockIrisSplash",true,false)!;
             await WaitState(s=>s.GetProperty("gutter").GetProperty("eye").GetProperty("locked").GetBoolean(),
                 "iris locks aim before the pressure burst",200);
-            await Capture("in-the-gutter-iris-lock");
+            var target=State.GetProperty("gutter").GetProperty("eye");
+            Check(target.GetProperty("y").GetSingle()==GutterRules.CapHeight&&
+                LightingArena.FindChild("CopperLockPressureWarning",true,false) is Node3D { Visible:true },
+                "occupied cap is marked before the eye fires");
+            await Capture("in-the-gutter-iris-lock",0);
             await WaitState(_=>jet.Visible,"accepted eye lock launches a visible pressure jet",45);
             var initialJet=jet.Position;
-            await Frames(3);
+            await Frames(1);
             Check(jet.Position.DistanceTo(initialJet)>.1f,"pressure jet travels toward the locked target");
-            await Capture("in-the-gutter-iris-jet");
+            await Capture("in-the-gutter-iris-jet",0);
             await WaitState(_=>splash.Visible,"pressure jet arrives as a visible splash",35);
-            Check(Player.GetProperty("alive").GetBoolean(),"decorative pressure pulse leaves its target alive");
+            await WaitState(s=>s.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="gutter-pressure"),
+                "the pressure hit shoves a player off the warned cap",40);
+            Check(Player.GetProperty("alive").GetBoolean(),"the player who reached the court stays safe from the pressure shot");
             await Capture("in-the-gutter-iris-splash");
             _root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:7,SuddenDeath:false),1);

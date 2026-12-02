@@ -39,11 +39,15 @@ public partial class ArenaView
                 case "player-throw":_audio.Throw();CountEffect(kind);break;
                 case "player-release":case "recover":_audio.Pickup();CountEffect(kind);break;
                 case "player-land":_audio.Kick();break;
+                case "sea-surge-warning":_audio.Lift();break;
+                case "sea-surge-impact":_audio.Splash();break;
+                case "gutter-charge":_audio.Lift();break;
+                case "gutter-pressure":_audio.Splash();break;
                 case "ghost-latch":_audio.Lift();CountEffect(kind);break;
                 case "ghost-detach":_audio.Throw();CountEffect(kind);break;
                 case "knockdown":
                     _audio.Kick();CountEffect(kind);
-                    PowerupMessage(PositionOf(e),reason=="rolling-bomb"?"KICK IMPACT!":"FALLING BOMB HIT!",false);break;
+                    PowerupMessage(PositionOf(e),reason switch {"rolling-bomb"=>"KICK IMPACT!", "sea-surge"=>"WAVE HIT!",_=>"FALLING BOMB HIT!"},false);break;
                 case "pump":_audio.Pump((int)F(e,"magnitude"));break;
                 case "throw":_audio.Throw(F(e,"magnitude")/6);break;
                 case "blast":_audio.Blast(F(e,"radius"));break;
@@ -61,6 +65,7 @@ public partial class ArenaView
                         pos.Y=WaterHeight;
                     }
                     if(water)_effects.AddChild(new ExitEffect(_art,true){Position=pos+Vector3.Up*.12f});
+                    else if(reason=="sea-surge")_effects.AddChild(new ExitEffect(_art,true){Position=pos+Vector3.Up*.12f});
                     else if(reason is "columns" or "avalanche")
                     {
                         int width=_terrain!.Width;bool left=pos.X<width/2f;

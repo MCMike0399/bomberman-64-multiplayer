@@ -21,12 +21,14 @@ public sealed partial class BlastSession
         _fightTicks = 0;
         _weatherTime=0;
         _gutterIrisLock=null;
+        _gutterIrisFired=false;
         _waterLevel = -1;
         _waterfallStarted = false;
         _closedLeft = 0;
         _closedRight = 0;
         _hurryColTimer = 0;
         _meteorTimer=0;_meteorSequence=0;_meteors.Clear();
+        if(_stage.Id==BlastStages.LostAtSea)ResetSeaSurge();
 
         _bombs.Clear();
         _presentedKickContacts.Clear();
@@ -107,6 +109,7 @@ public sealed partial class BlastSession
             _phase = RoundPhase.Hurry;
             Present("hurry");
             _hurryColTimer = 0;
+            if(_stage.Id==BlastStages.LostAtSea)_seaSurgeDelay=Math.Min(_seaSurgeDelay,SeaHurrySurgeDelay);
             // Remove all ghosts when hurry starts.
             foreach (var p in _players.Values)
                 if (p.Ghost && !p.PendingRoundStart)
@@ -128,7 +131,7 @@ public sealed partial class BlastSession
                 Present("waterfall", magnitude: FloodRules.RisePerSecond, y: _waterLevel);
             }
         }
-        if (_phase == RoundPhase.Hurry && !_stage.RisingWater && !BlastStages.UsesMeteors(_stage.Id) && _tutorialLesson is null)
+        if (_phase == RoundPhase.Hurry && !_stage.RisingWater && !BlastStages.UsesMeteors(_stage.Id) && _stage.Id!=BlastStages.LostAtSea && _tutorialLesson is null)
         {
             _hurryColTimer += dt;
             float interval=BlastStages.HurryColumnSeconds(_stage.Id);
@@ -173,8 +176,10 @@ public sealed partial class BlastSession
         ProcessInputs(context, dt);
         DriftBlizzardPlayers(dt);
         DriftGutterPlayers(dt);
+        if(_stage.Id==BlastStages.InTheGutter)ResolveGutterIris();
         TickPlayerCarrying(dt);
         ResolveBodyContacts(dt);
+        if(_stage.Id==BlastStages.LostAtSea&&!_practice)TickSeaSurge(context,dt);
         UpdateGhostContacts();
         DrownSubmergedEntities();
         if(_phase==RoundPhase.Hurry&&_stage.Id is BlastStages.BlizzardBattle or BlastStages.InTheGutter)KillInClosedColumns(context);

@@ -307,6 +307,8 @@ public sealed partial class BlastSession
         if(!field.Safe(cell,enter,leave,_aiViewer))return false;
         int x=_aiGraph.X(cell),z=_aiGraph.Z(cell);
         if(WaterUnsafe(x+.5f,z+.5f,leave,_aiGraph.Height[cell]))return false;
+        if(_stage.Id==BlastStages.LostAtSea)
+            return !SeaSurgeThreatAt(x+.5f,z+.5f,_aiGraph.Height[cell],enter,leave);
         if(_phase==RoundPhase.Hurry&&!_stage.RisingWater&&!BlastStages.UsesMeteors(_stage.Id))
         {
             int columns=(int)MathF.Floor((_hurryColTimer+leave)/BlastStages.HurryColumnSeconds(_stage.Id));
