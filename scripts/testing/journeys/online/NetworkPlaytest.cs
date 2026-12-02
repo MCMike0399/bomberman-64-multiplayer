@@ -28,11 +28,24 @@ public partial class PlaytestDriver
         owner.RequestStart();
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"online map fixture reaches fight",900);
         Check(State.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("bombs").GetInt32()==2&&p.GetProperty("fire").GetInt32()==1),"online players start with zero collected upgrades");
+        await KeyPress(Key.Escape);
+        Check(_root.ScreenName=="Pause"&&NamedButton("ResumeGame").IsVisibleInTree(),"Esc opens the private match game menu");
+        await KeyPress(Key.Escape);
+        Check(_root.ScreenName=="Match"&&ReferenceEquals(guest,_root.ActiveSession)&&guest.Status=="Connected","a second Esc resumes the same connected private match");
+        await KeyPress(Key.Escape);await ActivateNamed("ResumeGame");
+        Check(_root.ScreenName=="Match"&&ReferenceEquals(guest,_root.ActiveSession),"the Resume game button returns to the same private match");
         await NetworkTap(guest,new PlayerInput(0,0,A:true));
         await Until(()=>_root.LatestState is {} finish&&finish.GetProperty("phase").GetInt32()==3,"online match publishes its arena finish before results");
         Check(_root.ScreenName=="Match"&&guest.Party?.Phase=="playing","online guest remains in the battle during the finish announcement");
         Check(VisibleText(_root).Contains("Game!",StringComparison.Ordinal)&&VisibleText(_root).Contains("Map selection owner wins the match!",StringComparison.Ordinal),"online guest sees the authoritative winner announcement");
-        await Frames(12);await Capture("online-match-finish-announcement");
+        await Capture("online-match-finish-announcement");
+        CtlKey(Key.Escape,true);CtlKey(Key.Escape,false);
+        Check(_root.ScreenName=="Pause","Esc opens the game menu during the match finish announcement");
+        await Until(()=>_root.LatestParty?.GetProperty("phase").GetString()=="results","the client receives results from the private match");
+        await Frames(3);
+        Check(_root.ScreenName=="Pause"&&NamedButton("ResumeGame").IsVisibleInTree(),"results leave the game menu open until the player dismisses it");
+        await KeyPress(Key.Escape);
+        Check(ReferenceEquals(guest,_root.ActiveSession)&&guest.Status=="Connected","Esc after results arrive closes the game menu and keeps the room connection");
         await Until(()=>_root.ScreenName=="Results","ordinary bomb completes the online match");
         await Capture("online-post-match-results");
         await Until(()=>_root.ScreenName=="Setup"&&guest.Party?.Phase=="lobby","online results automatically return to map selection");
@@ -54,7 +67,10 @@ public partial class PlaytestDriver
         await Capture("online-host-map-selection");await ActivateNamed("LaunchMatch");
         await WaitState(_=>_root.ScreenName=="Match"&&_root.LatestStage?.GetProperty("id").GetString()=="up-and-down","host starts the next match on the chosen arena",900);
         Check(guest.JoinCode==code&&guest.LobbyId==lobby,"next online battle keeps its room code and identity");
-        _root.Back();await Frames(3);
+        await KeyPress(Key.Escape);
+        Check(NamedButton("LeaveGame").Text=="Leave room","the private match menu offers an explicit Leave room action");
+        await ActivateNamed("LeaveGame");
+        Check(_root.ScreenName=="Online"&&_root.ActiveSession==null,"the Leave room button ends the session and returns to Online");
 
         async Task Until(Func<bool> predicate,string description)
         {

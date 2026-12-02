@@ -287,6 +287,8 @@ field is editing. Setup keeps its actual origin (roster, Practice or Online),
 and Continue/Save must not create a Back loop. Esc from a waiting lobby leaves
 for Online; room rules and personal settings return to the same connected room.
 During play Esc still opens Pause, and Esc from Pause resumes the same session.
+If an online match ends with Pause open, Esc or Resume reveals the results or
+next-arena picker in the same connected room.
 
 Menu routing (2026-11-29 source, stacked on the menu rework): one
 [MenuRouter](../../src/Bomber.Client/Navigation/MenuRouter.cs) in `GameRoot`

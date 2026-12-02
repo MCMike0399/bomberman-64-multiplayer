@@ -339,6 +339,7 @@ public partial class GameRoot : Node3D
                 {
                     case "Match":ControllerHub.Current.RearmControls();EnterMatch();return;
                     case "Lobby":ShowPartyLobby(restoreFocus:true);return;
+                    case "Results" when _session is NetworkSession {Party:not null}:ShowPartyResults();return;
                     case "RematchSetup":_editingRoom=true;_setupForHost=true;ScreenName="Setup";_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen("RematchSetup",restoreFocus:true);RefreshMapSelection();return;
                     default:ScreenName=route.Screen;_hud.Visible=false;_arena.Visible=true;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowScreen(route.Screen,restoreFocus:true);return;
                 }
@@ -430,6 +431,11 @@ public partial class GameRoot : Node3D
         _menu.ShowPause(_session is NetworkSession,_trainingSession,CanOpenFreeCamera,_tutorialLessonId,restoreFocus);
     }
     private void ResumeGame(){_session?.ReleaseInputs();ControllerHub.Current.RearmControls();Present(_router.Dismiss("Pause"));}
+    private void ShowPartyResults()
+    {
+        ScreenName="Results";_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;
+        _menu.ShowResults(LatestState,_result,true);
+    }
     private void ShowPartyLobby(bool restoreFocus=false)
     {
         if(_partyMatch>=0&&_session is NetworkSession {Party.Phase:"lobby"}){ShowMapSelection();return;}
@@ -559,13 +565,22 @@ public partial class GameRoot : Node3D
                     }
                     else if(party.Phase=="lobby"&&ScreenName is "Match" or "Results" or FreeCameraScreen)ShowMapSelection();
                     else if(_postMatchSetup)RefreshMapSelection();
-                    else if(party.Phase=="lobby"&&_router.Top.Layer==RouteLayer.Overlay&&_router.Session=="Match")_router.RetargetSession("Lobby");
+                    else if(party.Phase=="lobby"&&_router.Top.Layer==RouteLayer.Overlay&&_router.Session is "Match" or "Results")
+                        _router.RetargetSession("Lobby");
                     if(_startAfterSettings is {} pending&&party.Phase=="lobby"&&party.Settings is {} accepted&&SessionSettings.FromWire(accepted)==pending)
                     {_startAfterSettings=null;(session as NetworkSession)?.RequestStart();}
                     break;
                 case "party.error":_startAfterSettings=null;_menu.Notice(data.GetProperty("message").GetString()??"Room settings rejected.");break;
                 case "party.result":
-                    _result=data.Clone();session.ReleaseInputs();ControllerHub.Current.StopVibration();_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.SetOverlay(false);_menu.Visible=true;_menu.ShowResults(LatestState,_result,true);break;
+                    _result=data.Clone();session.ReleaseInputs();ControllerHub.Current.StopVibration();
+                    if(_router.HasOverlay("Pause")&&ScreenName!=FreeCameraScreen)
+                        _router.RetargetSession("Results");
+                    else
+                    {
+                        _router.EnterSession("Results");
+                        ShowPartyResults();
+                    }
+                    break;
                 case "appearance":
                     if(data.TryGetProperty("playerId",out var owner)&&data.TryGetProperty("index",out var suit))_menu.SetLobbyAppearance(owner.GetString()!,suit.GetInt32());
                     break;
