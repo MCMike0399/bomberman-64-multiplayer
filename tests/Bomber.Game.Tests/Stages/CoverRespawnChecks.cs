@@ -141,6 +141,25 @@ internal static class CoverRespawnChecks
                 State(match).GetProperty("coverWarnings").GetArrayLength() == 0 && !Standing(match),
                 "Cover behind the closing wall should cancel its existing warning and stay absent.");
         });
+
+        test("rising water cancels a cover warning before the block returns", () =>
+        {
+            var match = Match(seconds: 15, risingWater: true);
+            long brokenAt = BreakBlock(match);
+            bool warnedAboveWater = false;
+            while (match.TickNumber < brokenAt + 460)
+            {
+                Step(match, 2);
+                var state = State(match);
+                warnedAboveWater |= state.GetProperty("waterLevel").GetSingle() < 0 &&
+                    state.GetProperty("coverWarnings").GetArrayLength() == 1;
+            }
+            var flooded = State(match);
+            Require(warnedAboveWater && flooded.GetProperty("waterLevel").GetSingle() >= 0 &&
+                flooded.GetProperty("phase").GetInt32() == (int)RoundPhase.Hurry &&
+                flooded.GetProperty("coverWarnings").GetArrayLength() == 0 && !Standing(match),
+                "Rising water should retire the pending return while the match continues on high ground.");
+        });
     }
 
     private static BlastPlayer RuntimePlayer(LocalMatch match, int seat) =>
@@ -153,19 +172,21 @@ internal static class CoverRespawnChecks
         return (T)typeof(BlastSession).GetField(name, privateField)!.GetValue(session)!;
     }
 
-    private static LocalMatch Match(int seconds, bool practice = false, bool ghosts = false, bool hurry = false)
+    private static LocalMatch Match(int seconds, bool practice = false, bool ghosts = false, bool hurry = false, bool risingWater = false)
     {
         var cells = new CellDef[Width, Height];
         for (int x = 0; x < Width; x++)
             for (int z = 0; z < Height; z++)
                 cells[x, z] = CellDef.Floor0;
+        if (risingWater) cells[8, 3] = cells[12, 7] = CellDef.Floor2;
         return new LocalMatch(new MatchOptions
         {
-            HumanPlayers = 3, BotPlayers = 0, Ghosts = ghosts, SuddenDeath = hurry, Practice = practice, RoundSeconds = hurry ? 65 : 120,
+            HumanPlayers = 3, BotPlayers = 0, Ghosts = ghosts, SuddenDeath = hurry || risingWater,
+            Practice = practice, RoundSeconds = risingWater ? 67 : hurry ? 65 : 120,
             Advanced = new AdvancedRules { BlockRespawnSeconds = seconds, DropPercent = 0 }
         }, new StageLayout
         {
-            Id = "respawn-fixture", Width = Width, Height = Height, Cells = cells,
+            Id = "respawn-fixture", Width = Width, Height = Height, Cells = cells, RisingWater = risingWater,
             Spawns = [(3, 3), (8, 3), (12, 7)], InitialItems = [(8, 3, "heart")],
             FixedSoftBlocks = new HashSet<(int, int)> { (CoverX, CoverZ) }
         });
