@@ -97,7 +97,9 @@ stay inside the authored wall cells, dry footing stays at authority elevation an
 new outboard mass sits below it. The deck carries four dark ribbed runways
 with hazard-striped edges, orange rescue beacons and a submerged winch hatch.
 The orange warning footprint turns into a cyan wash at the accepted impact.
-Both cues appear on Low. A pausable clock drives the glass finish and manta.
+Both cues appear on Low. The decorative deck light goes dark during the surge
+so the active beacon stays distinct at Night. A pausable clock drives the glass
+finish and manta.
 Menu miniatures show the traction routes and omit the outboard scenery.
 
 Focused `Bomber.Game.Tests -- --lost-at-sea` checks terrain, eight rim seats,

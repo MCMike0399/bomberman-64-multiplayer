@@ -91,8 +91,11 @@ public partial class TempleStageView
     private void ProcessSeaSurge(float delta)
     {
         if(_seaSurgePlane is null||_seaSurgePaint is null)return;
-        _seaSurgePlane.Visible=_seaVisualBeacon>=0;
-        if(_seaVisualBeacon<0)return;
+        bool surgeActive=_seaVisualBeacon>=0;
+        _seaSurgePlane.Visible=surgeActive;
+        // The decorative night pool can outshine the active sector's lens.
+        if(_seaDeckWarmLight is {} light)light.Visible=!surgeActive;
+        if(!surgeActive)return;
 
         if(WeatherActive)
         {

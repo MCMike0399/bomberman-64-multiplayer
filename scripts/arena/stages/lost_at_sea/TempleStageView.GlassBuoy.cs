@@ -7,6 +7,7 @@ namespace BlastCircuit.Arena.Stages;
 public partial class TempleStageView
 {
     private readonly List<StandardMaterial3D> _buoyBeaconPaint=[];
+    private OmniLight3D? _seaDeckWarmLight;
     // Shape study: the dry authority plane stays at zero. The pontoon's belly
     // and four rounded floats sit below it; coamings occupy the real wall cells.
     private void BuildGlassBuoy()
@@ -218,7 +219,7 @@ public partial class TempleStageView
         {
             var light=new OmniLight3D{Name="BeaconWarmLight",Position=new(0,height+.12f,0),LightColor=new("ffb65a"),
                 LightEnergy=.05f,OmniRange=4.2f,OmniAttenuation=2.0f,ShadowEnabled=false};
-            root.AddChild(light);_buoyLights.Add(light);
+            root.AddChild(light);_buoyLights.Add(light);_seaDeckWarmLight=light;
         }
         return lens;
     }

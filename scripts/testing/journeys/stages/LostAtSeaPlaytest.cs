@@ -292,12 +292,16 @@ public partial class PlaytestDriver
                 ((StandardMaterial3D)idle.MaterialOverride).EmissionEnergyMultiplier+1,"only the active beacon brightens");
             await Capture("lost-at-sea-beacon-warning-low",0);
             if(!_headless)await SelectGraphics(GraphicsPreset.High);
+            var deckLight=(OmniLight3D)LightingArena.FindChild("BeaconWarmLight",true,false)!;
+            Check(!deckLight.Visible,"decorative deck light yields to the active beacon");
             await Capture("lost-at-sea-beacon-warning-high",0);
             await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=LostAtSeaRules.WarningSeconds,
                 "the accepted beacon warning arrives as a wave",160);
             Check(!Player.GetProperty("alive").GetBoolean()&&State.GetProperty("players")[1].GetProperty("alive").GetBoolean(),
                 "the wave takes out the player in its footprint and spares the opposite side");
             await Capture("lost-at-sea-beacon-impact",0);
+            await WaitState(s=>s.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Null&&deckLight.Visible,
+                "decorative deck light returns after the wave recedes",40);
         }
         finally
         {
