@@ -103,14 +103,17 @@ public partial class ArenaView
                 if(carrier!=null&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel bomber)bomber.Pump(model.Charge);
             }
         }
+        _snapshotHazards.Clear();
         foreach(var h in data.GetProperty("hazards").EnumerateArray())
         {
             string id=h.GetProperty("id").GetString()!;
-            if(_explosions.TryGetValue(id,out var active)&&GodotObject.IsInstanceValid(active))continue;
+            _snapshotHazards.Add(id);
+            if(_explosions.ContainsKey(id))continue;
             float y=h.TryGetProperty("y",out var yValue)?yValue.GetSingle()*TempleStageView.HeightScale:_terrain.Surface(F(h,"x"),F(h,"z"));
             float radius=F(h,"r"),age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
             bool red=h.TryGetProperty("red",out var redValue)&&redValue.GetBoolean();
-            var blast=new ExplosionView(_art,radius,red,age,_explosions.Count>=16){Position=new(F(h,"x"),y+.3f,F(h,"z"))};
+            bool reducedDetail=_explosions.Count>=16&&_explosions.Values.Count(GodotObject.IsInstanceValid)>=16;
+            var blast=new ExplosionView(_art,radius,red,age,reducedDetail){Position=new(F(h,"x"),y+.3f,F(h,"z"))};
             float verticalRadius = BlastGeometry.VerticalRadius(_terrain.Layout, radius);
             if (verticalRadius < radius)
                 blast.Scale = new(1, verticalRadius / radius, 1);
