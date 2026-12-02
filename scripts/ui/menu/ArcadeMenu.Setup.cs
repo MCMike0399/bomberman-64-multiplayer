@@ -125,7 +125,7 @@ public partial class ArcadeMenu
     {
         var screen=Screen("Advanced");var box=Card(screen,new(64,42),new(1312,758));
         StudioTheme.Heading(box,"Advanced match settings",38);
-        Copy(box,"Each destroyed block rolls independently. Uncollected items disappear after their lifetime.",18);
+        Copy(box,"White particles warn that a block is about to return and crush anyone in its way.",18).Name="BlockRespawnHint";
         var columns=StudioTheme.Row(box,40);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
         var rules=StudioTheme.Column(columns,4);rules.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         var items=StudioTheme.Column(columns,10);items.SizeFlagsHorizontal=SizeFlags.ExpandFill;
@@ -133,6 +133,9 @@ public partial class ArcadeMenu
         {parent.AddChild(new ArcadeRuleDial{Name=name.Replace(" ",""),Caption=name,ReadValue=read,ChangeValue=change,ValueWidth=125});}
         Rule(rules,"Item drop chance",()=>$"{_advanced.DropPercent}%",d=>_advanced=_advanced with{DropPercent=Cycle(_advanced.DropPercent,d*5,0,100)});
         Rule(rules,"Block amount",()=>$"{_advanced.BlockPercent}%",d=>_advanced=_advanced with{BlockPercent=Cycle(_advanced.BlockPercent,d*5,0,100)});
+        Rule(rules,"Block respawn",() => _advanced.BlockRespawnSeconds == 0 ? "Off" : $"{_advanced.BlockRespawnSeconds}s",
+            d => _advanced = _advanced with { BlockRespawnSeconds = Cycle(_advanced.BlockRespawnSeconds,
+                d * AdvancedRules.BlockRespawnStepSeconds, 0, AdvancedRules.MaxBlockRespawnSeconds) });
         Rule(rules,"Item lifetime",()=>$"{_advanced.ItemSeconds}s",d=>_advanced=_advanced with{ItemSeconds=Cycle(_advanced.ItemSeconds,d*5,5,60)});
         Rule(rules,"Blast stack cap",()=>_advanced.MaxFire.ToString(),d=>_advanced=_advanced with{MaxFire=Cycle(_advanced.MaxFire,d,1,5)});
         Rule(rules,"Bomb stack cap",()=>_advanced.MaxBombs.ToString(),d=>_advanced=_advanced with{MaxBombs=Cycle(_advanced.MaxBombs,d,1,8)});
@@ -160,6 +163,8 @@ public partial class ArcadeMenu
     public void ShowAdvanced()
     {
         _advancedReturn=_page=="RematchSetup"?"RematchSetup":_practice?"Practice":_hostBotBox.Visible?"HostSetup":"Setup";
+        ((Control)_screens["Advanced"].FindChild("Blockrespawn",true,false)).Visible=!_practice;
+        ((Control)_screens["Advanced"].FindChild("BlockRespawnHint",true,false)).Visible=!_practice;
         ShowScreen("Advanced");
         foreach(string type in AdvancedRules.ItemTypes)
             ((CheckButton)_screens["Advanced"].FindChild("Allow_"+type,true,false)).SetPressedNoSignal(_advanced.Allows(type));

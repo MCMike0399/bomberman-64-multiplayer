@@ -42,6 +42,26 @@ public partial class ArenaView
             }
         }
         var seen=_seenEntities;seen.Clear();
+        if (data.TryGetProperty("coverWarnings", out var warnings))
+            foreach (var warning in warnings.EnumerateArray())
+            {
+                int x = warning.GetProperty("x").GetInt32(), z = warning.GetProperty("z").GetInt32();
+                string id = $"cover-warning:{x}:{z}";
+                seen.Add(id);
+                if (!_entities.TryGetValue(id, out var node))
+                {
+                    float centerX = x + .5f, centerZ = z + .5f;
+                    node = new CoverRespawnWarning(_art)
+                    {
+                        Name = $"CoverWarning_{x}_{z}",
+                        Position = new(centerX, _terrain.Surface(centerX, centerZ), centerZ)
+                    };
+                    _effects.AddChild(node);
+                    _entities[id] = node;
+                    node.SetProcess(BattleMotionActive);
+                }
+                ((CoverRespawnWarning)node).SetRemaining(F(warning, "remaining"));
+            }
         _livingBombers.Clear();
         foreach(var p in data.GetProperty("players").EnumerateArray())
         {

@@ -620,7 +620,9 @@ Match/Practice/Room settings → Advanced settings provides independent item dro
 chance, authored block budget percentage, item lifetime, blast/bomb stack caps,
 temporary effect duration and eleven per-item toggles. Escape/Back restores the
 originating setup without disconnecting the room or losing edits. Restore defaults
-updates both values and toggles. Status text and remaining seconds appear in the
+updates both values and toggles. Local battle setup and private room hosts also
+get a Block respawn dial (Off or 5–60 seconds in five-second steps, default 30).
+Status text and remaining seconds appear in the
 player HUD; pickups blink for their final three seconds. `advanced-settings`
 exercises native navigation, toggles, ordinary pickups, size restoration and
 authoritative/rendered expiration.

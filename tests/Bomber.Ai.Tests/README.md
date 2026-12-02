@@ -192,7 +192,7 @@ dotnet run -c Release --project tests/Bomber.Ai.Tests -- --stage-engagement --ou
 ```
 
 The historical algorithm comparison explicitly pins its original six stages,
-72 runs and three-bomb loadout. Its existing shuffle, 20-second idle-pressure,
+72 runs, three-bomb loadout and permanent cover destruction. Its existing shuffle, 20-second idle-pressure,
 self-death and moving-target thresholds are unchanged. `--agency` remains the
 full 120-row ten-stage diagnostic with current two-bomb defaults; the full
 120-case gameplay soak is unchanged. Raw zero-pressure rows remain visible.

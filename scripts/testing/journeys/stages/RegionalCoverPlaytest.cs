@@ -1,6 +1,7 @@
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Stages;
+using BlastCircuit.Arena.Effects;
 using BlastCircuit.Rendering;
 using Godot;
 namespace BlastCircuit.Testing;
@@ -16,7 +17,8 @@ public partial class PlaytestDriver
             (BlastStages.UpAndDown,36),(BlastStages.TopRules,48),(BlastStages.BlizzardBattle,64),(BlastStages.GreedyTrap,64)})
         {
             Input(0,default);Input(1,default);
-            _root.StartLocal(new SessionSettings(Stage:id,Bots:0,SuddenDeath:false,Ghosts:false){Advanced=new AdvancedRules{DropPercent=100,DisabledItems="remote,red,bounce,heart,focus,tiny,big,haste,slow"}},2);
+            _root.StartLocal(new SessionSettings(Stage:id,Bots:0,SuddenDeath:false,Ghosts:false){Advanced=new AdvancedRules{DropPercent=100,
+                BlockRespawnSeconds=10,DisabledItems="remote,red,bounce,heart,focus,tiny,big,haste,slow"}},2);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"regional cover battle starts: "+id,150);
             var stage=BlastStages.Get(id);byte[] bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
             bool Covered((int X,int Z) c){int index=c.Z*stage.Width+c.X;return (bits[index/8]&(1<<(index%8)))!=0;}
@@ -52,6 +54,23 @@ public partial class PlaytestDriver
                 await GrappleWalk(0,reward.GetProperty("cx").GetInt32(),reward.GetProperty("cz").GetInt32());
                 Check(Player.GetProperty("fire").GetInt32()>fire||Player.GetProperty("bombs").GetInt32()>bombs,"visiting the court yields an actual stacking upgrade");
                 await Capture("regional-court-collected-upgrade");
+                await GrappleWalk(0,opening.From.X,opening.From.Z);
+                await WaitState(s=>s.GetProperty("coverWarnings").EnumerateArray().Any(warning=>
+                    warning.GetProperty("x").GetInt32()==opening.Cover.X&&warning.GetProperty("z").GetInt32()==opening.Cover.Z&&
+                    warning.GetProperty("remaining").GetSingle()<2.2f),
+                    "destroyed sandstone warns at the cleared cell before it returns",380);
+                string warningName=$"CoverWarning_{opening.Cover.X}_{opening.Cover.Z}";
+                Check(LightingArena.FindChild(warningName,true,false) is CoverRespawnWarning warning&&warning.IsVisibleInTree(),
+                    "white warning particles exist at the accepted sandstone cell");
+                await Capture("block-respawn-warning");
+                await GrappleWalk(0,opening.Cover.X,opening.Cover.Z);
+                await WaitState(s=>s.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="death"&&
+                    e.GetProperty("reason").GetString()=="block-respawn"),"standing in the warning causes a real crush",260);
+                bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
+                Check(Covered(opening.Cover)&&!Player.GetProperty("alive").GetBoolean(),"crush restores the same sandstone and eliminates its occupant");
+                await Frames(3);
+                Check(LightingArena.FindChild(warningName,true,false)==null,"warning particles clear when the sandstone returns");
+                await Capture("block-respawn-crush");
             }
             _root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:id,Bots:0,SuddenDeath:false,Ghosts:false){Advanced=new AdvancedRules{DropPercent=100,DisabledItems="remote,red,bounce,heart,focus,tiny,big,haste,slow"}},2,seed:9876);

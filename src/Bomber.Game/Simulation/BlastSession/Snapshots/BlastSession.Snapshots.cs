@@ -158,6 +158,10 @@ public sealed partial class BlastSession
             meteors = _meteors.Where(_=>_phase==RoundPhase.Hurry).Select(m=>new {id=m.Id,x=m.X,z=m.Z,remaining=MathF.Round(m.Remaining,3)}),
             items = itemList,
             softBlocks = _softBlocks.ToBase64(),
+            coverWarnings = CoverWarnings().Select(warning => new
+            {
+                x = warning.Cell.X, z = warning.Cell.Z, remaining = warning.Seconds
+            }),
         });
     }
 

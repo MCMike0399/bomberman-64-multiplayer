@@ -26,7 +26,7 @@ throw aiming, recovery and reset keep their normal safeguards. Use focused
 ## Expanded-roster AI validation (2026-11-15)
 
 The historical agency policy comparison keeps its original six arenas, 72 runs,
-three-bomb reference loadout and unchanged thresholds. CLI diagnostics and the
+three-bomb reference loadout, permanent cover destruction and original thresholds. CLI diagnostics and the
 full gameplay soak keep all ten arenas/120 cases at current resources. The
 24 new-stage engagement fixtures walk the human from the real spawn into a
 reachable court: an actual Gutter cap drop and actual Lost glass inertia are
@@ -57,6 +57,30 @@ ordering continue. Dedicated and peer hosts use the same deadline. The local
 adapter refreshes its in-process input heartbeat without replaying old payloads;
 respawn-cleared controls must stay cleared. Fresh input resumes immediately.
 `StaleInputChecks` covers silence, fresh resumption and local/peer parity.
+
+## Block respawn
+
+In normal battles, broken cover returns in its original cell 30 seconds after
+destruction by default. The host can select Off or 5–60 seconds in five-second
+steps. The final three seconds publish a white particle warning. The block
+becomes solid at the end of the cooldown and eliminates living occupants whose
+bodies intersect its volume, including players with a heart. A held player
+above the block survives and lands on top if their carrier is crushed. Ghosts
+caught inside move to nearby safe land, with distance measured in three
+dimensions. The block clears embedded pickups and bombs, releasing bomb
+capacity for their owners. Closed or submerged cells cancel pending returns.
+Round end clears cooldowns. Practice and lessons have no cover respawns.
+CPU navigation responds to the same three-second warning players see.
+Blast ignition can break the restored block and starts a new cooldown with a
+fresh item roll. Lingering flames from earlier ignitions leave the new block solid.
+
+In the 1997 Rock Garden footage, the rocks north-west of the cross, east of
+the center pillar and by the south end disappear during the round. White puffs
+pulse at these positions from approximately 2:14 and the rocks return around
+2:18, as the round clock moves from 1:14 to 1:12. Nearby bomb blasts make the
+cause of individual eliminations ambiguous. Blast Circuit's per-block timing,
+lethal overlap and handling of embedded entities are project rules.
+[Earlier destruction](https://www.youtube.com/watch?v=TM25Xa0DgCI&t=89s) · [Warning and return](https://www.youtube.com/watch?v=TM25Xa0DgCI&t=133s)
 
 ## Authority, transport and presentation
 

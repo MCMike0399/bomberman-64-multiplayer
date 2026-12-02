@@ -52,11 +52,12 @@ internal static class PartyNetworkChecks
     }
     private static async Task AdvancedRoom(Uri origin)
     {
-        var settings=new SessionSettings(Bots:0,SuddenDeath:false);
+        var settings=new SessionSettings(Bots:0,SuddenDeath:false){Advanced=new AdvancedRules{BlockRespawnSeconds=25}};
         await using var host=await NetworkSession.ConnectAsync(origin,"Rules leader",settings);
         await using var peer=await NetworkSession.ConnectAsync(origin,"Rules guest",settings,NetworkMode.JoinCode,host.JoinCode);
-        await Until(()=>host.Party?.CanStart==true&&peer.Party!=null,"advanced room ready");
-        var custom=settings with{Advanced=new AdvancedRules{DropPercent=0,BlockPercent=0,MaxFire=4,MaxBombs=2,ItemSeconds=5,EffectSeconds=5,DisabledItems=string.Join(',',AdvancedRules.ItemTypes)}};
+        await Until(()=>host.Party?.CanStart==true&&peer.Party?.Settings is {} initialRules&&
+            SessionSettings.FromWire(initialRules).Advanced.BlockRespawnSeconds==25,"created room publishes the initial cooldown to its guest");
+        var custom=settings with{Advanced=new AdvancedRules{DropPercent=0,BlockPercent=0,BlockRespawnSeconds=15,MaxFire=4,MaxBombs=2,ItemSeconds=5,EffectSeconds=5,DisabledItems=string.Join(',',AdvancedRules.ItemTypes)}};
         host.SetRoomSettings(custom);
         await Until(()=>peer.Party?.Settings is {} rules&&SessionSettings.FromWire(rules).Advanced==custom.Advanced,"peer receives full advanced rules edit");
         await Start(host);

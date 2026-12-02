@@ -128,6 +128,8 @@ public static class EffectWarmup
             Add(new ExplosionView(art,4f,false,.08f),new(0,0,-4));
             Add(new ExplosionView(art,4f,true,.08f),new(0,0,4));
             Add(new KickBurst(art,Vector3.Forward),new(-6,0,4));
+            var coverWarning = new CoverRespawnWarning(art);coverWarning.SetRemaining(1);
+            Add(coverWarning,new(0,0,0));
             Add(new ExitEffect(art,true),new(-2,0,4));Add(new ExitEffect(art,false),new(2,0,4));
             // Zap flash first, then (after the advance below) flames on soot and the closing smoke puff.
             var flames=new BurnoutEffect(art,ArtMaterials.PlayerColors[0],0);Add(flames,new(-2,0,8));

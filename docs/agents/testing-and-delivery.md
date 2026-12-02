@@ -588,6 +588,15 @@ input. See the [stage contract](../up-and-down.md) for the accepted adaptation.
 
 ## Advanced rules verification (v0.25)
 
+Block respawn coverage runs through `dotnet run --project tests/Bomber.Game.Tests -- --cover-respawn`
+for timer, warning, crush, held-player clearance, restored collision, ghost
+comeback, closed cells, Off/practice and same-tick bomb capacity.
+The windowed `cover-layout` journey breaks real Sunken Temple cover, then captures
+the white warning and the crush at the returned block. `advanced-settings` checks
+dial navigation and reset. The live room smoke creates a room with a custom
+cooldown and checks that its guest receives both the initial value and a later
+edit. The windowed `network` journey saves the dial through the room editor.
+
 `AdvancedRulesChecks` covers validation, empty/filtered pools, custom caps and real
 status pickup/movement/expiry; `ItemExpirationChecks` retains the formerly
 unlimited map/training item regression. Actual crate-destruction sampling in
