@@ -37,7 +37,7 @@ judging how much of it survives play.
 | Up & Down | Both end rails have inward landings on the middle piers. Open water separates the piers and low deck between flights. All four outer rails are open to the sea. |
 | Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
-| Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer and dispatch sloop pass on separate lanes while the cutter leaves a lighthouse and basalt shoal astern. |
+| Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
 | In the Gutter | The lit lantern points against the flowing water. The eye outlines an occupied cap before a fast shot clears it into the shallow court. |
 | Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. The marked sector turns cyan at impact. The tender and diving bell frame the wreck outboard. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
@@ -509,9 +509,10 @@ there is no ship-specific drift or gravity. Warm timber, green gunwales, the
 central mast/two forward posts and barrel cover define the stage. The masthead
 may extend beyond the combat frame; playable floors and standing actors remain
 HUD-safe. The surface scrolls astern and the bow, side wash and stern wake
-follow the cutter. Passing vessels travel in world space on all presets.
-The sailing motion follows the same pausable clock as the pennant, and the
-menu miniature omits the ocean and traffic.
+follow the cutter. The passing vessels and lighthouse shoal share a staggered
+world-space loop on all presets. Keep the wrap beyond the camera for the full
+geometry, wakes and shoal surf. The sailing motion follows the same pausable
+clock as the pennant, and the menu miniature omits the ocean and traffic.
 
 ### Top Rules castle presentation
 

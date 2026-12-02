@@ -696,8 +696,10 @@ preset through Settings. See the [capture provenance](../media/greedy-waterwheel
 geometry, four/eight-player battles, gallery traversal, barrel loot, fireballs,
 pointer picking, landing reticle alignment and local pause. The ocean must
 remain fixed while the complete ship assembly moves, with accepted positions
-unchanged. `sea-sick-network` joins server-backed and player-hosted rooms and
-observes the host on a raised gallery with a supported bomb.
+unchanged. The same journey samples five minutes of scenery travel at the
+battle camera, checking repeated visible passes, offscreen wraps, and surf
+alignment with the lighthouse shoal. `sea-sick-network` joins server-backed and
+player-hosted rooms and observes the host on a raised gallery with a supported bomb.
 `sea-sick-regression` pairs those with first-use, scenery, framing and aim
 checks. Inspect ordinary Low/Medium/High, Night, both aspect ratios and motion;
 the oblique inspection view is supplementary. [Contract and references](../sea-sick.md).
