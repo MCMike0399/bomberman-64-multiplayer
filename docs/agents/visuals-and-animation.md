@@ -125,6 +125,11 @@ Bomberman assets. Menus and matches reuse the same character. Locate the actual
 node/viewport being inspected: a hidden preview instance can make a geometry or
 animation assertion pass while the visible player remains wrong.
 
+An explosion effect fades on the render clock. The arena remembers its hazard
+ID while snapshots still advertise it, including during the frozen finish.
+The `round-ending` journey checks that a deciding bomb plays once and fades
+during both round and match announcements.
+
 ## Free Camera
 
 The [free camera](../../scripts/arena/ArenaView.FreeCamera.cs) uses a second

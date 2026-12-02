@@ -52,6 +52,7 @@ public partial class ArenaView : Node3D
     private long _snapshotTick;
     private readonly Dictionary<int,Node3D> _blocks=[];
     private readonly Dictionary<string,ExplosionView> _explosions=[];
+    private readonly HashSet<string> _snapshotHazards=[];
     private readonly List<string> _expiredExplosions=[];
     private string? _softBlockEncoding;
     private byte[] _softBlockBits=[];
@@ -217,7 +218,7 @@ public partial class ArenaView : Node3D
     {
         if(_tutorialTarget!=null)_tutorialTarget.Visible=false;
         _localInputs.Clear();ClearThrowPreviews();
-        _seenEntities.Clear();_staleEntities.Clear();_expiredExplosions.Clear();
+        _seenEntities.Clear();_staleEntities.Clear();_snapshotHazards.Clear();_expiredExplosions.Clear();
         _softBlockEncoding=null;_softBlockBits=[];
         _playerMotion.Clear();_facings.Clear();_ghostHosts.Clear();_holders.Clear();_lastLooks.Clear();_snapshotTick=0;
         _audio.StopAll();
@@ -244,6 +245,7 @@ public partial class ArenaView : Node3D
         _terrain.WeatherActive=BattleMotionActive;
         foreach(Node child in _dynamic.GetChildren())child.QueueFree();
         foreach(Node child in _effects.GetChildren())child.QueueFree();
+        _snapshotHazards.Clear();
         _entities.Clear();_livingBombers.Clear();_targets.Clear();_blocks.Clear();_explosions.Clear();_presentation.Reset();_walls.Clear();_pickups.Clear();_lastRound=-1;_wasHurry=false;
         long cameraStart=System.Diagnostics.Stopwatch.GetTimestamp();
         _cameraRig.SetStage(data);
@@ -328,8 +330,9 @@ public partial class ArenaView : Node3D
             else if(entity is BombModel {CarrierId: { } carrier} bomb&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel actor)
                 bomb.Position=bomb.Position.Lerp(_dynamic.ToLocal(actor.BombSocket),carryBlend);
         }
+        // Finish snapshots can keep advertising a hazard after its effect has faded.
         foreach(var (id,explosion) in _explosions)
-            if(!GodotObject.IsInstanceValid(explosion))_expiredExplosions.Add(id);
+            if(!GodotObject.IsInstanceValid(explosion)&&!_snapshotHazards.Contains(id))_expiredExplosions.Add(id);
         foreach(var id in _expiredExplosions)_explosions.Remove(id);
         _expiredExplosions.Clear();
         AdvanceClosure(dt);
