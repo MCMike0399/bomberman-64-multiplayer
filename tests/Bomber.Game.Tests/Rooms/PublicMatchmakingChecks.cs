@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Diagnostics.Metrics;
 using Bomber.Game.Online;
 using Burbuja.Realtime.Abstractions;
 
@@ -114,35 +115,74 @@ internal static class PublicMatchmakingChecks
             "custom creation settings cannot give an anonymous player control over global rules");
 
         var peer = new Fixture(); peer.Context.Limits["simulation"] = 0;
-        var peerOwner = peer.Join("owner"); var peerGuest = peer.Join("guest"); peer.Join("third");
+        var peerOwner = peer.Join("owner"); peer.Join("guest"); peer.Join("third");
         peer.Context.Tick = 59 * 30; peer.QualifyPeers(); peer.At(60);
-        Check(!peer.Waiting && peer.Status.GetProperty("hosting").GetString() == "peer" && peer.Context.Claims.GetValueOrDefault("peer-relay") == 1,
-            "an expired public countdown can automatically select a qualified fallback player host");
-        Check(!peer.Status.GetProperty("notice").GetString()!.Contains("owner"), "public fallback-host notice never promises private-room owner powers");
-        int peerEpoch = peer.Status.GetProperty("epoch").GetInt32();
-        peer.Leave(peerGuest);
-        Check(!peer.Waiting && peer.StartAt is null && peer.Status.GetProperty("epoch").GetInt32() == peerEpoch,
-            "normal guest departure preserves a running public peer match");
-        peer.Context.Tick = 61 * 30; peer.Disconnect(peerOwner);
-        Check(peer.Waiting && peer.StartAt is null && peer.Context.Claims.Count == 0,
-            "fallback host loss releases the claim and leaves one player waiting without a stale timer");
-        peer.Reconnect(peerOwner);
-        Check(peer.StartAt == 121000, "fallback-host recovery starts a fresh minute instead of resurrecting the interrupted match");
+        Check(peer.Waiting && peer.StartAt == 60000 && peer.Context.Claims.Count == 0,
+            "Quick Play waits for a dedicated slot even with qualified peers and relay capacity");
+        Check(peer.Status.GetProperty("hostingPolicy").GetString() == "server" && peer.Status.GetProperty("hostId").ValueKind == JsonValueKind.Null,
+            "Quick Play advertises server-only hosting before it starts");
+        peer.Context.Limits["simulation"] = 1; peer.At(62);
+        Check(!peer.Waiting && peer.Status.GetProperty("hosting").GetString() == "cluster" && peer.Context.Claims.GetValueOrDefault("simulation") == 1,
+            "the same public roster starts on the server when a dedicated slot opens");
+        peer.Disconnect(peerOwner);
+        Check(!peer.Waiting && peer.Status.GetProperty("match").GetInt32() == 1,
+            "Quick Play continues when the original room leader loses their connection");
 
-        var rematch = new Fixture(); rematch.Context.Limits["simulation"] = 0;
-        var winner = rematch.Join("winner"); rematch.Join("other");
-        rematch.Context.Tick = 59 * 30; rematch.QualifyPeers(); rematch.At(60);
-        rematch.Send(winner, "peer.finished", new { epoch = rematch.Status.GetProperty("epoch").GetInt32(), result = new { reason = "complete", winners = new[] { winner.PlayerId } } });
+        var rematch = new Fixture();
+        rematch.Join("winner"); var other = rematch.Join("other"); rematch.At(60);
+        for (int i = 0; i < 18000 && rematch.Status.GetProperty("phase").GetString() == "playing"; i++)
+        {
+            if (i % 90 is 0 or 1)
+                rematch.Send(other, "input", new { x = 0, z = 0, a = i % 90 == 0 });
+            rematch.Context.Tick++;
+            rematch.Room.OnTick(rematch.Context);
+        }
         Check(rematch.Status.GetProperty("phase").GetString() == "results" && rematch.StartAt is null && rematch.Context.Claims.Count == 0 && !rematch.Room.AcceptsNewPlayers,
             "public results release execution capacity without admitting strangers or counting down behind results");
-        rematch.At(65);
-        Check(rematch.Waiting && rematch.StartAt == 125000 && rematch.Room.AcceptsNewPlayers,
+        double lobbyAt = rematch.Context.Elapsed.TotalSeconds + 5;
+        rematch.At(lobbyAt);
+        Check(rematch.Waiting && rematch.StartAt == rematch.Context.Now.AddMinutes(1).ToUnixTimeMilliseconds() && rematch.Room.AcceptsNewPlayers,
             "returning from results reopens public matchmaking with a fresh minute");
-        rematch.Context.Limits["simulation"] = 1; rematch.At(124.9);
+        rematch.At(lobbyAt + 59.9);
         Check(rematch.Waiting, "automatic rematches honor the same one-minute lobby rule");
-        rematch.At(125);
+        rematch.At(lobbyAt + 60);
         Check(!rematch.Waiting && rematch.Status.GetProperty("match").GetInt32() == 2,
             "automatic rematch starts with a monotonic match number after the new deadline");
+
+        var counts = new Dictionary<string, long>();
+        var waits = new Dictionary<string, List<double>>();
+        using var listener = new MeterListener();
+        listener.InstrumentPublished = (instrument, meter) =>
+        {
+            if (instrument.Meter.Name == "Blast.QuickPlay") meter.EnableMeasurementEvents(instrument);
+        };
+        listener.SetMeasurementEventCallback<long>((instrument, value, tags, _) =>
+        {
+            counts[instrument.Name] = counts.GetValueOrDefault(instrument.Name) + value;
+        });
+        listener.SetMeasurementEventCallback<double>((instrument, value, tags, _) =>
+        {
+            string series = instrument.Name;
+            foreach (var tag in tags)
+                if (tag.Key == "outcome") series += "." + tag.Value;
+            if (!waits.TryGetValue(series, out var values)) waits[series] = values = [];
+            values.Add(value);
+        });
+        listener.Start();
+        var measured = new Fixture(); measured.Context.Limits["simulation"] = 0;
+        var departed = measured.Join("departed"); measured.At(2); measured.Join("waiting");
+        measured.At(62); measured.At(64); measured.At(65); measured.Disconnect(departed);
+        measured.At(66); measured.Leave(departed);
+        Check(counts.GetValueOrDefault("blast.quickplay.waiting_departures") == 1 &&
+            counts.GetValueOrDefault("blast.quickplay.countdown_resets") == 1,
+            "metrics count one departure and one reset across disconnect and later seat retirement");
+        Check(waits["blast.quickplay.capacity_wait.roster_changed"].SequenceEqual(new[] { 3d }),
+            "capacity retries report one continuous wait ending on roster change");
+        measured.At(67); measured.Join("replacement"); measured.At(127);
+        measured.Context.Limits["simulation"] = 1; measured.At(129);
+        Check(waits["blast.quickplay.capacity_wait.started"].SequenceEqual(new[] { 2d }) &&
+            waits["blast.quickplay.time_to_match"].Order().SequenceEqual(new[] { 62d, 127d }),
+            "starting the match records capacity delay and each connected player's room wait");
 
         Console.WriteLine($"PASS {passed} public matchmaking checks");
         return passed;

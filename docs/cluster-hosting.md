@@ -186,3 +186,48 @@ fallback during an owned game-node stop, surviving matches on the other node, an
 primary preference after recovery. Do not stop an entire machine or its other
 services to simulate a game-node failure. Final resource limits and measured results
 belong in the dated verification receipt, not extrapolations from idle lobby counts.
+
+### R13 capacity and gameplay route qualification
+
+Use a disposable R13 worker with the release candidate, a 2-CPU quota, 768 MiB,
+compression enabled, nine room slots, six simulation slots and one relay slot.
+Give it its own lobby namespace and guest signing key. Use an off-host generator
+and record the worker identity, CPU throttling, tick drops, memory pressure, GPU
+qualification job, production health and seat cleanup. Measure 120 seconds of
+six eight-player Top Rules matches. Repeat as one human and seven Hard CPUs per
+room. Repeat six dedicated matches with one eight-player forced-relay match
+during Linux GPU qualification. Qualify these workloads before increasing the
+production limit.
+
+Keep the production origin in place during the experiment. Use two protected
+TLS endpoints reaching the same disposable worker. The edge endpoint serves
+matchmaking and issues the normal node-prefixed socket reservation. The direct
+endpoint accepts WebSocket upgrades at `/realtime/v1/connect`. Limit test
+ingress to generator networks. Restrict the API and operator endpoints to their
+existing boundary. Record any missing route or workload before making a decision.
+
+Build `tests/Bomber.Performance.Probe` in Release. Set `PROBE` to the resulting
+DLL and `EDGE`, `DIRECT`, `REGION` and `SERVER_ID` to the disposable endpoints
+and placement. Run at least three pairs from each client network, alternating
+which arm goes first.
+
+```sh
+dotnet "$PROBE" --capacity "$EDGE" edge-1.json 120 6 8 0 "$REGION" \
+  --expect-server="$SERVER_ID" --stage=top-rules --reconnect --wait-retired
+dotnet "$PROBE" --capacity "$EDGE" direct-1.json 120 6 8 0 "$REGION" \
+  --expect-server="$SERVER_ID" --stage=top-rules --reconnect --wait-retired --socket-origin="$DIRECT"
+python3 tools/cluster/compare_routes.py --server "$SERVER_ID" \
+  --edge-origin "$EDGE" --direct-origin "$DIRECT" \
+  --pair edge-1.json direct-1.json --pair edge-2.json direct-2.json \
+  --pair edge-3.json direct-3.json
+```
+
+The probe times the latest acknowledged input from send attempt to the receipt
+of a state snapshot on the same socket. It reports snapshot gaps and checks a
+retained seat with fresh input after opening a replacement socket. Qualification
+also needs the product client's automatic reconnect check and representative WAN
+and mobile paths. The comparator looks for worst-client p95 acknowledgment
+improvement of at least 15 ms in every pair, larger than the observed spread.
+It allows up to 10 ms of added p99 snapshot gap and 250 ms of added reconnect
+time per pair. Compare the receipts and protected-service health before changing
+route advertisement. Use the existing gateway reservation route for rollback.

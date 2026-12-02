@@ -31,6 +31,70 @@ test assembly passed 250 assertions and recorded five native cursor observations
 | Linux | `5cc8a89d7dcc1e1542a0e54bf167856c6aa3e4feac378d6bbe82f7f0673914a8` |
 | Server | `9697ca76a839d45ee840c5f8cfdfc2df0ceb9de2ddf71ed66600643433f8a724` |
 
+## R13 multiplayer baseline (2026-12-01)
+
+The public placement probe opened a private room on `blast-workstation`, received
+the owning worker's WebSocket welcome through `blast.burbuja-lab.dev`, and
+confirmed room retirement. The gateway and R13 loopback reported `8/0.50.0/63`.
+
+The capacity tests used an isolated R13 service rebuilt from the v0.50.0 tag
+and pinned kernel. It ran with a 2-CPU quota, a 768 MiB memory ceiling and
+WebSocket compression. The dedicated probe used `--capacity` with Top Rules,
+eight participants per room, 35 seconds per trial and ordinary gameplay input
+at 30 Hz. Combined trials also ran one eight-player `--peer-capacity` match
+through the relay. The generators ran on R13 loopback after the off-host private
+route proved unavailable. Each dedicated trial passed its gameplay, timing and
+seat cleanup checks.
+
+| Concurrent workload | Trials passed | Worst-client p99 generation gap | Worst-client p99 arrival gap |
+| --- | ---: | ---: | ---: |
+| 1 dedicated match, 8 clients | 3/3 | 98–99 ms | 98.8–99.8 ms |
+| 3 dedicated matches, 24 clients | 3/3 | 99–100 ms | 99.1–101.0 ms |
+| 3 dedicated matches, 24 clients, with one 8-client relay | 2/2 | 99 ms | 99.7–99.9 ms dedicated, 115.2–119.2 ms relay |
+| 3 dedicated matches, 3 clients and 21 Hard CPUs | 2/2 | 99–100 ms | 99.4–100.3 ms |
+| 6 dedicated matches, 48 clients | 2/2 | 99–101 ms | 100.5–105.2 ms |
+
+The ranges report the worst client per trial. A normal 15 Hz snapshot interval
+is about 67 ms. Peak server CPU across five-second windows reached 1.09 cores.
+Peak cgroup memory was 106.4 MiB. There were zero tick overruns, dropped ticks and
+CPU-throttled periods. The six-match results show isolated host headroom.
+
+The live capacity configuration remains nine rooms, three dedicated simulations
+and one peer relay. Qualifying a higher limit requires the public transport,
+an off-host generator and testing alongside R13's GPU workload. Twelve fresh
+HTTPS reads of `/realtime/v1/games` from R11 had a median time to first
+byte of 138.2 ms (58.4–140.8 ms). R13 loopback HTTP measured 0.75 ms (0.38–0.94 ms).
+An off-site comparison over established WSS connections is needed to isolate
+the effect of the gateway route.
+
+The dedicated-only Quick Play candidate passed 46 public matchmaking checks and
+the managed product Quick Play journey, including the full countdown and roster
+changes. The Linux native `peer-adaptive-regression` journey passed 30 assertions,
+including direct loss and relay fallback, a replacement host starting a fresh
+match in the same room, and eight-player direct WebRTC. A separate managed
+adaptive-room run verified same-room takeover with two survivors and accepted
+gameplay from the replacement authority. The production probe used v0.50.0.
+
+### R13 follow-up qualification rehearsal
+
+A v0.50.1 source build on the isolated R13 worker passed the 120-second
+dedicated and forced-relay probes launched together. Six dedicated matches
+had 48 scripted clients. The relay had eight more. Worst-client p95 input
+acknowledgment was 34.9 ms on the dedicated path. Worst-client p99 snapshot
+arrival gaps were 99.6 ms dedicated and 117.9 ms for relay. Peak server
+CPU over five seconds was 1.31 cores and peak cgroup memory was 127.2 MiB.
+There were zero tick overruns, dropped ticks or throttled periods.
+
+The workload used R13 loopback. R11's private route to the isolated listener
+was unavailable. Off-site WSS latency, GPU qualification contention and the
+production capacity increase are pending the
+[R13 qualification recipe](cluster-hosting.md#r13-capacity-and-gameplay-route-qualification).
+
+The source movement preview passed the manual headless Godot journey on R11.
+Under a short upstream pause, the enabled pose moved while the received
+server position stayed fixed. The journey checked the arena wall, accepted
+bomb escape and return to the same match after proxy jitter and a socket reset.
+
 # v0.49.0 delivered
 
 Blast Circuit v0.49.0, build 62, was published at **2026-12-01 03:11:54 UTC**.

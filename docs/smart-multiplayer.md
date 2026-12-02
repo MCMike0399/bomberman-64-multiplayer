@@ -1,7 +1,7 @@
 # Adaptive multiplayer rooms
 
-Adaptive rooms were delivered in v0.29.1. The Quick Play policy below includes
-the 2026-10-27 matchmaking QA changes in source; it does not claim a new release.
+Adaptive rooms were delivered in v0.29.1. Quick Play's dedicated-only policy
+is source work from 2026-12-01. v0.50.0 can still fall back to a player host.
 [Delivery evidence and operating limits](smart-multiplayer-release-029.md) records the original verified release.
 This implements the first persistent-room/local-or-peer milestone of the
 [placement research](multiplayer-placement-research.md) and
@@ -43,11 +43,18 @@ player host can be someone else. Public starts and rules belong to the service.
 Match numbers remain monotonic across authority kinds. Both
 kinds run the same `BlastSession` rules and preserve all battle arenas.
 
-Public matches prefer available dedicated authority. Automatic private rooms
-can prefer a substantially better measured direct peer path. Otherwise they use
+Public matches run on the room's dedicated server. When all simulation slots
+are occupied, the lobby waits and retries. Automatic private rooms can prefer
+a substantially better measured direct peer path. Otherwise they use
 dedicated capacity, then a qualified peer if available. Player hosted explicitly
 waits for a qualified peer and a reserved relay slot. Authority stays stable
 during a healthy match; this is not continuous mid-round migration.
+
+The `Blast.QuickPlay` meter tracks connected room wait until match start,
+capacity wait ending on start or roster change, countdown resets and departures
+while waiting. A disconnect followed by seat expiry counts as one departure.
+The tags describe capacity outcome and departure reason. Use the dedicated wait
+measurements to decide whether to reserve public slots within R13's total capacity.
 
 ## Peer handshake recovery (source work after v0.45.0)
 
@@ -112,13 +119,13 @@ cannot bypass production budgets through the cluster's allowed-game filters.
 Every peer match reserves fallback capacity before starting; direct success is
 not permission to admit unlimited fallback demand. Per-sender message/byte
 limits, bounded buffers and the container's existing CPU/memory ceilings remain.
-Room counts are not equivalent to active matches or proven hardware throughput.
-Preserve Pi's two and DiveMac's one dedicated simulation limits initially; choose
-room and peer limits from guarded measurements and retain the delivery receipt.
+Room counts and active matches have independent limits. R13 is the sole
+production worker. See [workstation hosting](workstation-ci.md) for the
+configured limits and [cluster operations](cluster-hosting.md) for qualification.
 The Compose template defaults unconfigured peer capacity to zero.
 
 `Blast.Cluster` 1.2 ranks eligible nodes by available simulation capacity, then
-peer capacity, then waiting-room capacity, with Pi preference within each class.
+peer capacity, then waiting-room capacity, with configured node order within each class.
 The allocation owner checks actual claims atomically. Fresh pressure exclusions
 apply both to new room placement and new execution inside an existing room.
 `PressureAdmission` refreshes advice off the game loop; the callback reads only
@@ -143,8 +150,8 @@ roster joins as a pending ghost until the next round. New unrelated peers wait
 until the active peer match finishes instead of resetting its roster.
 
 Host departure or the six-second lease timeout discards the interrupted peer
-match and returns everyone to the same room. The owner can start a new private
-match; public rooms use their countdown. No interrupted winner is awarded.
+match and returns everyone to the same room. The owner can start a fresh match.
+An interrupted match awards no winner.
 Room settings and code survive player-host replacement, but exact physics,
 RNG and scores are not checkpointed for mid-round migration.
 

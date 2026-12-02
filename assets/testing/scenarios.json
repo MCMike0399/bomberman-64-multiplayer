@@ -1295,6 +1295,16 @@
       "manual": false
     },
     {
+      "id": "network-movement-preview",
+      "method": "NetworkMovementPreview",
+      "domains": [
+        "network"
+      ],
+      "headless": true,
+      "timeout": 90,
+      "manual": true
+    },
+    {
       "id": "network-input-pulse",
       "method": "NetworkInputPulse",
       "domains": [

@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using Burbuja.Realtime.Abstractions;
 using Bomber.Game.Matches;
+using Bomber.Game.Diagnostics;
 
 namespace Bomber.Game.Online.Rooms;
 
@@ -28,6 +29,8 @@ public sealed class AdaptiveRoomSession : GameSession
     private DateTimeOffset? _countdown;
     private string[] _countdownRoster = [];
     private DateTimeOffset _retryAt;
+    private readonly Dictionary<string, DateTimeOffset>? _waitingSince;
+    private DateTimeOffset? _capacityWaitSince;
     private int PeerEpoch => _peerStatus?["epoch"]?.GetValue<int>() ?? 0;
 
     public AdaptiveRoomSession(GameSessionOptions options, bool publicRoom = false, PeerHostLease? lease = null, PeerRoomTrace? trace = null)
@@ -36,7 +39,8 @@ public sealed class AdaptiveRoomSession : GameSession
             throw new ArgumentException("Invalid room settings.", nameof(options));
         options = options with { Settings = validated };
         _public = publicRoom;
-        _policy = publicRoom ? "auto" : options.Settings.GetValueOrDefault("hosting", "auto");
+        _waitingSince = publicRoom ? new(StringComparer.Ordinal) : null;
+        _policy = publicRoom ? "server" : options.Settings.GetValueOrDefault("hosting", "auto");
         if (_policy is not ("auto" or "server" or "peer")) throw new ArgumentException("Unknown hosting preference.");
         _server = new PartySession(options, publicRoom ? 2 : 1);
         _peer = new PeerRoomSession(options, stableRoster: true, lease, trace);
@@ -52,6 +56,7 @@ public sealed class AdaptiveRoomSession : GameSession
         CancelPendingStart();
         _members[p.PlayerId] = p; _joined.TryAdd(p.PlayerId, ++_joinSerial); ElectLeader(c);
         _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
+        if (_active is null && _phase == "lobby") _waitingSince?.TryAdd(p.PlayerId, c.Now);
         RefreshPublicCountdown(c);
         _server.OnPlayerJoined(Wrap(c, false), p); _peer.OnPlayerJoined(Wrap(c, true), p);
         Publish(c);
@@ -62,6 +67,7 @@ public sealed class AdaptiveRoomSession : GameSession
         CancelPendingStart();
         _members.Remove(p.PlayerId); _joined.Remove(p.PlayerId); _quality.Remove(p.PlayerId); _budgets.Remove(p.PlayerId); ElectLeader(c);
         _connections.Remove(p.PlayerId);
+        RecordWaitingDeparture(p.PlayerId, "left");
         RefreshPublicCountdown(c);
         _server.OnPlayerLeft(Wrap(c, false), p, reason); _peer.OnPlayerLeft(Wrap(c, true), p, reason);
         Publish(c);
@@ -71,6 +77,8 @@ public sealed class AdaptiveRoomSession : GameSession
         if (!_members.ContainsKey(p.PlayerId)) return;
         CancelPendingStart();
         if (connected) _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
+        if (connected && _active is null && _phase == "lobby") _waitingSince?.TryAdd(p.PlayerId, c.Now);
+        if (!connected) RecordWaitingDeparture(p.PlayerId, "disconnected");
         _quality.Remove(p.PlayerId); ElectLeader(c);
         RefreshPublicCountdown(c, reconnect: connected);
         _server.OnPlayerConnectionChanged(Wrap(c, false), p, connected);
@@ -121,7 +129,7 @@ public sealed class AdaptiveRoomSession : GameSession
             if (p.PlayerId != _leader || _active is not null) return;
             _countdown = null; _startRequested = false;
             _server.OnMessage(Wrap(c, false), p, message);
-            _policy = _public ? "auto" : _serverStatus?["settings"]?["hosting"]?.GetValue<string>() ?? "auto";
+            _policy = _serverStatus?["settings"]?["hosting"]?.GetValue<string>() ?? "auto";
             var peerHost = PeerHost(c);
             if (peerHost is not null) _peer.OnMessage(Wrap(c, true), peerHost, message);
             Publish(c); return;
@@ -138,7 +146,7 @@ public sealed class AdaptiveRoomSession : GameSession
         if (_active is not null || _leader is null || !Enough(c)) return;
         var players = Connected(c);
         var candidate = _policy == "server" ? null : _quality.Best(players, id => _peer.EligibleHost(c, id), c.Now);
-        bool preferPeer = _policy == "peer" || !_public && candidate is { AllDirect: true } &&
+        bool preferPeer = _policy == "peer" || candidate is { AllDirect: true } &&
             candidate.WorstRtt + 15 < _quality.ServerWorst(players, c.Now) * .8;
         if (!preferPeer && StartServer(c)) return;
         if (candidate is not null && c.TryReserveResource("peer-relay", 1))
@@ -147,7 +155,7 @@ public sealed class AdaptiveRoomSession : GameSession
             bool selected = _peer.SelectHost(Wrap(c, true), candidate.PlayerId);
             if (selected)
             {
-                _active = "peer"; _notice = _public ? "Player hosted." : "Player hosted. The room owner still controls the rules.";
+                _active = "peer"; _notice = "Player hosted. The room owner still controls the rules.";
                 _peer.OnMessage(Wrap(c, true), _members[candidate.PlayerId], new("party.start", JsonSerializer.SerializeToElement(new { }), null, c.Now));
             }
             _selecting = false;
@@ -156,7 +164,8 @@ public sealed class AdaptiveRoomSession : GameSession
             Release(c); _active = null;
         }
         if (preferPeer && _policy != "peer" && StartServer(c)) return;
-        _notice = "Waiting for server capacity or a suitable player connection.";
+        if (_public) _capacityWaitSince ??= c.Now;
+        _notice = _policy == "server" ? "Waiting for server capacity." : "Waiting for server capacity or a suitable player connection.";
         Publish(c);
     }
     private bool StartServer(ISessionContext c)
@@ -164,7 +173,18 @@ public sealed class AdaptiveRoomSession : GameSession
         if (!c.TryReserveResource("simulation", 1)) return false;
         _active = "cluster"; _notice = "Server hosted."; _countdown = null;
         _server.OnMessage(Wrap(c, false), _members[_leader!], new("party.start", JsonSerializer.SerializeToElement(new { }), null, c.Now));
-        if (_phase is "playing" or "starting") { _startRequested = false; return true; }
+        if (_phase is "playing" or "starting")
+        {
+            _startRequested = false;
+            if (_waitingSince is not null)
+            {
+                foreach (var (id, since) in _waitingSince)
+                    if (c.IsConnected(id)) QuickPlayMetrics.TimeToMatch.Record((c.Now - since).TotalSeconds);
+                _waitingSince.Clear();
+                EndCapacityWait(c.Now, "started");
+            }
+            return true;
+        }
         Release(c); _active = null; return false;
     }
     private bool Enough(ISessionContext c)
@@ -178,13 +198,27 @@ public sealed class AdaptiveRoomSession : GameSession
     {
         if (!_public || _active is not null || _phase != "lobby") return false;
         var players = Connected(c).ToArray();
+        foreach (var id in players) _waitingSince!.TryAdd(id, c.Now);
         // Removing a disconnected seat later is cleanup, not another roster change.
         if (!reconnect && players.SequenceEqual(_countdownRoster) && (players.Length < 2 || _countdown is not null)) return false;
+        if (_countdown is not null) QuickPlayMetrics.CountdownResets.Add(1);
+        EndCapacityWait(c.Now, "roster_changed");
         _countdownRoster = players;
         _countdown = players.Length >= 2 ? c.Now.AddMinutes(1) : null;
         _retryAt = default;
         _notice = "";
         return true;
+    }
+    private void RecordWaitingDeparture(string playerId, string reason)
+    {
+        if (_waitingSince?.Remove(playerId) == true)
+            QuickPlayMetrics.WaitingDepartures.Add(1, new KeyValuePair<string, object?>("reason", reason));
+    }
+    private void EndCapacityWait(DateTimeOffset now, string outcome)
+    {
+        if (_capacityWaitSince is not { } since) return;
+        _capacityWaitSince = null;
+        QuickPlayMetrics.CapacityWait.Record((now - since).TotalSeconds, new KeyValuePair<string, object?>("outcome", outcome));
     }
     private void ElectLeader(ISessionContext c)
     {

@@ -12,7 +12,8 @@ public sealed partial class BlastSession
 {
     // ─── movement ─────────────────────────────────────────────────────────────
 
-    private const float PlayerSpeed = 4.5f;  // cells/sec
+    public const float OrdinaryPlayerSpeed = 4.5f;  // cells/sec
+    private const float PlayerSpeed = OrdinaryPlayerSpeed;
     private const float PlayerRadius = 0.4f;
     private const float MaxCornerCorrection = .08f;
     // Ledge falls have a short, weighty descent and limited correction. These

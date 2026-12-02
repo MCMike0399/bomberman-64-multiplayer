@@ -5,6 +5,7 @@ using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
+using BlastCircuit.Testing.Fixtures;
 using Godot;
 
 namespace BlastCircuit.Testing;
@@ -12,6 +13,82 @@ namespace BlastCircuit.Testing;
 public partial class PlaytestDriver
 {
     private const float NetworkNudgeDistance=1.25f;
+
+    private async Task NetworkMovementPreview()
+    {
+        var origin = new Uri(_server);
+        await using var proxy = new NetworkFaultProxy(origin);
+        var settings = new SessionSettings(Stage: "rock-garden", Bots: 0, RoundSeconds: 300, SuddenDeath: false)
+        { Hosting = "server", Advanced = new AdvancedRules { BlockPercent = 0, DropPercent = 0 } };
+        await using var owner = await NetworkSession.ConnectAsync(origin, "Preview control", settings, NetworkMode.CreatePrivate);
+        using var liveOwner = KeepFixtureLive(owner);
+        bool originalSetting = _root.PreviewOnlineMovement;
+        try
+        {
+            _root.PreviewOnlineMovement = false;
+            await _root.StartOnlineAsync(proxy.Origin, "Preview guest", settings, NetworkMode.JoinCode, owner.JoinCode);
+            var guest = (NetworkSession)_root.ActiveSession!;
+            string playerId = guest.PlayerId!;
+            JsonElement Player() => State.GetProperty("players").EnumerateArray().Single(p => p.GetProperty("id").GetString() == playerId);
+            float X() => Player().GetProperty("x").GetSingle();
+            float DrawnX() => _root.RenderedPlayerPosition(playerId)?.X ?? float.NaN;
+            async Task Until(Func<bool> condition, string label, double timeout = 12)
+            {
+                var clock = Stopwatch.StartNew();
+                while (!condition() && clock.Elapsed.TotalSeconds < timeout) { await Frames(1); await Task.Delay(10); }
+                Check(condition(), label);
+            }
+
+            await Until(() => owner.Party?.CanStart == true, "preview fixture has two connected humans");
+            owner.RequestStart();
+            await WaitState(s => s.GetProperty("phase").GetInt32() == 1, "preview fixture enters Fight", 600);
+            await Until(() => guest.LatestInputSend?.SentSequence > 2 && float.IsFinite(DrawnX()), "preview fixture has rendered input acknowledgments");
+            var east = new PlayerInput(1, 0);
+            float before = X();
+            proxy.Pause(TimeSpan.FromMilliseconds(650), upstream: true, downstream: false);
+            Input(0, east);
+            await Frames(4); await Task.Delay(55);
+            Check(Math.Abs(DrawnX() - before) < .04f && Math.Abs(X() - before) < .01f,
+                "interpolation control stays at its acknowledged pose during a short upstream delay");
+            _root.PreviewOnlineMovement = true;
+            await Until(() => DrawnX() > before + .05f, "opt-in pose moves before the server receives the direction", .35);
+            Check(Math.Abs(X() - before) < .01f && DrawnX() <= before + .31f,
+                "early motion is presentation-only and stays within two movement ticks");
+
+            await Until(() => X() > 17.5f, "accepted movement reaches the eastern wall");
+            await Frames(5);
+            Check(DrawnX() <= 17.61f, "the projected pose stays outside the wall at the corner");
+            Input(0, default);
+            await NetworkTap(guest, new PlayerInput(0, 0, A: true));
+            await WaitState(s => s.GetProperty("bombs").GetArrayLength() > 0, "server accepts the escape-test bomb", 600);
+            float bombX = State.GetProperty("bombs")[0].GetProperty("x").GetSingle();
+            proxy.Pause(TimeSpan.FromMilliseconds(350), upstream: true, downstream: false);
+            Input(0, new PlayerInput(-1, 0));
+            await Until(() => X() < bombX - 2.5f, "escape movement reaches the authority after the upstream pause");
+            Input(0, default);
+            await WaitState(s => s.GetProperty("events").EnumerateArray().Any(e => e.GetProperty("kind").GetString() == "blast"),
+                "the escape-test bomb explodes on the server", 600);
+            Check(HealthyNetworkActor(Player()), "the accepted blast outcome leaves the escaped player alive");
+
+            int generation = guest.ConnectionGeneration;
+            string? lobby = guest.LobbyId;
+            int? match = guest.Party?.Match;
+            proxy.Jitter(TimeSpan.FromMilliseconds(1100));
+            await Task.Delay(1200);
+            proxy.ClearFaults();
+            proxy.DropConnections();
+            await Until(() => guest.ConnectionGeneration > generation && guest.ConnectionNotice is null &&
+                guest.LobbyId == lobby && guest.Party is { Phase: "playing" } restored && restored.Match == match,
+                "the same match recovers after jitter and a socket reset");
+        }
+        finally
+        {
+            Input(0, default);
+            _root.PreviewOnlineMovement = originalSetting;
+            _root.Back();
+            await Frames(2);
+        }
+    }
     // Diagnostic leaf: real server input, independent of render cadence.
     private async Task NetworkInputPulse()
     {

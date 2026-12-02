@@ -100,8 +100,15 @@ Player roots use `SnapshotMotion`: a tick-stamped interpolation buffer with roug
 100 ms playback delay, bounded samples, starvation hold and discontinuity snaps.
 This replaced the earlier per-arrival smoothing described in old iteration notes.
 Facing is smoothed separately. Other entities retain their own presentation paths.
-There is no prediction/rollback reconciliation; reliable ordered WebSocket delivery
-still requires adverse-network measurements before Internet responsiveness claims.
+The normal client interpolates received positions. The experimental
+`--preview-online-movement` launch flag adds up to two ticks of presentation
+lead to the local player on clear Rock Garden floor in a dedicated match.
+It reduces the lead as snapshot acknowledgments advance. An acknowledgment
+refers to input receipt. The base position comes from the authority snapshot.
+The preview yields near terrain boundaries, cover, actors, bombs and active
+blasts, and during action input, unstable connections and reconnect. Collision,
+pickups, bombs and outcomes use authority state. The experiment needs visual
+review and WAN testing before it can become a default.
 
 `ArenaView` advances root motion and feeds actual rendered planar travel into the
 character gait. `BomberModel` separates hip/leg motion from a waist-pivot upper

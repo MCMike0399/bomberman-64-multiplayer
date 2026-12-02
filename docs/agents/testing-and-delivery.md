@@ -1331,6 +1331,13 @@ Proxy pause/reset rows remain explicitly distinct from Linux TCP/RTO evidence.
 Preserve failed baseline behavior, healthy controls, fresh state/acknowledged
 movement latency and reconnect generations. Compare the same candidate with its
 experimental receive watchdog OFF and ON; healthy candidate 600 s is mandatory.
+
+The manual `network-movement-preview` journey exercises the opt-in dedicated
+Rock Garden motion preview in the composition root. It compares the two render
+paths during an upstream pause, then checks an arena wall, an accepted bomb
+escape, proxy jitter and a socket reset. The proxy changes TCP forwarding.
+Use the port-scoped netem campaign for packet-loss and retransmission timings.
+
 A separate 30 s terminal bound persists across transport generations until useful
 authoritative state and outgoing input acknowledgment health recover. Socket-only
 handshakes and incoming-only progress do not renew it. The experimental receive

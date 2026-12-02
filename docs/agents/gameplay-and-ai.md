@@ -154,10 +154,11 @@ relay capacity before starting, and retain ordinary guest departure/reconnect
 without resetting a healthy peer match. The cluster pool excludes legacy IDs
 so they cannot bypass active-execution budgets.
 
-Quick Play's 2026-10-27 source policy is a service-owned 60-second countdown
-for a stable roster of at least two connected humans. Joins, departures and
-reconnects restart it while two remain; otherwise cancel it. Anonymous leaders
-have no start/rule-edit privileges, including before a second player arrives.
+Quick Play runs on the dedicated server in source as of 2026-12-01. Its
+service-owned 60-second countdown waits for a dedicated slot after the deadline.
+Joins, departures and reconnects restart the countdown while at least two
+humans remain connected. It cancels below two. Anonymous leaders have no
+start/rule-edit privileges, including before a second player arrives.
 Public matches exclude new strangers during gameplay/results while retained
 seats can reconnect. Preserve the fresh countdown after results and cancellation
 of expired capacity retries on roster changes. `PublicMatchmakingChecks` retains
