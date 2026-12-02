@@ -419,6 +419,18 @@ class CrossplayRerunIsolationTests(unittest.TestCase):
             self.assertEqual(crossplay.attempt_started(), self.SINCE)
         self.assertEqual(api.call_args.args, ('api', 'repos/o/r/actions/runs/1/attempts/2'))
 
+    def test_peer_barrier_reads_jobs_from_the_current_attempt(self):
+        peers = ['Client windows-x64', 'Client linux-x64', 'Client macos-arm64']
+
+        def jobs_api(*args, **kwargs):
+            if args != ('api', 'repos/o/r/actions/runs/1/attempts/2/jobs?per_page=100'):
+                raise subprocess.CalledProcessError(1, args, stderr='HTTP 502: Server Error')
+            jobs = [{'name': 'Cross-platform Quick Play / ' + peer, 'status': 'in_progress'} for peer in peers]
+            return json.dumps({'jobs': jobs})
+
+        with patch.dict(crossplay.os.environ, self.ENV), patch.object(crossplay, 'github', side_effect=jobs_api):
+            crossplay.wait_jobs(peers, timeout=10)
+
     def test_every_crossplay_barrier_artifact_is_attempt_scoped_and_downloaded_by_id(self):
         import re
         text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
