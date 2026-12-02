@@ -51,8 +51,13 @@ network interruption workflow if the changed paths affect that workflow.
 Ready runtime PRs build managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, installed Mac functional and graphical menu cases, and the real three-OS
-staged match. The `ci:tours` label adds the Mac tour jobs to the PR. Packaged
-replay and captured-input checks run through their own jobs.
+staged match. The `ci:tours` label adds both Mac tour jobs to the PR. The Mac
+regression matrix queues `other-cases` first on PRs and runs one part at a time
+to leave hosted Macs available for Quick Play, packaged replay and network
+fault measurements. On PR #181, the Mac Quick Play client and `other-cases`
+both expired while waiting for a hosted runner. [Verification run](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46917239048)
+
+Packaged replay and captured-input checks run through their own jobs.
 
 For a red public contract, the job log includes bounded failure tails for the
 public boundary, CI contract, startup and desktop updater checks. Raw private

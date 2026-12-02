@@ -418,11 +418,12 @@ cycle. Before calling a red job a flake, check whether it has ever passed on tha
 branch; a job that an earlier failure used to skip has no history. The Mac job
 runs the main `other-cases` part. Add the `ci:tours` label to any pull request
 that changes stages, scenery, menus, tour scripts or scenario checks, then push
-(the label is read when a run starts; closing and reopening also works): all 25
-tours then run on hosted Metal in two parallel parts. Main also runs both
-parts and joins their receipts with the remaining Mac cases. Use the PR label
-sparingly on a train of branches because the repository has five hosted Mac
-slots, including the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
+(the label is read when a run starts; closing and reopening also works). All 25
+tours then run in two parts, queued after `other-cases`. Only one Mac regression
+part runs at a time on a PR to limit contention with Quick Play and the other
+hosted Mac jobs. Main runs all three parts in parallel and joins their receipts.
+Use the PR label sparingly on a train of branches because the repository has
+five hosted Mac slots, including the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
 a green run of the head being merged, and after merging one branch of a train
 update the others from main so their runs test the combination. A release
 candidate on main should confirm what pull requests already showed, not be the
