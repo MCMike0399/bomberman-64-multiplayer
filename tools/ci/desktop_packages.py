@@ -136,7 +136,8 @@ def inspect_archive(directory, target, revision, release, *, expected_project_no
     return metadata
 
 
-def inspect(directory, revision, release, targets=None, *, include_graphics=True, expected_project_notice=PROJECT_NOTICE):
+def inspect(directory, revision, release, targets=None, *, include_graphics=True, expected_project_notice=PROJECT_NOTICE,
+            allow_legacy_windows_update=False):
     """Require a native-OS exported smoke, bound to these exact archive bytes."""
     from download_formats import FILES
     for target in (TARGETS if targets is None else targets):
@@ -169,7 +170,9 @@ def inspect(directory, revision, release, targets=None, *, include_graphics=True
         desktop_validation.inspect_startup(startup, target, revision, release, digest(directory / item['archive']))
         if target=='windows-x64':desktop_validation.inspect_startup_guard(json.loads((directory/item['startup_guard']).read_text()),revision,digest(directory/item['archive']))
         desktop_update_gates.inspect(json.loads((directory / item['updater_test']).read_text()), target,
-                                     revision, release, digest(directory / item['archive']))
+                                     revision, release, digest(directory / item['archive']),
+                                     installer_sha=smoke['downloadSha256'] if target == 'windows-x64' else None,
+                                     allow_legacy_windows=allow_legacy_windows_update)
     if targets is None:
         import crossplay
         desktop_validation.inspect_mac(json.loads((directory / desktop_validation.MAC_RECEIPT).read_text()), revision, release,

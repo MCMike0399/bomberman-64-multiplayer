@@ -142,3 +142,12 @@ restored gameplay and Windows uninstall after updating. Fixture versions are
 never published. Raw diagnostics remain separate from the compact signed
 receipts. Physical device and hardware coverage remains distinct from hosted
 functional rendering. See [desktop verification](desktop-clients.md).
+
+The Windows fixture installs the exact Setup EXE and opens a player-style
+DirectX 12 shortcut. The helper must relaunch the candidate with DirectX 12
+explicitly requested, including with saved High/fullscreen settings. After the
+update or rollback, the same shortcut must still launch a playable game.
+The Windows job also runs the detached-child launcher regression. The archive
+fixture schedules through the updater API. This leaves the in-game Settings
+action and the updater code shipped in earlier Windows releases outside that
+transaction's coverage.

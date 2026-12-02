@@ -175,6 +175,43 @@ lanes are each close to an hour; a release cannot get meaningfully shorter until
 those three are shortened together. A failed job can still be rerun only after
 its whole attempt finishes (GitHub rule).
 
+#### 2026-12-01: parallel Mac tours and Windows shortcut coverage
+
+The two successful first-attempt Verification runs for
+[v0.49.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46557680273)
+and [v0.50.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46757047682)
+took 68 and 65 minutes. In those runs the single Mac `all` job took 62 and
+58 minutes, and DiveMac packaging took about five minutes. The v0.50.0
+[GPU finalizer](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46758196894)
+waited another 17 minutes for Verification after R11 and R13 had finished.
+The same 25 tours ran in two jobs of 33 and 42 minutes on the
+[v0.49.0 release PR](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46551391912).
+Runner load and host contention can affect the result, so compare the same
+jobs on the next release.
+
+Main now runs the two tour jobs beside the Mac menu, water and headless network
+cases. Promotion checks the joined receipt, every original leaf in order, three
+native peer-room repeats, and identical DMG, client ZIP and server ZIP hashes.
+Each tour runs its sequence in one process. To exercise transitions between
+tours in a single process, run
+`python3 tools/packaging/verify-mac-archive.py --directory <matching-artifacts>`
+on an owned Apple Silicon test desktop. R11 and R13 qualify the actual Windows
+and Linux downloads when the release policy requires native GPUs.
+
+The v0.50.0 Windows report exposed two gaps. The desktop archive test supplied
+its own handoff, and its renderer check accepted a supported fallback. The
+native Windows job now runs the launcher lifetime regression on Windows. The
+archive test starts the old game from a DirectX 12 shortcut, requires explicit
+DirectX 12 on the replacement's health report and launches that same shortcut
+after installation or rollback. Its Windows receipt binds the Setup EXE hash.
+The fixture stages the signed payload through the real installer API. Older
+clients still run the launcher and updater they shipped with.
+
+The [first v0.50.1 attempt](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46781956728)
+hit three HTTP 429 responses while provisioning the disposable Quick Tunnel.
+Crossplay clients now stop waiting once the staging job exits without an origin.
+Promotion requires all three clients to complete a shared match.
+
 #### v0.46.0 timing and pipeline changes
 
 The final candidate took **9h49m18s** from Verification creation to publication,
@@ -188,11 +225,10 @@ including three Verification attempts and three promotion attempts.
 
 Verification starts staged three-OS Quick Play when the exact player downloads
 and server are available. Independent platform regressions remain required.
-On main, the Mac regression keeps `all` in one process, with the other cases
-on a separate hosted Mac. Their receipts must agree on the source, release and
-three payload hashes and together contain all original scenarios and native
-peer repetitions. The canonical gate artifact contains the joined receipt.
-Screenshots and logs remain available per part and workflow attempt.
+For v0.46.0, the Mac regression ran `all` in one process and the other cases
+on a separate hosted Mac. The canonical gate artifact joined their matching
+source, release, payload hashes, scenarios and native peer repetitions.
+Screenshots and logs were retained per part and workflow attempt.
 
 The signing and rollout jobs receive smaller Verification archives. Mac
 diagnostics alone accounted for most of the historical 873 MB Mac regression

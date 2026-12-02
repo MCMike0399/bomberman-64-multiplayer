@@ -18,7 +18,8 @@ GRAPHICAL = ('controller-popups', 'all', 'menu-preview', 'water-surface')
 # process needs about 5 h (llvmpipe) to 20 h (WARP). The catalog composes `all`
 # from contiguous tours; each tour runs in its own fresh process on its own
 # runner. Together they must cover exactly the same leaves in the same order.
-# Mac runs `all` in one process, which covers cross-leaf sequencing.
+# The installed Mac CI gate also uses these tours. The standalone `all`
+# remains available for a single-process soak across tour boundaries.
 TOURS = tuple(catalog()['all']['steps'])
 SHARDED_GRAPHICAL = ('controller-popups', *TOURS, 'menu-preview', 'water-surface')
 # One fresh runner per part; every case still starts a separate game process.
@@ -39,10 +40,6 @@ SOFTWARE_PEER_HOST_LEASE = 120
 STARTUP = tuple('-'.join((p, d, 'menu')) for p in ('low', 'medium', 'high') for d in ('fullscreen', 'windowed')) + tuple(p + '-fullscreen-gameplay' for p in ('low', 'medium', 'high'))
 MAC_ARTIFACT = 'Blast-Circuit-macos-arm64-regression'
 MAC_RECEIPT = MAC_ARTIFACT + '.json'
-MAC_MAIN_PARTS = {
-    'all-tour': ('all',),
-    'other-cases': (*HEADLESS, *(scenario for scenario in GRAPHICAL if scenario != 'all')),
-}
 
 
 def tour_parts(tours, budgets, count=2):
@@ -55,12 +52,11 @@ def tour_parts(tours, budgets, count=2):
     return tuple(tuple(group) for group in groups)
 
 
-# Pull-request feedback only: the same tours as `all`, each in a fresh process (as on Windows and
-# Linux), so a stale tour check shows before merge. Never a release receipt; main still runs the
-# one-process `all`, which also covers cross-tour sequencing.
-MAC_PR_TOUR_PARTS = {'tours-%d' % index: part for index, part in enumerate(
-    tour_parts(TOURS, {tour: entry['timeout'] for tour, entry in catalog().items()}), 1)}
-MAC_CI_PARTS = {**MAC_MAIN_PARTS, **MAC_PR_TOUR_PARTS}
+MAC_CI_PARTS = {
+    **{f'tours-{index}': part for index, part in enumerate(
+        tour_parts(TOURS, {tour: entry['timeout'] for tour, entry in catalog().items()}), 1)},
+    'other-cases': (*HEADLESS, *(scenario for scenario in GRAPHICAL if scenario != 'all')),
+}
 
 
 def catalog_digest():
@@ -161,7 +157,9 @@ def inspect_startup(receipt, target, revision, release, archive_sha):
 
 def inspect_mac(receipt, revision, release, archive_sha, download_sha, server_sha,*,require_graphics=True,allow_legacy_native_repeats=False):
     cases = receipt.get('cases', [])
-    expected=list((*HEADLESS,*GRAPHICAL))
+    sharded = receipt.get('scope') == 'sharded-regression'
+    graphical_cases = SHARDED_GRAPHICAL if sharded else GRAPHICAL
+    expected = [*HEADLESS, *graphical_cases]
     if not require_graphics and receipt.get('scope')=='functional-regression'and receipt.get('graphicsQualified')is False:
         expected=list(HEADLESS)
     if (receipt.get('schemaVersion') != 1 or receipt.get('passed') is not True or receipt.get('revision') != revision or
@@ -171,7 +169,10 @@ def inspect_mac(receipt, revision, release, archive_sha, download_sha, server_sh
     if receipt.get('serverSha256') != server_sha:
         raise RuntimeError('Complete Mac archive regression used different server bytes')
     for case in cases:
-        inspect_report(case, case['scenario'], {'os': 'macOS', 'driver': 'metal'}, revision, release, case['scenario'] in GRAPHICAL)
+        inspect_report(case, case['scenario'], {'os': 'macOS', 'driver': 'metal'}, revision, release, case['scenario'] in graphical_cases)
+    if sharded and [leaf for case in cases if case['scenario'] in TOURS
+                    for leaf in case['completedScenarios']] != expanded('all', catalog()):
+        raise RuntimeError('Mac regression tours do not cover the complete all-suite in order')
     requested = receipt.get('nativePeerRepeatsRequested')
     repeats = receipt.get('nativePeerRepeats')
     if not allow_legacy_native_repeats and (type(requested) is not int or requested != 3):
@@ -187,15 +188,15 @@ def inspect_mac(receipt, revision, release, archive_sha, download_sha, server_sh
 
 
 def merge_mac_main(parts, revision, release):
-    if parts.keys() != MAC_MAIN_PARTS.keys():
-        raise RuntimeError('Expected both Mac regression parts')
+    if parts.keys() != MAC_CI_PARTS.keys():
+        raise RuntimeError('Expected all Mac regression parts')
     other = parts['other-cases']
     payload = ('archiveSha256', 'downloadSha256', 'serverSha256')
     hashes = [other.get(key) for key in payload]
     if any(not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{64}', value) for value in hashes):
         raise RuntimeError('Mac regression parts require archive, player download and server hashes')
     cases = {}
-    for name, expected in MAC_MAIN_PARTS.items():
+    for name, expected in MAC_CI_PARTS.items():
         part = parts[name]
         if (part.get('scope') != name or part.get('schemaVersion') != 1 or part.get('passed') is not True or
                 part.get('revision') != revision or part.get('release') != release or
@@ -203,8 +204,8 @@ def merge_mac_main(parts, revision, release):
                 [case.get('scenario') for case in part.get('cases', [])] != list(expected)):
             raise RuntimeError('Mac regression part is incomplete or mismatched: ' + name)
         cases.update((case['scenario'], case) for case in part['cases'])
-    merged = {**other, 'scope': 'complete-regression',
-              'cases': [cases[scenario] for scenario in (*HEADLESS, *GRAPHICAL)]}
+    merged = {**other, 'scope': 'sharded-regression',
+              'cases': [cases[scenario] for scenario in (*HEADLESS, *SHARDED_GRAPHICAL)]}
     return inspect_mac(merged, revision, release, *hashes)
 
 

@@ -24,14 +24,14 @@ def main():
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--functional-only',action='store_true',help='Installed headless/native network journeys only; never graphical qualification')
-    modes.add_argument('--ci-part', choices=validation.MAC_CI_PARTS, help='One part of the CI archive regression; tours-N parts are pull-request feedback, never a release receipt')
-    modes.add_argument('--merge-ci-parts', action='store_true', help='Validate and join both exact-source main CI receipts')
+    modes.add_argument('--ci-part', choices=validation.MAC_CI_PARTS, help='One part of the CI archive regression')
+    modes.add_argument('--merge-ci-parts', action='store_true', help='Validate and join all exact-source main CI receipts')
     parser.add_argument('--peer-room-repeats', type=int, choices=range(1, 4), default=3, help='Three fresh native peer processes are required for qualification; lower counts cannot produce an accepted receipt')
     args = parser.parse_args()
     directory = args.directory.resolve()
     if args.merge_ci_parts:
         parts = {name: json.loads((directory / name / validation.MAC_RECEIPT).read_text())
-                 for name in validation.MAC_MAIN_PARTS}
+                 for name in validation.MAC_CI_PARTS}
         receipt = validation.merge_mac_main(parts, os.environ['GITHUB_SHA'], check_exports())
         (directory / validation.MAC_RECEIPT).write_text(json.dumps(receipt, indent=2) + '\n')
         print('PASS joined Mac archive regression for the exact CI source and archives')

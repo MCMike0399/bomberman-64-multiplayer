@@ -59,7 +59,7 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
         dynamic link = shell.CreateShortcut(shortcut);
         link.TargetPath = executable;
         link.WorkingDirectory = target;
-        link.Arguments = $"--rendering-driver d3d12 --headless --log-file \"{shortcutLog}\" -- --smoke --smoke-seconds=2";
+        link.Arguments = $"--rendering-driver d3d12 --headless --log-file \"{shortcutLog}\" -- --smoke --smoke-seconds=6";
         link.Save();
         shortcutBytes = File.ReadAllBytes(shortcut);
     }
@@ -85,20 +85,28 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
     Directory.CreateDirectory(userData);
     File.WriteAllText(Path.Combine(userData,"preferences.cfg"),"[player]\nautomaticUpdates=false\n[video]\ngraphicsPreset=\""+
         (testCase.High?"high":"medium")+"\"\nfullscreen="+(testCase.High?"true":"false")+"\nresolution=Vector2i(0, 0)\n");
-    var start = new ProcessStartInfo(image ? target : executable) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true };
-    foreach (string argument in new[] { "--headless", "--", "--smoke", "--smoke-seconds=6" }) start.ArgumentList.Add(argument);
-    using var old = Process.Start(start)!;
+    var start = new ProcessStartInfo(image ? target : shortcut) { UseShellExecute = !image, RedirectStandardOutput = image, RedirectStandardError = image };
+    if (image)
+        foreach (string argument in new[] { "--headless", "--", "--smoke", "--smoke-seconds=6" }) start.ArgumentList.Add(argument);
+    using var old = Process.Start(start) ?? throw new IOException("The installed game did not start.");
     bool oldReleased = false;
-    var stdout = old.StandardOutput.ReadToEndAsync(); var stderr = old.StandardError.ReadToEndAsync();
+    var stdout = image ? old.StandardOutput.ReadToEndAsync() : Task.FromResult("");
+    var stderr = image ? old.StandardError.ReadToEndAsync() : Task.FromResult("");
     var clock = Stopwatch.StartNew();
     try
     {
-        await DesktopUpdateInstaller.Schedule(prepared, old.Id, timeout.Token, windowed:!testCase.High);
+        if (!image && !string.Equals(old.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase))
+            throw new IOException("The shortcut did not start the installed launcher.");
+        await DesktopUpdateInstaller.Schedule(prepared, old.Id, timeout.Token, windowed: !testCase.High,
+            windowsRendererOverride: image ? null : "d3d12");
         await Task.Delay(300, timeout.Token);
         if (old.HasExited) throw new Exception("Old game exited before the handoff witness.");
         await old.WaitForExitAsync(timeout.Token);
-        string oldLog = await stdout + await stderr; File.WriteAllText(Path.Combine(folder, "old-launch.log"), oldLog);
-        if (old.ExitCode != 0 || !oldLog.Contains("GODOT_SMOKE_OK")) throw new Exception("Old game did not complete real gameplay.");
+        string oldLog = image ? await stdout + await stderr : await File.ReadAllTextAsync(shortcutLog, timeout.Token);
+        File.WriteAllText(Path.Combine(folder, "old-launch.log"), oldLog);
+        if (old.ExitCode != 0 || !oldLog.Contains("GODOT_SMOKE_OK") || oldLog.Contains("ERROR:"))
+            throw new Exception("Old game did not complete error-free gameplay.");
+        if (!image) File.Delete(shortcutLog);
         old.Dispose(); oldReleased = true;
         string pidPath = Path.Combine(prepared.Stage, "newpid");
         while (!File.Exists(pidPath))
@@ -124,9 +132,12 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
             var report = health.RootElement;
             healthReport = report.Clone();
             if (report.GetProperty("version").GetString() != version ||
-                !(report.GetProperty("driver").GetString()=="vulkan"||!image&&Bomber.Client.Startup.WindowsLaunchGuard.RendererEvidenceAllowed(report.GetProperty("driver").GetString(),report.TryGetProperty("requestedDriver",out var requested)?requested.GetString():null,report.TryGetProperty("fallbackReason",out var fallback)?fallback.GetString():null)) ||
+                report.GetProperty("driver").GetString() != (image ? "vulkan" : "d3d12") ||
                 report.GetProperty("method").GetString() != "forward_plus" || string.IsNullOrWhiteSpace(report.GetProperty("adapter").GetString()))
                 throw new Exception("Updated game did not use the intended platform renderer.");
+            if (!image && (report.GetProperty("requestedDriver").GetString() != "d3d12" ||
+                report.GetProperty("fallbackReason").GetString() != "directx12-explicit-choice"))
+                throw new Exception("Updated game did not preserve the shortcut's explicit DirectX 12 renderer.");
             if(testCase.High&&(report.GetProperty("graphics").GetString()!="high"||report.GetProperty("window").GetString()!="fullscreen"))
                 throw new Exception("Saved High/fullscreen update did not restore both applied settings.");
             using var running = DesktopProcessIdentity.OpenMarker(pidPath);
@@ -173,7 +184,7 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
         cases.Add(new { name=testCase.Name, result = expected,
             fromVersion = oldVersion, toVersion = version, seconds = clock.Elapsed.TotalSeconds,
             oldGameplay = true, inventoryMatched = true, restoredGameplay = interrupt,
-            uninstallVerified = !image, health = healthReport });
+            uninstallVerified = !image, shortcutGameplay = !image, health = healthReport });
         Console.WriteLine("PASS actual " + platform + " updater: " + expected);
     }
     finally
@@ -212,10 +223,12 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
         }
     }
 }
-File.WriteAllText(Path.Combine(output, "summary.json"), JsonSerializer.Serialize(new { schemaVersion = 1, passed = true,
+File.WriteAllText(Path.Combine(output, "summary.json"), JsonSerializer.Serialize(new { schemaVersion = image ? 1 : 2, passed = true,
     platform, candidate = new { release = oldMetadata.RootElement.GetProperty("release").Clone(), revision = oldMetadata.RootElement.GetProperty("revision").GetString() },
     fixture = new { release = newMetadata.RootElement.GetProperty("release").Clone(), revision = newMetadata.RootElement.GetProperty("revision").GetString() },
-    candidateArchiveSha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(assets, stem + ".zip")))), cases }, new JsonSerializerOptions { WriteIndented = true }));
+    candidateArchiveSha256 = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(assets, stem + ".zip")))),
+    installerSha256 = image ? null : Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(assets, stem + "-Setup.exe")))),
+    cases }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine("PASS actual desktop game updater: authenticated feed/download, running-app handoff, healthy relaunch and rollback");
 
 static async Task<string> Tool(string file, string directory, params string[] arguments)

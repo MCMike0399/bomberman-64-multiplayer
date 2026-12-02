@@ -602,6 +602,11 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 squashfs-tools fuse3 xvfb xauth openbox pulseaudio mesa-vulkan-drivers
       - if: runner.os == 'Windows'
         run: ./tools/packaging/windows-test-desktop.ps1
+      - name: Check the launcher exits while its detached child stays alive
+        if: runner.os == 'Windows'
+        run: |
+          dotnet build tests/Bomber.Startup.Tests --nologo -m:1
+          dotnet run --no-build --project tests/Bomber.Startup.Tests
       - run: |
           dotnet build tests/Bomber.DesktopUpdate.Tests --nologo -m:1
           dotnet run --no-build --project tests/Bomber.DesktopUpdate.Tests
@@ -641,6 +646,7 @@ jobs:
             artifacts/*-updater-details/**/runtime.log
             artifacts/*-updater-details/**/summary.json
             artifacts/*-updater-details/**/old-launch.log
+            artifacts/*-updater-details/**/shortcut-gameplay.log
             artifacts/*-updater-details/**/restored-gameplay.log
             artifacts/*-updater-details/**/helper-error.txt
             artifacts/*-updater-details/**/setup.log
@@ -770,6 +776,7 @@ jobs:
             artifacts/*-updater-details/**/runtime.log
             artifacts/*-updater-details/**/summary.json
             artifacts/*-updater-details/**/old-launch.log
+            artifacts/*-updater-details/**/shortcut-gameplay.log
             artifacts/*-updater-details/**/restored-gameplay.log
             artifacts/*-updater-details/**/helper-error.txt
             artifacts/*-updater-details/**/setup.log
@@ -807,11 +814,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # main: the one-process tour plus every other case. Pull requests: every other case (the
-        # main part, so a setup/menu/water regression shows before merge) and, with the `ci:tours`
-        # label, all 25 tours as two parallel parts of fresh processes. The label is read when the
-        # run starts: add it, then push (or close and reopen) to start the tours.
-        part: ${{ fromJSON(github.event_name != 'pull_request' && '["all-tour","other-cases"]' || contains(github.event.pull_request.labels.*.name, 'ci:tours') && '["other-cases","tours-1","tours-2"]' || '["other-cases"]') }}
+        # Give the long tour parts hosted Mac slots before the shorter cases.
+        part: ${{ fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:tours')) && '["tours-1","tours-2","other-cases"]' || '["other-cases"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -886,8 +890,13 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: github.event_name != 'pull_request'
         with:
-          name: Blast-Circuit-macos-arm64-regression-all-tour
-          path: artifacts/all-tour
+          name: Blast-Circuit-macos-arm64-regression-tours-1
+          path: artifacts/tours-1
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: github.event_name != 'pull_request'
+        with:
+          name: Blast-Circuit-macos-arm64-regression-tours-2
+          path: artifacts/tours-2
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: github.event_name != 'pull_request'
         with:

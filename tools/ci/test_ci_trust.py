@@ -74,8 +74,7 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         for artifact in ('native','startup'):
             self.assertIn('name: Blast-Circuit-${{ matrix.target }}-'+artifact+'\n          path: artifacts',smoke)
 
-    def test_five_hosted_mac_runners_start_the_long_regression_parts_first(self):
-        # package, then at most: startup gate, replay, crossplay client and both regression parts.
+    def test_mac_update_waits_for_startup_but_regression_does_not(self):
         self.assertEqual({'package','startup-gate'},self.needs('update-gate'))
         self.assertEqual({'package','server'},self.needs('mac-regression-parts'))
 
@@ -105,9 +104,9 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertIn("format('Blast-Circuit-{0}-smoke', matrix.target)", crossplay)
         self.assertIn('name: Exported macos-arm64 regression', text)
         self.assertIn('name: Exported ${{ matrix.target }} smoke', text)
-        # Pull requests run the main other-cases part; the one-process tour stays main-only and the
-        # labelled tour parts never produce the release receipt.
-        self.assertIn("""fromJSON(github.event_name != 'pull_request' && '["all-tour","other-cases"]' || contains(github.event.pull_request.labels.*.name, 'ci:tours') && '["other-cases","tours-1","tours-2"]' || '["other-cases"]')""", text)
+        self.assertIn("""fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:tours')) && '["tours-1","tours-2","other-cases"]' || '["other-cases"]')""", text)
+        for part in ('tours-1', 'tours-2', 'other-cases'):
+            self.assertIn(f'name: Blast-Circuit-macos-arm64-regression-{part}\n          path: artifacts/{part}', text)
         self.assertNotIn('--functional-only', text)
         self.assertRegex(text, r"if: github.event_name != 'pull_request'\n +run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts")
         self.assertIn('needs: mac-regression-parts', text)
@@ -126,6 +125,11 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         native = text.split('\n  desktop-native:', 1)[1].split('\n  desktop-smoke:', 1)[0]
         self.assertIn('name: Blast-Circuit-${{ matrix.target }}-update-fixture', native)
         self.assertIn('package-update-fixture.py --target "$TARGET" --unpack', native)
+
+    def test_native_windows_runs_the_launcher_handoff_regression(self):
+        self.assertRegex(self.job('desktop-native'),
+                         r"if: runner.os == 'Windows'\n +run: \|\n +dotnet build tests/Bomber.Startup.Tests[^\n]+\n"
+                         r" +dotnet run --no-build --project tests/Bomber.Startup.Tests")
 
     def test_gpu_candidates_cannot_enter_automatic_promotion(self):
         automatic = WORKFLOW.with_name('release.yml').read_text()

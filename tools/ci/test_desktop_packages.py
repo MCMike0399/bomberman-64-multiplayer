@@ -96,7 +96,13 @@ def write_desktop(directory, revision=SHA, release=None, linux_invariant=True):
                           'fromVersion': release['version'], 'toVersion': future['version'], 'seconds': 5,
                           'oldGameplay': True, 'inventoryMatched': True, 'restoredGameplay': name != 'successful-install',
                           'uninstallVerified': True, 'health': {'version': future['version'], 'driver': settings['driver'], 'method': 'forward_plus', 'adapter': 'Fixture GPU', 'graphics': 'high' if name == 'saved-high-fullscreen' else 'medium', 'window': 'fullscreen' if name == 'saved-high-fullscreen' else 'windowed'}})
-        (directory / item['updater_test']).write_text(json.dumps({'schemaVersion': 1, 'passed': True, 'platform': target,
+        windows = target == 'windows-x64'
+        if windows:
+            for case in cases:
+                case['shortcutGameplay'] = True
+                case['health'].update(driver='d3d12', requestedDriver='d3d12', fallbackReason='directx12-explicit-choice')
+        (directory / item['updater_test']).write_text(json.dumps({'schemaVersion': 2 if windows else 1, 'passed': True, 'platform': target,
+            'installerSha256': desktop.digest(directory / download_formats.FILES[target]) if windows else None,
             'candidate': {'release': release, 'revision': revision}, 'fixture': {'release': future, 'revision': revision},
             'candidateArchiveSha256': desktop.digest(directory / item['archive']), 'cases': cases, 'runtimeErrors': []}))
 

@@ -49,17 +49,21 @@ class RendererPolicyTests(unittest.TestCase):
         self.assertFalse(driver_matches('linux-x64','d3d12','vulkan',WINDOWS_FALLBACK_REASON))
         self.assertFalse(driver_matches('windows-x64','opengl3','vulkan',WINDOWS_FALLBACK_REASON))
 
-    def test_actual_update_health_never_silently_accepts_d3d12(self):
+    def test_historical_update_health_never_silently_accepts_d3d12(self):
         import desktop_update_gates
         from desktop_rendering import WINDOWS_FALLBACK_REASON
         with tempfile.TemporaryDirectory()as name:
             root=Path(name);write_desktop(root);item=desktop.names('windows-x64')
             report=json.loads((root/item['updater_test']).read_text())
-            for case in [report['cases'][0],report['cases'][2]]:case['health']['driver']='d3d12'
-            with self.assertRaises(RuntimeError):desktop_update_gates.inspect(report,'windows-x64',SHA,RELEASE,desktop.digest(root/item['archive']))
+            report['schemaVersion'] = 1
+            archive = desktop.digest(root/item['archive'])
+            for case in [report['cases'][0],report['cases'][2]]:
+                case['health'].update(driver='d3d12', requestedDriver=None, fallbackReason=None)
+            with self.assertRaises(RuntimeError):
+                desktop_update_gates.inspect(report, 'windows-x64', SHA, RELEASE, archive, allow_legacy_windows=True)
             for case in [report['cases'][0],report['cases'][2]]:
                 case['health'].update(requestedDriver='vulkan',fallbackReason=WINDOWS_FALLBACK_REASON)
-            desktop_update_gates.inspect(report,'windows-x64',SHA,RELEASE,desktop.digest(root/item['archive']))
+            desktop_update_gates.inspect(report, 'windows-x64', SHA, RELEASE, archive, allow_legacy_windows=True)
 
 if __name__=='__main__':unittest.main()
 

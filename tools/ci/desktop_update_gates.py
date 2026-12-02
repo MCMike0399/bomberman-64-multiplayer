@@ -6,12 +6,18 @@ import zipfile
 from desktop_rendering import report_matches
 
 
-def inspect(receipt, target, revision, release, archive_sha):
+def inspect(receipt, target, revision, release, archive_sha, *, installer_sha=None, allow_legacy_windows=False):
+    windows = target == 'windows-x64'
+    schema = receipt.get('schemaVersion')
+    shortcut_required = windows and schema == 2
+    accepted_schema = shortcut_required or (schema == 1 and (not windows or allow_legacy_windows))
     candidate, fixture = receipt.get('candidate', {}), receipt.get('fixture', {})
-    if (receipt.get('schemaVersion') != 1 or receipt.get('passed') is not True or receipt.get('platform') != target or
+    if (not accepted_schema or receipt.get('passed') is not True or receipt.get('platform') != target or
             candidate != {'release': release, 'revision': revision} or fixture.get('revision') != revision or
             receipt.get('candidateArchiveSha256') != archive_sha or receipt.get('runtimeErrors') != []):
         raise RuntimeError('Actual desktop updater receipt differs from the candidate')
+    if shortcut_required and (not installer_sha or receipt.get('installerSha256') != installer_sha):
+        raise RuntimeError('Actual Windows updater used a different Setup installer')
     future = fixture.get('release', {})
     if tuple(map(int, future.get('version', '0').split('.'))) <= tuple(map(int, release['version'].split('.'))):
         raise RuntimeError('Actual desktop updater fixture must be newer than the candidate')
@@ -25,7 +31,8 @@ def inspect(receipt, target, revision, release, archive_sha):
                 case.get('toVersion') != future['version'] or case.get('oldGameplay') is not True or
                 case.get('inventoryMatched') is not True or
                 not isinstance(seconds, (int, float)) or not math.isfinite(seconds) or seconds <= 0 or
-                target == 'windows-x64' and case.get('uninstallVerified') is not True):
+                windows and case.get('uninstallVerified') is not True or
+                shortcut_required and case.get('shortcutGameplay') is not True):
             raise RuntimeError('Incomplete actual desktop updater transaction evidence')
     health = cases[0].get('health', {})
     if (health.get('version') != future['version'] or not report_matches(target,health,'driver') or
@@ -35,6 +42,10 @@ def inspect(receipt, target, revision, release, archive_sha):
     if (high.get('version')!=future['version'] or not report_matches(target,high,'driver') or high.get('driver')!=health.get('driver') or
             high.get('method')!='forward_plus' or not high.get('adapter') or high.get('graphics')!='high' or high.get('window')!='fullscreen'):
         raise RuntimeError('Actual desktop updater is missing saved High/fullscreen relaunch evidence')
+    if shortcut_required and any(
+            (report.get('driver'), report.get('requestedDriver'), report.get('fallbackReason')) !=
+            ('d3d12', 'd3d12', 'directx12-explicit-choice') for report in (health, high)):
+        raise RuntimeError('Actual Windows updater did not preserve the explicit DirectX 12 shortcut renderer')
     return receipt
 
 

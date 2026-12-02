@@ -14,7 +14,7 @@ import download_formats
 from test_desktop_packages import write_desktop, add_display_restart, SHA, RELEASE
 
 
-def write_crossplay(directory, revision=SHA, release=None):
+def write_crossplay(directory, revision=SHA, release=None, *, sharded_mac=False):
     release = release or RELEASE
     roster = ['actor-a', 'actor-b', 'actor-c']; deadline = 100000
     reports = []
@@ -31,8 +31,9 @@ def write_crossplay(directory, revision=SHA, release=None):
     (directory / crossplay.RECEIPT).write_text(json.dumps({'schemaVersion': 1, 'passed': True, 'revision': revision, 'release': release,
         'targets': crossplay.TARGETS, 'lobbyId': 'shared-public-lobby', 'deadline': deadline, 'roster': roster, 'reports': reports}))
     cases = []
-    for scenario in (*validation.HEADLESS, *validation.GRAPHICAL):
-        graphical = scenario in validation.GRAPHICAL
+    graphical_cases = validation.SHARDED_GRAPHICAL if sharded_mac else validation.GRAPHICAL
+    for scenario in (*validation.HEADLESS, *graphical_cases):
+        graphical = scenario in graphical_cases
         cases.append(add_display_restart({'passed': True, 'platform': 'macOS', 'release': dict(release, revision=revision), 'scenario': scenario,
             'catalogSha256': validation.catalog_digest(), 'completedScenarios': validation.expanded(scenario, validation.catalog()),
             'assertions': 20, 'checks': [{'passed': True}] * 20, 'runtimeErrors': [],
@@ -98,23 +99,31 @@ class CrossplayTests(unittest.TestCase):
             write_desktop(root)
             for name in ('Blast-Circuit-macos-arm64.zip', download_formats.FILES['macos-arm64']):
                 (root / name).write_bytes(b'Mac fixture')
-            write_crossplay(root)
+            write_crossplay(root, sharded_mac=True)
             full = json.loads((root / validation.MAC_RECEIPT).read_text())
-            parts = {
-                'all-tour': {**full, 'scope': 'all-tour', 'cases': [case for case in full['cases'] if case['scenario'] == 'all']},
-                'other-cases': {**full, 'scope': 'other-cases', 'cases': [case for case in full['cases'] if case['scenario'] != 'all']},
-            }
-            self.assertEqual({**full, 'scope': 'complete-regression'}, validation.merge_mac_main(parts, SHA, RELEASE))
-            with self.assertRaisesRegex(RuntimeError, 'both Mac'):
+            parts = {name: {**full, 'scope': name,
+                            'cases': [next(case for case in full['cases'] if case['scenario'] == scenario)
+                                      for scenario in scenarios]}
+                     for name, scenarios in validation.MAC_CI_PARTS.items()}
+            self.assertEqual({**full, 'scope': 'sharded-regression'}, validation.merge_mac_main(parts, SHA, RELEASE))
+            with self.assertRaisesRegex(RuntimeError, 'all Mac'):
                 validation.merge_mac_main({'other-cases': parts['other-cases']}, SHA, RELEASE)
             for field, bad in (('archiveSha256', 'a' * 64), ('downloadSha256', 'b' * 64), ('serverSha256', 'c' * 64),
                                ('revision', 'd' * 40), ('scope', 'functional-regression'), ('cases', []), ('passed', False)):
-                candidate = {**parts, 'all-tour': {**parts['all-tour'], field: bad}}
+                candidate = {**parts, 'tours-1': {**parts['tours-1'], field: bad}}
                 with self.subTest(field=field), self.assertRaisesRegex(RuntimeError, 'incomplete or mismatched'):
                     validation.merge_mac_main(candidate, SHA, RELEASE)
             incomplete = copy.deepcopy(parts)
             incomplete['other-cases']['nativePeerRepeats'].pop()
             with self.assertRaisesRegex(RuntimeError, 'native peer repeats are incomplete'):
+                validation.merge_mac_main(incomplete, SHA, RELEASE)
+            incomplete = copy.deepcopy(parts)
+            incomplete['tours-2']['cases'][0]['completedScenarios'].pop()
+            with self.assertRaisesRegex(RuntimeError, 'Incomplete or mismatched exported gameplay evidence'):
+                validation.merge_mac_main(incomplete, SHA, RELEASE)
+            incomplete = copy.deepcopy(parts)
+            incomplete['tours-2']['cases'].reverse()
+            with self.assertRaisesRegex(RuntimeError, 'incomplete or mismatched'):
                 validation.merge_mac_main(incomplete, SHA, RELEASE)
 
     def test_game_process_environment_excludes_ci_credentials(self):
@@ -243,7 +252,7 @@ class CrossplayRendezvousTests(unittest.TestCase):
         # The coordinator, clients' origin wait and retained logs cover every attempt.
         self.assertGreaterEqual(crossplay.SERVER_START_SECONDS, crossplay.TUNNEL_ATTEMPTS * crossplay.TUNNEL_ATTEMPT_SECONDS + 30)
         text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
-        self.assertIn('wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600', text)
+        self.assertIn('wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600 --jobs "Staged crossplay server"', text)
         self.assertGreater(600, crossplay.SERVER_START_SECONDS)
         self.assertIn('artifacts/crossplay-server/tunnel-*.log', text)
 

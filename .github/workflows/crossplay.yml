@@ -122,7 +122,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          python tools/ci/crossplay.py wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600
+          python tools/ci/crossplay.py wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600 --jobs "Staged crossplay server"
           python tools/ci/crossplay.py download --names crossplay-origin-a${{ github.run_attempt }} --directory artifacts/origin
       - name: Hold until every peer client runner has started
         # Queue delay is not readiness: start each game only once all three

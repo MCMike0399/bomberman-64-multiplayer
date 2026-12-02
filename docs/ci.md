@@ -46,16 +46,15 @@ and review workflow/tool changes. The self-hosted Metal job and Mac release
 startup/update gates remain main-only.
 
 Same-repository runtime PRs build managed/network and headless suites, all three
-packages, Windows/Linux native headless/startup/renderer-recovery/updater cases,
-installed Mac functional journeys and the real three-OS staged match. PR Mac
-receipts explicitly omit graphical qualification; the complete Mac graphical
-tour remains on main. Replay and captured-input automation are a separate
-remaining delivery boundary; skipped jobs are never counted as evidence.
+packages, Windows/Linux native headless, startup, renderer recovery and updater
+cases, installed Mac functional and graphical menu cases, and the real three-OS
+staged match. The `ci:tours` label adds the Mac tour jobs to the PR. Packaged
+replay and captured-input checks run through their own jobs.
 
-On main, two hosted Mac jobs verify the same installed DMG and server. One runs
-the continuous `all` tour, and the other runs the functional, native peer and
-remaining graphical cases. A hosted join requires both exact-source receipts
-and publishes the complete Mac regression. Promotion checks that receipt
+On main, two hosted Mac jobs run every catalog tour from the same installed DMG
+and matching server. A third covers the remaining graphical, functional and
+native peer cases. A hosted join requires all three exact-source receipts.
+Promotion checks the complete regression receipt
 against the bytes it will sign. Crossplay uses the original player-download and
 server artifacts alongside these checks. The Windows and Linux packaged updater
 fixtures are separate outputs of their package jobs and are consumed by the

@@ -418,10 +418,10 @@ branch; a job that an earlier failure used to skip has no history. The Mac job
 runs the main `other-cases` part. Add the `ci:tours` label to any pull request
 that changes stages, scenery, menus, tour scripts or scenario checks, then push
 (the label is read when a run starts; closing and reopening also works): all 25
-tours then run on hosted Metal in two parallel parts. That is feedback, not the
-release receipt. Use it sparingly on a train of many branches, because hosted
-macOS runs five jobs at once for the whole repository, release candidate
-included. Whoever merges owns the fixes that integration exposes, so merge only
+tours then run on hosted Metal in two parallel parts. Main also runs both
+parts and joins their receipts with the remaining Mac cases. Use the PR label
+sparingly on a train of branches because the repository has five hosted Mac
+slots, including the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
 a green run of the head being merged, and after merging one branch of a train
 update the others from main so their runs test the combination. A release
 candidate on main should confirm what pull requests already showed, not be the
@@ -496,8 +496,8 @@ have outer catalog budgets of 900s and 1,200s. Retained hosted Metal evidence sh
 healthy Graphics Settings alone taking at least 314s; the inner 20s preparation
 deadline, live per-stage preset checks and software-renderer policy stay intact.
 See the [measured budget correction](../history/menu-preview-budget-20261116.md).
-Only the packaged Mac `all` override uses 3,600s with a 3,900s parent wait; its CI
-job has 90min for the complete expanded archive regression and artifact retention.
+The standalone packaged Mac `all` soak uses 3,600s with a 3,900s parent wait.
+Main's parallel Mac jobs run the same tours with one process per tour.
 Individual journey waits and other platform/job budgets remain unchanged.
 
 Read [automatic updates](../automatic-updates.md) before changing release signing,
@@ -960,17 +960,15 @@ changes run
 `python3 -m unittest test_gpu_workflow test_gpu_release_gates test_gpu_campaign test_gpu_windows_desktop test_promotion_gpu test_published_release`
 from `tools/ci` plus `actionlint .github/workflows/*.yml`.
 
-The historical software-runner split is retained as an ordering/partition
-contract; it is not graphics qualification. `all` is 21 contiguous `tour-NN`
-catalog suites. Mac runs `all` in one process; Windows/Linux run each tour in a
-fresh process via `verify-desktop.py --cases … --part …`. The `--merge`
-step must see every part on identical archive, server and download bytes.
-Change tour boundaries only in `assets/testing/scenarios.json` and runner
-grouping only in `desktop_validation.SOFTWARE_PARTS`; contracts reject gaps,
-repeats or reordering. A leaf that needs a predecessor's state belongs inside
-the same tour. To reproduce a failed part locally, run its tour with
-`run.py --scenario tour-NN`. A part runs all of its cases even after one
-fails, so a single run reports every failure. Use `PlaytestDriver.Waiting`
+The software-runner split preserves catalog ordering and partitions. `all`
+contains 25 contiguous `tour-NN` suites. Platform CI runs each tour in a fresh
+process. Windows/Linux use `verify-desktop.py --cases … --part …` and Mac uses
+`verify-mac-archive.py --ci-part …`. The join requires every part on identical
+archive, server and download bytes. Change suite boundaries in
+`assets/testing/scenarios.json` and runner grouping in `desktop_validation.py`.
+Contracts reject gaps, repeats or reordering. A leaf that needs a predecessor's
+state belongs inside the same tour. To reproduce a failed tour locally, run
+`run.py --scenario tour-NN`. Use `PlaytestDriver.Waiting`
 for new "wait until" loops; it gives verified software renderers
 frame-equivalent time. Fixed-duration measurements must stay wall-clock.
 Fixture `NetworkSession`s have no game loop. Give each long-lived fixture

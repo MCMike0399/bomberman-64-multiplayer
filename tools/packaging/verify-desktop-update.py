@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/ci'))
 import desktop_packages as desktop
 import desktop_update_gates as gates
+from download_formats import FILES
 
 
 def main():
@@ -45,7 +46,9 @@ def main():
             raise RuntimeError('Actual game updater failed; inspect retained runtime.log')
         receipt = json.loads((output / 'transactions/summary.json').read_text())
         receipt['runtimeErrors'] = errors
-        gates.inspect(receipt, args.target, metadata['revision'], metadata['release'], desktop.digest(directory / item['archive']))
+        installer_sha = desktop.digest(directory / FILES[args.target]) if args.target == 'windows-x64' else None
+        gates.inspect(receipt, args.target, metadata['revision'], metadata['release'], desktop.digest(directory / item['archive']),
+                      installer_sha=installer_sha)
     finally:
         (directory / item['updater_test']).write_text(json.dumps(receipt, indent=2) + '\n')
     print('PASS actual archived ' + args.target + ' updater and rollback')
