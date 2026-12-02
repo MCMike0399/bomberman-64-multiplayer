@@ -45,15 +45,11 @@ public partial class ArcadeBackdrop : RenderSurface
         // horizon-coloured depth fog so far sheets soften like stacked tracing paper.
         var sky=new ProceduralSkyMaterial {SkyTopColor=new Color("0f0e22"),SkyHorizonColor=new Color("6a3a4a"),SkyCurve=.12f,
             GroundHorizonColor=new Color("4a2c3c"),GroundBottomColor=new Color("161321"),SunAngleMax=1,UseDebanding=true};
-        _environment=new Godot.Environment {BackgroundMode=Godot.Environment.BGMode.Sky,Sky=new Sky {SkyMaterial=sky},
-            AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightColor=new Color("57507e"),AmbientLightEnergy=.55f,
-            TonemapMode=Godot.Environment.ToneMapper.Filmic,TonemapExposure=1.05f,ReflectedLightSource=Godot.Environment.ReflectionSource.Disabled,
-            GlowEnabled=true,GlowIntensity=.6f,GlowBloom=.04f,GlowHdrThreshold=1.1f,
-            FogEnabled=true,FogMode=Godot.Environment.FogModeEnum.Depth,FogLightColor=new Color("4b2d43"),FogDepthBegin=30,FogDepthEnd=92,FogDepthCurve=1.3f,FogSkyAffect=0};
-        _world.AddChild(new WorldEnvironment {Environment=_environment});
-        // Warm footlights carry the characters; a cool moon rims them and silvers the paper ridges.
-        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-34,-30,0),LightColor=new Color("ffd3a6"),LightEnergy=1.05f,ShadowEnabled=true,ShadowOpacity=.7f,ShadowBlur=1.4f,DirectionalShadowMaxDistance=32,DirectionalShadowMode=DirectionalLight3D.ShadowMode.Parallel4Splits,ShadowBias=.08f});
-        _world.AddChild(new DirectionalLight3D {RotationDegrees=new(-30,160,0),LightColor=new Color("9fb2ff"),LightEnergy=.75f});
+        _environment=MenuTheatreLighting.AddTo(_world);
+        _environment.BackgroundMode=Godot.Environment.BGMode.Sky;_environment.Sky=new Sky {SkyMaterial=sky};
+        _environment.FogEnabled=true;_environment.FogMode=Godot.Environment.FogModeEnum.Depth;
+        _environment.FogLightColor=new Color("4b2d43");_environment.FogDepthBegin=30;
+        _environment.FogDepthEnd=92;_environment.FogDepthCurve=1.3f;_environment.FogSkyAffect=0;
         _camera=new Camera3D {Position=new(0,4.5f,18.5f),Fov=43,Current=true};_world.AddChild(_camera);_camera.LookAt(new(0,1.6f,-1));
         _landscape=new Node3D {Name="PaperCountryside"};_world.AddChild(_landscape);BuildLandscape();
         var clay=Surface("d96f4b",.62f);var cream=Surface("f6ead6",.7f);var butter=Surface("f2c158",.35f,.25f);
@@ -316,8 +312,7 @@ public partial class ArcadeBackdrop : RenderSurface
     private void ApplyGraphics()
     {
         if(_graphicsRevision==GraphicsQuality.Revision)return;
-        _environment.SsaoEnabled=GraphicsQuality.Current==GraphicsPreset.High;
-        _environment.SsaoRadius=.4f;_environment.SsaoIntensity=.8f;_environment.SsaoPower=1.2f;
+        MenuTheatreLighting.ApplyGraphics(_environment);
         _graphicsRevision=GraphicsQuality.Revision;
     }
     public override void _Process(double delta)
@@ -342,7 +337,7 @@ public partial class ArcadeBackdrop : RenderSurface
         // The selected arena sways on its display stand so the miniature reads as a held object.
         if(_arenaMount.Visible)_arenaMount.RotationDegrees=new(21,-16+Mathf.Sin((float)_clock*.35f)*7,0);
         _bench.Visible=Quiet&&!Results;_resultsStage.Visible=Results;
-        if(_wasResults!=Results){_wasResults=Results;_environment.AmbientLightEnergy=Results?.5f:.55f;}
+        if(_wasResults!=Results){_wasResults=Results;_environment.AmbientLightEnergy=Results?.5f:MenuTheatreLighting.AmbientEnergy;}
         AnimateLandscape(dt);
         var mouse=GetGlobalMousePosition()/GetViewportRect().Size-new Vector2(.5f,.5f);
         _parallax=_parallax.Lerp(mouse,1-Mathf.Exp(-dt*2));
