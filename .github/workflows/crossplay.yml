@@ -59,6 +59,7 @@ jobs:
           name: crossplay-server-a${{ github.run_attempt }}
           path: |
             artifacts/crossplay-server/server-summary.json
+            artifacts/crossplay-server/startup-failure.json
             artifacts/crossplay-server/launcher.log
             artifacts/crossplay-server/tunnel-*.log
           retention-days: 14

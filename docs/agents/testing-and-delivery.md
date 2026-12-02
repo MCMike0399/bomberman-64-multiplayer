@@ -410,8 +410,9 @@ cycle. Retry a failed publication with the same run; the durable successful
 deployment is rechecked without reapplying it. Preserve the archived startup/update
 gates and record actual hosted timings before claiming delivery-time gains.
 
-**Pull-request feedback and merging (2026-11-30).** A same-repository pull
-request now starts every lane about six minutes in, and no lane hides another:
+**Pull-request feedback and merging.** Drafts run the public profile. Marking a
+same-repository PR ready starts the trusted checks for its current head. On a
+ready PR the trusted lanes start independently of the public result:
 read the whole run once and fix every red lane in one push instead of one per
 cycle. Before calling a red job a flake, check whether it has ever passed on that
 branch; a job that an earlier failure used to skip has no history. The Mac job

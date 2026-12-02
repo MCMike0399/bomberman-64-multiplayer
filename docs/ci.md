@@ -45,11 +45,21 @@ credentials, or put private source/key files in artifacts or caches. Protect mai
 and review workflow/tool changes. The self-hosted Metal job and Mac release
 startup/update gates remain main-only.
 
-Same-repository runtime PRs build managed/network and headless suites, all three
+Draft PRs run the public profile while their author iterates. Marking a same-repository
+PR ready starts full Verification for its current head. Ready runtime PRs build
+managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, installed Mac functional and graphical menu cases, and the real three-OS
 staged match. The `ci:tours` label adds the Mac tour jobs to the PR. Packaged
 replay and captured-input checks run through their own jobs.
+
+For a red public contract, the job log includes bounded failure tails for the
+public boundary, CI contract, startup and desktop updater checks. Raw private
+build logs stay out of those artifacts. The native cohort names the stage,
+target and first changed inventory path for captured-input mismatches. Crossplay
+checks the staged server on loopback before asking the tunnel provider for a URL
+and reports whether each attempt was rate-limited, had no public URL, or could
+not serve the candidate identity. A staging failure leaves crossplay red.
 
 On main, two hosted Mac jobs run every catalog tour from the same installed DMG
 and matching server. A third covers the remaining graphical, functional and

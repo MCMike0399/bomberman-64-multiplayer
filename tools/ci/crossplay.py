@@ -277,25 +277,42 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
     with the wrong identity fails at once.
     """
     read = read or read_json; stop = stop or stop_child
+    failures = []
     for attempt in range(1, TUNNEL_ATTEMPTS + 1):
         if attempt > 1: pause(TUNNEL_BACKOFF_SECONDS[attempt - 2])
         log_path = output / f'tunnel-{attempt}.log'
         with log_path.open('w') as log:
             tunnel = popen([str(binary), 'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', local],
                 env=clean_environment(), stdout=log, stderr=subprocess.STDOUT)
-        deadline = now() + TUNNEL_ATTEMPT_SECONDS
-        while now() < deadline and tunnel.poll() is None:
-            if server.poll() is not None: stop(tunnel); raise RuntimeError('Owned staging server exited')
-            match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', log_path.read_text(errors='replace'))
-            if match:
-                try: identity = read(match[0] + '/game')['release']
-                except (OSError, ValueError): identity = None
-                if identity is not None:
-                    if identity != expected: stop(tunnel); raise RuntimeError('Staging origin identity differs from candidate')
-                    return match[0], tunnel
-            pause(.5)
-        stop(tunnel)
-    raise RuntimeError(f'Disposable HTTPS staging origin did not become ready after {TUNNEL_ATTEMPTS} tunnels')
+        ready = False
+        reason = 'no-public-url'
+        try:
+            deadline = now() + TUNNEL_ATTEMPT_SECONDS
+            while now() < deadline and tunnel.poll() is None:
+                if server.poll() is not None:
+                    raise RuntimeError('Owned staging server exited')
+                match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', log_path.read_text(errors='replace'))
+                if match:
+                    reason = 'public-url-unreachable'
+                    try:
+                        response = read(match[0] + '/game')
+                    except (OSError, ValueError):
+                        response = None
+                    if isinstance(response, dict) and 'release' in response:
+                        if response['release'] != expected:
+                            raise RuntimeError('Staging origin identity differs from candidate')
+                        ready = True
+                        return match[0], tunnel
+                    if response is not None:
+                        reason = 'public-url-returned-no-game-identity'
+                pause(.5)
+        finally:
+            if not ready:
+                stop(tunnel)
+        if 'provisioning failed with status 429' in log_path.read_text(errors='replace'):
+            reason = 'provider-rate-limited'
+        failures.append(f'{attempt}:{reason}')
+    raise RuntimeError(f'Disposable HTTPS staging origin did not become ready after {TUNNEL_ATTEMPTS} tunnels ({", ".join(failures)})')
 
 
 def server_serve(directory, output):
@@ -328,6 +345,9 @@ def server_serve(directory, output):
             time.sleep(.1)
         if not local: raise RuntimeError('Owned staging server did not become ready')
         expected = dict(metadata['release'], revision=metadata['revision'])
+        local_game = read_json(local + '/game')
+        if not isinstance(local_game, dict) or local_game.get('release') != expected:
+            raise RuntimeError('Loopback staging server identity differs from candidate')
         origin, tunnel = open_tunnel(binary, local, output, expected, server)
         (output / 'origin.json').write_text(json.dumps({'schemaVersion': 1, 'origin': origin, 'revision': metadata['revision'],
             'release': metadata['release'], 'serverArchiveSha256': digest(directory / 'Blast-Circuit-server-dotnet10.zip')}, indent=2) + '\n')
@@ -367,9 +387,17 @@ def main():
         process = launch([sys.executable, str(Path(__file__).resolve()), 'server-serve', '--directory', str(directory), '--output', str(output)], output)
         deadline = time.monotonic() + SERVER_START_SECONDS
         while not (output / 'origin.json').exists():
-            if process.poll() is not None or time.monotonic() > deadline: raise RuntimeError('Staging server failed; inspect launcher/server/tunnel logs')
+            if process.poll() is not None or time.monotonic() > deadline:
+                detail = output / 'startup-failure.json'
+                failure = json.loads(detail.read_text())['error'] if detail.exists() else 'startup deadline expired or launcher stopped'
+                raise RuntimeError(f'Staging server failed: {failure}')
             time.sleep(.2)
-    elif args.operation == 'server-serve': server_serve(directory, output)
+    elif args.operation == 'server-serve':
+        try:
+            server_serve(directory, output)
+        except RuntimeError as error:
+            (output / 'startup-failure.json').write_text(json.dumps({'error': str(error)}) + '\n')
+            raise
     elif args.operation == 'server-stop':
         if output.exists():
             (output / 'stop').touch()

@@ -1,6 +1,8 @@
 """Exercise documentation filtering against real Git push ranges, including renames."""
 from pathlib import Path
+import os
 import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -67,6 +69,23 @@ class VerificationScopeTests(unittest.TestCase):
         for name in ('.github/workflows/ci.yml', 'AGENTS.md', 'CLAUDE.md', 'docs/fixture.json', 'assets/art.md'):
             self.commit(name, 'changed')
             self.assertTrue(runtime_required(self.base, self.root), name)
+
+    def test_workflow_scope_only_skips_trusted_jobs_while_pr_is_a_draft(self):
+        scope = Path(__file__).with_name('verification_scope.py')
+        output = self.root / 'workflow-output'
+        for event, draft, expected in (
+                ('pull_request', 'true', 'false'),
+                ('pull_request', 'false', 'true'),
+                ('workflow_dispatch', 'true', 'true'),
+                ('push', 'true', 'true')):
+            with self.subTest(event=event, draft=draft):
+                env = dict(os.environ, GITHUB_EVENT_NAME=event, DRAFT_PR=draft, GITHUB_OUTPUT=str(output))
+                output.write_text('')
+                subprocess.run([sys.executable, str(scope)], env=env, check=True, capture_output=True)
+                self.assertIn(f'runtime={expected}\n', output.read_text())
+
+        workflow = scope.parents[2] / '.github/workflows/ci.yml'
+        self.assertIn('ready_for_review', workflow.read_text())
 
 
 if __name__ == '__main__':
