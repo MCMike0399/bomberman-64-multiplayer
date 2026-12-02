@@ -1011,9 +1011,9 @@ angles/bases; Rock Garden rock and drifting-leaf bases; pennant and fire-pickup
 motion; Blizzard snow X drift; and Rock Garden camera projection/fit/depth cues.
 `PresentationMath` uses a fixed managed series and direct YXZ basis columns, so
 identical angles are not sent back through native sin/cos. Explicit local scales
-preserve each prop's proportions. Rock Garden uses a fixed equivalent camera
-basis and one managed projection order; fog and DOF are still derived from the
-playable bounds. Other stage camera fits retain their existing path.
+preserve each prop's proportions. Rock Garden and Up & Down use a fixed
+camera basis and one managed projection order. Their playable bounds still
+determine the fog and depth of field distances.
 
 2026-10-31 (v0.45.0 sign-off review): the census missed Rock Garden's
 `WindGrass` MultiMesh, whose `Basis.FromEuler` yaw differed by 1–2 float steps
