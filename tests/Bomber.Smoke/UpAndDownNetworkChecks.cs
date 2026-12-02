@@ -53,14 +53,15 @@ internal static class UpAndDownNetworkChecks
             host.SendInput(0,default);
             Check(Math.Abs(Player().GetProperty("y").GetSingle()-y)<.04f,$"live peer observes route {x},{z} at height {y}");
         }
-        await Go(2.5f,12.5f,4);
-        host.SendInput(0,new PlayerInput(1,0));
+        float rearRail=MathF.Floor(Player().GetProperty("z").GetSingle())+.5f;
+        await Go(5.5f,rearRail,4);
+        host.SendInput(0,new PlayerInput(0,1));
         await Pump(()=>Player().GetProperty("falling").GetBoolean());
         await Pump(()=>!Player().GetProperty("airborne").GetBoolean());
         host.SendInput(0,default);
         Check(Player().GetProperty("alive").GetBoolean()&&Math.Abs(Player().GetProperty("y").GetSingle()-2)<.04f,
-            "live peer observes an ordinary inward side drop land on the middle pier");
-        await Go(5.5f,12.5f,2);await Go(5.5f,7.5f,2);
+            "live peer observes an ordinary inward rear-rail drop land on the middle pier");
+        await Go(5.5f,7.5f,2);
         await Go(11.5f,7.5f,4);await Go(18.5f,7.5f,2);
         await Go(18.5f,22.5f,2);await Go(18.5f,21.5f,2);
         host.SendInput(0,new PlayerInput(0,0,A:true));

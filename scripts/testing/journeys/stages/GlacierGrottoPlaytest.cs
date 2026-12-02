@@ -20,10 +20,28 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             var body=terrain.GetNode<MeshInstance3D>("GlacierBowlBody");var crown=terrain.GetNode<MeshInstance3D>("GlacierGrottoCrown");
             var snowfield=terrain.GetNode<MeshInstance3D>("FrozenExterior");
-            var door=terrain.GetNode<MeshInstance3D>("SnowfieldShelter/SnowfieldShelterDoor");
-            Check((door.GlobalTransform*door.Mesh.GetAabb()).Position.Y>
-                (snowfield.GlobalTransform*snowfield.Mesh.GetAabb()).End.Y+.17f,
-                "the igloo doorway clears the snowfield and remains above its packed step");
+            var shelter=terrain.GetNode<Node3D>("SnowfieldShelter");
+            var door=shelter.GetNode<MeshInstance3D>("SnowfieldShelterDoor");
+            var inspection=new Camera3D{Fov=36,Current=true};AddChild(inspection);
+            try
+            {
+                inspection.Position=door.GlobalPosition+new Vector3(2.5f,2.5f,5.5f);
+                inspection.LookAt(door.GlobalPosition+new Vector3(0,.4f,-.85f));
+                await Capture("blizzard-igloo-entrance");
+            }
+            finally{inspection.Free();}
+            var doorBottom=door.GlobalTransform*door.Mesh.GetAabb();
+            var threshold=new Vector3(door.GlobalPosition.X,doorBottom.Position.Y,door.GlobalPosition.Z);
+            var snowAtDoor=GrottoMeshHits(body,threshold+Vector3.Up*2,threshold-Vector3.Up*2,0);
+            Check(snowAtDoor.Count>0&&snowAtDoor.Max(hit=>hit.Y)<threshold.Y-.15f&&
+                (snowfield.GlobalTransform*snowfield.Mesh.GetAabb()).End.Y<threshold.Y-.15f,
+                "the igloo doorway clears the actual drift mesh and base snowfield");
+            var step=shelter.GetNode<MeshInstance3D>("SnowfieldShelterStep");
+            var stepBounds=step.GlobalTransform*step.Mesh.GetAabb();
+            var snowAtStep=GrottoMeshHits(body,step.GlobalPosition+Vector3.Up,step.GlobalPosition-Vector3.Up,0);
+            Check(snowAtStep.Count>0&&snowAtStep.All(hit=>stepBounds.Position.Y<hit.Y&&hit.Y+.05f<stepBounds.End.Y)&&
+                stepBounds.End.Y<threshold.Y,
+                "the packed step rests in the snow with its tread exposed below the doorway");
             var battleIce=(ShaderMaterial)body.GetActiveMaterial(1);
             Check(body.Mesh.GetSurfaceCount()==3&&terrain.GetNodeOrNull<Node3D>("GlacierArchShelf")==null&&terrain.GetNodeOrNull<Node3D>("GlacierArch")==null,
                 "one carved body owns snow, vault ice and seated icicles without the old slab or posts");

@@ -25,9 +25,11 @@ public partial class TempleStageView
         var violetDark=_art.Color(new("3b3556"));
         var brass=_art.Color(new("e6cf67"),.5f);
         var stonework=new Node3D {Name="UpAndDownStonework"};AddChild(stonework);
+        int pierStart=Enumerable.Range(0,Depth).First(z=>(Layout.At(5,z).Below??Layout.At(5,z)).Tier==2);
+        var piers=new[]{(3,6,pierStart,23,2),(17,20,pierStart,23,2),(10,13,12,23,0),(10,13,7,10,4)};
         // Three long piers, each rooted below the water. The crown is a separate
         // thick cap above the central pier; bridges never receive these shafts.
-        Pier(3,6,7,23,2); Pier(17,20,7,23,2); Pier(10,13,12,23,0); Pier(10,13,7,10,4);
+        foreach(var (x0,x1,z0,z1,tier) in piers)Pier(x0,x1,z0,z1,tier);
         var crown=Box(stonework,new(12,4*HeightScale-.51f,9),new(4,.66f,4),_masonry,.045f);
         crown.Name="Crown";
         for(int x=0;x<Width;x++)for(int z=0;z<Depth;z++)
@@ -54,7 +56,7 @@ public partial class TempleStageView
             Box(stonework,new(x,.021f,z),new(.65f,.012f,.55f),purple,.012f);
         }
         // Recessed square friezes, kept entirely below the playable surfaces.
-        foreach(var (x0,x1,z0,z1,tier) in new[]{(3,6,7,23,2),(17,20,7,23,2),(10,13,12,23,0),(10,13,7,10,4)})
+        foreach(var (x0,x1,z0,z1,tier) in piers)
         {
             float y=tier*HeightScale-.43f;
             for(int x=x0;x<=x1;x++)
@@ -121,7 +123,7 @@ public partial class TempleStageView
             // fight in both the battle camera and the scaled menu miniature.
             Box(stonework,new(x+.5f,y-(thickness+.06f)/2,z+.5f),new(1,thickness-.06f,1),_masonry,.012f);
             Box(stonework,new(x+.5f,y-.025f,z+.5f),new(.98f,.05f,.98f),_stone,.012f);
-            if(bridge && (x is 2 or 21 || z is 2 or 21))
+            if(bridge && (x is 2 or 21 || Layout.At(x-1,z).Below is not null && Layout.At(x+1,z).Below is not null))
             {
                 Box(stonework,new(x+.5f,y+.004f,z+.5f),new(.79f,.008f,.79f),purple,.025f);
                 Box(stonework,new(x+.5f,y+.012f,z+.14f),new(.59f,.012f,.024f),purpleLight);

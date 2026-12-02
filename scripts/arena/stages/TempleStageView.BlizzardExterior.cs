@@ -68,18 +68,20 @@ public partial class TempleStageView
         WinterTree(scenery,new(Width*.22f,ground,-3.3f),.9f,3.4f);
     }
 
+    private static Vector3 SnowfieldShelterSite(int width)=>new(width+3.88f,-.26f,7.55f);
+
     private void BuildSnowfieldCamp()
     {
         var snow=_art.Color(new("e6edf2"),.94f);
         var ice=_art.Color(new("bed5e1"),.92f);
         var slate=_art.Color(new("384b61"),.88f);
         var scarf=_art.Color(new("a74643"),.96f);
-        var shelter=Prop(this,"SnowfieldShelter",new(Width+3.88f,-.075f,7.55f),-.25f);
+        var shelter=Prop(this,"SnowfieldShelter",SnowfieldShelterSite(Width)+Vector3.Up*.185f,-.25f);
         Sphere(shelter,new(0,.38f,0),new(2.9f,2.65f,2.75f),snow);
         Box(shelter,new(0,.20f,1.40f),new(1.47f,.93f,1.22f),ice,.17f);
         Bead(shelter,new(0,.55f,1.62f),new(1.55f,1.16f,1.17f),ice);
         Bead(shelter,new(0,.41f,2.24f),new(.90f,.77f,.19f),slate).Name="SnowfieldShelterDoor";
-        Box(shelter,new(0,-.181f,2.14f),new(1.17f,.17f,.70f),ice,.06f);
+        Box(shelter,new(0,-.181f,2.14f),new(1.17f,.17f,.70f),ice,.06f).Name="SnowfieldShelterStep";
         Box(shelter,new(.71f,.68f,2.03f),new(.19f,.35f,.19f),Glow(new("d6a975"),.62f),.032f).Name="SnowfieldCampLantern";
         for(int row=0;row<3;row++)
         {
@@ -111,7 +113,7 @@ public partial class TempleStageView
             PresentationMath.Orient(Box(ranger,new(side*.53f,1.14f,.01f),new(.46f,.065f,.055f),slate,.018f),new(0,0,side*.38f));
         }
         for(int step=0;step<7;step++)
-            Bead(shelter,new(step*.08f+(step%2-.5f)*.32f,-.217f,2.68f+step*.32f),
+            Bead(shelter,new(step*.08f+(step%2-.5f)*.32f,-.175f,2.68f+step*.32f),
                 new(.16f,.036f,.25f),ice).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
     }
 

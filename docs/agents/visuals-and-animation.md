@@ -32,9 +32,9 @@ judging how much of it survives play.
 | Arena | Current design |
 | --- | --- |
 | Rock Garden | Dry mineral mottling, broken pale veins and patchy lichen on the boulders. The orchard proportions carry the familiar silhouette. |
-| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. The igloo entrance clears the snow above a packed step. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
-| Sunken Temple | A broken processional lintel with recessed relief sits in the west shallows. |
-| Up & Down | Open water separates the middle piers and low deck between flights. All four outer rails are open to the sea. |
+| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. A level snow shelf exposes the igloo's step and footprints, with the drift behind the shelter. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
+| Sunken Temple | A closer battle camera gives the pyramid more screen width. The lagoon landmarks sit farther out, including the broken processional lintel in the west shallows. |
+| Up & Down | Both end rails have inward landings on the middle piers. Open water separates the piers and low deck between flights. All four outer rails are open to the sea. |
 | Greedy Trap | A brackish olive moat, dry terracotta chamber, treasury crane and cargo barge distinguish the lock from the open coast. Turning paddles feed a short pale race. The hoist moves on Medium and High. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | A world-fixed lighthouse and basalt shoal sit outside the rolling cutter. Swell breaks on the rock while a porpoise surfaces by the outer reef. |
@@ -338,14 +338,14 @@ ramps, shoreline, actors, bombs and previews consistent. Foundation/water art ma
 suggest the pyramid grows from the ground without inventing a safe floor. A prettier
 waterline cannot change where authority actually kills or supports a player.
 
-Pyramid (Sunken Temple) uses a 30-degree battle-camera elevation so the tall
+Pyramid (Sunken Temple) uses a roughly 26-degree battle-camera elevation so the tall
 terraces fit closer without filling the sides with sea. Keep the complete
 playable terrain and standing-character headroom inside the existing HUD-safe
 band; do not crop the outer walkways to zoom. Other arenas retain their own
 camera directions. The graphical `framing` journey checks 16:9 and 16:10 and
-requires Pyramid to occupy at least 60% of the view width. Recheck
+requires Pyramid to occupy at least 67% of the view width. Recheck
 `graphics-settings` after camera edits because blur/haze bounds follow the fit.
-[Before/after captures and measured framing](../images/pyramid-framing/README.md).
+[Earlier framing comparison](../images/pyramid-framing/README.md).
 
 Temple stair backing must end below the pale .036-unit tread, whose top retains
 its authored step height. Full-height backing shares the tread's top plane and
@@ -1127,7 +1127,8 @@ The Sunken Temple gateway now carries a small gold/pale/teal sun disc; one lotus
 ruin replaces the second palm/obelisk setting. `SunkenGateCore` and the single
 copper `TempleTideFloat` remain on Low, outside the court. The float follows the
 accepted rendered water plane with a pausable core clock; the normal miniature
-omits both outboard landmarks. The pyramid/frieze layout and camera stay fixed.
+omits both outboard landmarks. That finishing pass kept the pyramid/frieze
+layout and camera in place.
 [Composition and current evidence](../stage-scenery.md#returning-tide-finishing-2026-11-16).
 
 ### Preparation callback fallback (2026-11-16)

@@ -99,9 +99,10 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         var viewport=camera.GetViewport().GetVisibleRect().Size;
         if(viewport.X<=0||viewport.Y<=0)return;
         // The tall Pyramid otherwise hits the vertical limit with sea filling its sides.
-        // A 30-degree elevation lets the same HUD-safe fit bring its terraces closer.
+        // A shallower elevation lets the HUD-safe fit bring its terraces closer.
+        const float pyramidRise=.44f;
         var direction=_castle||_blizzard?new Vector3(0,.72f,.694f):
-            _pyramid?new Vector3(0,.5f,Mathf.Sqrt(.75f)):new Vector3(0,.60f,.80f);
+            _pyramid?new Vector3(0,pyramidRise,Mathf.Sqrt(1-pyramidRise*pyramidRise)):new Vector3(0,.60f,.80f);
         var projection=_garden?default:camera.GetCameraProjection();
         // Centered frontal view keeps the broad stepped silhouette and visible vertical risers.
         bool Place(float distance)

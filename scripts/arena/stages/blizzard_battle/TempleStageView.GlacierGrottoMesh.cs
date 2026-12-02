@@ -17,11 +17,16 @@ public partial class TempleStageView
             d<2.7f?Smooth(.62f,.16f,(d-1.65f)/1.05f):Smooth(.16f,-.30f,(d-2.7f)/.9f);
         // Three broad, low drifts belong to the same field, including on Low.
         foreach(var (cx,cz,rx,rz,h) in new[]{(-4.8f,depth-4f,3.7f,4.2f,.65f),
-            (width+4.5f,7.5f,3.6f,5f,.75f),(width*.68f,-4.5f,5f,3.7f,.8f)})
+            (width+4.5f,3.3f,3.6f,5f,.75f),(width*.68f,-4.5f,5f,3.7f,.8f)})
         {
             float q=(x-cx)*(x-cx)/(rx*rx)+(z-cz)*(z-cz)/(rz*rz);
             float bump=Math.Max(0,1-q);y+=h*bump*bump;
         }
+        // Seat the shelter and its approach on a packed shelf with a smooth transition into the drift.
+        var shelter=SnowfieldShelterSite(width);
+        float campDistance=new Vector2(x-shelter.X,z-shelter.Z-1.6f).Length();
+        y=Smooth(shelter.Y,y,(campDistance-3.5f)/1.25f);
+
         // The lee pond sits on a deliberately flattened depression, not through a drift.
         float pond=new Vector2(x+4.2f,z-11f).Length();
         return Mathf.Lerp(y,-.26f,1-Smooth(0,1,(pond-1.6f)/.8f));

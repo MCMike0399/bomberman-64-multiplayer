@@ -6,22 +6,22 @@ public static partial class BlastStages
 {
     public const string UpAndDown = "up-and-down";
 
-    // A suspended square ring and crown, two middle piers, and the low reward
+    // A suspended ring and crown, two middle piers, and the low reward
     // deck. North/south pairs of purple flights connect each adjacent elevation.
-    // Below preserves the real routes underneath the front ring and south bridge.
+    // Below preserves the real routes underneath the ring and south bridge.
     private static StageLayout BuildUpAndDown()
     {
         const int width = 24, height = 26;
+        const int rearRail = 5, frontRail = 21;
         var cells = Fill(width, height, CellDef.Water);
         void Floor(int x0, int x1, int z0, int z1, int tier)
         {
             for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++)
                 cells[x, z] = new CellDef { Kind = CellKind.Floor, Tier = tier };
         }
-        // The middle landing edges meet the inward lips of the side rails.
-        // A sea cell here makes ordinary weighty drops miss the pier entirely.
-        Floor(3, 6, 7, 23, 2);
-        Floor(17, 20, 7, 23, 2);
+        // The piers meet the inward edges of the end rails as well as the side rails.
+        Floor(3, 6, rearRail, 23, 2);
+        Floor(17, 20, rearRail, 23, 2);
         Floor(10, 13, 12, 23, 0);
         Floor(10, 13, 7, 10, 4);
         // Each three-cell flight rises two tiers continuously, rather than
@@ -39,10 +39,10 @@ public static partial class BlastStages
         {
             Kind = CellKind.Floor, Tier = 4, Below = cells[x, z]
         };
-        for (int x = 2; x <= 21; x++) { Bridge(x, 2); Bridge(x, 21); }
-        for (int z = 3; z < 21; z++) { Bridge(2, z); Bridge(21, z); }
-        for (int z = 3; z <= 6; z++) Bridge(11, z);
-        for (int z = 11; z <= 20; z++) Bridge(13, z);
+        for (int x = 2; x <= 21; x++) { Bridge(x, rearRail); Bridge(x, frontRail); }
+        for (int z = rearRail + 1; z < frontRail; z++) { Bridge(2, z); Bridge(21, z); }
+        for (int z = rearRail + 1; z <= 6; z++) Bridge(11, z);
+        for (int z = 11; z < frontRail; z++) Bridge(13, z);
         // Random caches can occupy any safe lower/middle floor outside these
         // through-routes, rather than filling a fixed list of paired shelves.
         var clear = new HashSet<(int X, int Z)>();
@@ -54,7 +54,8 @@ public static partial class BlastStages
         {
             Id = UpAndDown, Name = "Up & Down", Width = width, Height = height,
             Cells = cells, RisingWater = true,
-            Spawns = [(2,2),(21,21),(21,2),(2,21),(7,2),(16,2),(7,21),(16,21)],
+            Spawns = [(2,rearRail),(21,frontRail),(21,rearRail),(2,frontRail),
+                (7,rearRail),(16,rearRail),(7,frontRail),(16,frontRail)],
             // Three equal caches reward the descent without obstructing a return.
             OpeningCoverPerSpawn = 0, SoftBlockDensity = 1, MaxSoftBlocks = 36,
             CoverAreas = [
