@@ -252,7 +252,8 @@ public partial class TempleStageView
     {
         var lamp=Prop(this,position.X<Width/2f?"CopperLockWestLantern":"CopperLockEastLantern",position);
         RoundedBox(lamp,Vector3.Zero,new(.56f,.75f,.48f),verdigris,.4f);
-        var lens=Glow(new Color("956139"),.09f);
+        // Each lens changes color and brightness independently.
+        var lens=(StandardMaterial3D)Glow(new Color("956139"),.09f).Duplicate();
         Box(lamp,new(0,.01f,.25f),new(.46f,.59f,.035f),lens,.025f).Name="CopperLockTravelLens";
         RoundedBox(lamp,new(0,.43f,0),new(.69f,.14f,.61f),brass,.6f);
         var light=new OmniLight3D{Name="CopperLockWorkLight",Position=new(0,0,.4f),

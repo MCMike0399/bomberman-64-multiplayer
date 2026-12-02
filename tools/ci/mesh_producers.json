@@ -6426,7 +6426,7 @@
     {
       "id": "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs:Box:10",
       "file": "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs",
-      "line": 256,
+      "line": 257,
       "call": "Box(lamp,new(0,.01f,.25f),new(.46f,.59f,.035f),lens,.025f)",
       "callSha256": "ab5e702e075f787520e2891af51142df6414595eba9acc5b4c6358b9a64c2485",
       "domain": "owned-generator-or-helper"
@@ -6434,7 +6434,7 @@
     {
       "id": "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs:RoundedBox:13",
       "file": "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs",
-      "line": 257,
+      "line": 258,
       "call": "RoundedBox(lamp,new(0,.43f,0),new(.69f,.14f,.61f),brass,.6f)",
       "callSha256": "e30019e33ff7812f226c46c62f8a393d92aa04bc0d87bc22041e1babd5de9928",
       "domain": "owned-generator-or-helper"
@@ -12779,7 +12779,7 @@
     "scripts/arena/stages/in_the_gutter/TempleStageView.Gutter.cs": "c497f702b2620308d0ddd0012a6c681b516c3ef5f241e8a4f0f05d0fb84764c9",
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterExterior.cs": "0c22beae1ab5f9bea17e27e881e83b61948c79468fd440ec0c889944608ade74",
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterIris.cs": "421eb852a90f6041a35c3c98132aa9f8ad68abd2a633e13e64f32162ef2724b0",
-    "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs": "d9d54f2b98578d9a5c1965ba7b09658f91716cc03fe2eddf9dfcec4452e992d7",
+    "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs": "c0c32b391856f86e4a4ce2854cf3ecd23339271160872e6147cbdc3c13d7dcf8",
     "scripts/arena/stages/lost_at_sea/TempleStageView.GlassBuoy.cs": "1d5018cdfb21fe9c71220c2d0ba095bae111ab54c5abb5969e44277b3760d771",
     "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs": "b48e4ee42fabfef3f99469baec2e1912856747ed46dba3c7d867eacebd06b3e3",
     "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSeaExterior.cs": "7bedb9bfb7c99b312e33ff6c03ef8d338785ea6547dd3bdbfde34e6336acd7ff",
