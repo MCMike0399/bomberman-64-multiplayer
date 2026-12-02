@@ -61,6 +61,17 @@ internal static class PeerFrameChecks
         using var state=JsonDocument.Parse(match.StateJson!);
         Check(PeerFrameRules.Valid(stage.RootElement),"real authored peer stage accepted");
         Check(PeerFrameRules.Valid(state.RootElement),"real peer snapshot accepted");
+        var warningState = JsonNode.Parse(match.StateJson!)!;
+        warningState["d"]!["coverWarnings"] = JsonSerializer.SerializeToNode(new[] { new { x = 3, z = 5, remaining = 3f } });
+        Check(PeerFrameRules.Valid(JsonSerializer.SerializeToElement(warningState)), "valid cover warning crosses the peer boundary");
+        foreach (var (field, value) in new[] { ("x", 32), ("z", -1), ("remaining", 4) })
+        {
+            var invalidWarning = warningState.DeepClone();
+            invalidWarning["d"]!["coverWarnings"]![0]![field] = value;
+            Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalidWarning)), "reject invalid cover warning " + field);
+        }
+        warningState["d"]!["coverWarnings"] = new JsonObject();
+        Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(warningState)), "reject malformed cover warning list");
         int valid=0;
         match.Message+=json=>{using var d=JsonDocument.Parse(json);if(d.RootElement.GetProperty("t").GetString()=="state"){Check(PeerFrameRules.Valid(d.RootElement),"actual bomb/bot snapshots satisfy peer boundary");valid++;}};
         for(int i=0;i<300;i++){match.SetInput(0,new PlayerInput(1,0,A:i%30==0));match.Tick();}
