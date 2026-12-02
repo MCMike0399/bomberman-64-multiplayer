@@ -1053,8 +1053,9 @@ Research proposals for parity and delivery (not qualification receipts) are in
 
 - Crossplay lifetimes are one nested contract (`crossplay.PEER_START_SECONDS`,
   `SERVER_LIFETIME_SECONDS`, `ARTIFACT_CAP_SECONDS`), enforced by a test that
-  parses `crossplay.yml`. Artifact waits track only producers of still-missing
-  artifacts. A missing artifact whose producer ended fails promptly.
+  parses `crossplay.yml`. A client publishes a setup artifact before warming
+  its renderer. Artifact waits check the current attempt for completed producers
+  of still-missing artifacts and report which producer ended or what timed out.
 - `NetworkSession.DeadlineObserved` is the first socket receipt of the current
   room deadline, published as one immutable record. The exact 60 s reset and
   no-early-start rules are proven on the server clock in

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import socket
 import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -21,6 +22,31 @@ STARTUP = {'id': 457, 'name': mac.JOBS['startup-gate'], 'head_sha': SHA, 'status
 
 
 class DiveMacRunnerTests(unittest.TestCase):
+    def test_controller_revokes_readiness_before_the_next_sleep_when_host_becomes_busy(self):
+        polls = []
+
+        def check_next_poll(delay):
+            polls.append(delay)
+            if len(polls) == 1:
+                return
+            self.assertEqual([call.args[0] for call in heartbeat.call_args_list], [1700000000, 0])
+            raise SystemExit
+
+        with tempfile.TemporaryDirectory() as directory:
+            archive = Path(directory) / 'runner.tar.gz'
+            archive.touch()
+            with (patch.object(mac.tempfile, 'gettempdir', return_value=directory),
+                  patch.object(mac.shutil, 'which', return_value='/tools/softnet'),
+                  patch.object(mac, 'ready', side_effect=[True, False]),
+                  patch.object(mac, 'next_job', return_value=None),
+                  patch.object(mac, 'heartbeat') as heartbeat,
+                  patch.object(mac.time, 'monotonic', return_value=150),
+                  patch.object(mac.time, 'time', return_value=1700000000),
+                  patch.object(mac.time, 'sleep', side_effect=check_next_poll)):
+                with self.assertRaises(SystemExit):
+                    mac.main(['--tart', 'tart', '--base-vm', 'mac', '--runner-archive', str(archive)])
+            self.assertEqual([call.args[0] for call in heartbeat.call_args_list], [1700000000, 0])
+
     def test_egress_accepts_public_build_domains_and_github_ssh(self):
         self.assertEqual(destination('API.GITHUB.COM:443'), ('api.github.com', 443))
         self.assertEqual(destination('github.com:22'), ('github.com', 22))

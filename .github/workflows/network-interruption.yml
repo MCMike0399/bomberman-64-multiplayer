@@ -101,14 +101,18 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
   faults:
-    name: ${{ matrix.os }} ${{ matrix.variant }} fault measurements
+    name: ${{ matrix.os }} ${{ matrix.variant == 'paired' && 'baseline and candidate' || matrix.variant }} fault measurements
     needs: prepare
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        os: [ubuntu-24.04, windows-2025, macos-15]
-        variant: [baseline, candidate]
+        include:
+          - {os: ubuntu-24.04, variant: baseline}
+          - {os: windows-2025, variant: baseline}
+          - {os: macos-15, variant: paired}
+          - {os: ubuntu-24.04, variant: candidate}
+          - {os: windows-2025, variant: candidate}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
@@ -126,24 +130,39 @@ jobs:
         with:
           name: network-runtimes
           path: artifacts/network-runtimes
-      - name: Verify runtime identity before executing the shared measurement harness
+      - name: Verify each runtime and measure actual product sessions on owned loopback servers
         env:
-          VARIANT: ${{ matrix.variant }}
+          VARIANTS: ${{ matrix.variant == 'paired' && 'baseline candidate' || matrix.variant }}
         run: |
-          python - <<'PY'
-          import hashlib, json, os
+          verify_runtime() {
+            python - "$1" <<'PY'
+          import hashlib, json, sys
           from pathlib import Path
-          root = Path('artifacts/network-runtimes') / os.environ['VARIANT']
+          variant = sys.argv[1]
+          root = Path('artifacts/network-runtimes') / variant
           identity = json.loads((root / 'identity.json').read_text())
+          if identity['variant'] != variant:
+              raise SystemExit(f'Expected {variant} runtime identity, got {identity["variant"]}')
           for name, expected in identity['files'].items():
-              assert hashlib.sha256((root / name).read_bytes()).hexdigest() == expected, name
+              if hashlib.sha256((root / name).read_bytes()).hexdigest() != expected:
+                  raise SystemExit(f'{variant} runtime checksum mismatch: {name}')
           print('Verified runtime identity:', identity['variant'], identity['productSource'])
           PY
-      - name: Measure actual product sessions on owned loopback servers
-        env:
-          VARIANT: ${{ matrix.variant }}
-        run: |
-          python tools/ci/network_blackout_campaign.py --source-root . --variant "$VARIANT" --runtime-identity "artifacts/network-runtimes/$VARIANT/identity.json" --probe-assembly "artifacts/network-runtimes/$VARIANT/probe/Bomber.NetworkResilience.Probe.dll" --server-assembly "artifacts/network-runtimes/$VARIANT/server/Bomber.Server.dll" --output "artifacts/network-faults-$VARIANT"
+          }
+
+          failed=0
+          read -r -a variants <<< "$VARIANTS"
+          for variant in "${variants[@]}"; do
+            if ! verify_runtime "$variant" || ! python tools/ci/network_blackout_campaign.py \
+                --source-root . --variant "$variant" \
+                --runtime-identity "artifacts/network-runtimes/$variant/identity.json" \
+                --probe-assembly "artifacts/network-runtimes/$variant/probe/Bomber.NetworkResilience.Probe.dll" \
+                --server-assembly "artifacts/network-runtimes/$variant/server/Bomber.Server.dll" \
+                --output "artifacts/network-faults-$variant"; then
+              failed=1
+            fi
+          done
+          exit "$failed"
       - name: Audit and remove only the fixture's loopback qdisc
         if: always() && runner.os == 'Linux'
         run: |
@@ -157,9 +176,16 @@ jobs:
           print('Owned netem qdisc absent; no unrelated qdisc changed.')
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
+        if: always() && (matrix.variant == 'baseline' || matrix.variant == 'paired')
         with:
-          name: network-interruption-${{ matrix.os }}-${{ matrix.variant }}
-          path: artifacts/network-faults-${{ matrix.variant }}
+          name: network-interruption-${{ matrix.os }}-baseline-a${{ github.run_attempt }}
+          path: artifacts/network-faults-baseline
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always() && (matrix.variant == 'candidate' || matrix.variant == 'paired')
+        with:
+          name: network-interruption-${{ matrix.os }}-candidate-a${{ github.run_attempt }}
+          path: artifacts/network-faults-candidate
           if-no-files-found: warn
           retention-days: 14

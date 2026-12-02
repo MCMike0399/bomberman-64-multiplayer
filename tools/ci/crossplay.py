@@ -36,7 +36,7 @@ def clean_environment():
 
 # One nested lifetime contract (seconds). crossplay.yml and its contract test
 # must keep every wait inside its enclosing bound.
-PEER_START_SECONDS = 1800      # clients wait for every peer runner to start
+PEER_START_SECONDS = 1800      # clients wait for every peer to finish runner setup
 SERVER_LIFETIME_SECONDS = 4800 # staging server/tunnel self-stop
 TUNNEL_ATTEMPTS = 3
 # trycloudflare rate-limits bursts (HTTP 429): three immediate attempts all failed within one second
@@ -97,34 +97,14 @@ def github(*args, attempts=5, pause=time.sleep, deadline=None, now=time.monotoni
 
 def run_jobs(deadline=None, now=time.monotonic):
     repository, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
-    return json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/jobs?per_page=100',
+    attempt = os.environ.get('GITHUB_RUN_ATTEMPT', '1')
+    return json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100',
                              deadline=deadline, now=now))['jobs']
 
 
 def job_states(suffixes, jobs):
     # Reusable-workflow jobs carry the caller prefix: match their name suffix.
     return {suffix: next((job for job in jobs if job['name'].endswith(suffix)), None) for suffix in suffixes}
-
-
-def reached_step(job, step):
-    return any(row.get('name') == step and row.get('status') in ('in_progress', 'completed') for row in job.get('steps') or [])
-
-
-def wait_jobs(suffixes, timeout, now=time.monotonic, pause=time.sleep, jobs=None, step=None):
-    """Hold until every peer client job is actually running; fail fast if one ends.
-
-    With step, every peer must also have reached that step, i.e. finished its own setup.
-    Slow package mirrors (2026-11-18: 11-17 min apt) then delay all clients here, inside
-    the peer-start bound, instead of expiring the 300 s rendered-ready barrier.
-    """
-    deadline = now() + timeout
-    while True:
-        states = job_states(suffixes, jobs() if jobs else run_jobs(deadline=deadline, now=now))
-        ended = [suffix for suffix, job in states.items() if job and job['status'] == 'completed']
-        if ended: raise RuntimeError('Crossplay peer job ended before the match: ' + ', '.join(ended))
-        if all(job and job['status'] == 'in_progress' and (step is None or reached_step(job, step)) for job in states.values()): return
-        if now() > deadline: raise RuntimeError('Crossplay peer runners did not all reach the hold: ' + ', '.join(suffixes))
-        pause(10)
 
 
 def attempt_started():
@@ -180,20 +160,31 @@ def wait_artifacts(names, timeout, alive=(), cap=0, now=time.monotonic, pause=ti
     if not names: raise ValueError('An explicit artifact barrier is required')
     if alive and len(alive) != len(names): raise ValueError('Each artifact needs exactly one producing job')
     repository, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
-    started = now(); deadline = started + timeout; hard = started + max(timeout, cap)
-    while True:
-        assets = json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100', deadline=hard, now=now))['artifacts']
-        present = set(fresh_artifacts(assets, since))
-        missing = [name for name in names if name not in present]
-        if not missing: return
-        if alive:
-            producers = dict(zip(names, alive))
-            states = job_states([producers[name] for name in missing], jobs() if jobs else run_jobs(deadline=hard, now=now))
-            dead = [suffix for suffix, job in states.items() if not job or job['status'] == 'completed']
-            if dead: raise RuntimeError('Artifact producer ended without its artifact: ' + ', '.join(dead))
-        if now() > (hard if alive else deadline):
-            raise RuntimeError('Timed out waiting for three-platform artifacts: ' + ', '.join(missing))
-        pause(5)
+    deadline = now() + (max(timeout, cap) if alive else timeout)
+    producers = dict(zip(names, alive))
+    missing = list(names)
+    try:
+        while True:
+            assets = json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100',
+                                       deadline=deadline, now=now))['artifacts']
+            present = fresh_artifacts(assets, since)
+            missing = [name for name in names if name not in present]
+            if not missing:
+                return
+            if producers:
+                states = job_states([producers[name] for name in missing],
+                                    jobs() if jobs else run_jobs(deadline=deadline, now=now))
+                ended = [f"{suffix} ({job.get('conclusion') or 'completed'})"
+                         for suffix, job in states.items() if job and job['status'] == 'completed']
+                if ended:
+                    raise RuntimeError('Artifact producer ended without its artifact: ' + ', '.join(ended))
+            remaining = deadline - now()
+            if remaining <= 0:
+                break
+            pause(min(5, remaining))
+    except TimeoutError as error:
+        raise RuntimeError('Timed out waiting for three-platform artifacts: ' + ', '.join(missing)) from error
+    raise RuntimeError('Timed out waiting for three-platform artifacts: ' + ', '.join(missing))
 
 
 def read_json(url):
@@ -377,13 +368,12 @@ def server_serve(directory, output):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation', choices=('validate-run', 'wait', 'download', 'wait-jobs', 'server-start', 'server-serve', 'server-stop', 'aggregate'))
+    parser.add_argument('operation', choices=('validate-run', 'wait', 'download', 'server-start', 'server-serve', 'server-stop', 'aggregate'))
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
     parser.add_argument('--output', type=Path, default=ROOT / 'artifacts/crossplay-server')
     parser.add_argument('--names', nargs='+', default=[])
-    parser.add_argument('--step', help='wait-jobs: every peer job must have reached this step name')
     parser.add_argument('--timeout', type=int, default=900)
-    parser.add_argument('--jobs', nargs='+', default=[], help='Job-name suffixes that must stay alive (wait) or be running (wait-jobs)')
+    parser.add_argument('--jobs', nargs='+', default=[], help='Artifact producers expected to stay alive until they upload')
     parser.add_argument('--cap', type=int, default=0, help='Hard ceiling in seconds for liveness-extended waits (at most ARTIFACT_CAP_SECONDS)')
     parser.add_argument('--run-id')
     args = parser.parse_args(); directory = args.directory.resolve(); output = args.output.resolve()
@@ -396,7 +386,6 @@ def main():
     elif args.operation == 'download':
         if len(args.names) != 1: raise RuntimeError('Download exactly one artifact')
         download_artifact(args.names[0], directory, attempt_started())
-    elif args.operation == 'wait-jobs': wait_jobs(args.jobs, min(args.timeout, PEER_START_SECONDS), step=args.step)
     elif args.operation == 'server-start':
         process = launch([sys.executable, str(Path(__file__).resolve()), 'server-serve', '--directory', str(directory), '--output', str(output)], output)
         deadline = time.monotonic() + SERVER_START_SECONDS

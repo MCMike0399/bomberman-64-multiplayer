@@ -51,9 +51,11 @@ One guest serves one job. Before the GitHub runner starts a step, the guest
 hook verifies the workflow identity and waits for the operator controller to
 confirm the exact main job is assigned to that guest. The runner and guest are
 discarded when the job exits. The controller refreshes `BLAST_DIVEMAC_READY_AT`
-while the host is available (one 4-vCPU, 8 GiB guest). If the controller stops
-advertising readiness, newly scoped runs select hosted macOS after two
-minutes. To return to hosted immediately, stop the controller and set the
+while the host is available (one 4-vCPU, 8 GiB guest). The controller clears
+the heartbeat on its first poll that detects memory pressure, a busy guest or
+desktop lock, or a failed readiness probe. Newly scoped runs then select hosted
+macOS. If the controller disappears without clearing the heartbeat, it expires
+after two minutes. To return to hosted immediately, stop the controller and set the
 variable to `0`. If a DiveMac job failed after picking up the work,
 rerun failed jobs. If it is still queued without a runner, cancel that
 Verification run and dispatch a fresh one after clearing the heartbeat.

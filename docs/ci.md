@@ -48,6 +48,13 @@ startup/update gates remain main-only.
 Draft PRs run the public profile while their author iterates. Marking a same-repository
 PR ready starts full Verification for its current head. It also starts the
 network interruption workflow if the changed paths affect that workflow.
+The network interruption workflow runs the short macOS baseline and candidate
+campaigns sequentially on one hosted Mac, saving one runner assignment per run.
+Each variant verifies its own runtime and starts fresh loopback sessions. Both
+can upload separate evidence after a failure, and either failure fails the job.
+Measurement artifact names include the run attempt so retries preserve
+earlier evidence. Linux and Windows run each variant in its own job.
+
 Ready runtime PRs build managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, installed Mac functional and graphical menu cases, and the real three-OS
@@ -180,9 +187,13 @@ The private kernel build boundary remains trusted main. Newer updater fixture
 identities are explicitly test-only and are not publication assets.
 
 `crossplay.yml` is shared by candidate and trusted verification. It starts an
-owned temporary server and hash-pinned Quick Tunnel, synchronizes three rendered
-clients through artifact barriers, verifies one shared real-minute match and
-accepted actions, then stops only owned processes. GitHub credentials are removed
+owned temporary server and hash-pinned Quick Tunnel. Each client publishes an
+attempt-scoped setup artifact once its platform setup and origin download finish.
+All three setup artifacts are required before any game starts warming its renderer.
+The rendered-ready and action barriers then require a shared real-minute match
+and accepted actions before the jobs stop their owned processes. Retry the staging
+server and all three clients in the same attempt, since their origin and barriers
+are attempt-scoped. GitHub credentials are removed
 from game and tunnel environments. Allowlisted receipts/captures survive failures;
 raw guest/server traces remain private. Promotion requires the aggregate parity
 job and receipt; signatures and anonymous publication verification bind it to
