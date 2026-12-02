@@ -2,15 +2,17 @@
 
 Blast Circuit v0.21 adds the install-once update path. Earlier builds need this
 one manual upgrade because they do not contain an updater. Settings includes
-**Check automatically** (on by default), **Check now**, and **Restart to
-update**. A ready update also marks Settings on the main menu. A current room
-must be left before installation; checking and downloading never quit a match.
+**Check automatically** (on by default). The main menu's **Updates** button
+opens the version, status, **Check now**, and **Restart to update** controls,
+which are also available in Settings. A **NEW** badge appears on **Updates**
+once the download has been verified and is ready to install. A current room
+must be left before installation. Checking and downloading never quit a match.
 
 The updater reads the latest stable, published GitHub release from
 `MCMike0399/bomberman-64-multiplayer`. Drafts, prereleases, equal versions and
 older versions are ignored. Checks need Internet access; local multiplayer can
 still run when the update service is unavailable. The initial check runs from
-an idle menu after launch. Automatic checking can be disabled per Mac.
+an idle menu after launch. Automatic checking can be disabled in Settings.
 
 ## Trust and installation
 

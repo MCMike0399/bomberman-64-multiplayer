@@ -258,7 +258,8 @@ public partial class GameRoot : Node3D
             case "HostSetup" when _session is NetworkSession room:
                 if(!room.IsLeader||room.Party?.Phase!="lobby"){_menu.Notice("Only the room leader can change waiting-room rules.");return;}
                 _router.ShowOverlay("HostSetup");ShowRoomEditor(restoreFocus);return;
-            case "Settings":_router.ShowOverlay("Settings");ShowOverlay("Settings",restoreFocus);return;
+            case "Settings":
+            case "Updates":_router.ShowOverlay(screen);ShowOverlay(screen,restoreFocus);return;
             case "Quit":_uiAudio.MenuConfirm();_router.ShowOverlay("Quit");ShowOverlay("Quit",restoreFocus);return;
             // Opened from Controls or Settings (including the in-game menu); Back returns there.
             case "Bindings":ControllerHub.Current.TesterActive=false;_router.ShowOverlay("Bindings");ShowOverlay("Bindings",restoreFocus);return;
