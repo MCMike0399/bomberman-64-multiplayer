@@ -127,6 +127,8 @@ public partial class TempleStageView
         }
         RoundedBox(gear,Vector3.Zero,new(.43f,.43f,.57f),brass,.8f);
         Sphere(gear,new(0,0,.36f),new(.66f,.66f,.25f),verdigris).Name="CopperLockRoundAxleCap";
+        RoundedBox(gear, new(1f, 0, .24f), new(.33f, .23f, .06f), _art.Toy(new Color("385d60"), .7f), .35f)
+            .Name = "CopperLockDriveGearMarker";
         _gutterGears.Add((gear,phase));
         return gear;
     }
@@ -250,16 +252,27 @@ public partial class TempleStageView
 
     private void GutterWorkLantern(Vector3 position,Material verdigris,Material brass)
     {
-        var lamp=Prop(this,position.X<Width/2f?"CopperLockWestLantern":"CopperLockEastLantern",position);
-        RoundedBox(lamp,Vector3.Zero,new(.56f,.75f,.48f),verdigris,.4f);
-        // Each lens changes color and brightness independently.
-        var lens=(StandardMaterial3D)Glow(new Color("956139"),.09f).Duplicate();
-        Box(lamp,new(0,.01f,.25f),new(.46f,.59f,.035f),lens,.025f).Name="CopperLockTravelLens";
-        RoundedBox(lamp,new(0,.43f,0),new(.69f,.14f,.61f),brass,.6f);
-        var light=new OmniLight3D{Name="CopperLockWorkLight",Position=new(0,0,.4f),
-            LightColor=new Color("eac084"),LightEnergy=.7f,OmniRange=4.5f,ShadowEnabled=false,
-            Visible=GraphicsQuality.Current!=GraphicsPreset.Low};
-        lamp.AddChild(light);_gutterWorkLights.Add((position.X<Width/2f?-1:1,lens,light));
+        int side = position.X < Width / 2f ? -1 : 1;
+        var lamp = Prop(this, side < 0 ? "CopperLockWestLantern" : "CopperLockEastLantern", position);
+        lamp.Rotation = new(-.32f, 0, 0);
+        RoundedBox(lamp, Vector3.Zero, new(1.52f, .86f, .52f), verdigris, .32f);
+        RoundedBox(lamp, new(0, 0, .26f), new(1.31f, .63f, .08f), _art.Color(new Color("223937"), .84f), .28f);
+        var lens = (StandardMaterial3D)Glow(new Color("ffd477"), 0).Duplicate();
+        lens.AlbedoColor = new Color("503625");
+        var arrow = Plate(lamp, new(0, 0, .32f),
+            [new(-.47f, -.21f), new(.09f, -.21f), new(.53f, 0), new(.09f, .21f), new(-.47f, .21f)],
+            .035f, lens);
+        arrow.Name = "CopperLockTravelLens";
+        arrow.Rotation = new(0, 0, side > 0 ? Mathf.Pi : 0);
+        RoundedBox(lamp, new(0, .44f, 0), new(1.61f, .14f, .64f), brass, .6f);
+        var light = new OmniLight3D
+        {
+            Name = "CopperLockWorkLight", Position = new(0, 0, .42f), LightColor = new Color("ffd477"),
+            LightEnergy = 0, OmniRange = 4.5f, ShadowEnabled = false,
+            Visible = GraphicsQuality.Current != GraphicsPreset.Low
+        };
+        lamp.AddChild(light);
+        _gutterWorkLights.Add((side, lens, light));
     }
 
     public void SetGutterCompression(float left,float right)
