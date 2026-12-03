@@ -64,8 +64,13 @@ public partial class PlaytestDriver
         menu.UpdateStatus("0.51.0","You have the latest published version.",busy:false,ready:false,canInstall:true);
         Check(!badge.IsVisibleInTree(),"main menu hides the update badge when current");
 
-        NamedButton("OpenQuit").GrabFocus();await Frames(1);await KeyPress(Key.Left);
-        Check(opener.HasFocus(),"left from Quit reaches Updates");
+        var settings=NamedButton("OpenSettings");
+        var position=opener.GetGlobalRect().Position;var settingsBounds=settings.GetGlobalRect();
+        Check(opener.Text==""&&opener.AccessibilityName=="Updates"&&position.X>=settingsBounds.End.X&&
+            Mathf.IsEqualApprox(position.Y,settingsBounds.Position.Y),
+            "the icon-only Updates control has an accessible name and sits beside Settings");
+        settings.GrabFocus();await Frames(1);await KeyPress(Key.Right);
+        Check(opener.HasFocus(),"right from Settings reaches Updates on the bottom row");
         await KeyPress(Key.Enter);
         Check(_root.ScreenName=="Updates"&&check.IsVisibleInTree()&&!check.Disabled&&!install.IsVisibleInTree(),
             "Updates opens a manual check directly from the main menu");

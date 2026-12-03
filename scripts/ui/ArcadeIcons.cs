@@ -83,6 +83,15 @@ public static class ArcadeIcons
         if(outline)c.DrawColoredPolygon(Shape(r+Math.Max(2,r*.28f)),Ink);
         c.DrawColoredPolygon(Shape(r),fill);
     }
+    public static void Download(CanvasItem canvas,Vector2 center,float size)
+    {
+        Vector2 At(float x,float y)=>center+new Vector2(x,y)*size;
+        float stroke=size*.13f;
+        canvas.DrawLine(At(0,-.56f),At(0,.12f),Ink,stroke,true);
+        canvas.DrawPolyline([At(-.24f,-.09f),At(0,.15f),At(.24f,-.09f)],Ink,stroke,true);
+        canvas.DrawPolyline([At(-.48f,.16f),At(-.48f,.48f),At(.48f,.48f),At(.48f,.16f)],Ink,stroke,true);
+    }
+
     /// <summary>A small rasterized suit swatch, used as a native Button icon.</summary>
     public static ImageTexture Swatch(Color color,int size=22)
     {
