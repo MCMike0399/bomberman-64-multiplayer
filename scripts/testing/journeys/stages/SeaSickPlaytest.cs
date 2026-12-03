@@ -43,6 +43,7 @@ public partial class PlaytestDriver
         var steamer=lanes.GetNode<Node3D>("CutterMailSteamer");var steamerStart=steamer.Position;
         var sloop=lanes.GetNode<Node3D>("CutterDispatchSloop");var sloopStart=sloop.Position;
         var shoal=terrain.GetNode<Node3D>("CutterSignalShoal");var shoalStart=shoal.GlobalPosition;
+        var surf=terrain.Scenery!.GetNode<MeshInstance3D>("SignalShoalSurf");
         Check(!AuditDescendants(lanes).OfType<CollisionObject3D>().Any()&&steamerStart.Z>terrain.Depth+1f&&sloopStart.Z<-2f,
             "both traffic lanes are outboard and collision free");
 
@@ -74,7 +75,8 @@ public partial class PlaytestDriver
             await SelectGraphics(preset);
             Check(terrain.Scenery!.IsVisibleInTree()==(preset!=GraphicsPreset.Low),"Sea Sick scenery follows "+preset);
             Check(signal.IsVisibleInTree(),"signal pennant remains core on "+preset);
-            Check(steamer.IsVisibleInTree()&&sloop.IsVisibleInTree(),"passing traffic remains visible on "+preset);
+            Check(steamer.IsVisibleInTree()&&sloop.IsVisibleInTree()&&shoal.IsVisibleInTree(),"passing landmarks remain visible on "+preset);
+            Check(surf.IsVisibleInTree()==(preset!=GraphicsPreset.Low),"signal shoal surf follows "+preset);
             Check(((ShaderMaterial)ocean.MaterialOverride).Shader==ArtMaterials.SeaWaterShaderFor(preset),"thin hull contact keeps all shared ocean features at "+preset);
             Check(terrain.GetNode<OmniLight3D>("SternLantern/SternLanternGlow").IsVisibleInTree()==(preset!=GraphicsPreset.Low),"stern lantern keeps emissive-only Low policy at "+preset);
             await Capture("sea-sick-"+GraphicsQuality.ToWire(preset));
@@ -82,11 +84,13 @@ public partial class PlaytestDriver
         await SelectLocalLighting(StageTime.Night);await Capture("sea-sick-night");await SelectLocalLighting(lighting);
         await KeyPress(Key.Escape);Check(_root.ScreenName=="Pause","Sea Sick pauses through the ordinary menu");
         var paused=arena.StageAssemblyTransform;int snapshots=_root.SnapshotCount;
-        var pausedTraffic=steamer.Position;var pausedShoal=shoal.GlobalPosition;var sea=(ShaderMaterial)ocean.MaterialOverride;
+        var pausedTraffic=steamer.Position;var pausedShoal=shoal.GlobalPosition;var pausedSurf=surf.GlobalPosition;
+        var sea=(ShaderMaterial)ocean.MaterialOverride;
         float pausedWake=sea.GetShaderParameter("ambient_clock").AsSingle();
         await Frames(20);
         Check(arena.StageAssemblyTransform.IsEqualApprox(paused)&&_root.SnapshotCount==snapshots,"local pause freezes both ship motion and authority");
-        Check(steamer.Position==pausedTraffic&&shoal.GlobalPosition==pausedShoal&&sea.GetShaderParameter("ambient_clock").AsSingle()==pausedWake,
+        Check(steamer.Position==pausedTraffic&&shoal.GlobalPosition==pausedShoal&&surf.GlobalPosition==pausedSurf
+            &&sea.GetShaderParameter("ambient_clock").AsSingle()==pausedWake,
             "local pause freezes the passing coast, traffic and cutter wake");
         var pausedSignal=signal.Transform;await Frames(12);
         Check(signal.Transform.IsEqualApprox(pausedSignal),"ordinary pause freezes the core signal pennant too");
@@ -100,6 +104,7 @@ public partial class PlaytestDriver
             camera.Position=new(25,17,28);camera.LookAt(new Vector3(9.5f,.5f,9.5f));
             await Capture("sea-sick-oblique-inspection");camera.Transform=pose;
         }
+        await CheckSeaSickSceneryLoop(terrain,surf,steamer,sloop,shoal);
         _root.Back();await Frames(3);
 
         _root.StartLocal(new SessionSettings(Stage:BlastStages.SeaSick,Bots:0),1,practice:true);
@@ -139,6 +144,59 @@ public partial class PlaytestDriver
         Check(Player.GetProperty("alive").GetBoolean(),"ordinary movement escapes the fixed ship fireball target");
         await Capture("sea-sick-fireball-impact");_root.Back();await Frames(3);
         await SelectGraphics(quality);menu.Configure(new SessionSettings(),1);_root.Navigate("Modes");
+    }
+
+    private async Task CheckSeaSickSceneryLoop(TempleStageView terrain,Node3D surf,Node3D steamer,Node3D sloop,Node3D shoal)
+    {
+        Node3D[] landmarks=[steamer,sloop,shoal];
+        var camera=GetViewport().GetCamera3D()!;
+        float width=GetViewport().GetVisibleRect().Size.X;
+        var previous=landmarks.Select(node=>node.GlobalPosition).ToArray();
+        var wraps=new int[landmarks.Length];
+        var passes=new int[landmarks.Length];
+        var wasVisible=new bool[landmarks.Length];
+        var surfOffset=surf.GlobalPosition-shoal.GlobalPosition;
+        bool offscreenWraps=true;
+        float maxSurfDrift=0;
+        int emptySeconds=0,longestGap=0;
+        // Advance the presentation clock without skipping ahead in the match.
+        for(int second=1;second<=300;second++)
+        {
+            terrain._Process(1);
+            bool visible=false;
+            for(int i=0;i<landmarks.Length;i++)
+            {
+                var position=landmarks[i].GlobalPosition;
+                if(position.X>previous[i].X)
+                {
+                    wraps[i]++;
+                    var node=landmarks[i];
+                    var bounds=AuditSubtreeBounds(node,node.GlobalTransform*node.Transform.AffineInverse());
+                    if(node==shoal)bounds=bounds.Merge(AuditSubtreeBounds(surf,surf.GetParent<Node3D>().GlobalTransform));
+                    for(int corner=0;corner<8;corner++)
+                    {
+                        var point=bounds.GetEndpoint(corner);
+                        offscreenWraps&=camera.UnprojectPosition(point+previous[i]-position).X<0
+                            &&camera.UnprojectPosition(point).X>width;
+                    }
+                }
+                bool landmarkVisible=camera.IsPositionInFrustum(position+Vector3.Up);
+                if(landmarkVisible&&!wasVisible[i])passes[i]++;
+                wasVisible[i]=landmarkVisible;
+                visible|=landmarkVisible;
+                previous[i]=position;
+            }
+            maxSurfDrift=Math.Max(maxSurfDrift,(surf.GlobalPosition-shoal.GlobalPosition).DistanceTo(surfOffset));
+            emptySeconds=visible?0:emptySeconds+1;
+            longestGap=Math.Max(longestGap,emptySeconds);
+            if(second is 28 or 45 or 95 or 150 or 268)await Capture($"sea-sick-loop-{second}s",0);
+        }
+        Event("sea-sick-loop",new{wraps,passes,offscreenWraps,maxSurfDrift,longestGap});
+        Check(wraps.All(count=>count>=2)&&passes.All(count=>count>=3),
+            $"all three ocean landmarks return repeatedly: {string.Join(", ",wraps)} wraps, {string.Join(", ",passes)} visible passes");
+        Check(offscreenWraps,"landmarks and their wake or surf cross the loop seam outside the battle frame");
+        Check(maxSurfDrift<.001f,"signal shoal surf remains aligned through every pass");
+        Check(longestGap<=8,$"passing scenery continues through a five-minute round (longest gap {longestGap}s)");
     }
 
     private async Task SeaSickLootBattle()

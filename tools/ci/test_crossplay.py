@@ -180,40 +180,40 @@ class CrossplayRendezvousTests(unittest.TestCase):
         with self.assertRaises(subprocess.TimeoutExpired):
             crossplay.github('api', 'x', pause=lambda _: None, run=hung)
 
-    def test_clients_start_only_when_every_peer_runner_is_live(self):
-        def job(name, status, conclusion=None): return {'name': 'Diagnostic cross-platform Quick Play / ' + name, 'status': status, 'conclusion': conclusion}
-        names = ['Client windows-x64', 'Client linux-x64', 'Client macos-arm64']
-        sequence = iter([[job(n, 'queued' if 'macos' in n else 'in_progress') for n in names],
-                         [job(n, 'in_progress') for n in names]])
-        clock = iter(range(0, 1000, 10))
-        crossplay.wait_jobs(names, 1800, now=lambda: next(clock), pause=lambda _: None, jobs=lambda: next(sequence))
-        ended = [job(n, 'completed', 'cancelled') if 'macos' in n else job(n, 'in_progress') for n in names]
-        with self.assertRaisesRegex(RuntimeError, 'ended before the match'):
-            crossplay.wait_jobs(names, 1800, now=lambda: 0, pause=lambda _: None, jobs=lambda: ended)
-        queued = [job(n, 'queued') for n in names]
-        times = iter([0, 2000])
-        with self.assertRaisesRegex(RuntimeError, 'did not all reach the hold'):
-            crossplay.wait_jobs(names, 1800, now=lambda: next(times), pause=lambda _: None, jobs=lambda: queued)
-
-    def test_with_a_step_every_peer_must_have_finished_setup_and_reached_the_hold(self):
-        hold = 'Hold until every peer client runner has started'
-        def job(name, *steps): return {'name': 'Cross-platform Quick Play / ' + name, 'status': 'in_progress', 'conclusion': None,
-                                       'steps': [{'name': step, 'status': status} for step, status in steps]}
-        names = ['Client windows-x64', 'Client linux-x64', 'Client macos-arm64']
-        setup = ('Run sudo apt-get update', 'in_progress')
-        slow = [job(n, ('Set up job', 'completed'), setup if 'linux' in n else (hold, 'in_progress')) for n in names]
-        ready = [job(n, ('Set up job', 'completed'), (hold, 'in_progress' if 'linux' in n else 'completed')) for n in names]
-        sequence = iter([slow, slow, ready]); polls = []
-        crossplay.wait_jobs(names, 1800, now=lambda: 0, pause=polls.append, jobs=lambda: next(sequence), step=hold)
-        self.assertEqual(len(polls), 2)
-        times = iter([0, 2000])
-        with self.assertRaisesRegex(RuntimeError, 'did not all reach the hold'):
-            crossplay.wait_jobs(names, 1800, now=lambda: next(times), pause=lambda _: None, jobs=lambda: slow, step=hold)
-        # Without a step, a running job is enough (unchanged behaviour).
-        crossplay.wait_jobs(names, 1800, now=lambda: 0, pause=lambda _: None, jobs=lambda: slow)
+    def test_each_client_publishes_setup_evidence_before_waiting_and_warming(self):
         text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
-        self.assertIn('- name: ' + hold, text)
-        self.assertIn('wait-jobs --jobs "Client windows-x64" "Client linux-x64" "Client macos-arm64" --timeout 1800 --step "' + hold + '"', text)
+        clients = text.split('  clients:', 1)[1].split('  parity:', 1)[0]
+        marker = 'name: crossplay-setup-${{ matrix.target }}-a${{ github.run_attempt }}'
+        gate = '--names ' + ' '.join(f'crossplay-setup-{target}-a${{{{ github.run_attempt }}}}' for target in crossplay.TARGETS)
+        self.assertLess(clients.index('Wait for the isolated public test origin'), clients.index(marker))
+        self.assertLess(clients.index(marker), clients.index(gate))
+        self.assertLess(clients.index(gate), clients.index('Install the real download and warm its actual renderer'))
+        self.assertNotIn('wait-jobs', clients)
+
+    def test_setup_wait_survives_missing_job_telemetry_and_reports_cancelled_peer(self):
+        names = [f'crossplay-setup-{target}-a2' for target in crossplay.TARGETS]
+        jobs = [f'Client {target}' for target in crossplay.TARGETS]
+        receipts = [{'id': index, 'name': name, 'created_at': '2026-12-02T20:09:40Z'}
+                    for index, name in enumerate(names, start=1)]
+        partial = json.dumps({'artifacts': receipts[:2]})
+        complete = json.dumps({'artifacts': receipts})
+        with patch.dict(crossplay.os.environ, {'GITHUB_REPOSITORY': 'o/r', 'GITHUB_RUN_ID': '1'}):
+            with patch.object(crossplay, 'github', side_effect=[partial, complete]):
+                polls = []
+                crossplay.wait_artifacts(names, 1800, jobs, now=lambda: 0, pause=polls.append, jobs=lambda: [])
+                self.assertEqual(polls, [5])
+
+            with patch.object(crossplay, 'github', return_value=partial):
+                cancelled = [{'name': 'Cross-platform Quick Play / Client macos-arm64',
+                              'status': 'completed', 'conclusion': 'cancelled'}]
+                with self.assertRaisesRegex(RuntimeError, r'Client macos-arm64 \(cancelled\)'):
+                    crossplay.wait_artifacts(names, 1800, jobs, now=lambda: 0, jobs=lambda: cancelled)
+
+    def test_only_current_attempt_job_rows_can_report_a_producer_as_ended(self):
+        env = {'GITHUB_REPOSITORY': 'o/r', 'GITHUB_RUN_ID': '1', 'GITHUB_RUN_ATTEMPT': '2'}
+        with patch.dict(crossplay.os.environ, env), patch.object(crossplay, 'github', return_value='{"jobs": []}') as api:
+            self.assertEqual(crossplay.run_jobs(), [])
+        self.assertEqual(api.call_args.args, ('api', 'repos/o/r/actions/runs/1/attempts/2/jobs?per_page=100'))
 
     def test_staging_tunnel_is_replaced_until_one_serves_the_exact_candidate(self):
         import tempfile
@@ -419,18 +419,6 @@ class CrossplayRerunIsolationTests(unittest.TestCase):
             self.assertEqual(crossplay.attempt_started(), self.SINCE)
         self.assertEqual(api.call_args.args, ('api', 'repos/o/r/actions/runs/1/attempts/2'))
 
-    def test_peer_barrier_reads_jobs_from_the_current_attempt(self):
-        peers = ['Client windows-x64', 'Client linux-x64', 'Client macos-arm64']
-
-        def jobs_api(*args, **kwargs):
-            if args != ('api', 'repos/o/r/actions/runs/1/attempts/2/jobs?per_page=100'):
-                raise subprocess.CalledProcessError(1, args, stderr='HTTP 502: Server Error')
-            jobs = [{'name': 'Cross-platform Quick Play / ' + peer, 'status': 'in_progress'} for peer in peers]
-            return json.dumps({'jobs': jobs})
-
-        with patch.dict(crossplay.os.environ, self.ENV), patch.object(crossplay, 'github', side_effect=jobs_api):
-            crossplay.wait_jobs(peers, timeout=10)
-
     def test_every_crossplay_barrier_artifact_is_attempt_scoped_and_downloaded_by_id(self):
         import re
         text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
@@ -495,5 +483,5 @@ class CrossplayLifetimeContractTests(unittest.TestCase):
         self.assertIn('--names crossplay-ready-windows-x64-a${{ github.run_attempt }} crossplay-ready-linux-x64-a${{ github.run_attempt }} crossplay-ready-macos-arm64-a${{ github.run_attempt }} --timeout ' + str(crossplay.CLIENT_READY_BARRIER_SECONDS), text)
         self.assertIn('--names crossplay-actions-windows-x64-a${{ github.run_attempt }} crossplay-actions-linux-x64-a${{ github.run_attempt }} crossplay-actions-macos-arm64-a${{ github.run_attempt }} --timeout ' + str(crossplay.CLIENT_FINAL_BARRIER_SECONDS), text)
         self.assertLess(crossplay.ARTIFACT_CAP_SECONDS, crossplay.SERVER_LIFETIME_SECONDS)
-        gate = int(re.search(r'wait-jobs .*--timeout (\d+)', text).group(1))
-        self.assertLessEqual(gate, crossplay.PEER_START_SECONDS)
+        setup = re.search(r'--names crossplay-setup-windows-x64-.+? --timeout (\d+) --jobs ', text)
+        self.assertEqual(int(setup.group(1)), crossplay.PEER_START_SECONDS)

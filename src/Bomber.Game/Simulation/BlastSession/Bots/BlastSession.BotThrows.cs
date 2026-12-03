@@ -138,8 +138,8 @@ public sealed partial class BlastSession
             if(!BotThrowLanding(bot,pumps,point.X,point.Y,out float lx,out float ly,out float lz,out _))continue;
             if(Dist2(lx,lz,point.X,point.Y)>ThrowLandingTolerance*ThrowLandingTolerance)continue;
             float radius=BotThrowRadius(bot,pumps);
-            if(BlastGeometry.HitsPlayer(_stage,_softBlocks,lx,ly,lz,radius+.6f,bot.X,bot.Y,bot.Z,bot.HasRed))continue;
-            if(!BlastGeometry.HitsPlayer(_stage,_softBlocks,lx,ly,lz,radius,r.X,r.Y,r.Z,bot.HasRed))continue;
+            if(BlastGeometry.ThreatensPlayer(_stage,_softBlocks,lx,ly,lz,radius,bot.X,bot.Y,bot.Z,.6f,bot.HasRed))continue;
+            if(!BlastGeometry.IncludesPlayerCenterline(_stage,_softBlocks,lx,ly,lz,radius,r.X,r.Y,r.Z,bot.HasRed))continue;
             float value=1+(down?1.5f:0)+(awkward?1:0)+(detour?1:0)-distance*.05f;
             if(value>best){best=value;target=r;}
         }
@@ -200,7 +200,7 @@ public sealed partial class BlastSession
     {
         float radius=bomb.BlastRadius+clearance;
         bool Clear(Vector2 point)=>BotThrowLanding(bot,bomb.Pumps,point.X,point.Y,out float x,out float y,out float z,out _)&&
-            !BlastGeometry.HitsPlayer(_stage,_softBlocks,x,y,z,radius,bot.X,bot.Y,bot.Z,bomb.IsRed);
+            !BlastGeometry.ThreatensPlayer(_stage,_softBlocks,x,y,z,bomb.BlastRadius,bot.X,bot.Y,bot.Z,clearance,bomb.IsRed);
         if(Clear(aim))return aim;
         float dx=aim.X-bot.X,dz=aim.Y-bot.Z,length=MathF.Sqrt(dx*dx+dz*dz);
         if(length<.01f){dx=bot.FacingX;dz=bot.FacingZ;length=1;}

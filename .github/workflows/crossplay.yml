@@ -125,13 +125,20 @@ jobs:
         run: |
           python tools/ci/crossplay.py wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600 --jobs "Staged crossplay server"
           python tools/ci/crossplay.py download --names crossplay-origin-a${{ github.run_attempt }} --directory artifacts/origin
-      - name: Hold until every peer client runner has started
-        # Queue delay is not readiness: start each game only once all three
-        # runners have finished setup and reached this hold, so the in-game
-        # ready barrier measures rendering, not a slow package mirror.
+      - name: Record that the client finished runner setup
+        # In run 46955026980, all clients reached the hold while job-step polling timed out.
+        shell: bash
+        run: printf '%s\n' ready > artifacts/crossplay-setup.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: crossplay-setup-${{ matrix.target }}-a${{ github.run_attempt }}
+          path: artifacts/crossplay-setup.txt
+          retention-days: 2
+          if-no-files-found: error
+      - name: Wait for every peer to finish runner setup
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python tools/ci/crossplay.py wait-jobs --jobs "Client windows-x64" "Client linux-x64" "Client macos-arm64" --timeout 1800 --step "Hold until every peer client runner has started"
+        run: python tools/ci/crossplay.py wait --names crossplay-setup-windows-x64-a${{ github.run_attempt }} crossplay-setup-linux-x64-a${{ github.run_attempt }} crossplay-setup-macos-arm64-a${{ github.run_attempt }} --timeout 1800 --jobs "Client windows-x64" "Client linux-x64" "Client macos-arm64"
       - name: Install the real download and warm its actual renderer
         env:
           TARGET: ${{ matrix.target }}

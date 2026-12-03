@@ -418,11 +418,12 @@ cycle. Before calling a red job a flake, check whether it has ever passed on tha
 branch; a job that an earlier failure used to skip has no history. The Mac job
 runs the main `other-cases` part. Add the `ci:tours` label to any pull request
 that changes stages, scenery, menus, tour scripts or scenario checks, then push
-(the label is read when a run starts; closing and reopening also works): all 25
-tours then run on hosted Metal in two parallel parts. Main also runs both
-parts and joins their receipts with the remaining Mac cases. Use the PR label
-sparingly on a train of branches because the repository has five hosted Mac
-slots, including the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
+(the label is read when a run starts; closing and reopening also works). All 25
+tours then run in two parts, queued after `other-cases`. Only one Mac regression
+part runs at a time on a PR to limit contention with Quick Play and the other
+hosted Mac jobs. Main runs all three parts in parallel and joins their receipts.
+Use the PR label sparingly on a train of branches because the repository has
+five hosted Mac slots, including the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
 a green run of the head being merged, and after merging one branch of a train
 update the others from main so their runs test the combination. A release
 candidate on main should confirm what pull requests already showed, not be the
@@ -511,14 +512,17 @@ A local updater fixture does not prove hosted CI or a public release; the truste
 latest published app to every candidate. Preserve the user's update preference
 and avoid replacement while a match/session is active.
 
-## Overhead explosion verification
+## Explosion contact verification
 
 `dotnet run --project tests/Bomber.Game.Tests -- --blast-hitbox` reproduces
 zero- and three-pump overhead remote explosions whose spheres intersect a
 player's body while excluding its feet. Ordinary throws and remote inputs cover
-normal battle and practice, with and without a heart. Geometry checks retain
-out-of-range, elevated-player, hard-terrain, soft-cover, red-piercing and solid-deck
-boundaries. The AI suite checks the corresponding overhead danger interval.
+normal battle and practice, with and without a heart. Geometry checks cover
+side contact, an airborne blast reaching the top of cover, out-of-range targets,
+elevated players, hard terrain, soft cover, red piercing and solid decks. Both
+directions of cover shielding are checked at tile boundaries. A two-bomb match
+checks that overlapping explosions consume one heart and the player survives
+both active hazards. The AI suite checks the overhead danger interval.
 
 The focused suite also walks players into already-active small, three-pump and
 maximum-level blasts, with expired-blast controls, hearts, owner attribution and
@@ -526,7 +530,13 @@ original-cover/red-piercing regressions. The missed-hit red witness was a player
 3.30 units from a radius-4 center at age 0.33 seconds who survived because only
 ignition applied damage. Retain this temporal case separately from spatial tests.
 
-The `blast-hitbox` native journey walks three humans on the stock Temple, collects
+The `blast-hitbox` native journey uses a seeded four-seat battle on the stock
+Temple. One ordinary aimed, timed throw breaks exposed cover at its face and
+corner, leaves shielded cover standing and credits both player hits to the thrower.
+The corner-hit block and the side-hit player have their centers outside the
+damage sphere. The touchdown and blast captures accompany the live snapshot receipt.
+
+The journey also walks three humans on the stock Temple, collects
 Remote, pumps/aims/throws and detonates over the victim. It checks the actual blast
 event's position and death, and captures the held bomb, overhead flight and
 explosion. It also enters small and three-pump blooms after surviving ignition,
@@ -686,8 +696,10 @@ preset through Settings. See the [capture provenance](../media/greedy-waterwheel
 geometry, four/eight-player battles, gallery traversal, barrel loot, fireballs,
 pointer picking, landing reticle alignment and local pause. The ocean must
 remain fixed while the complete ship assembly moves, with accepted positions
-unchanged. `sea-sick-network` joins server-backed and player-hosted rooms and
-observes the host on a raised gallery with a supported bomb.
+unchanged. The same journey samples five minutes of scenery travel at the
+battle camera, checking repeated visible passes, offscreen wraps, and surf
+alignment with the lighthouse shoal. `sea-sick-network` joins server-backed and
+player-hosted rooms and observes the host on a raised gallery with a supported bomb.
 `sea-sick-regression` pairs those with first-use, scenery, framing and aim
 checks. Inspect ordinary Low/Medium/High, Night, both aspect ratios and motion;
 the oblique inspection view is supplementary. [Contract and references](../sea-sick.md).
@@ -1041,10 +1053,11 @@ Research proposals for parity and delivery (not qualification receipts) are in
 
 - Crossplay lifetimes are one nested contract (`crossplay.PEER_START_SECONDS`,
   `SERVER_LIFETIME_SECONDS`, `ARTIFACT_CAP_SECONDS`), enforced by a test that
-  parses `crossplay.yml`. Artifact waits track only producers of still-missing
-  artifacts. A missing artifact whose producer ended fails promptly. Job
-  lookups use the current attempt, which returned job state when the
-  run-wide listing returned HTTP 502 on the
+  parses `crossplay.yml`. A client publishes a setup artifact before warming
+  its renderer. Artifact waits check the current attempt for completed producers
+  of still-missing artifacts and report which producer ended or what timed out.
+  The attempt-specific endpoint returned job state when the run-wide listing
+  returned HTTP 502 on the
   [second attempt of Verification 46914200529](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46914200529/attempts/2).
 - `NetworkSession.DeadlineObserved` is the first socket receipt of the current
   room deadline, published as one immutable record. The exact 60 s reset and

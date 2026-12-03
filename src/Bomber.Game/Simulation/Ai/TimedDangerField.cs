@@ -35,6 +35,8 @@ internal sealed class TimedDangerField
         return !RemoteApplies(cell,viewer)||leave<RemoteBegin||enter>_remoteEnds[cell];
     }
     private const float RemoteBegin=.65f;
+    private const float BlastClearance=.45f;
+    private const float MovementPerTick=BlastSession.OrdinaryPlayerSpeed/30;
     /// <summary>Earliest visible threat to <paramref name="viewer"/> in a cell.</summary>
     public float Begin(int cell,string? viewer) => RemoteApplies(cell,viewer)?Math.Min(Begins[cell],RemoteBegin):Begins[cell];
     /// <summary>Latest visible threat to <paramref name="viewer"/> in a cell.</summary>
@@ -96,10 +98,10 @@ internal sealed class TimedDangerField
             if(_exclusive[i]&&time>=RemoteBegin)
             {
                 _remoteOwner=b.OwnerId??"unknown";
-                AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius+.45f,ignoreSoftCover,time,4,remote:true);
+                AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius,ignoreSoftCover,time,4,remote:true);
                 _remoteOwner=null;
             }
-            else AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius+.45f,ignoreSoftCover,time,b.IsRemote?4:time+.55f);
+            else AddSphere(soft,b.X,Height(b),b.Z,b.BlastRadius,ignoreSoftCover,time,b.IsRemote?4:time+.55f);
             // Gusts push resting bombs across the snow. Cover the forecast drift
             // path until detonation; players or bombs can stop it anywhere along it.
             if(Wind is not null&&b.State is BombState.Resting or BombState.Rolling)AddDrift(soft,b,time);
@@ -121,14 +123,16 @@ internal sealed class TimedDangerField
                     if(rolling&&!b.IsBouncy&&(!_graph.Walkable[along]||soft.IsAlive((int)MathF.Floor(x),(int)MathF.Floor(z))))break;
 
                     // Ricochets can reverse direction at stone; cover the reflected side as well.
-                    if(b.IsBouncy)AddSphere(soft,b.X-vx*t,b.State==BombState.Flying?b.FlyY:_stage.SurfaceAt(b.X-vx*t,b.Z-vz*t,Height(b)),b.Z-vz*t,b.BlastRadius+.45f,b.IsRed,Math.Max(0,time-.15f),time+.65f);
-                    if(b.State==BombState.Flying)AddSphere(soft,x,b.FlyY,z,b.BlastRadius+.45f,b.IsRed,Math.Max(0,time-.15f),time+.65f);
-                    AddSphere(soft,x,_stage.SurfaceAt(x,z,Height(b)),z,b.BlastRadius+.45f,b.IsRed,Math.Max(0,time-.15f),time+.65f);
+                    if(b.IsBouncy)AddSphere(soft,b.X-vx*t,b.State==BombState.Flying?b.FlyY:_stage.SurfaceAt(b.X-vx*t,b.Z-vz*t,Height(b)),b.Z-vz*t,b.BlastRadius,b.IsRed,Math.Max(0,time-.15f),time+.65f);
+                    if(b.State==BombState.Flying)AddSphere(soft,x,b.FlyY,z,b.BlastRadius,b.IsRed,Math.Max(0,time-.15f),time+.65f);
+                    AddSphere(soft,x,_stage.SurfaceAt(x,z,Height(b)),z,b.BlastRadius,b.IsRed,Math.Max(0,time-.15f),time+.65f);
                 }
             }
         }
-        if(meteors is not null)foreach(var m in meteors)AddSphere(soft,m.X,_stage.SurfaceAt(m.X,m.Z),m.Z,BlastStages.MeteorBlastRadius+.45f,false,Math.Max(0,m.Remaining-.15f),m.Remaining+.55f);
-        foreach(var h in hazards)AddSphere(soft,h.X,h.Y,h.Z,h.Radius+.45f,h.IsRed,0,h.LifeTimer+.1f);
+        if(meteors is not null)foreach(var m in meteors)AddSphere(soft,m.X,_stage.SurfaceAt(m.X,m.Z),m.Z,BlastStages.MeteorBlastRadius,false,Math.Max(0,m.Remaining-.15f),m.Remaining+.55f);
+        // Leave room to steer from off-center while damage is already active.
+        foreach(var h in hazards)AddSphere(soft,h.X,h.Y,h.Z,h.Radius,h.IsRed,0,h.LifeTimer+.1f,
+            clearance:BlastGeometry.PlayerRadius+MovementPerTick);
     }
     /// <summary>A visible short fuse can trigger a longer fuse; propagate until the earliest chain time stabilizes.
     /// Soft cover may disappear before another detonation: future threats conservatively retain stone cover only.</summary>
@@ -170,9 +174,9 @@ internal sealed class TimedDangerField
             float floor=BombThrowRules.LandingHeight(position.X,position.Z,_flightSurface,_flightKind,_flightCover,_flightObstacle,_stage.SoftBlockHeight);
             if(position.Y>floor)continue;
             if(position.X<0||position.Z<0||position.X>=_stage.Width||position.Z>=_stage.Height)return;
-            AddSphere(soft,position.X,floor,position.Z,.95f,true,Math.Max(0,t-.25f),t+.15f);
+            AddSphere(soft,position.X,floor,position.Z,.95f,true,Math.Max(0,t-.25f),t+.15f,impact:true);
             float burst=t+ThrownLandingFuse;
-            AddSphere(soft,position.X,floor,position.Z,b.BlastRadius+.45f,b.IsRed,Math.Max(0,Math.Min(time,burst)-.15f),Math.Max(time,burst)+.55f);
+            AddSphere(soft,position.X,floor,position.Z,b.BlastRadius,b.IsRed,Math.Max(0,Math.Min(time,burst)-.15f),Math.Max(time,burst)+.55f);
             return;
         }
     }
@@ -195,7 +199,7 @@ internal sealed class TimedDangerField
             float x=b.X+b.VX*t,z=b.Z+b.VZ*t;
             int cell=_graph.Cell(x,z,y);
             if(cell<0||!b.IsBouncy&&(!_graph.Walkable[cell]||soft.IsAlive((int)MathF.Floor(x),(int)MathF.Floor(z))))break;
-            AddSphere(soft,x,_stage.SurfaceAt(x,z,y),z,.95f,true,Math.Max(0,t-.3f),t+.2f);
+            AddSphere(soft,x,_stage.SurfaceAt(x,z,y),z,.95f,true,Math.Max(0,t-.3f),t+.2f,impact:true);
         }
     }
     /// <summary>Immediate impact threat along the lane a kicked bomb would roll.</summary>
@@ -207,12 +211,13 @@ internal sealed class TimedDangerField
             float x=bomb.X+dx*along,z=bomb.Z+dz*along;
             int cell=_graph.Cell(x,z,y);
             if(cell<0||!_graph.Walkable[cell]||soft.IsAlive((int)MathF.Floor(x),(int)MathF.Floor(z)))break;
-            AddSphere(soft,x,y,z,.95f,true,0,KickWindow);
+            // The kick can arrive while the player's last movement input is still held.
+            AddSphere(soft,x,y,z,.95f+MovementPerTick,true,0,KickWindow,impact:true);
         }
     }
     private const float KickLaneCells=7,KickWindow=.8f;
     public void AddHypothetical(SoftBlockGrid soft,BlastBomb bomb,float reactionMargin)
-    {AddSphere(soft,bomb.X,Height(bomb),bomb.Z,bomb.BlastRadius+.45f,bomb.IsRed,Math.Max(0,bomb.FuseTimer-reactionMargin),bomb.FuseTimer+.55f);}
+    {AddSphere(soft,bomb.X,Height(bomb),bomb.Z,bomb.BlastRadius,bomb.IsRed,Math.Max(0,bomb.FuseTimer-reactionMargin),bomb.FuseTimer+.55f);}
     private void AddDrift(SoftBlockGrid soft,BlastBomb b,float time)
     {
         float x=b.X,z=b.Z,y=Height(b),horizon=Math.Min(b.IsRemote?2:time,4),covered=0;
@@ -227,21 +232,28 @@ internal sealed class TimedDangerField
             if(cell<0||!_graph.Walkable[cell]||Math.Abs(_graph.Height[cell]-y)>.3f||soft.IsAlive((int)MathF.Floor(nx),(int)MathF.Floor(nz)))break;
             covered+=MathF.Abs(nx-x)+MathF.Abs(nz-z);x=nx;z=nz;
             if(covered<.3f)continue;
-            covered=0;AddSphere(soft,x,y,z,b.BlastRadius+.45f,b.IsRed,Math.Max(0,time-.15f),b.IsRemote?4:time+.55f);
+            covered=0;AddSphere(soft,x,y,z,b.BlastRadius,b.IsRed,Math.Max(0,time-.15f),b.IsRemote?4:time+.55f);
         }
-        AddSphere(soft,x,y,z,b.BlastRadius+.45f,b.IsRed,Math.Max(0,time-.15f),b.IsRemote?4:time+.55f);
+        AddSphere(soft,x,y,z,b.BlastRadius,b.IsRed,Math.Max(0,time-.15f),b.IsRemote?4:time+.55f);
     }
     private float Height(BlastBomb b)=>b.State==BombState.Flying?b.FlyY:b.State==BombState.Resting?b.LandingY??_stage.SurfaceAt(b.X,b.Z,b.Tier):_stage.SurfaceAt(b.X,b.Z,b.Tier);
     private string? _remoteOwner;
-    private void AddSphere(SoftBlockGrid soft,float x,float y,float z,float radius,bool red,float begin,float end,bool remote=false)
+    private void AddSphere(SoftBlockGrid soft,float x,float y,float z,float radius,bool red,float begin,float end,
+        bool remote=false,bool impact=false,float clearance=BlastClearance)
     {
-        int minX=Math.Max(0,(int)MathF.Floor(x-radius)),maxX=Math.Min(_stage.Width-1,(int)MathF.Ceiling(x+radius));
-        int minZ=Math.Max(0,(int)MathF.Floor(z-radius)),maxZ=Math.Min(_stage.Height-1,(int)MathF.Ceiling(z+radius));
+        float reach = impact ? radius : radius + clearance;
+        int minX=Math.Max(0,(int)MathF.Ceiling(x-reach-.5f)),maxX=Math.Min(_stage.Width-1,(int)MathF.Floor(x+reach-.5f));
+        int minZ=Math.Max(0,(int)MathF.Ceiling(z-reach-.5f)),maxZ=Math.Min(_stage.Height-1,(int)MathF.Floor(z+reach-.5f));
         for(int cz=minZ;cz<=maxZ;cz++)for(int cx=minX;cx<=maxX;cx++)
         {
             for(int cell=cz*_graph.Width+cx;cell<_graph.Count;cell+=_stage.Width*_stage.Height)
             {
-                if(_graph.Walkable[cell]&&BlastGeometry.HitsPlayer(_stage,soft,x,y,z,radius,cx+.5f,_graph.Height[cell],cz+.5f,red||begin>0))
+                if(!_graph.Walkable[cell])continue;
+                float floor = _graph.Height[cell];
+                bool threatened = impact
+                    ? BlastGeometry.IncludesPlayerCenterline(_stage,soft,x,y,z,radius,cx+.5f,floor,cz+.5f,true)
+                    : BlastGeometry.ThreatensPlayer(_stage,soft,x,y,z,radius,cx+.5f,floor,cz+.5f,clearance,red||begin>0);
+                if(threatened)
                 {
                     if(remote)
                     {

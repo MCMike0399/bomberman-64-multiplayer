@@ -450,7 +450,7 @@ public sealed partial class BlastSession
             int distance=Math.Abs(_aiGraph.X(cell)-_aiGraph.X(goal))+Math.Abs(_aiGraph.Z(cell)-_aiGraph.Z(goal));
             score+=_aiProfile.GoalCommitmentBonus/(1+distance);
         }
-        if(_aiFireRemote is {} remote&&BlastGeometry.HitsPlayer(_stage,_softBlocks,remote.X,BombY(remote),remote.Z,remote.BlastRadius+.45f,x,y,z,remote.IsRed))
+        if(_aiFireRemote is {} remote&&BlastGeometry.ThreatensPlayer(_stage,_softBlocks,remote.X,BombY(remote),remote.Z,remote.BlastRadius,x,y,z,.45f,remote.IsRed))
             score-=RemoteClearancePenalty;
         // Once water is close, prefer a reachable higher refuge instead of idling on a doomed low terrace.
         if(WaterLevelAfter(12)>=y)score+=y*3;
@@ -459,7 +459,7 @@ public sealed partial class BlastSession
     private bool BotAdjacentCover(int cell) => cell>=0&&_aiCover[cell];
     private bool BotEnemyInRange(float x,float y,float z,float radius,string owner,bool red)
     {
-        foreach(var p in _players.Values)if(p.Id!=owner&&p.Alive&&!p.Ghost&&BlastGeometry.HitsPlayer(_stage,_softBlocks,x,y,z,radius,p.X,p.Y,p.Z,red))return true;
+        foreach(var p in _players.Values)if(p.Id!=owner&&p.Alive&&!p.Ghost&&BlastGeometry.IncludesPlayerCenterline(_stage,_softBlocks,x,y,z,radius,p.X,p.Y,p.Z,red))return true;
         return false;
     }
     private BlastBomb? BotRemoteWorthFiring(BlastPlayer bot)
@@ -483,7 +483,7 @@ public sealed partial class BlastSession
         foreach(var b in _bombs)if(!b.Exploded&&b.OwnerId==bot.Id&&b.IsRemote&&b.State!=BombState.Carried)
         {
             // Match authority selection: the oldest eligible remote may be rolling or flying.
-            if(BlastGeometry.HitsPlayer(_stage,_softBlocks,b.X,BombY(b),b.Z,b.BlastRadius+.45f,bot.X,bot.Y,bot.Z,b.IsRed))return false;
+            if(BlastGeometry.ThreatensPlayer(_stage,_softBlocks,b.X,BombY(b),b.Z,b.BlastRadius,bot.X,bot.Y,bot.Z,.45f,b.IsRed))return false;
             if(!BotRemoteUseful(bot,b))return false;
             int cell=_aiGraph.Cell(bot.X,bot.Z,bot.Y);if(cell<0)return false;
             // Triggering the oldest remote can ignite a second bomb beside its owner.

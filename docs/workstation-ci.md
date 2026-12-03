@@ -51,9 +51,11 @@ One guest serves one job. Before the GitHub runner starts a step, the guest
 hook verifies the workflow identity and waits for the operator controller to
 confirm the exact main job is assigned to that guest. The runner and guest are
 discarded when the job exits. The controller refreshes `BLAST_DIVEMAC_READY_AT`
-while the host is available (one 4-vCPU, 8 GiB guest). If the controller stops
-advertising readiness, newly scoped runs select hosted macOS after two
-minutes. To return to hosted immediately, stop the controller and set the
+while the host is available (one 4-vCPU, 8 GiB guest). The controller clears
+the heartbeat on its first poll that detects memory pressure, a busy guest or
+desktop lock, or a failed readiness probe. Newly scoped runs then select hosted
+macOS. If the controller disappears without clearing the heartbeat, it expires
+after two minutes. To return to hosted immediately, stop the controller and set the
 variable to `0`. If a DiveMac job failed after picking up the work,
 rerun failed jobs. If it is still queued without a runner, cancel that
 Verification run and dispatch a fresh one after clearing the heartbeat.
@@ -198,3 +200,41 @@ Before moving the game origin, drain the active node and verify zero hosted
 lobbies and players in the authenticated fleet view. Keep one server and relay
 active for `blast-workstation` at a time. For rollback, stop the R13 origin before
 starting the retained R11 origin, then verify the public player route.
+
+## R13 game worker firewall
+
+The production Podman container uses host networking. Its nonroot game process
+runs under a subordinate Linux UID allocated to `blast`. The game initiates TCP
+connections to the IPv4 loopback origin for its health check and to the local
+Valkey tunnel for matchmaking. Player WebSocket and HTTP responses travel in
+the reply direction. The host relay and deployment runner use the base account.
+
+[The worker firewall](../tools/cluster/worker_firewall.py) enforces those paths
+for the production account's subordinate UIDs. It also denies the `blast-ci`
+account and its subordinate UIDs access to either production port on local
+addresses. Reserve the production account's subordinate range for the game.
+Keep the container nonroot, with all capabilities dropped and privilege
+escalation disabled. When changing the backplane or origin ports, update the
+firewall arguments in the same maintenance window.
+
+On R13, test the rules with the actual Podman account allocations in a fresh
+network namespace using the checkout command below.
+
+```sh
+sudo unshare --net python3 tools/cluster/check_worker_firewall.py
+```
+
+Install `worker_firewall.py` as a root-owned file under `/usr/local/libexec`.
+Install [the drop-in](../deploy/cluster/worker-firewall.conf) under
+`/etc/systemd/system/blast-egress.service.d/` and run `systemctl daemon-reload`.
+The enabled host egress service loads the policy at startup. Run the loader
+directly as root to replace the live `inet blast_worker` table atomically.
+
+```sh
+/usr/bin/python3 -I /usr/local/libexec/worker_firewall.py --origin-port 18496 --backplane-port 16379
+```
+
+Check the worker's mapped identity with `podman top blast-cluster-server-1 huser user comm`
+as the production account. Verify container health and a public client match.
+To roll back this policy, remove its systemd drop-in, reload systemd, and run
+`nft delete table inet blast_worker` as root.

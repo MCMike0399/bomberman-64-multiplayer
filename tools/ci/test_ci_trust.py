@@ -78,6 +78,12 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertEqual({'package','startup-gate'},self.needs('update-gate'))
         self.assertEqual({'package','server'},self.needs('mac-regression-parts'))
 
+    def test_ready_pr_mac_regression_queues_one_part_at_a_time(self):
+        regression=self.job('mac-regression-parts')
+        self.assertIn("max-parallel: ${{ github.event_name == 'pull_request' && 1 || 3 }}",regression)
+        self.assertIn("""github.event_name != 'pull_request' && '["tours-1","tours-2","other-cases"]'""",regression)
+        self.assertIn("""contains(github.event.pull_request.labels.*.name, 'ci:tours') && '["other-cases","tours-1","tours-2"]' || '["other-cases"]'""",regression)
+
     def test_all_private_functional_builds_allow_only_main_or_same_repo_prs(self):
         text=WORKFLOW.read_text()
         expected="""needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
@@ -104,7 +110,6 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertIn("format('Blast-Circuit-{0}-smoke', matrix.target)", crossplay)
         self.assertIn('name: Exported macos-arm64 regression', text)
         self.assertIn('name: Exported ${{ matrix.target }} smoke', text)
-        self.assertIn("""fromJSON((github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ci:tours')) && '["tours-1","tours-2","other-cases"]' || '["other-cases"]')""", text)
         for part in ('tours-1', 'tours-2', 'other-cases'):
             self.assertIn(f'name: Blast-Circuit-macos-arm64-regression-{part}\n          path: artifacts/{part}', text)
         self.assertNotIn('--functional-only', text)

@@ -10,6 +10,9 @@ static class AgencyChecks
         int checks=0;
         void Check(bool passed,string name){if(!passed)throw new Exception(name);checks++;Console.WriteLine("PASS "+name);}
 
+        var easyPatrol=AgencyDiagnostics.PressureSweep("easy",true,startingBombs:3);
+        Check(easyPatrol.Deaths==0,$"Easy CPU survives all 24 patrol variants after kick recovery (deaths={easyPatrol.Deaths})");
+
         // Up & Down Easy seed 64 shuffled 84 consecutive single-cell reversals beside
         // the idle player and bombed once in a minute: its Bouncing bomb's 3.5-second
         // fuse outlasted Easy's 3.1-second escape horizon, so standing still looked safe.

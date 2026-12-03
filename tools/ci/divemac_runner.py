@@ -237,8 +237,15 @@ def main(argv=None):
         with lock_path.open('a') as lock:
             while True:
                 try:
-                    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    if ready(args.tart, args.base_vm):
+                    available = False
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        available = ready(args.tart, args.base_vm)
+                    finally:
+                        if not available and last_beat:
+                            heartbeat(0)
+                            last_beat = 0
+                    if available:
                         selected = next_job()
                         if selected:
                             if selected[2]['id'] != attempted_job:
