@@ -157,6 +157,8 @@ public partial class TempleStageView
         bool night=_lighting?.Label=="Night";
         water.SetShaderParameter("deep_color",new Color(night?"08172e":"123859"));
         water.SetShaderParameter("surface_color",new Color(night?"183c5b":"3d7194"));
+        if(GraphicsQuality.Current==GraphicsPreset.Low)
+            water.SetShaderParameter("submerged_blend",.50f);
         foreach(var paint in _buoyBeaconPaint)
         {
             paint.AlbedoColor=new Color(night?"ffd38b":"e9ad50");
@@ -172,7 +174,11 @@ public partial class TempleStageView
 
     private void ProcessGlassBuoy(float delta)
     {
-        if(WeatherActive)_seaClock+=delta;
+        if(WeatherActive)
+        {
+            _seaClock+=delta;
+            ProcessObservatoryStingray();
+        }
         float pulse=.5f+.5f*PresentationMath.Sin(_seaClock*.70f);
         bool night=_lighting?.Label=="Night";
         foreach(var lens in _buoyBeaconPaint)

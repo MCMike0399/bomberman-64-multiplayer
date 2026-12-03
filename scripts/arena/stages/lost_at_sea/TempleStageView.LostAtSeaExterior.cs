@@ -7,13 +7,9 @@ namespace BlastCircuit.Arena.Stages;
 public partial class TempleStageView
 {
     private Node3D? _observationBuoy;
-    // Large forms only: one wreck, slow manta and distant bell buoy replace the
-    // radial scatter of coral pads. Fine finishing waits for shape-study review.
     private void BuildLostAtSeaExterior()
     {
         var wreck=new Node3D{Name="SunkenWreck",Position=new(5.2f,-1.25f,7.9f),Basis=PresentationMath.Rotation(new(0,Mathf.Pi/2,0))};_scenery!.AddChild(wreck);
-        // A broad, faint moonlit shape remains legible through the panes from
-        // the opening; movement is reserved for the manta, not the wreck.
         var timber=new StandardMaterial3D{AlbedoColor=new("708b98"),Roughness=.87f,
             EmissionEnabled=true,Emission=new("526b82"),EmissionEnergyMultiplier=.12f};
         var ribs=new StandardMaterial3D{AlbedoColor=new("91a8af"),Roughness=.9f,
@@ -23,27 +19,7 @@ public partial class TempleStageView
         var plank=RoundedBox(wreck,new(-.8f,-.05f,.55f),new(1.4f,.10f,.25f),timber,.4f);
         plank.Basis=PresentationMath.Rotation(new(0,.3f,0));
 
-        var manta=new Node3D{Name="MantaRay",Position=new(10.5f,-.92f,13.1f)};_scenery.AddChild(manta);
-        var dark=new StandardMaterial3D{AlbedoColor=new("688e9b"),Roughness=.93f,
-            EmissionEnabled=true,Emission=new("35576b"),EmissionEnergyMultiplier=.04f};
-        var wing=new SurfaceTool();wing.Begin(Mesh.PrimitiveType.Triangles);
-        Vector2[] shape=[new(0,-1.1f),new(.75f,-.7f),new(2.6f,-.35f),new(2.1f,.65f),new(.4f,1),new(0,.7f),new(-.4f,1),new(-2.1f,.65f),new(-2.6f,-.35f),new(-.75f,-.7f)];
-        for(int i=0;i<shape.Length;i++)
-        {
-            int j=(i+1)%shape.Length;var a=shape[i];var b=shape[j];
-            Vector3 P(Vector2 v,float y)=>new(v.X,y,v.Y);
-            BuoyTriangle(wing,new(0,.1f,0),P(a,0),P(b,0),Vector3.Up);
-            BuoyTriangle(wing,new(0,-.08f,0),P(b,-.06f),P(a,-.06f),Vector3.Down);
-            BuoyQuad(wing,P(a,0),P(a,-.06f),P(b,-.06f),P(b,0),new(a.X+b.X,0,a.Y+b.Y));
-        }
-        wing.Index();manta.AddChild(new MeshInstance3D{Name="GlassBuoyMantaSilhouette",Mesh=wing.Commit(),MaterialOverride=dark});
-        RoundedBox(manta,new(0,-.015f,1.7f),new(.12f,.10f,2.3f),dark,.6f);
-        _sceneryMotion.Add(_=>
-        {
-            float phase=_seaClock*Mathf.Tau/84;
-            manta.Position=new(Width/2f+PresentationMath.Sin(phase)*3.2f,-.92f+PresentationMath.Sin(phase*2)*.06f,Depth/2f+PresentationMath.SinCos(phase).Cos*2.6f);
-            manta.Basis=PresentationMath.Rotation(new(0,PresentationMath.Sin(phase)*.2f,0));
-        });
+        BuildObservatoryStingray();
 
         var buoy=new Node3D{Name="BellBuoy",Position=new(-3.5f,-.45f,12.2f)};AddChild(buoy);_observationBuoy=buoy;
         var white=_art.Toy(new("dde7df"),.64f);var orange=_art.Toy(new("d8743e"),.65f);var rubber=_art.Toy(new("25354b"),.9f);var brass=_art.Toy(new("d2b36c"),.55f);

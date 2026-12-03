@@ -1,7 +1,7 @@
 # Lost at Sea
 
-Lost at Sea is a flat salvage observatory over a submerged wreck. Violet
-glass rewards long slides, while the rubber treads and pale rim let players
+Lost at Sea is a flat salvage observatory where a stingray circles a submerged
+wreck. Violet glass rewards long slides, while the rubber treads and pale rim let players
 stop sharply. Four corner-sector beacons announce incoming waves. The same
 authority governs local, dedicated-server and player-hosted matches.
 
@@ -27,6 +27,10 @@ The 21×21 footprint, eight starts, sector beacons, cargo and traction constants
 are Blast Circuit tuning. The salvage pontoon, submerged forms and layout
 are independently authored. The deck stays flat, so its routing decisions
 come from traction and the beacon signals.
+The user's stingray reference is the original stage archive, which lists the
+ray separately from the map. Blast Circuit uses a procedural spotted disc,
+tapered tail and an authored swim route for its observatory.
+[The Models Resource archive](https://models.spriters-resource.com/nintendo_64/bomberman64/asset/328939/)
 
 Konami's *Super Bomberman R* update describes Desert Fort and Classic Conveyor
 Belt as stages where terrain movement creates a positioning decision. For
@@ -99,8 +103,11 @@ with hazard-striped edges, orange rescue beacons and a submerged winch hatch.
 The orange warning footprint turns into a cyan wash at the accepted impact.
 Both cues appear on Low. The decorative deck light goes dark during the surge
 so the active beacon stays distinct at Night. A pausable clock drives the glass
-finish and manta.
-Menu miniatures show the traction routes and omit the outboard scenery.
+finish and the stingray's motion. The ray crosses the glass, dives under the
+east pontoon, swims around every side of the observatory and comes back under
+the south pontoon. Every preset reveals the real mesh through the panes and
+the open water. The ray is collision-free set dressing in local and
+online arenas. Menu miniatures show the traction routes and omit marine scenery.
 
 Focused `Bomber.Game.Tests -- --lost-at-sea` checks terrain, eight rim seats,
 ordinary-input coasting/countersteering, immediate rim stops, unchanged ordinary
@@ -108,13 +115,14 @@ arenas, planted carried aim, finite settling/reset, real kicked-bomb glass/rim
 contrast with unchanged fuses, seeded scalable cargo, all four warnings,
 an ordinary knockdown and Hurry escape/impact.
 The `lost-at-sea` journey adds actual menu/scene construction, presets/lighting,
-moving fish, rim/glass input comparison, a real kicked-bomb slide, eight-player CPU
+the swimming stingray, rim/glass input comparison, a real kicked-bomb slide, eight-player CPU
 combat and the warning/impact on the rendered deck. `lost-at-sea-network`
 drives real dedicated and peer rooms, with a second client witnessing the stage,
 post-release inertia and the active beacon.
 Both are in `tour-25`, included in `all`; the local case is also in core headless
-and stage fidelity. Headless assertions cannot approve the glass appearance,
-under-floor fish visibility, gameplay readability or art quality.
+and stage fidelity. The graphical `lost-at-sea-depth-witness` checks the ray
+against hidden controls across presets, pause and a full swim. Use the rendered
+captures to judge the glass, stingray visibility and gameplay readability.
 
 ## Current gameplay verification
 

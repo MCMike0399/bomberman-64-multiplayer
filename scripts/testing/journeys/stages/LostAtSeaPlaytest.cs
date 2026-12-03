@@ -87,61 +87,163 @@ public partial class PlaytestDriver
 
     private async Task LostAtSeaDepthWitness()
     {
-        Check(!_headless,"under-glass visibility requires an actual renderer, never scene-node presence");
-        Event("glass-depth-witness-policy",new{ordinaryInputs=true,stateMutation=false,
-            controls="labelled presentation-only hidden-subject comparisons in the opening phase"});
-        var original=_root.Preferences.Graphics;var lighting=_root.Preferences.StageLighting;
+        Check(!_headless, "under-glass visibility requires an actual renderer");
+        Event("glass-depth-witness-policy", new { controls = "paired images with presentation frozen and subject visible/hidden" });
+        var original = _root.Preferences.Graphics;
+        var lighting = _root.Preferences.StageLighting;
         try
         {
-            await SelectGraphics(GraphicsPreset.High);await SelectLocalLighting(StageTime.Midday);
-            _root.StartLocal(new SessionSettings(Stage:BlastStages.LostAtSea,Bots:0,SuddenDeath:false),1,practice:true);
-            await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"depth witness enters ordinary clear-deck Practice",150);
-            await Frames(12);
-            await Capture("glass-observatory-depth-world-opening");
-            var arena=_root.GetChildren().OfType<ArenaView>().Single();var terrain=AuditDescendants(arena).OfType<TempleStageView>().Single();
-            bool processing=terrain.IsProcessing();terrain.SetProcess(false);
-            try
+            foreach (var (preset, time) in new[]
             {
-                foreach(string name in new[]{"MantaRay","SunkenWreck"})
+                (GraphicsPreset.High, StageTime.Midday), (GraphicsPreset.Medium, StageTime.Midday),
+                (GraphicsPreset.Low, StageTime.Midday), (GraphicsPreset.High, StageTime.Night),
+                (GraphicsPreset.Low, StageTime.Night),
+            })
+            {
+                string label = $"{GraphicsQuality.ToWire(preset)}-{StageLighting.ToWire(time)}";
+                await SelectGraphics(preset);
+                await SelectLocalLighting(time);
+                _root.StartLocal(new SessionSettings(Stage: BlastStages.LostAtSea, Bots: 0, SuddenDeath: false), 1, practice: true);
+                await WaitState(s => s.GetProperty("phase").GetInt32() == 1, "depth witness enters clear-deck Practice on " + label, 150);
+                var terrain = AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
+                var ray = terrain.GetNode<Node3D>("ObservatoryStingray");
+                for (int sample = 0; sample < 345 && !RayCrossingNearPanes(ray); sample++) await Frames(4);
+                Check(ray.IsVisibleInTree() && RayCrossingNearPanes(ray), "the live stingray crosses the near panes on " + label);
+                terrain.SetProcess(false);
+                try
                 {
-                    var subject=AuditDescendants(terrain).OfType<Node3D>().Single(n=>n.Name==name);
-                    var bounds=AuditSubtreeBounds(subject,subject.GetParent<Node3D>().GlobalTransform);
-                    var camera=_root.GetViewport().GetCamera3D()!;
-                    var min=new Vector2(float.MaxValue,float.MaxValue);var max=new Vector2(float.MinValue,float.MinValue);
-                    for(int i=0;i<8;i++)
-                    {var screen=camera.UnprojectPosition(bounds.GetEndpoint(i));min=min.Min(screen);max=max.Max(screen);}
-                    await Capture("glass-depth-"+name+"-visible");string visible=_screenshots[^1];
-                    try{subject.Visible=false;await Capture("glass-depth-"+name+"-hidden-control");}
-                    finally{subject.Visible=true;}
-                    using var before=Image.LoadFromFile(visible);using var after=Image.LoadFromFile(_screenshots[^1]);
-                    var logical=_root.GetViewport().GetVisibleRect().Size;
-                    var scale=new Vector2(before.GetWidth()/logical.X,before.GetHeight()/logical.Y);
-                    var roi=new Rect2(min*scale,(max-min)*scale).Grow(10);
-                    int x0=Math.Clamp((int)roi.Position.X,0,before.GetWidth()-1),x1=Math.Clamp((int)roi.End.X,0,before.GetWidth());
-                    int y0=Math.Clamp((int)roi.Position.Y,0,before.GetHeight()-1),y1=Math.Clamp((int)roi.End.Y,0,before.GetHeight());
-                    int changed=0;float maximum=0;
-                    for(int y=y0;y<y1;y++)for(int x=x0;x<x1;x++)
-                    {
-                        var a=before.GetPixel(x,y);var b=after.GetPixel(x,y);
-                        float delta=Math.Max(Math.Abs(a.R-b.R),Math.Max(Math.Abs(a.G-b.G),Math.Abs(a.B-b.B)))*255;
-                        maximum=Math.Max(maximum,delta);if(delta>=6)changed++;
-                    }
-                    Event("glass-depth-pixel-witness",new{name,changed,maximum,roi=new{x0,x1,y0,y1},
-                        scope="visible-image contrast only; recognition and art approval require image review"});
-                    Check(changed>=200&&maximum>=10,name+" visibly affects rendered pixels through the glass at the normal battle camera");
-                    await Capture("glass-depth-"+name+"-restored");
+                    await CheckGlassSubjectPixels(ray, label);
+                    if (preset == GraphicsPreset.High && time == StageTime.Midday)
+                        await CheckGlassSubjectPixels(terrain.Scenery!.GetNode<Node3D>("SunkenWreck"), label);
                 }
+                finally { terrain.SetProcess(true); }
+
+                if (preset == GraphicsPreset.High && time == StageTime.Midday)
+                    await CheckStingrayRoute(terrain, ray);
+                if (preset == GraphicsPreset.Low && time == StageTime.Midday)
+                {
+                    for (int sample = 0; sample < 200 && OpenWaterSide(terrain, ray.Position) != "east"; sample++) await Frames(4);
+                    Check(OpenWaterSide(terrain, ray.Position) == "east", "the Low stingray reaches shallow open water");
+                    await CheckStingrayInOpenWater(terrain, ray, "low-midday-east");
+                }
+                _root.Back();
+                await Frames(3);
             }
-            finally{terrain.SetProcess(processing);}
-            for(int frame=0;frame<6;frame++)
-            {await Frames(15);await Capture("glass-observatory-manta-and-beacon-motion-"+frame,0);}
         }
         finally
         {
-            Input(0,default);
-            if(_root.ActiveSession!=null){_root.Back();await Frames(3);}
-            await SelectGraphics(original);await SelectLocalLighting(lighting);
+            if (_root.ActiveSession != null) { _root.Back(); await Frames(3); }
+            await SelectGraphics(original);
+            await SelectLocalLighting(lighting);
         }
+    }
+
+    private static bool RayCrossingNearPanes(Node3D ray) =>
+        ray.Position is { X: >= 11.5f and <= 12.7f, Y: > -1.1f, Z: >= 12.5f and <= 13.3f }
+        && ray.Basis.Z.X < -.6f;
+
+    private async Task CheckGlassSubjectPixels(Node3D subject, string label)
+    {
+        var bounds = AuditSubtreeBounds(subject, subject.GetParent<Node3D>().GlobalTransform);
+        var camera = _root.GetViewport().GetCamera3D()!;
+        var min = new Vector2(float.MaxValue, float.MaxValue);
+        var max = new Vector2(float.MinValue, float.MinValue);
+        for (int i = 0; i < 8; i++)
+        {
+            var projected = camera.UnprojectPosition(bounds.GetEndpoint(i));
+            min = min.Min(projected);
+            max = max.Max(projected);
+        }
+
+        string name = subject.Name.ToString();
+        await Capture($"glass-depth-{name}-{label}-visible");
+        string visible = _screenshots[^1];
+        try
+        {
+            subject.Visible = false;
+            await Capture($"glass-depth-{name}-{label}-hidden-control");
+        }
+        finally { subject.Visible = true; }
+        using var before = Image.LoadFromFile(visible);
+        using var after = Image.LoadFromFile(_screenshots[^1]);
+        var logical = _root.GetViewport().GetVisibleRect().Size;
+        var scale = new Vector2(before.GetWidth() / logical.X, before.GetHeight() / logical.Y);
+        var roi = new Rect2(min * scale, (max - min) * scale).Grow(15);
+        int x0 = Math.Clamp((int)roi.Position.X, 0, before.GetWidth()), x1 = Math.Clamp((int)roi.End.X, 0, before.GetWidth());
+        int y0 = Math.Clamp((int)roi.Position.Y, 0, before.GetHeight()), y1 = Math.Clamp((int)roi.End.Y, 0, before.GetHeight());
+        int changed = 0;
+        float maximum = 0;
+        for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            var a = before.GetPixel(x, y);
+            var b = after.GetPixel(x, y);
+            float delta = Math.Max(Math.Abs(a.R - b.R), Math.Max(Math.Abs(a.G - b.G), Math.Abs(a.B - b.B))) * 255;
+            maximum = Math.Max(maximum, delta);
+            if (delta >= 6) changed++;
+        }
+        Event("glass-depth-pixel-witness", new { name, label, changed, maximum });
+        Check(changed >= 200 && maximum >= 10, $"{name} visibly affects rendered pixels at the normal camera on {label}");
+    }
+
+    private async Task CheckStingrayRoute(TempleStageView terrain, Node3D ray)
+    {
+        await KeyPress(Key.Escape);
+        await Frames(3);
+        var paused = ray.Transform;
+        await Frames(15);
+        Check(ray.Transform.IsEqualApprox(paused), "the stingray freezes when the player pauses");
+        await ActivateNamed("ResumeGame");
+
+        var origin = ray.Position;
+        bool crossed = false, underEastPontoon = false, underSouthPontoon = false, returned = false;
+        var visited = new HashSet<string>();
+        for (int sample = 0; sample < 250 && !returned; sample++)
+        {
+            await Frames(6);
+            var point = ray.Position;
+            if (!crossed && point.X > terrain.Width * .62f && point.Z < terrain.Depth - 3 && point.Y > -1.3f)
+            {
+                crossed = true;
+                await Capture("stingray-across-the-glass", 0);
+            }
+            if (!underEastPontoon && crossed && point.X > terrain.Width - 2 && point.X < terrain.Width && point.Y < -2)
+            {
+                underEastPontoon = true;
+                await Capture("stingray-under-east-pontoon", 0);
+            }
+            if (underEastPontoon && OpenWaterSide(terrain, point) is {} side && visited.Add(side))
+                await CheckStingrayInOpenWater(terrain, ray, "high-midday-" + side);
+            if (!underSouthPontoon && visited.Count == 4 && point.Z > terrain.Depth - 2 && point.Z < terrain.Depth && point.Y < -2)
+            {
+                underSouthPontoon = true;
+                await Capture("stingray-under-south-pontoon", 0);
+            }
+            returned = underSouthPontoon && point.DistanceTo(origin) < .65f;
+        }
+        Check(crossed && underEastPontoon && visited.Count == 4 && underSouthPontoon && returned,
+            "the stingray crosses the glass, dives under the east pontoon, visits all four sides and returns under the south pontoon");
+        await Capture("stingray-back-under-the-glass", 0);
+    }
+
+    private static string? OpenWaterSide(TempleStageView terrain, Vector3 point) => point switch
+    {
+        { Y: > -1.75f, Z: > 3f and < 10f } when point.X > terrain.Width + 4f => "east",
+        { Y: > -1.65f, X: > 8f and < 16f, Z: < -3.7f } => "north",
+        { Y: > -1.75f, X: < -4f, Z: > 10f and < 15f } => "west",
+        { Y: > -1.85f, X: > 11f and < 13.5f } when point.Z > terrain.Depth + .9f => "south",
+        _ => null,
+    };
+
+    private async Task CheckStingrayInOpenWater(TempleStageView terrain, Node3D ray, string label)
+    {
+        var camera = _root.GetViewport().GetCamera3D()!;
+        Vector2 center = camera.UnprojectPosition(ray.GlobalPosition) / _root.GetViewport().GetVisibleRect().Size;
+        Check(center.X is > .015f and < .985f && center.Y is > .10f and < 1.02f,
+            "the ordinary camera frames the ray's open-water pass on " + label);
+        terrain.SetProcess(false);
+        try { await CheckGlassSubjectPixels(ray, "open-water-" + label); }
+        finally { terrain.SetProcess(true); }
     }
 
     private async Task LostAtSeaShapeStudy()
@@ -170,7 +272,7 @@ public partial class PlaytestDriver
                     .Where(n=>n.Name=="SlipperyVioletGlass"||n.Name.ToString().StartsWith("GlassBuoy")||n.Name=="ObservationSea")
                     .Select(n=>(n.Mesh,n.Name.ToString(),n.Name=="SlipperyVioletGlass"||n.Name=="GlassBuoyRimDeck"||n.Name=="ObservationSea")));
                 var intrusions=SceneryIntrusions(terrain);
-                Check(intrusions.Count==0,"wreck, manta and bell buoy stay outside the player's standing volume");
+                Check(intrusions.Count==0,"wreck and surrounding props stay outside the player's standing volume");
                 CheckFraming(BlastStages.LostAtSea,GetWindow().Size);
                 await WaitState(s=>s.GetProperty("hazards").EnumerateArray().Any(h=>h.GetProperty("x").GetSingle() is >=3 and <18&&h.GetProperty("z").GetSingle() is >=3 and <18),
                     "ordinary eight-player combat produces a real blast on the glass",600);
@@ -229,15 +331,26 @@ public partial class PlaytestDriver
             CheckClockwiseMeshes(AuditDescendants(terrain).OfType<MeshInstance3D>()
                 .Where(n=>n.Name.ToString().StartsWith("SalvageGripTread")||n.Name=="SalvageBeaconSector")
                 .Select(n=>(n.Mesh,n.Name.ToString(),true)));
-            CheckFraming(BlastStages.LostAtSea,GetWindow().Size);await Capture("lost-at-sea-eight-player-opening");
+            CheckFraming(BlastStages.LostAtSea,GetWindow().Size);
+            var battleCamera = _root.GetViewport().GetCamera3D()!;
+            float deckLeft = battleCamera.UnprojectPosition(terrain.ToGlobal(new Vector3(0, 0, terrain.Depth))).X;
+            float deckRight = battleCamera.UnprojectPosition(terrain.ToGlobal(new Vector3(terrain.Width, 0, terrain.Depth))).X;
+            float screenFraction = (deckRight - deckLeft) / _root.GetViewport().GetVisibleRect().Size.X;
+            Event("lost-at-sea-deck-width", new { screenFraction });
+            Check(screenFraction >= .64f, "the near deck spans at least 64% of the ordinary battle window");
+            await Capture("lost-at-sea-eight-player-opening");
             foreach(var preset in new[]{GraphicsPreset.Low,GraphicsPreset.Medium,GraphicsPreset.High})
             {
                 if(!_headless)await SelectGraphics(preset);
                 await Capture("lost-at-sea-"+GraphicsQuality.ToWire(preset));
             }
-            var school=AuditDescendants(terrain).OfType<Node3D>().First(n=>n.Name=="MantaRay");
-            var fishBefore=school.Position;await Frames(30);
-            Check(school.Position!=fishBefore,"the large manta mass moves beneath the observation deck");await Capture("lost-at-sea-marine-life-motion");
+            var ray = terrain.GetNode<Node3D>("ObservatoryStingray");
+            Check(!AuditDescendants(ray).OfType<CollisionObject3D>().Any(), "the stingray has no gameplay collision");
+            var before = ray.Position;
+            await Frames(30);
+            Check(ray.Position.DistanceTo(before) > 1f, "the stingray swims beneath the observation deck");
+            Check(SceneryIntrusions(terrain, ray).Count == 0, "the stingray stays below the standing volume");
+            await Capture("lost-at-sea-marine-life-motion");
             if(!_headless)foreach(var time in new[]{StageTime.Morning,StageTime.Afternoon,StageTime.Night})
             {await SelectLocalLighting(time);await Capture("lost-at-sea-lighting-"+StageLighting.ToWire(time));}
             _root.Back();await Frames(3);

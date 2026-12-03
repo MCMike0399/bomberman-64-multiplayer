@@ -22,7 +22,7 @@ public partial class PlaytestDriver
         (BlastStages.FieldOfGrass,["HayRick"]),
         (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockIrisEye","CopperLockOuterWater","LockkeeperServiceBank"]),
         (BlastStages.SeaSick,["Gull"]),
-        (BlastStages.LostAtSea,["SunkenWreck","MantaRay"]),
+        (BlastStages.LostAtSea,["SunkenWreck"]),
         (BlastStages.CircuitGarden,["Jetty","Buoy","Gull"]),
     ];
 
@@ -94,6 +94,9 @@ public partial class PlaytestDriver
                 var gateway=terrain.GetNode<Node3D>("SunkenGateCore");
                 Check(gateway.IsVisibleInTree(),"Low retains the broken gateway seated on its core islet");
             }
+            if(stage==BlastStages.LostAtSea)
+                Check(terrain.GetNode<Node3D>("ObservatoryStingray").IsVisibleInTree(),
+                    "Low retains the live stingray while decorative scenery is hidden");
             await Capture($"scenery-{stage}-low");
             await SelectGraphics(GraphicsPreset.High);await Frames(3);
             terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
