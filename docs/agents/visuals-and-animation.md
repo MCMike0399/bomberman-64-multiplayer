@@ -39,7 +39,7 @@ judging how much of it survives play.
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
 | In the Gutter | The lit lantern points against the flowing water. The eye outlines an occupied cap before a fast shot clears it into the shallow court. |
-| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. The marked sector turns cyan at impact. The tender and diving bell frame the wreck outboard. |
+| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. The marked sector turns cyan at impact. A spotted stingray crosses the viewing panes and circles beneath the pontoon. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
 ## Field of Grass (2026-11-15 source work)
@@ -73,22 +73,19 @@ throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys
 (`tour-25`). Native image review is required for the original marine diorama.
 
-Fresh-advisor B3 refinement: Low keeps wide painted diagonal sky sheens and pane
-bevel highlights instead of relying on screen reflections or bloom. All four
-beacon lenses retain warm unshaded Night emission on Low, with no active point
-lights. Medium/High use at most two soft local pools and retain the depth pass;
-the wreck has a faint opening-round value cue. Recheck the matched seed-64
-matrix plus `lost-at-sea-material-witness`, including its Low Night frame.
-These are source changes until the corresponding native images are reviewed.
+The spotted stingray is the observatory's main landmark. It opens beneath the
+near panes, crosses the court, dives under the east pontoon and swims through
+the open water on all four sides. It returns under the south pontoon. Its
+continuous fins ripple, the tail follows, and the body banks into turns. The ray and its animation live in core arena presentation across
+all presets. Pause freezes the swim. Menu miniatures omit marine scenery.
 
-The High-first Glass Buoy Observatory pass adds a full tube pontoon and a rounded
-rim lip within the unchanged wall crown, with orange corner junctions. A compact
-real rib group sits below the clear inner-left quarter; the slow manta starts
-under the window. Medium retains real depth/refraction. Low retains the same
-pontoon, bell buoy and pulsing lenses, with restrained painted subsurface cues.
-`lost-at-sea-depth-witness` now compares visible/hidden real subjects in the
-opening phase and records six motion frames; only actual images establish that
-the wreck/manta are legible through the glass.
+High and Medium show the real submerged meshes through the depth pass. Low
+blends the glass over the same animated ray without a screen copy and keeps the
+wreck as a painted cue. Low water also blends over shallow geometry so the ray
+can be seen outside the pontoon. The broad glass sheen, amber beacon signal
+and rounded pontoon remain on every preset. The `lost-at-sea-depth-witness` compares the ray
+visible and hidden at the ordinary camera, then follows one full swim. Review
+the images at Midday and Night for silhouette and combat readability.
 
 ## Start with the actual actor
 

@@ -254,6 +254,9 @@ uniform float clarity=.82;
 // TempleStageView places an unseen opaque seabed here so depth-based post effects see
 // a real surface under the open sea. Anything at that depth is treated as open sea.
 uniform float seabed_height=-3.0;
+#ifndef CLEAR_WATER
+uniform float submerged_blend=0.0;
+#endif
 varying vec3 world;
 """ + "\n" + IntegerNoiseHash + "\n" + """
 float noise(vec2 p){
@@ -474,7 +477,13 @@ void fragment(){
   // Stay in the transparent pass so the sampled scene copy contains the opaque
   // shoreline. Early priority plus depth_draw_always then occludes submerged
   // effects without painting water over fire and sparks above the surface.
+#ifdef CLEAR_WATER
   ALPHA=1.0;
+#else
+  ALPHA=1.0;
+  if(submerged_blend>0.0&&!open_sea)
+    ALPHA-=submerged_blend*smoothstep(.04,.17,vertical_depth)*exp(-vertical_depth*.69)*(1.0-foam);
+#endif
 }
 """;
 }

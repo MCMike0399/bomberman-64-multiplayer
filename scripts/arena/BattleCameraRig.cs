@@ -118,7 +118,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
                 foreach(var point in _ship?_shipFitBounds:_bounds){var screen=project(point)/viewport;min=min.Min(screen);max=max.Max(screen);}
                 // Keep the full playable silhouette inside the HUD-safe band while using more
                 // of the available screen for the arena instead of the surrounding water.
-                var delta=(min+max)*.5f-new Vector2(.5f,_training?.445f:_ship?.4675f:_buoy?.49f:_hollow?.48f:.5175f);
+                var delta=(min+max)*.5f-new Vector2(.5f,_training?.445f:_ship?.4675f:_buoy?.475f:_hollow?.48f:.5175f);
                 // Sea Sick earns space for the curved hull and raised ends, and
                 // keeps the near wale above the control-hint row.
                 if(pass==4)

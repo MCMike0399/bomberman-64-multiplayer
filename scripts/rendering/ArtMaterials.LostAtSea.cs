@@ -62,7 +62,7 @@ void fragment(){
  float distance_to_band=abs(mod(diagonal+4.0,8.0)-4.0);
  float sheen=1.0-smoothstep(.8,1.25,distance_to_band);
  // Low has no scene reflection or bloom. Paint a broad, soft sky reflection
- // into the opaque pane instead of asking a specular pinprick to describe it.
+ // onto the pane instead of asking a specular pinprick to describe it.
  // The narrow bright strips flank the real flush mullions, never cover them.
  vec2 pane_size=(glass_bounds.zw-glass_bounds.xy)/3.0;
  vec2 pane_point=mod(arena-glass_bounds.xy,pane_size);
@@ -74,18 +74,13 @@ void fragment(){
  #else
  float sheen_weight=.32;
  float bevel_weight=.30;
- // Low's opaque pane keeps one restrained subsurface cue. Medium/High use
- // the real wreck and manta through their existing depth/refraction pass.
+ // Keep the wreck's painted cue on Low while the real wreck is budgeted out.
  vec2 wreck=vec2(arena.y-7.9,5.2-arena.x);
  float rib=1.0-smoothstep(.035,.09,abs(mod(wreck.x+.5,1.0)-.5));
  rib*=1.0-smoothstep(.64,.80,abs(wreck.y));
  rib*=1.0-smoothstep(2.05,2.40,abs(wreck.x));
  float keel=(1.0-smoothstep(.05,.13,abs(wreck.y)))*(1.0-smoothstep(2.25,2.50,abs(wreck.x)));
- float phase=ambient_clock*6.28318530718/84.0;
- vec2 manta=arena-vec2(10.5+sin(phase)*3.2,10.5+cos(phase)*2.6);
- float wing=max(0.0,1.0-abs(manta.x)/2.6);
- float ray=(1.0-smoothstep(wing*.85,wing*.85+.10,abs(manta.y+.10)))*step(abs(manta.x),2.6);
- body*=1.0-max(max(rib,keel)*.18,ray*.13);
+ body*=1.0-max(rib,keel)*.18;
  #endif
  vec3 reflected_sky=vec3(.48,.57,.85);
  ALBEDO=mix(body,reflected_sky,sheen*sheen_weight*surface_sheen);
@@ -98,10 +93,10 @@ void fragment(){
  if(depth_enabled&&below.w>.5&&below_world.y<world.y-.05){
    float thickness=world.y-below_world.y;
    float feature=1.0-smoothstep(1.1,4.2,thickness);
-   float transmission=.12+feature*.38;
+   float transmission=.12+feature*.49;
    vec3 seen=glass_soft_color(SCREEN_UV,pixel,2.0+thickness*.35);
    float luminance=dot(seen,vec3(.2126,.7152,.0722));
-   seen=mix(seen,vec3(luminance),.38)*vec3(.58,.64,.95);
+   seen=mix(seen,vec3(luminance),.25)*vec3(.68,.73,.97);
    ALBEDO*=1.0-transmission;
    EMISSION+=seen*transmission;
  }
@@ -138,9 +133,13 @@ void fragment(){
    previous=p;previous_t=t;
  }
  #endif
- // Keep the surface in the early transparent pass, but compose the visible
- // submerged geometry explicitly so a pale backing cannot wash out the glass.
+ // Keep writing depth before combat effects. The Low battle glass reveals
+ // the same ray by blending over the opaque scene without a screen copy.
+ #ifdef GLASS_DEPTH
  ALPHA=1.0;
+ #else
+ ALPHA=depth_enabled?.71:1.0;
+ #endif
  METALLIC=0.0;SPECULAR=.24;ROUGHNESS=.27;
  CLEARCOAT=.14;CLEARCOAT_ROUGHNESS=.42;
 }
