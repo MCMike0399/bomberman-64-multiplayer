@@ -95,10 +95,14 @@ def github(*args, attempts=5, pause=time.sleep, deadline=None, now=time.monotoni
         pause(wait if deadline is None else max(0, min(wait, deadline - now())))
 
 
-def run_jobs(deadline=None, now=time.monotonic):
+def attempt_api_path():
     repository, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
     attempt = os.environ.get('GITHUB_RUN_ATTEMPT', '1')
-    return json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100',
+    return f'repos/{repository}/actions/runs/{run_id}/attempts/{attempt}'
+
+
+def run_jobs(deadline=None, now=time.monotonic):
+    return json.loads(github('api', f'{attempt_api_path()}/jobs?per_page=100',
                              deadline=deadline, now=now))['jobs']
 
 
@@ -110,9 +114,7 @@ def job_states(suffixes, jobs):
 def attempt_started():
     """Start of this run attempt. Artifacts are run-scoped, so a rerun still sees
     every earlier attempt's artifacts (run 41095133025 attempt 2 read stale ones)."""
-    repository, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
-    attempt = os.environ.get('GITHUB_RUN_ATTEMPT', '1')
-    return json.loads(github('api', f'repos/{repository}/actions/runs/{run_id}/attempts/{attempt}'))['run_started_at']
+    return json.loads(github('api', attempt_api_path()))['run_started_at']
 
 
 def fresh_artifacts(assets, since):

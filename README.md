@@ -137,7 +137,7 @@ The shared service runs independently of players’ computers. Peer rooms suppor
 
 Choose your download from the [GitHub release page](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/latest): install the Windows `.exe`, make the Linux `.AppImage` executable and run it, or open the Mac `.dmg` and copy the app to Applications. Windows/Linux target x64; Mac targets Apple Silicon. The game and .NET runtime are bundled. Local play needs neither the editor nor a server. Display mode and resolution are remembered; first launch uses fullscreen.
 
-**Settings → Game updates** checks for signed GitHub releases automatically. When an update is ready, leave your room and choose **Restart to update**. A failed launch restores the previous app. [Update details](docs/automatic-updates.md).
+Blast Circuit checks for signed GitHub releases automatically. The main menu's **Updates** button shows a **NEW** badge when a verified update is ready. Open it to check manually or choose **Restart to update** after leaving your room. A failed launch restores the previous app. [Update details](docs/automatic-updates.md).
 
 Windows uses Vulkan with DirectX 12 startup recovery/fallback, Linux uses Vulkan and Mac uses Metal. Windows Settings offers Auto, Vulkan and DirectX 12 for the next launch; a DirectX 12 Start-menu shortcut is also available. The Mac app opts into Game Mode for eligible fullscreen play; macOS controls activation. Mac signing remains ad-hoc, without notarization; Windows executables are not Authenticode signed. Release signatures authenticate the downloads. [Desktop requirements and verification](docs/desktop-clients.md) · [Mac packaging](docs/macos-app.md).
 

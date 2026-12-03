@@ -28,6 +28,8 @@ public partial class PlaytestDriver
         _root.SetProcess(false);
         try
         {
+            await AuditUpdateMenu(menu);
+            _root.Navigate("Settings");await Frames(4);
             menu.UpdateStatus("0.32.0","Ready to install",busy:false,ready:true,canInstall:true);
             await Frames(4);AuditCards("settings-update-ready");await Capture("ui-settings-update-ready");
         }
@@ -50,6 +52,55 @@ public partial class PlaytestDriver
         }
         _root.Navigate("Modes");await Frames(3);
     }
+
+    private async Task AuditUpdateMenu(ArcadeMenu menu)
+    {
+        _root.Navigate("Modes");await Frames(3);
+        var opener=NamedButton("OpenUpdates");
+        var badge=(Control)_root.FindChild("UpdateBadge",true,false)!;
+        var check=NamedButton("MenuCheckUpdates");
+        var install=NamedButton("MenuInstallUpdate");
+        var status=(Label)_root.FindChild("MenuUpdateStatus",true,false)!;
+        menu.UpdateStatus("0.51.0","You have the latest published version.",busy:false,ready:false,canInstall:true);
+        Check(!badge.IsVisibleInTree(),"main menu hides the update badge when current");
+
+        NamedButton("OpenQuit").GrabFocus();await Frames(1);await KeyPress(Key.Left);
+        Check(opener.HasFocus(),"left from Quit reaches Updates");
+        await KeyPress(Key.Enter);
+        Check(_root.ScreenName=="Updates"&&check.IsVisibleInTree()&&!check.Disabled&&!install.IsVisibleInTree(),
+            "Updates opens a manual check directly from the main menu");
+        int checks=0,installs=0;
+        void Checked()=>checks++;
+        void Installed()=>installs++;
+        menu.CheckUpdatesRequested+=Checked;menu.InstallUpdateRequested+=Installed;
+        try
+        {
+            await ActivateNamed("MenuCheckUpdates");
+            Check(checks==1&&installs==0,"Check now requests a check without requesting a restart");
+            menu.UpdateStatus("0.51.0","Downloading and verifying v0.52.0…",busy:true,ready:false,canInstall:true);
+            Check(check.Disabled&&!install.IsVisibleInTree(),"downloading disables actions while verification is pending");
+            await KeyPress(Key.Escape);await Frames(2);
+            Check(_root.ScreenName=="Modes"&&opener.HasFocus()&&!badge.IsVisibleInTree(),
+                "Back restores Updates focus while the download is pending");
+
+            menu.UpdateStatus("0.51.0","v0.52.0 is ready. Restart to update.",busy:false,ready:true,canInstall:true);
+            await Frames(2);
+            Check(badge.IsVisibleInTree(),"a verified update arriving in the main menu shows the notification badge");
+            await Capture("ui-modes-update-ready");
+            await KeyPress(Key.Enter);await Frames(2);
+            Check(_root.ScreenName=="Updates"&&status.Text.Contains("v0.52.0")&&check.Disabled&&
+                install.IsVisibleInTree()&&!install.Disabled&&installs==0,
+                "the ready update shows its version and waits for a separate restart action");
+            await Capture("ui-menu-update-ready");
+            menu.UpdateStatus("0.51.0","v0.52.0 is ready.",busy:false,ready:true,canInstall:false);
+            Check(install.Disabled,"the menu honors the install guard");
+            menu.UpdateStatus("0.51.0","v0.52.0 is ready.",busy:false,ready:true,canInstall:true);
+            await ActivateNamed("MenuInstallUpdate");
+            Check(installs==1,"Restart to update requests installation through the shared action");
+        }
+        finally {menu.CheckUpdatesRequested-=Checked;menu.InstallUpdateRequested-=Installed;}
+    }
+
     /// <summary>Every painted control lies inside its card (respecting real scroll clipping), and single-line fields show all their text.</summary>
     private void AuditCards(string page)
     {

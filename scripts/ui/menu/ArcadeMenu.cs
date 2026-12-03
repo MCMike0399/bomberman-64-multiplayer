@@ -41,8 +41,8 @@ public partial class ArcadeMenu : Control
     private CheckButton _automaticUpdates=null!;
     private CheckButton _performanceMetrics=null!;
     public bool PerformanceMetricsEnabled=>_performanceMetrics.ButtonPressed;
-    private Label _updateStatus=null!;
-    private Button _checkUpdates=null!,_installUpdate=null!,_settingsButton=null!;
+    private Control _updateBadge=null!;
+    private UpdateControls _settingsUpdates=null!,_menuUpdates=null!;
     public bool AutomaticUpdates=>_automaticUpdates.ButtonPressed;
     private JsonElement? _party;
     private string? _localPlayer;
@@ -114,7 +114,7 @@ public partial class ArcadeMenu : Control
         Theme=StudioTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _background=new ArcadeBackdrop();AddChild(_background);_background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _content=new Control();AddChild(_content);_content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildBindings();BuildPause();BuildQuit();
+        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildUpdates();BuildBindings();BuildPause();BuildQuit();
         var footer=new HBoxContainer {AnchorTop=1,AnchorBottom=1,AnchorRight=1,OffsetTop=-58,OffsetBottom=-14,OffsetLeft=58,OffsetRight=-58,Alignment=BoxContainer.AlignmentMode.Center};AddChild(footer);
         // Prompts sit on a soft charcoal pill so they read over any part of the diorama.
         var prompts=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore,SizeFlagsVertical=SizeFlags.ShrinkCenter};
@@ -151,10 +151,10 @@ public partial class ArcadeMenu : Control
     }
     public void ShowScreen(string screen,bool restoreFocus=false)
     {
-        _background.Visible=screen is not ("Pause" or "Settings" or "Bindings" or "Quit") || !_overlayBackground;
+        _background.Visible=screen is not ("Pause" or "Settings" or "Updates" or "Bindings" or "Quit") || !_overlayBackground;
         if(screen=="Bindings"&&_screen!="Bindings")_bindings.Open();
-        // The quit prompt keeps whatever diorama framing was behind it.
-        if(screen!="Quit")_background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();
+        // Compact overlays keep the diorama framing of the page beneath them.
+        if(screen is not ("Quit" or "Updates"))_background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();
         _page=screen;
         _screen=screen is "Practice" or "HostSetup" or "RematchSetup"?"Setup":screen;
         if(screen!="Advanced")_practice=screen=="Practice";
@@ -187,6 +187,7 @@ public partial class ArcadeMenu : Control
         "Setup"=>_stageDial,
         "Results"=>_replay,
         "Settings"=>_volume,
+        "Updates"=>_screens["Updates"].FindChild("UpdatesBack",true,false) as Control,
         "Quit"=>_screens["Quit"].FindChild("QuitCancel",true,false) as Control,
         "Bindings"=>_bindings.Profile,
         // Controls keeps Back as its first focus (and Start target) though Change bindings sits before it.

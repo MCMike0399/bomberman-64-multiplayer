@@ -93,13 +93,31 @@ public partial class ArcadeMenu
         Section(updates,"Game updates");
         _automaticUpdates=new ArcadeToggle {Name="AutomaticUpdates",Text="Check automatically",CustomMinimumSize=new(0,56),ButtonPressed=true};updates.AddChild(_automaticUpdates);
         _automaticUpdates.Toggled+=_=>SettingsChanged?.Invoke();
-        _updateStatus=Hint(updates,"",15);
-
-        var updateActions=StudioTheme.Row(updates,10);
-        _checkUpdates=StudioTheme.Button(updateActions,"Check now",()=>CheckUpdatesRequested?.Invoke());_checkUpdates.Name="CheckUpdates";
-        _installUpdate=StudioTheme.Button(updateActions,"Restart to update",()=>InstallUpdateRequested?.Invoke(),true);_installUpdate.Name="InstallUpdate";_installUpdate.Visible=false;
+        _settingsUpdates=BuildUpdateControls(updates,"");
         var back=StudioTheme.Button(box,"Back",()=>BackRequested?.Invoke());back.Name="SettingsBack";back.CustomMinimumSize=new(220,52);back.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;
         RegisterNavigation("Settings",[],[back],Choices(player),Choices(updates));
+    }
+
+    private sealed record UpdateControls(Label Status,Button Check,Button Install);
+
+    private UpdateControls BuildUpdateControls(Node parent,string prefix)
+    {
+        var status=Hint(parent,"",15);status.Name=prefix+"UpdateStatus";
+        var actions=StudioTheme.Row(parent,10);
+        var check=StudioTheme.Button(actions,"Check now",()=>CheckUpdatesRequested?.Invoke());check.Name=prefix+"CheckUpdates";
+        var install=StudioTheme.Button(actions,"Restart to update",()=>InstallUpdateRequested?.Invoke(),true);
+        install.Name=prefix+"InstallUpdate";install.Visible=false;
+        return new(status,check,install);
+    }
+
+    private void BuildUpdates()
+    {
+        var screen=Screen("Updates");var box=Card(screen,new(420,300),new(600,0));
+        StudioTheme.Heading(box,"Game updates",42);
+        _menuUpdates=BuildUpdateControls(box,"Menu");
+        var back=StudioTheme.Button(box,"Back",()=>BackRequested?.Invoke());
+        back.Name="UpdatesBack";back.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;
+        RegisterNavigation("Updates",[],[back],[_menuUpdates.Check,_menuUpdates.Install]);
     }
 
     private void BuildPause()
@@ -166,16 +184,27 @@ public partial class ArcadeMenu
 
     public void UpdateStatus(string version,string status,bool busy,bool ready,bool canInstall)
     {
-        _updateStatus.Text=$"{version} · {status}";
-        _settingsButton.Text=ready?"Settings · Update ready":"Settings";
-        bool changed=_checkUpdates.Disabled!=(busy||ready)||_installUpdate.Visible!=ready||_installUpdate.Disabled!=(busy||!canInstall);
-        _checkUpdates.Disabled=busy||ready;_installUpdate.Visible=ready;_installUpdate.Disabled=busy||!canInstall;
-        if(changed&&_screen=="Settings")
+        _updateBadge.Visible=ready;
+        string message=$"{version} · {status}";
+        bool settingsChanged=ShowUpdateStatus(_settingsUpdates,message,busy,ready,canInstall);
+        bool menuChanged=ShowUpdateStatus(_menuUpdates,message,busy,ready,canInstall);
+        if((_screen=="Settings"&&settingsChanged)||(_screen=="Updates"&&menuChanged))
         {
             RefreshNavigation();
             if(!CanFocus(GetViewport().GuiGetFocusOwner()))FocusScreen(restore:true);
         }
-        _installUpdate.TooltipText=canInstall?"Restart to install the verified update.":"Leave your current room before updating.";
+    }
+
+    private static bool ShowUpdateStatus(UpdateControls controls,string message,bool busy,bool ready,bool canInstall)
+    {
+        controls.Status.Text=message;
+        bool checkDisabled=busy||ready,installDisabled=busy||!canInstall;
+        bool changed=controls.Check.Disabled!=checkDisabled||controls.Install.Visible!=ready||controls.Install.Disabled!=installDisabled;
+        controls.Check.Disabled=checkDisabled;
+        controls.Install.Visible=ready;
+        controls.Install.Disabled=installDisabled;
+        controls.Install.TooltipText=canInstall?"Restart to install the verified update.":"Leave your current room before updating.";
+        return changed;
     }
 
     public void SettingsNotice(string text)=>_settingsNotice.Text=text;

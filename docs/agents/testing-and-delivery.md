@@ -1056,6 +1056,9 @@ Research proposals for parity and delivery (not qualification receipts) are in
   parses `crossplay.yml`. A client publishes a setup artifact before warming
   its renderer. Artifact waits check the current attempt for completed producers
   of still-missing artifacts and report which producer ended or what timed out.
+  The attempt-specific endpoint returned job state when the run-wide listing
+  returned HTTP 502 on the
+  [second attempt of Verification 46914200529](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46914200529/attempts/2).
 - `NetworkSession.DeadlineObserved` is the first socket receipt of the current
   room deadline, published as one immutable record. The exact 60 s reset and
   no-early-start rules are proven on the server clock in

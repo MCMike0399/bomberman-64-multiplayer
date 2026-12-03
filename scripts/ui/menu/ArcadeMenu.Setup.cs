@@ -28,9 +28,17 @@ public partial class ArcadeMenu
         }
         var practice=Extra("Practice","OpenPractice","Practice");
         var controls=Extra("Controls","OpenControls","Controls");
-        _settingsButton=Extra("Settings","OpenSettings","Settings");
+        var settings=Extra("Settings","OpenSettings","Settings");
+        var updates=StudioTheme.Button(screen,"Updates",()=>Navigation?.Invoke("Updates"));
+        updates.Name="OpenUpdates";updates.Position=new(1035,62);updates.Size=new(158,52);
+        var badge=new PanelContainer {Name="UpdateBadge",Position=new(111,-9),Visible=false,MouseFilter=MouseFilterEnum.Ignore};
+        var badgeStyle=StudioTheme.Panel(StudioTheme.Butter,StudioTheme.Ink,1,10,8);
+        badgeStyle.ContentMarginTop=badgeStyle.ContentMarginBottom=2;
+        badge.AddThemeStyleboxOverride("panel",badgeStyle);updates.AddChild(badge);
+        StudioTheme.Text(badge,"NEW",13,StudioTheme.Ink).MouseFilter=MouseFilterEnum.Ignore;
+        _updateBadge=badge;
         var quit=StudioTheme.Quiet(StudioTheme.Button(screen,"Quit",()=>Navigation?.Invoke("Quit")));quit.Name="OpenQuit";quit.Position=new(1215,62);quit.Size=new(140,48);
-        RegisterNavigation("Modes",[quit],[practice,controls,_settingsButton],[local,online,tutorial]);
+        RegisterNavigation("Modes",[updates,quit],[practice,controls,settings],[local,online,tutorial]);
     }
 
     private void BuildControls()

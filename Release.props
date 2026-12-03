@@ -1,8 +1,8 @@
 <Project>
   <!-- Canonical release identity. tools/ci/release_identity.py prepares exports. -->
   <PropertyGroup>
-    <BlastVersion>0.52.0</BlastVersion>
-    <BlastBuild>66</BlastBuild>
+    <BlastVersion>0.52.1</BlastVersion>
+    <BlastBuild>67</BlastBuild>
     <BlastProtocolRevision>9</BlastProtocolRevision>
   </PropertyGroup>
 </Project>
