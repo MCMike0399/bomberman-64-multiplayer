@@ -2,7 +2,7 @@
 
 Blast Circuit v0.21 adds the install-once update path. Earlier builds need this
 one manual upgrade because they do not contain an updater. Settings includes
-**Check automatically** (on by default). The main menu's **Updates** button
+**Check automatically** (on by default). The **Updates** icon beside **Settings** on the main menu
 opens the version, status, **Check now**, and **Restart to update** controls,
 which are also available in Settings. A **NEW** badge appears on **Updates**
 once the download has been verified and is ready to install. A current room
