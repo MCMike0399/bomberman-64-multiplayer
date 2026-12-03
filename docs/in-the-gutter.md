@@ -11,7 +11,12 @@ Guide Book*, printed p.104, from the
 and sampled original-game footage around
 [6:00](https://www.youtube.com/watch?v=88xIYg29HlA&t=360s).
 The guide shows four tall square starting posts, a shorter center marker post,
-shallow water, masonry cover, red edging and side grates. It describes changing
+shallow water, masonry cover, red edging, side grates and a squat, rounded
+figure on the center post. The
+[Models Resource stage listing](https://models.spriters-resource.com/nintendo_64/bomberman64/asset/328936/)
+catalogues the map and cover geometry. The new Blast Circuit eye is built from
+procedural geometry with an ochre enamel shell, teal underbody and brass
+pressure nozzle. The guide describes changing
 horizontal flow carrying players and bombs, difficulty moving upstream, and
 using posts to arrest drift. Its 0:18 inset shows the compressed side grates.
 
@@ -33,10 +38,9 @@ independently in four channel regions, with normal advanced density settings.
 
 GutterRules publishes deterministic left/right/calm flow from public seed,
 round and accepted weather time. Both directions take a turn before a calm
-interval. The right lantern signals forward travel
-with a leftward pull. The left lantern signals reverse travel with a rightward
-pull. Free supported bombs move at up to 2.25 cells/s, and living grounded
-players receive 75% of that displacement. Normal input remains
+interval. The upstream lantern lights and its arrow points downstream
+with the push. Free supported bombs move at up to 2.25 cells/s, and living
+grounded players receive 75% of that displacement. Normal input remains
 available upstream/downstream. Collision-safe advection respects posts, cover,
 other bombs and bodies, including a fresh bomb overlapping its owner. Fuse
 clocks and kick momentum are preserved. Airborne bombs/players, carried
@@ -69,18 +73,18 @@ separate islet and sharp spillway fins are removed.
 
 Four burgundy bollards retain their original two-cell support footprints,
 rounded cream caps and recessed brass mooring rings. Half-round cream end
-coping stays inside the original nonwalkable perimeter crowns. A brass gimbal
-turns the enamel eye independently of the current. A service shed and an
-aerated spillway make the lock read as a working waterway. Front-facing work lamps provide
-restrained warm Night accents. Camera fitting includes the core envelope and
+coping stays inside the original nonwalkable perimeter crowns. The enamel eye
+turns independently of the current. Its brass nozzle is the visual origin
+of the pressure jet. A service shed and an aerated spillway make the lock
+read as a working waterway. Front-facing work lamps provide warm Night accents. Camera fitting includes the core envelope and
 eight-player HUD clearance; miniatures scale that complete silhouette.
 
-Short wakes at posts and cover, drifting leaves, sparse foam streaks and
-gear motion follow the accepted current. The brighter lantern points opposite
-the water and stays legible on Low. Gear motion eases toward incremented
-target angles; it does not multiply clock time by changing flow. Pause freezes
-those cues and the eye. Paired gate panels follow the authoritative closure
-extents.
+Short wakes at posts and cover, drifting leaves and directional foam streaks
+follow the accepted current. The amber arrows stay legible on Low, and a
+painted mark makes each wheel's motion and reversal visible. At calm, both
+arrows go dark, the directional streaks disappear and the wheels stop.
+Pausing freezes cue motion and the eye. Paired gate panels follow the
+authoritative closure extents.
 
 Court and outer water retain separate palettes and shader materials. Low
 keeps the full body and darker outer water; Medium adds clear jade shallows;

@@ -21,15 +21,16 @@ public partial class TempleStageView
 
     private void ProcessGutter(float delta)
     {
+        float flow = _gutterFlow / GutterRules.CurrentSpeed;
         if(WeatherActive)
         {
             _gutterClock+=delta;
             ProcessGutterIris(delta);
             _gutterTravelDistance+=_gutterFlow*delta;
-            _gutterGearPose+=_gutterFlow/GutterRules.CurrentSpeed*.22f*delta;
+            _gutterGearPose = Mathf.Wrap(_gutterGearPose + flow * 1.55f * delta, 0, Mathf.Tau);
             if(_gutterDialNeedle!=null)
             {
-                _gutterDialAngle=Mathf.Lerp(_gutterDialAngle,_gutterFlow/GutterRules.CurrentSpeed*.75f,1-Mathf.Exp(-4*delta));
+                _gutterDialAngle=Mathf.Lerp(_gutterDialAngle,flow*.75f,1-Mathf.Exp(-4*delta));
                 _gutterDialNeedle.Basis=PresentationMath.Rotation(new(0,0,_gutterDialAngle));
             }
             foreach(var (gear,phase) in _gutterGears)
@@ -57,20 +58,20 @@ public partial class TempleStageView
             foreach(var (_,_,light) in _gutterWorkLights)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
             _graphicsRevision=GraphicsQuality.Revision;
         }
-        // The lit end is the direction of travel through the water.
-        foreach(var (side,lens,light) in _gutterWorkLights)
+        // The upstream lantern points downstream, in the direction of the push.
+        foreach (var (side, lens, light) in _gutterWorkLights)
         {
-            float driving=Mathf.Clamp(-side*_gutterFlow/.55f,0,1);
-            lens.AlbedoColor=new Color("956139").Lerp(new Color("ffda8b"),driving);
-            lens.EmissionEnergyMultiplier=.09f+driving*2.1f;
-            light.LightEnergy=.18f+driving*.92f;
+            float driving = Mathf.Max(0, -side * flow);
+            lens.AlbedoColor = new Color("503625").Lerp(new Color("ffd477"), driving);
+            lens.EmissionEnergyMultiplier = driving * 1.65f;
+            light.LightEnergy = driving * 1.2f;
         }
         _gutterStreamMaterial?.SetShaderParameter("distance_travelled",_gutterTravelDistance);
-        _gutterStreamMaterial?.SetShaderParameter("flow",_gutterFlow/GutterRules.CurrentSpeed);
+        _gutterStreamMaterial?.SetShaderParameter("flow",flow);
         if(_gutterWakeMaterial!=null)
         {
             _gutterWakeMaterial.SetShaderParameter("current_clock",_gutterClock);
-            _gutterWakeMaterial.SetShaderParameter("current",_gutterFlow/GutterRules.CurrentSpeed);
+            _gutterWakeMaterial.SetShaderParameter("current",flow);
         }
     }
 

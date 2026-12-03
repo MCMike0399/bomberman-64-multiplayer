@@ -14,6 +14,7 @@ public partial class TempleStageView
     private void BuildGutterStream()
     {
         _gutterStreamMaterial=new ShaderMaterial{Shader=StageShader(GutterStreamShader),RenderPriority=-15};
+        _gutterStreamMaterial.SetShaderParameter("court_size", new Vector2(Width - 2, Depth - 2));
         GutterWaterPlane(this,"CopperLockSurfaceStream",1,Width-1,1,Depth-1,.057f,_gutterStreamMaterial,1);
     }
 
@@ -22,19 +23,30 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never;
 uniform float distance_travelled=0.0;
 uniform float flow=0.0;
-void fragment(){
-    vec2 uv=UV*vec2(19.0);
-    vec2 drift=vec2(uv.x-distance_travelled*1.45,uv.y);
-    float row=floor(drift.y);
-    drift.x+=fract(sin(row*47.38)*982.6)*3.8;
-    vec2 id=vec2(floor(drift.x/3.8),row);
-    float seed=fract(sin(dot(id,vec2(34.56,91.18)))*4368.1);
-    vec2 p=vec2(fract(drift.x/3.8)-.5,fract(drift.y)-mix(.22,.78,seed));
-    float length=mix(.11,.38,seed);
-    float stroke=(1.0-smoothstep(.0,length,abs(p.x)))*(1.0-smoothstep(.008,.057,abs(p.y)));
-    float edge=smoothstep(.0,1.1,min(uv.x,19.0-uv.x))*smoothstep(.0,.65,min(uv.y,19.0-uv.y));
-    ALBEDO=vec3(.74,.91,.84);
-    ALPHA=stroke*edge*step(.31,seed)*abs(flow)*.46;
+uniform vec2 court_size;
+
+float segment_distance(vec2 p, vec2 a, vec2 b) {
+    vec2 span = b - a;
+    return length(p - a - span * clamp(dot(p - a, span) / dot(span, span), 0.0, 1.0));
+}
+
+void fragment() {
+    vec2 court = UV * court_size;
+    const vec2 spacing = vec2(5.7, 2.65);
+    float row = floor(court.y / spacing.y);
+    float offset = fract(row * .618) * spacing.x;
+    vec2 p = mod(vec2(court.x - distance_travelled * 1.2 + offset, court.y), spacing) - spacing * .5;
+    p.x *= sign(flow);
+    vec2 tip = vec2(.64, 0.0);
+    float wake_length = mix(.62, 1.05, fract(row * .413));
+    float wake = segment_distance(p, vec2(-wake_length, 0.0), tip);
+    float fins = segment_distance(vec2(p.x, abs(p.y)), vec2(.22, .30), tip);
+    float stroke = 1.0 - smoothstep(.045, .12, min(wake, fins));
+    float tail = smoothstep(-1.02, .12, p.x);
+    vec2 margin = min(court, court_size - court);
+    float edge = smoothstep(0.0, 1.0, min(margin.x, margin.y));
+    ALBEDO = vec3(.71, .96, .89);
+    ALPHA = stroke * mix(.14, .63, tail) * edge * abs(flow);
 }
 """;
 

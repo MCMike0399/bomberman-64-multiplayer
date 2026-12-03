@@ -8,7 +8,8 @@ namespace BlastCircuit.Arena.Stages;
 
 public partial class TempleStageView
 {
-    private const float GutterIrisScale=.76f;
+    private const float GutterIrisScale = .85f;
+    private static readonly Vector3 GutterJetMuzzle = new(0, -.15f, .83f);
     private Node3D? _gutterIris;
     private MeshInstance3D? _gutterIrisJet;
     private MeshInstance3D? _gutterIrisSplash;
@@ -25,17 +26,39 @@ public partial class TempleStageView
         var post=Prop(this,"CopperLockCenterBollard",new(10.5f,0,10.5f));
         Box(post,new(0,top/2-.04f,0),new(.90f,top-.08f,.90f),brick,.07f);
         Box(post,new(0,top-.06f,0),new(.96f,.12f,.96f),cream,.045f);
-        Box(post,new(0,top+.20f,0),new(.24f,.44f,.24f),dark,.043f);
-        _gutterIris=Prop(post,"CopperLockIrisGimbal",new(0,top+.56f,0),scale:GutterIrisScale);
-        Bead(_gutterIris,Vector3.Zero,new(.91f,.85f,.78f),brass).Name="CopperLockIrisHousing";
-        var eye=Prop(_gutterIris,"CopperLockIrisEye",new(0,.075f,.16f));
-        PresentationMath.Orient(eye,new(-.38f,0,0));
-        Bead(eye,Vector3.Zero,new(.74f,.62f,.55f),cream);
-        Bead(eye,new(0,0,.19f),new(.40f,.38f,.21f),dark);
-        _gutterIrisLens=new StandardMaterial3D{AlbedoColor=new("8dc1bd"),Roughness=.4f,
-            EmissionEnabled=true,Emission=new("7bd1c8"),EmissionEnergyMultiplier=.12f};
-        Bead(eye,new(0,-.01f,.283f),new(.23f,.25f,.08f),_gutterIrisLens).Name="CopperLockIrisLens";
-        Bead(eye,new(-.057f,.067f,.326f),Vector3.One*.062f,cream);
+        var enamel = _art.Toy(new Color("cf9a49"), .59f);
+        var teal = _art.Toy(new Color("367b77"), .62f);
+        var ivory = _art.Toy(new Color("fff0c7"), .74f);
+        Box(post, new(0, top + .30f, 0), new(.64f, .64f, .64f), teal, .09f);
+        Bead(post, new(0, top + .60f, 0), new(.86f, .22f, .86f), dark);
+        // The wider housing turns above the standing space around the center post.
+        _gutterIris = Prop(post, "CopperLockIrisGimbal", new(0, top + 1.01f, 0), scale: GutterIrisScale);
+        Bead(_gutterIris, new(0, -.04f, -.10f), new(1.44f, .79f, 1.31f), teal)
+            .Name = "CopperLockIrisUnderbody";
+        Bead(_gutterIris, new(0, .12f, -.18f), new(1.58f, .81f, 1.38f), enamel)
+            .Name = "CopperLockIrisShell";
+        foreach (int side in new[] { -1, 1 })
+        {
+            var cheek = Bead(_gutterIris, new(side * .63f, -.12f, -.14f), new(.47f, .23f, .82f), brass);
+            cheek.Rotation = new(0, side * .34f, 0);
+        }
+
+        Bead(_gutterIris, new(0, GutterJetMuzzle.Y, .55f), new(.48f, .29f, .56f), brass)
+            .Name = "CopperLockPressureNozzle";
+        Bead(_gutterIris, GutterJetMuzzle, new(.27f, .15f, .05f), dark);
+
+        var eye = Prop(_gutterIris, "CopperLockIrisEye", new(0, .22f, .34f));
+        eye.Rotation = new(-.32f, 0, 0);
+        Bead(eye, Vector3.Zero, new(1.01f, .64f, .50f), dark);
+        Bead(eye, new(0, 0, .16f), new(.83f, .50f, .32f), ivory);
+        Bead(eye, new(0, 0, .27f), new(.47f, .39f, .20f), teal);
+        _gutterIrisLens = new StandardMaterial3D
+        {
+            AlbedoColor = new("173b41"), Roughness = .33f, EmissionEnabled = true,
+            Emission = new("5be0ce"), EmissionEnergyMultiplier = .12f
+        };
+        Bead(eye, new(0, 0, .35f), new(.25f, .29f, .09f), _gutterIrisLens).Name = "CopperLockIrisLens";
+        Bead(eye, new(-.07f, .08f, .386f), Vector3.One * .083f, ivory);
         AddGutterWake(post,new(0,.07f,0),1);
         AddGutterFoam(post,new(0,.074f,0),1.1f);
         if(!IncludeScenery)return;
@@ -81,7 +104,7 @@ public partial class TempleStageView
         var origin=_gutterIris.Position+_gutterIris.GetParent<Node3D>().Position;
         var heading=target-origin;
         _gutterIrisYaw=Mathf.LerpAngle(_gutterIrisYaw,Mathf.Atan2(heading.X,heading.Z),1-Mathf.Exp(-5f*delta));
-        _gutterIris.Basis=PresentationMath.Rotation(new(0,_gutterIrisYaw,0),Vector3.One*GutterIrisScale);
+        _gutterIris.Basis = PresentationMath.Rotation(new(0, _gutterIrisYaw, 0), Vector3.One * GutterIrisScale);
         if(!_gutterIrisLocked)return;
 
         float age=_gutterClock%GutterRules.IrisCycleSeconds;
@@ -98,8 +121,7 @@ public partial class TempleStageView
             _gutterIrisLens.EmissionEnergyMultiplier=.12f+charge*.77f;
             return;
         }
-        Vector3 front=_gutterIris.Basis.Z;
-        origin+=front*.49f+Vector3.Up*.12f;
+        origin += _gutterIris.Basis * GutterJetMuzzle;
         target+=Vector3.Up*.16f;
         float progress=(age-GutterRules.IrisShotAt)/GutterRules.IrisShotSeconds;
         if(progress<1)
