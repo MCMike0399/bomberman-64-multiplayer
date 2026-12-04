@@ -6963,8 +6963,8 @@
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.CastawayCove.cs:Bead:20",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.CastawayCove.cs",
       "line": 198,
-      "call": "Bead(garden,new(-2.4f+x,.1f,9.2f+z),new(1.0f,.42f,.9f),x<0?shale:pale)",
-      "callSha256": "19039575ffa9aa597e28f860ca52c3d4190e4ebe367048763075782177bd552e",
+      "call": "Bead(garden,new(-3.2f+x,.1f,9.2f+z),new(1.0f,.42f,.9f),x<0?shale:pale)",
+      "callSha256": "ac011bc62cfcaf0da5055872eedbec82f479fab7e9c5dd56f3dcbd5c21e53574",
       "domain": "owned-generator-or-helper"
     },
     {
@@ -13445,7 +13445,7 @@
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterExterior.cs": "0c22beae1ab5f9bea17e27e881e83b61948c79468fd440ec0c889944608ade74",
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterIris.cs": "49e15252f79db025fedb923a7030c9949209420e1190481093e912cc58bc382c",
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs": "09f92e3aec9512b2c9c5e197ddd885a79cbae5616ada342fe721401139ee4c12",
-    "scripts/arena/stages/lost_at_sea/TempleStageView.CastawayCove.cs": "edf269b8857234304d05abbc4836ba87c9395a13bd36019232f7714904ad0f8c",
+    "scripts/arena/stages/lost_at_sea/TempleStageView.CastawayCove.cs": "29904fda9571c79680a4429576f25dd02214c9730711f064cf4cef7702012ce0",
     "scripts/arena/stages/lost_at_sea/TempleStageView.GlassBuoy.cs": "b37f3fadf1d109204e70d2d40d10e440356552950f08ba9e9cd34b547cc02037",
     "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs": "819fb427a3e37da9e24e6fa56f2dde062c8e2b1cfbfb92b9dbc6e41672347034",
     "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSeaExterior.cs": "8b0636be231e0d24082d12ad356f06e0a1c16836e8186099de6a30a68065e343",

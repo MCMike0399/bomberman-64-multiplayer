@@ -12,7 +12,7 @@ namespace BlastCircuit.Arena.Stages;
 public partial class TempleStageView
 {
     private const int CastawayFloatCount=6;
-    private static readonly Vector3 CastawayRaftAt=new(-4.6f,0,5.0f);
+    private static readonly Vector3 CastawayRaftAt=new(-5.6f,0,5.0f);
     private Node3D? _castawayRaft,_castawayPennant;
     private StandardMaterial3D? _castawayLantern;
     private readonly Node3D?[] _castawayFloats=new Node3D?[CastawayFloatCount];
@@ -131,7 +131,7 @@ public partial class TempleStageView
     private void BuildCastawayBottles()
     {
         var glass=_art.Toy(new("5aa58a"),.3f);var cork=_art.Toy(new("c69a63"),.85f);var note=_art.Toy(new("f4ead0"),.85f);
-        foreach(var (at,yaw,phase) in new[]{(new Vector3(-1.9f,0,2.6f),.7f,0f),(new Vector3(-6.4f,0,1.4f),-1.1f,2.3f)})
+        foreach(var (at,yaw,phase) in new[]{(new Vector3(-2.7f,0,2.6f),.7f,0f),(new Vector3(-7.2f,0,1.4f),-1.1f,2.3f)})
         {
             var bottle=Prop(_scenery!,"DriftingBottle",at,yaw);
             var body=Prop(bottle,"DriftingBottleBody",Vector3.Zero);
@@ -150,7 +150,7 @@ public partial class TempleStageView
 
     private void BuildCastawayTurtle()
     {
-        var turtle=Prop(_scenery!,"SurfacingSeaTurtle",new(-2.6f,0,16.5f));
+        var turtle=Prop(_scenery!,"SurfacingSeaTurtle",new(-3.3f,0,16.5f));
         var shell=_art.Color(new("4f7d4c"),.62f);var scute=_art.Color(new("6f9a5c"),.6f);
         var skin=_art.Color(new("9ab47f"),.8f);var belly=_art.Color(new("d8cf9f"),.8f);var eye=_art.Toy(new("172e39"),.31f);
         Bead(turtle,Vector3.Zero,new(.95f,.36f,1.2f),shell);
@@ -174,7 +174,7 @@ public partial class TempleStageView
         {
             float phase=t*.42f;
             var (sin,cos)=PresentationMath.SinCos(phase);
-            float x=-2.6f+1.0f*sin,z=16.5f+1.6f*cos;
+            float x=-3.3f+1.0f*sin,z=16.5f+1.6f*cos;
             turtle.Position=new(x,SceneryWaterHeight-.15f+.04f*PresentationMath.Sin(t*1.1f)+SeaSwellLift(x,z),z);
             turtle.Rotation=new(0,Mathf.Atan2(-1.0f*cos,1.6f*sin),.06f*sin);
             float stroke=PresentationMath.Sin(t*2.2f);
@@ -193,9 +193,9 @@ public partial class TempleStageView
         var kelp=_art.Color(new("5c9a70"),.9f);var lilac=_art.Color(new("b49ad8"),.66f);
         var pearl=Glow(new("f4ecff"),.55f);
 
-        var clam=Prop(garden,"GiantClam",new(-2.4f,.35f,9.2f),.5f);
+        var clam=Prop(garden,"GiantClam",new(-3.2f,.35f,9.2f),.5f);
         foreach(var (x,z) in new[]{(-.5f,.2f),(.45f,-.25f),(.1f,.5f),(-.1f,-.55f)})
-            Bead(garden,new(-2.4f+x,.1f,9.2f+z),new(1.0f,.42f,.9f),x<0?shale:pale);
+            Bead(garden,new(-3.2f+x,.1f,9.2f+z),new(1.0f,.42f,.9f),x<0?shale:pale);
         Bead(clam,Vector3.Zero,new(1.1f,.28f,.85f),lilac);
         var lid=Prop(clam,"GiantClamLid",new(0,.05f,.36f));
         Bead(lid,new(0,0,-.36f),new(1.08f,.26f,.84f),lilac);
@@ -205,7 +205,7 @@ public partial class TempleStageView
 
         // Coral heads and fronds stay below y -2.2 so they clear the stingray's belly.
         Material[] coral=[_art.Color(new("e2876c"),.8f),_art.Color(new("f0b45c"),.78f),_art.Color(new("c77fb5"),.8f)];
-        (float X,float Z)[] beds=[(-1.7f,3.4f),(-4.0f,4.2f),(-5.2f,7.4f),(-1.9f,13.0f),(-4.2f,14.6f),(-4.9f,10.4f)];
+        (float X,float Z)[] beds=[(-2.5f,3.4f),(-4.8f,4.2f),(-6.0f,7.4f),(-2.7f,13.0f),(-5.0f,14.6f),(-5.7f,10.4f)];
         int index=0;
         foreach(var (bx,bz) in beds)
         {
