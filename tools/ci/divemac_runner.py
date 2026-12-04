@@ -117,17 +117,32 @@ def await_guest(tart, vm, machine, deadline):
 
 def await_assignment(tart, vm, runner, name, run, stage, job):
     deadline = time.monotonic() + PICKUP_SECONDS
+    confirmed = False
     while runner.poll() is None and time.monotonic() < deadline:
-        current = workflow_jobs(run).get(stage)
-        if not current or current['id'] != job['id'] or current['status'] == 'completed':
-            break
-        if current['status'] == 'in_progress' and current.get('runner_name'):
-            if current['runner_name'] != name or not eligible(
-                    fetch(f"/actions/runs/{run['id']}"), fetch('/git/ref/heads/main')['object']['sha']):
+        try:
+            current = fetch(f"/actions/jobs/{job['id']}")
+            if (current.get('id') != job['id'] or current.get('run_id') != run['id']
+                    or current.get('run_attempt') != 1 or current.get('head_sha') != run['head_sha']
+                    or current.get('name') != JOBS[stage] or current.get('labels') != [job_label(run, stage)]
+                    or current.get('status') == 'completed'):
                 break
-            guest_command(tart, vm, '/usr/bin/touch', RUNNER_HOME + '/permit')
-            return
+            if current.get('status') == 'in_progress' and current.get('runner_name'):
+                if current['runner_name'] != name:
+                    break
+                current_run = fetch(f"/actions/runs/{run['id']}")
+                source = fetch('/git/ref/heads/main')['object']['sha']
+                if current_run.get('id') != run['id'] or not eligible(current_run, source):
+                    break
+                if time.monotonic() < deadline and runner.poll() is None:
+                    confirmed = True
+                    break
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            # An unavailable read leaves the guest waiting with no permission.
+            pass
         time.sleep(2)
+    if confirmed:
+        guest_command(tart, vm, '/usr/bin/touch', RUNNER_HOME + '/permit')
+        return
     raise RuntimeError('GitHub did not assign the selected main job to this guest')
 
 

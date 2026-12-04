@@ -6,7 +6,7 @@ import socket
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import divemac_runner as mac
 from divemac_egress import destination, public_connection
@@ -15,7 +15,7 @@ from divemac_egress import destination, public_connection
 SHA = 'a' * 40
 RUN = {'id': 123, 'path': mac.WORKFLOW, 'head_branch': 'main', 'head_sha': SHA,
        'head_repository': {'full_name': mac.REPO}, 'event': 'push', 'run_attempt': 1}
-JOB = {'id': 456, 'name': mac.JOBS['package'], 'head_sha': SHA, 'status': 'in_progress',
+JOB = {'id': 456, 'run_id': RUN['id'], 'run_attempt': 1, 'name': mac.JOBS['package'], 'head_sha': SHA, 'status': 'in_progress',
        'runner_name': 'owned-guest', 'labels': [mac.job_label(RUN, 'package')]}
 STARTUP = {'id': 457, 'name': mac.JOBS['startup-gate'], 'head_sha': SHA, 'status': 'queued',
            'runner_name': None, 'labels': [mac.job_label(RUN, 'startup-gate')]}
@@ -84,17 +84,34 @@ class DiveMacRunnerTests(unittest.TestCase):
             def poll(self):
                 return None
 
-        for branch_sha, permit in ((SHA, True), ('b' * 40, False)):
-            with (patch.object(mac, 'workflow_jobs', return_value={'package': JOB}),
-                  patch.object(mac, 'fetch', side_effect=[RUN, {'object': {'sha': branch_sha}}]),
+        transient = subprocess.CalledProcessError(1, ['gh', 'api'])
+        for row, branch_sha, permit in (
+                (JOB, SHA, True), (JOB, 'b' * 40, False),
+                ({**JOB, 'run_id': 122}, SHA, False),
+                ({**JOB, 'run_attempt': 2}, SHA, False),
+                ({**JOB, 'runner_name': 'different-guest'}, SHA, False),
+                ({**JOB, 'labels': ['macos-15']}, SHA, False)):
+            replies = [transient, row, RUN, {'object': {'sha': branch_sha}}]
+            with (self.subTest(row=row, sha=branch_sha),
+                  patch.object(mac, 'fetch', side_effect=replies) as fetch,
+                  patch.object(mac.time, 'sleep'),
                   patch.object(mac, 'guest_command') as guest):
                 if permit:
                     mac.await_assignment('tart', 'guest', Running(), 'owned-guest', RUN, 'package', JOB)
                     guest.assert_called_once_with('tart', 'guest', '/usr/bin/touch', mac.RUNNER_HOME + '/permit')
+                    self.assertEqual(fetch.call_args_list[1].args, ('/actions/jobs/456',))
                 else:
                     with self.assertRaises(RuntimeError):
                         mac.await_assignment('tart', 'guest', Running(), 'owned-guest', RUN, 'package', JOB)
                     guest.assert_not_called()
+
+    def test_unavailable_job_identity_never_permits_guest(self):
+        with (patch.object(mac, 'fetch', side_effect=subprocess.TimeoutExpired('gh', 20)),
+              patch.object(mac.time, 'monotonic', side_effect=[0, 1, mac.PICKUP_SECONDS]),
+              patch.object(mac.time, 'sleep'), patch.object(mac, 'guest_command') as guest,
+              self.assertRaisesRegex(RuntimeError, 'did not assign')):
+            mac.await_assignment('tart', 'guest', Mock(**{'poll.return_value': None}), 'owned-guest', RUN, 'package', JOB)
+        guest.assert_not_called()
 
     @unittest.skipUnless(Path('/bin/bash').is_file(), 'Requires Bash to exercise the guest hook')
     def test_guest_hook_rejects_an_unexpected_job_before_waiting_for_host_permit(self):

@@ -50,8 +50,10 @@ workflows must require approval.
 
 One guest serves one job. Before the GitHub runner starts a step, the guest
 hook verifies the workflow identity and waits for the operator controller to
-confirm the exact main job is assigned to that guest. The runner and guest are
-discarded when the job exits. The controller refreshes `BLAST_DIVEMAC_READY_AT`
+confirm the exact main job is assigned to that guest. Assignment confirmation reads the selected GitHub job by ID and rechecks its
+run, attempt, source, label, runner and current main. A temporarily unavailable
+API leaves the guest waiting inside the original permit window. The runner and
+guest are discarded when the job exits. The controller refreshes `BLAST_DIVEMAC_READY_AT`
 while the host is available (one 4-vCPU, 8 GiB guest). The controller clears
 the heartbeat on its first poll that detects memory pressure, a busy guest or
 desktop lock, or a failed readiness probe. Newly scoped runs then select hosted
