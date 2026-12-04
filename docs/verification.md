@@ -1,3 +1,42 @@
+# v0.53.1 delivered
+
+Blast Circuit v0.53.1, build 69, was published at 2026-12-04T02:52:20Z.
+The release token is `9/0.53.1/69` and the signed source is `693dd571e3bdb327ed84874a2452a35a1a657813`.
+[Release downloads](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.53.1)
+
+- The final controller revision passed 18 local public checks. The same game
+  and server tree passed 37 local managed steps on R11.
+  The managed suite included 120 AI soak scenarios and an extracted-package
+  multiplayer journey through two workers and a shared coordinator.
+  [Trusted Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47241974808)
+- The version-specific graphics policy qualified the Windows GPU on R11 and
+  the Linux GPU on R13 for this patch.
+  [Physical GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47244224329)
+- The protected deployment required a real advancing match and cleanup through
+  the public route, R11 and R13. The first attempt stopped before applying
+  the runtime because R11's service account could not enter the deploy login's
+  home. Both old workers still passed live matches. The coordinator recovered the
+  journal after the bridge working-directory fix. The same signed draft passed
+  all three matches on the second attempt and the fleet returned to zero rooms
+  and players. The anonymous verifier checked all 44 assets, the signatures,
+  the latest stable tag and byte equality with the Verification packages.
+  [Deployment and published verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47250541200)
+
+The first release with the new Mac tour split ran tours 1–16 in 37m35s and
+17–25 in 38m53s. The slower partition took 48m36s on v0.53.0.
+The two new jobs queued for 10m04s and 4s respectively, bringing their combined
+wall time from job creation to completion to 47m39s. These timings cover one
+release with the new split. [v0.53.1 tour jobs](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47241974808)
+[Previous release tour jobs](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47196234460)
+
+DMG verification keeps the same image across transient retries. Promotion waits
+for its exact GPU campaign. The Mac runner controller confirms the selected
+job by ID and retries failed reads within the original permission deadline.
+R13 restricts its R11 verification proxy to the deployment account and root.
+The worker firewall passed its namespace isolation check twice. Both game
+processes ran with zero effective capabilities and read-only runtime mounts.
+Both workers retained their existing simulation limits. [Measured production lobby capacity](cluster-hosting.md#r11-and-r13-production-capacity-december-3-2026)
+
 # v0.50.1 delivered
 
 Blast Circuit v0.50.1, build 64, was published on **2026-12-02 at 03:37:59 UTC**.

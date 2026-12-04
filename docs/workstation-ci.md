@@ -183,6 +183,14 @@ drains both workers to zero rooms, applies the archive with placement fenced,
 verifies mounted hashes and live release identity, then resumes and runs real
 connection and cleanup probes. It rolls back on failure.
 
+R11’s restricted SSH dispatcher starts the worker adapter in the Blast service
+directory. The deploy login’s private home prevents the service account from
+opening Podman there. When reinstalling the bridge, verify container inspection
+from the effective service directory as well as the archive upload and
+preparation phases. If a transaction fails, inspect the coordinator journal and
+the failed worker’s private log. Recover the saved transaction before retrying
+the same verified release. [Locked recovery procedure](releases.md#adapter-contract)
+
 The 2026-11-13 activation drill reinstalled the published v0.45.1 server through
 that adapter transaction on the live node without publishing anything: drain,
 fenced apply, identity `6/0.45.1/57` and real connections on both targets passed

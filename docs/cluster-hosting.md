@@ -244,3 +244,53 @@ improvement of at least 15 ms in every pair, larger than the observed spread.
 It allows up to 10 ms of added p99 snapshot gap and 250 ms of added reconnect
 time per pair. Compare the receipts and protected-service health before changing
 route advertisement. Use the existing gateway reservation route for rollback.
+
+### R11 and R13 production capacity, December 3, 2026
+
+On December 3 (Mexico City time), an off-host macOS client generator exercised
+the public gateway at v0.53.0
+(build 68, source `8490ded`). It placed private Top Rules matches on each worker
+in turn and checked the owning server ID and reservation route. Each room had
+eight WebSocket clients sending ordinary input at 30 Hz. Each trial required
+40 seconds of gameplay, advancing input acknowledgments, bomb activity, a
+retained-seat reconnect, and room retirement. The probe excluded the first
+ten seconds from its steady-state timings.
+
+One-room and two-room stages passed on both workers. At the configured
+three-simulation limit, the table shows the range across three completed
+trials per worker. For each trial the latency and gap figures use the worst
+individual client. Run-to-run spread matters most on R13.
+
+| Worker | Simultaneous rooms / clients | p95 input acknowledgment | p99 snapshot arrival gap | p99 server timestamp gap | Reconnect |
+| --- | --- | --- | --- | --- | --- |
+| R11 | 3 / 24 | 84.9–87.7 ms | 105.6–110.3 ms | 99 ms | 238–353 ms |
+| R13 | 3 / 24 | 102.1–227.9 ms | 101.3–136.1 ms | 99 ms | 340–452 ms |
+
+A fourth R11 attempt stopped when host CPU idle fell to 6%, below the 15%
+guard. Its incomplete data is excluded from the ranges. The game cgroups
+recorded zero CPU-quota throttles across the full-load trials. The fleet
+returned to zero rooms and players and all simulation permits were available.
+The results support keeping R11 preferred and retaining three simulations per
+worker. They cover one client network and staggered room creation. Simultaneous
+load on both workers, seven Hard CPUs per match and mobile paths need separate
+measurements before increasing capacity.
+
+To repeat the gameplay workload, build the version-matched Release probe and
+start with one room. Run this command under host and protected-service monitoring.
+Increase `ROOMS` only after gameplay, host health and retirement pass. Use
+`workstation-r11` / `blast-r11` for R11 or `workstation` /
+`blast-workstation` for R13, and a fresh receipt path per trial.
+
+```sh
+dotnet "$PROBE" --capacity https://blast.burbuja-lab.dev "$RECEIPT" 40 "$ROOMS" 8 0 \
+  "$REGION" --expect-server="$SERVER_ID" --stage=top-rules --reconnect --wait-retired
+```
+
+During the v0.53.1 hardware qualification, 62 host samples between 01:32 and
+02:20 UTC on December 4 recorded successful HTTP health checks for both game
+workers. R13 ran two Linux GPU test workers. Its OCR health endpoint returned
+HTTP 200 in all 62 samples (0.8–2.5 ms), available host memory reached a minimum
+of 2.04 GiB, and the host paged out 1.35 GiB over the sampling window.
+Neither game container recorded an OOM kill. The OCR endpoint measures service
+readiness. Inference latency and the savings versus three parallel GPU test
+workers would need a matched workload comparison.
