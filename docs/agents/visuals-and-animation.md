@@ -39,7 +39,7 @@ judging how much of it survives play.
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
 | In the Gutter | The lit lantern points against the flowing water. The eye outlines an occupied cap before a fast shot clears it into the shallow court. |
-| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. The marked sector turns cyan at impact. A spotted stingray crosses the viewing panes and circles beneath the pontoon. |
+| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning, the sector's tread pulses cyan as a brace point outside Hurry and an ocean swell rolls in before the marked sector turns cyan at impact. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
 ## Field of Grass (2026-11-15 source work)
@@ -86,6 +86,13 @@ can be seen outside the pontoon. The broad glass sheen, amber beacon signal
 and rounded pontoon remain on every preset. The `lost-at-sea-depth-witness` compares the ray
 visible and hidden at the ordinary camera, then follows one full swim. Review
 the images at Midday and Night for silhouette and combat readability.
+
+Surge cues stay readable on Low: three rim lanterns per sector count in the
+warning, the flooding sector's tread pulses cyan outside Hurry, and an ocean swell rolls in
+from that side and breaks at impact. Floating props ride it. West-side warnings
+also run the castaway raft's lantern floats toward the observatory. The west
+water props float at the surface or stay below y -2.2 so the ray's sweep stays
+clear. See [the stage contract](../lost-at-sea.md#presentation-and-checks).
 
 ## Start with the actual actor
 

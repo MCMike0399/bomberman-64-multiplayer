@@ -41,7 +41,9 @@ public static class PeerFrameRules
                             warning.GetProperty("remaining").GetSingle() is >= 0 and <= BlastSession.CoverWarningSeconds)) &&
                         (!d.TryGetProperty("seaSurge",out var surge)||surge.ValueKind==JsonValueKind.Null||
                             Fields(surge,"i:beacon n:age")&&surge.GetProperty("beacon").GetInt32() is >=0 and <LostAtSeaRules.BeaconCount&&
-                            surge.GetProperty("age").GetSingle() is >=0 and <LostAtSeaRules.WarningSeconds+LostAtSeaRules.WashSeconds) &&
+                            surge.GetProperty("age").GetSingle() is >=0 and <LostAtSeaRules.WarningSeconds+LostAtSeaRules.WashSeconds&&
+                            (!surge.TryGetProperty("twin",out var twin)||twin.ValueKind is JsonValueKind.True or JsonValueKind.False)&&
+                            (!surge.TryGetProperty("brace",out var brace)||brace.ValueKind is JsonValueKind.True or JsonValueKind.False)) &&
                         (!d.TryGetProperty("meteors",out _)||Array(d,"meteors",8,m=>Fields(m,"s:id n:x n:z n:remaining")&&
                             m.GetProperty("x").GetSingle() is >=0 and <32&&m.GetProperty("z").GetSingle() is >=0 and <32&&
                             m.GetProperty("remaining").GetSingle() is >=0 and <=BlastStages.MeteorWarningSeconds)) &&

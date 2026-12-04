@@ -39,7 +39,12 @@ public partial class ArenaView
                 case "player-throw":_audio.Throw();CountEffect(kind);break;
                 case "player-release":case "recover":_audio.Pickup();CountEffect(kind);break;
                 case "player-land":_audio.Kick();break;
-                case "sea-surge-warning":_audio.Lift();break;
+                case "sea-surge-warning":
+                    _audio.Lift();
+                    if(reason=="swell-set"){PowerupMessage(PositionOf(e),"SWELL SET!",false);CountEffect("sea-swell-set");}
+                    break;
+                case "sea-surge-brace":PowerupMessage(PositionOf(e),"BRACED!",false);CountEffect(kind);break;
+                case "sea-surge-bomb":CountEffect(kind);break;
                 case "sea-surge-impact":_audio.Splash();break;
                 case "gutter-charge":_audio.Lift();break;
                 case "gutter-pressure":_audio.Splash();break;

@@ -22,7 +22,7 @@ public partial class PlaytestDriver
         (BlastStages.FieldOfGrass,["HayRick"]),
         (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockIrisEye","CopperLockOuterWater","LockkeeperServiceBank"]),
         (BlastStages.SeaSick,["Gull"]),
-        (BlastStages.LostAtSea,["SunkenWreck"]),
+        (BlastStages.LostAtSea,["SunkenWreck","SurfacingSeaTurtle","DriftingBottle","GiantClam"]),
         (BlastStages.CircuitGarden,["Jetty","Buoy","Gull"]),
     ];
 
@@ -195,6 +195,8 @@ public partial class PlaytestDriver
                 "the compact real wreck rib group stays under one quarter of the physical glass");
             Check(AuditDescendants(terrain).OfType<Node3D>().Single(n=>n.Name=="BellBuoy").GetParent()==terrain,
                 "the leaning bell buoy remains core presentation on Low");
+            Check(AuditDescendants(terrain).OfType<Node3D>().Single(n=>n.Name=="CastawayRaft").GetParent()==terrain,
+                "the west castaway raft remains core presentation on Low");
         }
         if(!copper&&!hollow)Check(terrain.SceneryMotionCount>0,"scenery has animated life: "+stage);
         if(stage==BlastStages.BlizzardBattle)

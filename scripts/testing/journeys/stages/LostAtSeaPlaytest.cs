@@ -407,6 +407,17 @@ public partial class PlaytestDriver
             if(!_headless)await SelectGraphics(GraphicsPreset.High);
             var deckLight=(OmniLight3D)LightingArena.FindChild("BeaconWarmLight",true,false)!;
             Check(!deckLight.Visible,"decorative deck light yields to the active beacon");
+            float LensEnergy(string lantern)=>((StandardMaterial3D)((MeshInstance3D)LightingArena.FindChild(lantern,true,false)!
+                .FindChild("SurgeCountInLens",true,false)!).MaterialOverride).EmissionEnergyMultiplier;
+            Check(LensEnergy("SurgeCountInLantern0_0")>LensEnergy("SurgeCountInLantern1_0")+1,
+                "the northwest rim lanterns count in the warning while other sectors stay dark");
+            var grip=(MeshInstance3D)LightingArena.FindChild("SalvageGripTread0",true,false)!;
+            Check(((ShaderMaterial)grip.MaterialOverride).GetShaderParameter("brace").AsSingle()==0,
+                "Hurry surges sweep the treads, so the flooding sector's tread offers no brace signal");
+            var swellCrest=(Node3D)LightingArena.FindChild("OceanSwellCrest0",true,false)!;
+            await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=2.2f,"the warning reaches its last lantern",90);
+            Check(swellCrest.Visible&&swellCrest.GlobalPosition.X<-1&&LensEnergy("SurgeCountInLantern0_2")>1,
+                "an ocean swell rolls toward the west side as all three lanterns light");
             await Capture("lost-at-sea-beacon-warning-high",0);
             await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=LostAtSeaRules.WarningSeconds,
                 "the accepted beacon warning arrives as a wave",160);
@@ -415,6 +426,27 @@ public partial class PlaytestDriver
             await Capture("lost-at-sea-beacon-impact",0);
             await WaitState(s=>s.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Null&&deckLight.Visible,
                 "decorative deck light returns after the wave recedes",40);
+            if(!_headless)
+            {
+                // Four idle corner seats: the fifth surge of an ordinary round is the first swell set.
+                _root.Back();await Frames(3);
+                _root.StartLocal(new SessionSettings(Stage:BlastStages.LostAtSea,Bots:0,RoundSeconds:300,SuddenDeath:false),4,seed:64);
+                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"four-seat ordinary round starts",150);
+                await WaitState(s=>s.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Object&&
+                    s.GetProperty("seaSurge").GetProperty("twin").GetBoolean(),"the fifth surge arrives as a swell set",3000);
+                await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=2.2f,"the swell set reaches its last lantern",90);
+                var sectors=new[]{"SalvageBeaconSector","SalvageSwellSetSector","OceanSwellCrest0","OceanSwellCrest1"}
+                    .Select(name=>(Node3D)LightingArena.FindChild(name,true,false)!).ToArray();
+                Check(sectors.All(node=>node.Visible),"a swell set marks two opposite sectors and rolls two ocean swells");
+                int bracing=Enumerable.Range(0,LostAtSeaRules.BeaconCount).Count(index=>
+                    ((ShaderMaterial)((MeshInstance3D)LightingArena.FindChild("SalvageGripTread"+index,true,false)!).MaterialOverride)
+                    .GetShaderParameter("brace").AsSingle()>0);
+                Check(bracing==2,"both flooding sectors' rubber treads signal an ordinary brace point");
+                await Capture("lost-at-sea-swell-set-warning",0);
+                await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=LostAtSeaRules.WarningSeconds+.15f,
+                    "the swell set breaks over both sectors",40);
+                await Capture("lost-at-sea-swell-set-impact",0);
+            }
         }
         finally
         {

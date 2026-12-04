@@ -75,19 +75,45 @@ before turns and compensates its own observed lateral momentum; timed searches
 budget extra traversal time. Every difficulty uses the same physical traction.
 
 The first beacon is seeded by match and round. The warning rotates clockwise
-through all four sectors, one at a time. The amber lens, audible cue and marked
-footprint stay committed for 3.2 seconds. The wash contacts the marked area
-once at the start of its 0.62-second splash. In ordinary fights it knocks
-players down. In Hurry it consumes a heart or eliminates a player and returns
-more quickly. A warning already under way keeps its original timing when Hurry
-starts. Practice has no surges. The wave leaves free bombs and crates in place,
-and ordinary knockdown or elimination handles anything held by the victim.
-CPU planning reads the same footprint and impact timing as players.
+through all four sectors. The amber lens, audible cue and marked footprint stay
+committed for 3.2 seconds. The wash contacts the marked area once at the start
+of its 0.62-second splash. In ordinary fights it knocks players down. In Hurry
+it consumes a heart or eliminates a player and returns more quickly. A warning
+already under way keeps its original timing when Hurry starts. Practice has no
+surges. CPU planning reads the same footprint and impact timing as players.
 
-The authoritative snapshot carries the active beacon index and its elapsed time.
-The client bounds both values and uses the shared sector geometry to draw the
-warning. Published clients and servers need a coordinated release so both
-show and resolve the same floor hazard.
+The opening lap floods one sector at a time. From the fifth surge of a round,
+every other surge is a **swell set**: the announced sector and its diagonally
+opposite sector flood together. The rotation continues from the announced
+sector. Where the two footprints overlap in the middle, the nearer beacon owns
+the point.
+
+The rubber tread inside each sector is a **brace point** during ordinary
+fights. A player standing on any tread at impact is untouched, so the flooding
+sector's tread becomes a contested safe spot. Hurry's surges sweep the treads
+too, which keeps Hurry decisive. CPUs evacuate the whole marked footprint,
+including its tread; a CPU caught on a tread is still braced. Letting CPUs
+route onto brace points led them into crowded dead ends and inverted the
+Hard/Medium tournament order (`Bomber.Ai.Tests`, 2026-12-04). Free resting bombs on
+the glass inside a flooded sector are carried toward the middle of the court at
+6 cells per second. They then use the ordinary rolling path: glass carries them
+about ten cells, the rim and rubber stop them, and collisions, players and
+fuses behave as for a kicked bomb. Bombs on the rim or a tread, carried bombs
+and crates stay put, so placements beside the rim seats keep their planned
+blast. Ordinary knockdown or elimination handles
+anything held by the victim.
+
+The authoritative snapshot carries the active beacon index, its elapsed time,
+a `twin` flag for a swell set and a `brace` flag that is false in Hurry. Brace and wash-carried bombs publish
+`sea-surge-brace` and `sea-surge-bomb` presentation events, and a swell set's
+warnings carry the reason `swell-set`. The client bounds these snapshot
+values and uses the shared sector geometry to draw the warning; a surge without
+`twin` reads as a single sector and one without `brace` shows no brace cue. Published clients and servers need a
+coordinated release so both show and resolve the same floor hazard.
+
+The swell set, brace points and wash-carried bombs were added on 2026-12-04 at
+the owner's request to make the wave more varied while keeping its clear fixed
+warning.
 
 ## Presentation and checks
 
@@ -101,22 +127,41 @@ stay inside the authored wall cells, dry footing stays at authority elevation an
 new outboard mass sits below it. The deck carries four dark ribbed runways
 with hazard-striped edges, orange rescue beacons and a submerged winch hatch.
 The orange warning footprint turns into a cyan wash at the accepted impact.
-Both cues appear on Low. The decorative deck light goes dark during the surge
+Three lanterns on the rim around each sector's corner count in the warning,
+lighting one by one and flashing cyan at impact. In ordinary fights the flooding
+sector's rubber tread pulses cyan to show where players can brace, and a rolling ocean swell
+approaches from that side of the pontoon, breaking at impact. Floating props
+ride the swell as it passes. A swell set shows two footprints, two lantern
+sets and two swells, and labels both beacons SWELL SET!. Braced players show
+BRACED!. These cues appear on Low. The decorative deck light goes dark during the surge
 so the active beacon stays distinct at Night. A pausable clock drives the glass
 finish and the stingray's motion. The ray crosses the glass, dives under the
 east pontoon, swims around every side of the observatory and comes back under
 the south pontoon. Every preset reveals the real mesh through the panes and
 the open water. The ray is collision-free set dressing in local and
-online arenas. Menu miniatures show the traction routes and omit marine scenery.
+online arenas. The west water holds a castaway raft with a patched sail, gull
+and hanging lantern, tied to the bell buoy by a line of lantern floats. During
+a west-side warning the raft lantern pulses and the float lamps run from the raft
+toward the observatory; at Night they glow softly between surges. A sea turtle
+surfaces near the south-west float, two bottles drift, and a giant clam and
+coral beds sit on the seabed. The raft, floats and bell buoy remain on Low; the
+turtle, bottles and seabed garden are optional scenery. Because the stingray
+sweeps the west water at about y -1.1 to -2.0, west props either float at
+the surface or stay below y -2.2. Menu miniatures show the traction routes and omit marine scenery.
 
 Focused `Bomber.Game.Tests -- --lost-at-sea` checks terrain, eight rim seats,
 ordinary-input coasting/countersteering, immediate rim stops, unchanged ordinary
 arenas, planted carried aim, finite settling/reset, real kicked-bomb glass/rim
 contrast with unchanged fuses, seeded scalable cargo, all four warnings,
-an ordinary knockdown and Hurry escape/impact.
+an ordinary knockdown, Hurry escape/impact, the first swell set flooding both
+opposite corners, a tread brace against an ordinary surge but not a Hurry
+wash, and wash-carried glass bombs beside unmoved tread and dry bombs.
 The `lost-at-sea` journey adds actual menu/scene construction, presets/lighting,
 the swimming stingray, rim/glass input comparison, a real kicked-bomb slide, eight-player CPU
-combat and the warning/impact on the rendered deck. `lost-at-sea-network`
+combat and the warning/impact on the rendered deck, including the rim count-in,
+tread brace signal and incoming swell. Graphical runs also wait for the first
+swell set of an ordinary four-seat round, about 90 seconds, and capture its two
+footprints and swells. `lost-at-sea-network`
 drives real dedicated and peer rooms, with a second client witnessing the stage,
 post-release inertia and the active beacon.
 Both are in `tour-25`, included in `all`; the local case is also in core headless

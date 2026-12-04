@@ -138,8 +138,93 @@ internal static class LostAtSeaChecks
             Assert(Player(leave).GetProperty("x").GetSingle()>12&&Player(leave).GetProperty("alive").GetBoolean(),
                 "A player could not escape the published sector along the grippy rim.");
         });
-
+        run("Lost at Sea swell sets flood two opposite sectors after the opening lap",()=>
+        {
+            var match=new LocalMatch(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=4,BotPlayers=0,
+                Seed=64,RoundSeconds=300,SuddenDeath=false,Advanced=new(){BlockPercent=0}});
+            Fight(match);
+            var surges=new List<(int Beacon,bool Twin)>();
+            float previousAge=-1;
+            HashSet<string>? swellHits=null;
+            for(int tick=0;tick<3000&&swellHits is null;tick++)
+            {
+                match.Tick();
+                var state=State(match);
+                if(state.GetProperty("seaSurge") is not {ValueKind:System.Text.Json.JsonValueKind.Object} surge){previousAge=-1;continue;}
+                float age=surge.GetProperty("age").GetSingle();
+                bool twin=surge.GetProperty("twin").GetBoolean();
+                if(previousAge<0)surges.Add((surge.GetProperty("beacon").GetInt32(),twin));
+                if(twin&&previousAge<LostAtSeaRules.WarningSeconds&&age>=LostAtSeaRules.WarningSeconds)
+                    swellHits=state.GetProperty("players").EnumerateArray()
+                        .Where(p=>p.GetProperty("knockdownReason").GetString()=="sea-surge")
+                        .Select(p=>p.GetProperty("id").GetString()!).ToHashSet();
+                previousAge=age;
+            }
+            Assert(surges.Count==5&&surges.Take(4).All(s=>!s.Twin)&&surges[4].Twin,
+                $"Expected four single sectors before the first swell set: {string.Join(",",surges)}.");
+            Assert(swellHits is not null,"The swell set never reached its impact.");
+            // Corner seats 0, 1, 3 and 2 sit in exactly one sector each, clockwise from northwest.
+            int[] seatByBeacon=[0,1,3,2];
+            int first=surges[4].Beacon;
+            var expected=State(match).GetProperty("players").EnumerateArray()
+                .Where(p=>p.GetProperty("slot").GetInt32()==seatByBeacon[first]||p.GetProperty("slot").GetInt32()==seatByBeacon[LostAtSeaRules.Partner(first)])
+                .Select(p=>p.GetProperty("id").GetString()!).ToHashSet();
+            Assert(swellHits!.SetEquals(expected),$"The swell set knocked down {string.Join(",",swellHits!)} instead of {string.Join(",",expected)}.");
+        });
+        run("Lost at Sea rubber treads brace players against ordinary surges but not Hurry",()=>
+        {
+            (bool Alive,bool Hit,bool Braced) TreadAtImpact(bool hurry)
+            {
+                var match=new LocalMatch(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=3,BotPlayers=0,Seed=64,
+                    RoundSeconds=hurry?60:180,SuddenDeath=hurry,Ghosts=false,Advanced=new(){BlockPercent=0}});
+                for(int tick=0;tick<600&&State(match).GetProperty("seaSurge").ValueKind!=System.Text.Json.JsonValueKind.Object;tick++)match.Tick();
+                var warning=State(match).GetProperty("seaSurge");
+                Assert(warning.GetProperty("beacon").GetInt32()==0&&warning.GetProperty("brace").GetBoolean()==!hurry,
+                    "Fixture expected the northwest warning with its published brace rule.");
+                string id=Player(match).GetProperty("id").GetString()!;
+                Session(match).AiTestPosition(id,5.5f,5f);
+                bool hit=false,braced=false;
+                for(int tick=0;tick<115;tick++)
+                {
+                    match.Tick();
+                    var state=State(match);
+                    hit|=Player(match).GetProperty("knockdownReason").GetString()=="sea-surge"||!Player(match).GetProperty("alive").GetBoolean();
+                    braced|=state.GetProperty("events").EnumerateArray().Any(e=>
+                        e.GetProperty("kind").GetString()=="sea-surge-brace"&&e.GetProperty("playerId").GetString()==id);
+                }
+                return (Player(match).GetProperty("alive").GetBoolean(),hit,braced);
+            }
+            var ordinary=TreadAtImpact(false);
+            Assert(ordinary.Alive&&!ordinary.Hit&&ordinary.Braced,$"The rubber tread failed to brace a player against an ordinary surge: {ordinary}.");
+            var hurry=TreadAtImpact(true);
+            Assert(!hurry.Alive&&!hurry.Braced,$"A Hurry surge spared a player standing on the tread: {hurry}.");
+        });
+        run("Lost at Sea wash carries free glass bombs inward and leaves braced or dry bombs",()=>
+        {
+            var match=new LocalMatch(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=2,BotPlayers=0,
+                Seed=64,RoundSeconds=180,SuddenDeath=false,Advanced=new(){BlockPercent=0}});
+            Fight(match);
+            for(int tick=0;tick<600&&State(match).GetProperty("seaSurge").ValueKind!=System.Text.Json.JsonValueKind.Object;tick++)match.Tick();
+            Assert(State(match).GetProperty("seaSurge").GetProperty("beacon").GetInt32()==0,"Fixture expected the northwest warning.");
+            var session=Session(match);
+            foreach(var (name,x,z) in new[]{("wash-glass",4.5f,7.5f),("wash-tread",5.5f,5f),("wash-dry",16.5f,12.5f)})
+                session.AiTestAddBomb(new BlastBomb{Id=name,X=x,Z=z,CellX=(int)x,CellZ=(int)z,FuseTimer=30});
+            for(int tick=0;tick<110;tick++)match.Tick();
+            System.Text.Json.JsonElement Bomb(string name)=>State(match).GetProperty("bombs").EnumerateArray().Single(b=>b.GetProperty("id").GetString()==name);
+            var carried=Bomb("wash-glass");
+            Assert(carried.GetProperty("state").GetInt32()==(int)BombState.Rolling&&carried.GetProperty("x").GetSingle()>5&&carried.GetProperty("z").GetSingle()>8,
+                "The wash did not carry the free glass bomb toward the middle of the court.");
+            foreach(var (name,x,z) in new[]{("wash-tread",5.5f,5f),("wash-dry",16.5f,12.5f)})
+            {
+                var bomb=Bomb(name);
+                Assert(bomb.GetProperty("state").GetInt32()==(int)BombState.Resting&&bomb.GetProperty("x").GetSingle()==x&&bomb.GetProperty("z").GetSingle()==z,
+                    $"The wash moved {name}.");
+            }
+        });
     }
+
+    private static BlastSession Session(LocalMatch match)=>
+        (BlastSession)typeof(LocalMatch).GetField("_session",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(match)!;
 
     private static LocalMatch Practice()
     {
