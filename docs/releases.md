@@ -68,10 +68,14 @@ engine errors, missing captures and incorrect applied settings still fail.
    commit match exactly; published tags cannot be moved or reused.
 5. With `AUTO_RELEASE_ENABLED=true`, **Publish verified update** calls the same
    workflow when Verification or the [GPU qualification](workstation-ci.md#gpu-qualification)
-   completes on main. A patch promotes after its Verification. A major/minor
-   promotes when the second of its two runs succeeds: `tools/ci/automatic_release.py`
-   pairs the qualification with the exact Verification run named in its title,
-   whose bytes its receipts bind. Existing versions are skipped before requesting the
+   completes on main. A patch promotes after Verification. For a major/minor,
+   the candidate can wait up to an hour for an already-started GPU run tied to
+   that exact Verification. This covers the missing completion wake observed in
+   [v0.52.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46989111923)
+   after the workflow dispatched GPU qualification with `GITHUB_TOKEN`.
+   The wait uses the candidate's read-only Actions token and ends if main moves.
+   Failed or incomplete qualification leaves the release blocked. Existing versions
+   are skipped before requesting the
    deployment runner. Promotion requires both `release-gate-gpu-windows-x64` and
    `release-gate-gpu-linux-x64` from that one run, each target receipt bound to the
    shared workstation host receipt (`Blast-Circuit-gpu-host.json`) that names both
@@ -198,6 +202,15 @@ tours in a single process, run
 on an owned Apple Silicon test desktop. R11 and R13 qualify the actual Windows
 and Linux downloads when the release policy requires native GPUs.
 
+The Mac tours now split after tour 16. In the
+[v0.52.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46988167712)
+and [v0.52.1](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47007533700)
+hosted runs, the longer tour job took 45.0 and 46.7 minutes. Replaying each run's
+25 Metal timings and spreading measured job overhead across its cases projects
+38.2 and 39.1 minutes for the slower job after the change. These are estimates
+from two runs. Recheck actual job time and queue delay on the next release.
+Compare historical results by tour because the part names are reused.
+
 The v0.50.0 Windows report exposed two gaps. The desktop archive test supplied
 its own handoff, and its renderer check accepted a supported fallback. The
 native Windows job now runs the launcher lifetime regression on Windows. The
@@ -256,17 +269,14 @@ run with the history review before claiming a measured delivery-time reduction.
 
 ### Fallback under host pressure
 
-The deployment and publication connection probes create a real server-hosted
-room on every target. The private host monitor can exclude the idle fallback
-from new rooms while its host is busy (`excludedServers` in its placement
-snapshot), and the kernel then answers room creation with `503 no_capacity`.
-v0.41.0's publication failed twice for that reason alone (2026-10-27), with the
-fleet already serving the new release. Since v0.41.1 the `fallback` target, and
-only that target, may report `DEFERRED`. It must still admit the current client,
-answer with the exact release token and reject obsolete clients; the receipt
-records `roomPlacementDeferred`. Public and primary must always host an
-advancing match. A deferral with any other error, or on another target, fails
-closed as before.
+The protected production workflow requires public, primary and fallback routes.
+The public and primary probes expect the preferred worker. The fallback must
+have its own server ID and region. Each target must admit the current client,
+reject obsolete clients, run an advancing match and clean up the room.
+A fallback reporting `no_capacity` pauses publication and triggers rollout
+recovery. Keep capacity admission active and retry when all workers are ready.
+Standalone diagnostic probes can record such a fallback as deferred. Its receipt
+sets `roomPlacementDeferred` to true and `connectionVerified` to false.
 
 ## Release gates
 

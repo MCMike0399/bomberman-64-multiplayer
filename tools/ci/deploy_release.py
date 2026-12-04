@@ -45,7 +45,17 @@ def verify_when_ready(targets, release, revision, deadline_seconds=None, clock=t
         pause(2)
 
 
-def deploy(adapter, context, targets, release, revision, journal=None, placements=None):
+def record_connections(receipts, targets, placements, require_cluster):
+    deferred = verify_connections(targets, placements) or []
+    if require_cluster and deferred:
+        raise RuntimeError('Production release needs an advancing match on every cluster target')
+    for receipt in receipts:
+        skipped = receipt['node'] in deferred
+        receipt['connectionVerified'] = not skipped
+        receipt['roomPlacementDeferred'] = skipped
+
+
+def deploy(adapter, context, targets, release, revision, journal=None, placements=None, require_cluster=False):
     validate_adapter(adapter)
     def call(phase):
         return journal.call(phase, context) if journal else adapter_call(adapter, phase, context)
@@ -62,10 +72,7 @@ def deploy(adapter, context, targets, release, revision, journal=None, placement
         call('apply')
         receipts = verify_when_ready(targets, release, revision)
         call('resume')
-        deferred = verify_connections(targets, placements) or []
-        for receipt in receipts:
-            receipt['connectionVerified'] = True
-            receipt['roomPlacementDeferred'] = receipt.get('node') in deferred
+        record_connections(receipts, targets, placements, require_cluster)
         drained = False
         if journal:
             journal.record('transaction', 'succeeded')
@@ -92,6 +99,8 @@ def main(argv=None):
     parser.add_argument('--adapter', type=Path, required=True)
     parser.add_argument('--signing-key', type=Path, required=True)
     parser.add_argument('--publish', action='store_true', help='Stage the signed draft before rollout, then publish after live verification in this transaction')
+    parser.add_argument('--require-cluster', action='store_true',
+                        help='Require public, primary and fallback gameplay proof for the production fleet')
     parser.add_argument('--retry-deployed', action='store_true', default=os.environ.get('BLAST_RETRY_DEPLOYED') == 'true',
                         help='Require a matching successful rollout in persistent state')
     parser.add_argument('--output', type=Path, required=True)
@@ -103,6 +112,12 @@ def main(argv=None):
         parser.error('--retry-deployed requires --publish')
     targets = targets_from_json(os.environ.get('BLAST_RELEASE_SERVER_URLS', '{}'))
     placements = placements_from_json(os.environ.get('BLAST_RELEASE_PLACEMENTS', '{}'), targets)
+    if args.require_cluster:
+        if not {'public', 'primary', 'fallback'} <= targets.keys():
+            raise RuntimeError('Production deployment requires public, primary and fallback targets')
+        if (placements['public'] != placements['primary'] or
+                any(placements['primary'][key] == placements['fallback'][key] for key in ('serverId', 'region'))):
+            raise RuntimeError('Production public placement must select primary, with a distinct fallback worker and region')
     revision = inspect_run(args.repository, args.run_id)
     release = check_exports()
     if revision != args.expected_sha or release['version'] != args.version:
@@ -135,10 +150,7 @@ def main(argv=None):
                     inspect_gates(args.repository, args.run_id, args.version)
                     notes = stage_draft(args.repository, args.run_id, args.version, revision, directory, existing_draft)
                 receipts = verify(targets, release, revision)
-                deferred = verify_connections(targets, placements) or []
-                for receipt in receipts:
-                    receipt['connectionVerified'] = True
-                    receipt['roomPlacementDeferred'] = receipt.get('node') in deferred
+                record_connections(receipts, targets, placements, args.require_cluster)
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 write_json(args.output, {'revision': revision, 'release': release, 'nodes': receipts})
                 if args.publish:
@@ -181,7 +193,7 @@ def main(argv=None):
         require_current_main(args.repository, revision)
         journal = Journal(directory / 'journal.json', args.adapter)
         journal.record('transaction', 'prepared')
-        receipts = deploy(args.adapter, context, targets, release, revision, journal, placements)
+        receipts = deploy(args.adapter, context, targets, release, revision, journal, placements, args.require_cluster)
         args.output.parent.mkdir(parents=True, exist_ok=True)
         args.output.write_text(json.dumps({'revision': revision, 'release': release, 'nodes': receipts}, indent=2) + '\n')
         if args.publish:

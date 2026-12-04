@@ -8,10 +8,10 @@ and coordinates player-hosted peer rooms. [Peer hosting](peer-hosting.md) descri
 which device runs each mode and how host transfer works.
 
 The public address is `https://blast.burbuja-lab.dev`. The edge gateway handles
-public HTTPS and routes to R13, the sole active game node. R11, Raspberry Pi
-and DiveMac retain stopped rollback copies. See [cluster operations](cluster-hosting.md)
+public HTTPS and routes reservations to their owning worker. R11 is preferred
+for new rooms. R13 provides fallback capacity and coordinates deployments. See [cluster operations](cluster-hosting.md)
 for routing, capacity checks and node updates. See the [delivery log](verification.md)
-for published releases and [workstation hosting](workstation-ci.md) for R13's limits.
+for published releases and [workstation hosting](workstation-ci.md) for the limits on each worker.
 
 ## Release and deploy
 

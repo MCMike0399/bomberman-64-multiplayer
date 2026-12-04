@@ -132,7 +132,7 @@ jobs:
           printf '%s\n' "$BLAST_UPDATE_SIGNING_KEY" > "$key"
           python3 tools/ci/deploy_release.py --run-id "$RUN_ID" --version "$VERSION" \
             --expected-sha "$EXPECTED_SHA" --adapter "$BLAST_DEPLOY_ADAPTER" \
-            --signing-key "$key" --state-dir "$BLAST_DEPLOY_STATE_DIR" --output artifacts/deployment-receipt.json --publish
+            --signing-key "$key" --state-dir "$BLAST_DEPLOY_STATE_DIR" --output artifacts/deployment-receipt.json --require-cluster --publish
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:

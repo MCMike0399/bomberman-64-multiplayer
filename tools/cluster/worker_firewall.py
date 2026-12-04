@@ -30,7 +30,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--origin-port", type=port, required=True)
     parser.add_argument("--backplane-port", type=port, required=True)
+    parser.add_argument("--deploy-probe-port", type=port,
+                        help="Loopback verification proxy on the deployment coordinator")
     args = parser.parse_args()
+    probe_rule = ""
+    if args.deploy_probe_port is not None:
+        if args.deploy_probe_port in (args.origin_port, args.backplane_port):
+            parser.error("The verification proxy needs its own port")
+        deploy = pwd.getpwnam("blast").pw_uid
+        probe_rule = (f"ip daddr 127.0.0.1 tcp dport {args.deploy_probe_port} "
+                      f"meta skuid != {{ 0, {deploy} }} counter reject with tcp reset")
     worker = ", ".join(subordinate_uids("blast"))
     ci = ", ".join([str(pwd.getpwnam("blast-ci").pw_uid), *subordinate_uids("blast-ci")])
     ports = f"{args.origin_port}, {args.backplane_port}"
@@ -42,6 +51,7 @@ table inet blast_worker {{
     chain output {{
         type filter hook output priority filter - 5; policy accept;
         ct direction reply accept
+        {probe_rule}
         meta skuid {{ {ci} }} fib daddr type local tcp dport {{ {ports} }} counter reject with tcp reset
         meta skuid {{ {worker} }} ip daddr 127.0.0.1 tcp dport {{ {ports} }} accept
         meta skuid {{ {worker} }} counter reject with icmpx type admin-prohibited

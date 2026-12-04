@@ -94,7 +94,8 @@ def verify_dmg(image, receipt):
                 and all(unavailable.fullmatch(line)for line in diagnostics))
     try:
         original=identity();report['imageIdentity']=original
-        for attempt in range(2):
+        retry_delays=(2,8)
+        for attempt in range(len(retry_delays)+1):
             if identity()!=original:
                 report['outcome']='image-changed'
                 raise RuntimeError('DMG changed before verification; refusing to retry a different image')
@@ -118,10 +119,12 @@ def verify_dmg(image, receipt):
             if result.returncode==0:
                 row['passed']=True;report.update(passed=True,outcome='verified');return
             row['retryEligible']=transient(result)
-            if attempt==0 and row['retryEligible']:
+            if row['retryEligible'] and attempt<len(retry_delays):
+                delay=retry_delays[attempt]
+                row['retryDelaySeconds']=delay
                 report['outcome']='retrying-eagain';save()
-                print('DMG_VERIFY_RETRY_EAGAIN: one retry of the same unchanged image')
-                time.sleep(2)
+                print(f'DMG_VERIFY_RETRY_EAGAIN: retry the same unchanged image after {delay} seconds')
+                time.sleep(delay)
                 continue
             report['outcome']='eagain-exhausted'if row['retryEligible']else'verify-failed'
             raise subprocess.CalledProcessError(result.returncode,command,result.stdout,result.stderr)

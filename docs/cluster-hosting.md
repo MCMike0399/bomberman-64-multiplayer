@@ -4,9 +4,10 @@ The shared service is `https://blast.burbuja-lab.dev`. Players use that address 
 Quick Play and private rooms. A previously saved custom server address remains a
 device-local choice.
 
-R13 (Alienware 2) hosts the sole game node `blast-workstation`, reached through
-`/nodes/workstation`. R11, raspberrypi and DiveMac retain stopped copies for
-rollback. The two-node procedures below are historical. `Blast.Cluster`
+R11 hosts the preferred game node `blast-r11` at `/nodes/r11`. R13 hosts
+the fallback `blast-workstation` at `/nodes/workstation`. Both use the same
+release and placement order through the shared gateway. Raspberry Pi and
+DiveMac retain stopped copies from earlier deployments. `Blast.Cluster`
 registers the `blast-primary-fallback` placement policy.
 [Workstation hosting](workstation-ci.md).
 
@@ -21,18 +22,22 @@ When those workers are busy, their configured order decides where the room waits
 ```mermaid
 flowchart LR
     Players --> Gateway[blast.burbuja-lab.dev: HTTPS gateway]
-    Gateway --> Origin[R13: blast-workstation]
-    Origin <--> Coordinator[Private gateway Valkey]
+    Gateway --> Primary[R11: blast-r11]
+    Gateway --> Fallback[R13: blast-workstation]
+    Primary <--> Coordinator[Private gateway Valkey]
+    Fallback <--> Coordinator
 ```
 
 A dedicated match runs on its room’s owning node; a peer match runs on a qualified
 player with that same node providing signalling and reserved relay fallback. The common API shares guest identity,
 join codes and matchmaking through a dedicated authenticated Valkey backplane.
-Reservations route sockets to `/nodes/workstation/realtime/v1/connect`. The
-gateway strips that prefix and exposes only the player endpoints.
+Reservations route sockets to each owning node via
+`/nodes/r11/realtime/v1/connect` or `/nodes/workstation/realtime/v1/connect`.
+The gateway strips the node prefix and exposes only player endpoints.
 
-The gateway hosts the coordinator. Losing R13 ends its active matches and
-prevents new rooms until the game node recovers.
+A worker outage ends the matches owned by that worker. The other worker can
+accept new rooms when it has compatible capacity. Both workers depend on the
+gateway and its private coordinator.
 
 ## Resource and service boundaries
 
@@ -81,12 +86,14 @@ operator credentials. The backplane address points to each node's own protected
 tunnel, so neither worker depends on reaching the other worker. Resolve current
 tailnet addresses when a service needs an explicit bind or container host mapping.
 
-Before an update, query the authenticated local `/realtime/v1/servers` fleet view,
-drain the target, and wait for its hosted rooms to empty. A public lobby list hides
-private rooms and cannot establish idleness. Update only that node's game runtime,
-preserving private configuration, plugin mounts and resource ceilings. Verify health,
-registration, hashes and an actual public client match before updating the other node.
-Keep the prior image/configuration for rollback. Do not restart unrelated services.
+Before a restart, query the authenticated local `/realtime/v1/servers`
+fleet view, drain the target, and wait for its hosted rooms to empty. The
+authenticated view includes the private rooms that also prevent a restart.
+For a release that changes the admission token, the single deployment
+coordinator drains both workers before applying the verified runtime.
+It verifies mounted hashes and the live release on both workers before
+restoring placement and running a real match for each required target.
+Keep the prior runtime and configuration for rollback.
 
 Cluster sockets opt in to WebSocket compression, with compression history disabled
 between messages. Older clients/servers may decline negotiation. The protocol's
@@ -137,9 +144,10 @@ Thus the monitor is not a new availability dependency for the game. Heavy file
 compute uses a separate fail-closed admission policy because its input can wait.
 Manual drains remain authoritative throughout monitoring failure or recovery.
 
-Update the matching server and plugins together when Kernel contracts change,
-one drained/empty node at a time. Preserve credentials and measured physical
-ceilings, and back up the old runtime, plugins and Compose file. Before promotion, run `dotnet run --project tests/Bomber.Cluster.Tests`
+Update the matching server and plugins together when Kernel contracts change.
+Use the protected fleet deployment for release changes that affect admission.
+Preserve credentials and measured physical ceilings, and back up the old
+runtime, plugins and Compose file. Before promotion, run `dotnet run --project tests/Bomber.Cluster.Tests`
 and the public/managed QA profiles; verify both public sockets after installation.
 `tools/cluster/placement-probe.mjs` verifies one owned private room and waits for
 its **60-second empty-room retirement**, not merely seat removal. A zero-player

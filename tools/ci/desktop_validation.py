@@ -42,19 +42,12 @@ MAC_ARTIFACT = 'Blast-Circuit-macos-arm64-regression'
 MAC_RECEIPT = MAC_ARTIFACT + '.json'
 
 
-def tour_parts(tours, budgets, count=2):
-    """Contiguous tour groups of similar catalog budget, one per parallel runner."""
-    groups, total, spent = [[] for _ in range(count)], sum(budgets[tour] for tour in tours), 0
-    for tour in tours:
-        # A tour joins the group in which its midpoint falls, so no group can be empty for a real roster.
-        groups[min(count - 1, int((spent + budgets[tour] / 2) * count / total))].append(tour)
-        spent += budgets[tour]
-    return tuple(tuple(group) for group in groups)
-
-
+# Hosted Metal timings from v0.52.0/v0.52.1 favor placing tours 15 and 16
+# with the first group. Catalog timeouts are safety ceilings, not runtime estimates.
+MAC_TOUR_CUT = TOURS.index('tour-16') + 1
 MAC_CI_PARTS = {
-    **{f'tours-{index}': part for index, part in enumerate(
-        tour_parts(TOURS, {tour: entry['timeout'] for tour, entry in catalog().items()}), 1)},
+    'tours-1': TOURS[:MAC_TOUR_CUT],
+    'tours-2': TOURS[MAC_TOUR_CUT:],
     'other-cases': (*HEADLESS, *(scenario for scenario in GRAPHICAL if scenario != 'all')),
 }
 

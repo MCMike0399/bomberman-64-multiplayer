@@ -134,13 +134,22 @@ class DmgVerification(unittest.TestCase):
             self.assertEqual(len(self.calls),1);self.assertEqual(self.pauses,0)
             self.assertEqual(report['attempts'][0]['stderr'],message)
 
-    def test_final_transient_is_fatal_and_keeps_both_failed_attempts(self):
+    def test_two_transient_failures_can_recover_on_the_same_image(self):
+        failure=self.unavailable()
+        report=self.execute([(1,'first',failure),(1,'second',failure),(0,'verified','')])
+        self.assertTrue(report['passed'])
+        self.assertEqual(self.pauses,2)
+        self.assertEqual([row.get('retryDelaySeconds') for row in report['attempts']],[2,8,None])
+        self.assertEqual(len({row['imageSha256'] for row in report['attempts']}),1)
+        self.assertEqual([row['passed'] for row in report['attempts']],[False,False,True])
+
+    def test_final_transient_is_fatal_and_keeps_all_failed_attempts(self):
         failure=self.unavailable()
         with self.assertRaises(subprocess.CalledProcessError)as raised:
-            self.execute([(1,'one',failure),(1,'two',failure)])
+            self.execute([(1,'one',failure),(1,'two',failure),(1,'three',failure)])
         report=self.record();self.assertFalse(report['passed']);self.assertEqual(report['outcome'],'eagain-exhausted')
-        self.assertEqual(len(self.calls),2);self.assertEqual(self.pauses,1)
-        self.assertEqual([x['stdout']for x in report['attempts']],['one','two'])
+        self.assertEqual(len(self.calls),3);self.assertEqual(self.pauses,2)
+        self.assertEqual([x['stdout']for x in report['attempts']],['one','two','three'])
         self.assertEqual(raised.exception.stderr,failure)
 
     def test_transient_followed_by_checksum_failure_stays_fatal(self):
@@ -164,7 +173,7 @@ class DmgVerification(unittest.TestCase):
 
     def test_existing_ci_report_allowlist_retains_failed_attempts_and_final_outcome(self):
         with self.assertRaises(subprocess.CalledProcessError):
-            self.execute([(1,'',self.unavailable()),(1,'',self.unavailable())])
+            self.execute([(1,'',self.unavailable())]*3)
         (self.receipt.parent/'preferences.cfg').write_text('private fixture')
         destination=self.root/'staged'
         subprocess.run([sys.executable,str(package.ROOT/'tools/ci/stage_reports.py'),'--source',str(self.receipt.parent),

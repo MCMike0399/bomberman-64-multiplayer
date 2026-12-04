@@ -41,10 +41,10 @@ Windows installs without administrator privileges. Each client includes its
 are not Authenticode signed; the signed delivery inventory authenticates the
 installer. The DMG retains the existing ad-hoc Mac signature.
 
-DMG verification retries once, after two seconds, only when `hdiutil verify`
-explicitly reports EAGAIN / Resource temporarily unavailable. Both attempts use
-the same unchanged image identity and SHA-256; the image is not rebuilt.
-Checksum/format errors, other exits and verification timeouts remain fatal.
+DMG verification allows two retries, after two and eight seconds, when
+`hdiutil verify` explicitly reports EAGAIN / Resource temporarily unavailable.
+Every attempt checks the same image identity and SHA-256. Checksum and format
+errors, other exits and verification timeouts fail immediately.
 `artifacts/qa/dmg-verification.json` retains every command result and the final
 outcome in the existing package-receipts artifact, including exhausted retries.
 Successful verification and the subsequent readonly payload comparison are

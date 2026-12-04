@@ -1,27 +1,28 @@
 # Workstation hosting, deployment and GPU qualification
 
-User decision, 2026-12-01. R13 (Alienware 2) runs the production game node,
-deployment runner and Linux GPU qualification. R11 runs Windows GPU qualification
-in the `blast-wingpu` VM with its RTX 2080 SUPER reserved from boot. R13 replaces
-R11 for game hosting after R11’s Ethernet link fell to 100 Mb/s.
+Since December 3, 2026, R11 is preferred for new Blast rooms. R13
+(Alienware 2) provides fallback capacity and runs the protected deployment
+coordinator and Linux GPU qualification. R11 also runs Windows GPU
+qualification in `blast-wingpu`, with the RTX 2080 SUPER reserved from boot.
 
 ## What runs where
 
 | Role | Host |
 | --- | --- |
-| Production game node `blast-workstation` | R13, via the existing public gateway |
+| Preferred game node `blast-r11` | R11, via the shared public gateway |
+| Fallback game node `blast-workstation` | R13, via the shared public gateway |
 | Public gateway and Valkey coordinator | Edge gateway |
 | Deployment runner `blast-deploy` | R13, one single-use runner per job |
-| Linux GPU qualification `blast-gpu` | R13, rootless container on the RTX 3090 |
+| Linux GPU qualification `blast-gpu` | R13, rootless RTX 3090 container with two parallel workers |
 | Windows GPU qualification `blast-gpu` | R11, Windows Server 2025 VM `blast-wingpu` on GPU1 |
 | Functional, Mac regression and crossplay lanes | GitHub-hosted |
 | Trusted main Apple Silicon package and saved-settings startup | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
 
-Public clients use the same game origin and `/nodes/workstation` route. R11,
-raspberrypi and DiveMac retain stopped game copies for rollback. The game node’s
-configured capacity is nine rooms, three simulations and one peer relay, with
-a 2-CPU, 768 MiB container ceiling. Run the
-[capacity probe](cluster-hosting.md#capacity-and-failure-checks) before raising it.
+Public clients use one game origin. Reservations select `/nodes/r11` or
+`/nodes/workstation` according to the owning worker. Each worker has nine room
+slots, three simulation slots, one relay slot, and a 2-CPU, 768 MiB container
+ceiling. Run the [capacity probe](cluster-hosting.md#capacity-and-failure-checks)
+before raising these limits.
 
 ## DiveMac package runner
 
@@ -171,13 +172,14 @@ Visual sign-off remains a separate human judgment.
 
 ## Deployment
 
-The `production` environment's adapter path, state directory, target origins
-and placements point at the R13 game node. Targets are `public` and `primary`,
-both expecting `blast-workstation`. `python3 tools/ci/release.py doctor --publish`
-must pass before dispatch. The adapter drains to zero rooms, stages and verifies
-the server ZIP, swaps the runtime into a fenced container, verifies mounted
-hashes and live identity, resumes and plays a real match through every target.
-It rolls back on failure.
+The `production` environment uses one deployment adapter and journal on
+R13. The protected adapter stages the same verified archive on both workers
+through the scoped R11 deployment bridge. The `public` and `primary` checks
+expect `blast-r11`; the `fallback` check expects `blast-workstation`.
+Run `python3 tools/ci/release.py doctor --publish` before dispatch. The adapter
+drains both workers to zero rooms, applies the archive with placement fenced,
+verifies mounted hashes and live release identity, then resumes and runs real
+connection and cleanup probes. It rolls back on failure.
 
 The 2026-11-13 activation drill reinstalled the published v0.45.1 server through
 that adapter transaction on the live node without publishing anything: drain,
@@ -190,16 +192,18 @@ R13 starts its game container, relay, deploy controller, Linux GPU controller an
 firewall at boot. After a reboot, verify the public `/realtime/v1/games` endpoint,
 fleet view, deploy and Linux controller heartbeats, and a player placement probe.
 
-R11 starts the Windows GPU controller and its firewall at boot. The controller
-starts `blast-wingpu` on demand. R11’s GPU1 is reserved from boot through
+R11 starts the game container, relay, worker firewall and Windows GPU
+controller at boot. The controller starts `blast-wingpu` on demand. R11’s GPU1 is reserved from boot through
 `vfio-pci`. Reboots require the owner’s approval, and GPU ownership changes
 require a planned reboot. After R11 restarts, verify the Windows controller,
 the VM’s autologon desktop and real GPU qualification.
 
-Before moving the game origin, drain the active node and verify zero hosted
-lobbies and players in the authenticated fleet view. Keep one server and relay
-active for `blast-workstation` at a time. For rollback, stop the R13 origin before
-starting the retained R11 origin, then verify the public player route.
+Before taking either worker offline, drain it and confirm zero hosted
+rooms and players in the authenticated fleet view. Keep its owning-node
+route available while those rooms finish. Each live worker needs a unique
+node ID, region and relay credential. Use the current operator rollback
+configuration to keep gateway order, worker placement and protected
+deployment targets consistent.
 
 ## R13 game worker firewall
 
@@ -211,8 +215,11 @@ the reply direction. The host relay and deployment runner use the base account.
 
 [The worker firewall](../tools/cluster/worker_firewall.py) enforces those paths
 for the production account's subordinate UIDs. It also denies the `blast-ci`
-account and its subordinate UIDs access to either production port on local
+account and its subordinate UIDs access to the game and backplane ports on local
 addresses. Reserve the production account's subordinate range for the game.
+On R13 the loopback verification proxy to R11 accepts connections only from
+root and the deployment account. The R13 drop-in passes its port to the
+firewall loader. Omit that option on workers without the proxy.
 Keep the container nonroot, with all capabilities dropped and privilege
 escalation disabled. When changing the backplane or origin ports, update the
 firewall arguments in the same maintenance window.
@@ -231,7 +238,7 @@ The enabled host egress service loads the policy at startup. Run the loader
 directly as root to replace the live `inet blast_worker` table atomically.
 
 ```sh
-/usr/bin/python3 -I /usr/local/libexec/worker_firewall.py --origin-port 18496 --backplane-port 16379
+/usr/bin/python3 -I /usr/local/libexec/worker_firewall.py --origin-port 18496 --backplane-port 16379 --deploy-probe-port 18497
 ```
 
 Check the worker's mapped identity with `podman top blast-cluster-server-1 huser user comm`

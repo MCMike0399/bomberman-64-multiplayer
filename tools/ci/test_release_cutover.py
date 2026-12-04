@@ -17,7 +17,7 @@ import promote_release
 from deployment_state import Journal, locked
 from test_promotion import RELEASE, SHA, FINGERPRINT, write_package, write_server, bind_server_receipts
 
-TARGETS = {'public': 'https://public.example', 'fallback': 'https://fallback.example'}
+TARGETS = {'public': 'https://public.example', 'primary': 'https://primary.example', 'fallback': 'https://fallback.example'}
 
 
 class ReleaseCutoverTests(unittest.TestCase):
@@ -133,7 +133,29 @@ class ReleaseCutoverTests(unittest.TestCase):
         self.assertEqual(['sign', 'stage', 'check-upload', 'drain', 'apply', 'identity', 'resume', 'match', 'identity', 'publish'], self.events)
         self.assertEqual(2 + len(desktop_packages.artifacts()), self.downloads, 'download client/server and desktop artifacts once')
         receipt = json.loads((self.root / 'receipt.json').read_text())
-        self.assertTrue(receipt['nodes'][1]['roomPlacementDeferred'])
+        fallback = next(node for node in receipt['nodes'] if node['node'] == 'fallback')
+        self.assertTrue(fallback['roomPlacementDeferred'])
+        self.assertFalse(fallback['connectionVerified'])
+
+    def test_production_cluster_blocks_missing_target_or_duplicate_worker_before_signing(self):
+        for targets, placements in (
+                ({'public': TARGETS['public']}, {'public': {'serverId': 'first', 'region': 'a'}}),
+                (TARGETS, {name: {'serverId': 'first', 'region': 'a'} for name in TARGETS})):
+            with self.subTest(targets=targets), patch.dict(os.environ, {
+                    'BLAST_RELEASE_SERVER_URLS': json.dumps(targets),
+                    'BLAST_RELEASE_PLACEMENTS': json.dumps(placements)}):
+                with self.assertRaisesRegex(RuntimeError, 'Production'):
+                    deploy_release.main([*self.args, '--require-cluster'])
+                self.assertEqual([], self.events)
+
+    def test_production_cluster_recovers_if_fallback_did_not_play(self):
+        primary = {'serverId': 'first', 'region': 'a'}
+        placements = {'public': primary, 'primary': primary, 'fallback': {'serverId': 'second', 'region': 'b'}}
+        with patch.dict(os.environ, {'BLAST_RELEASE_PLACEMENTS': json.dumps(placements)}):
+            with self.assertRaisesRegex(RuntimeError, 'advancing match'):
+                deploy_release.main([*self.args, '--require-cluster'])
+        self.assertIn('rollback', self.events)
+        self.assertNotIn('publish', self.events)
 
     def test_bad_draft_download_never_touches_servers(self):
         self.corrupt_upload = True

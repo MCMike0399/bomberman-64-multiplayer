@@ -80,6 +80,7 @@ def main():
     with ExitStack() as stack:
         origin = listener(stack, "127.0.0.1").getsockname()
         backend = listener(stack, "127.0.0.1").getsockname()
+        proxy = listener(stack, "127.0.0.1").getsockname()
         other = listener(stack, "127.0.0.1").getsockname()
         other6 = listener(stack, "::1").getsockname()[:2]
         other_host = listener(stack, "127.0.0.2", backend[1]).getsockname()
@@ -88,10 +89,15 @@ def main():
         for uid in (ci, mapped_ci):
             check_connect(uid, backend, True)
         load = [sys.executable, str(Path(__file__).with_name("worker_firewall.py")),
-                "--origin-port", str(origin[1]), "--backplane-port", str(backend[1])]
+                "--origin-port", str(origin[1]), "--backplane-port", str(backend[1]),
+                "--deploy-probe-port", str(proxy[1])]
         for _ in range(2):
             subprocess.run(load, check=True)
             check_worker_reply(worker)
+            for uid in (0, relay):
+                check_connect(uid, proxy, True)
+            for uid in (ci, mapped_ci, worker, 65534):
+                check_connect(uid, proxy, False)
             for address in (origin, backend):
                 check_connect(worker, address, True)
                 check_connect(relay, address, True)
