@@ -50,6 +50,13 @@ update the current guide rather than silently reviving old behavior.
 
 ## Current decisions that supersede earlier experiments
 
+- v0.54.0 delivers Team Battle, expanded Lost at Sea waves, wider Up & Down,
+  returning cover animation, bomb balance, the HUD fuse and controller navigation,
+  plus the supported online lobby routes. Both production workers and all three
+  desktop downloads were verified. Future releases use the versioned
+  [changelog procedure](../releases.md#developer-procedure).
+  [Delivery receipt](../verification.md#v0540-delivered).
+
 - Since 2026-12-03 R11 is the preferred game worker and R13 provides fallback.
   R13 owns deployment and Linux GPU qualification. The Windows GPU VM is on R11.
   [Hosting, isolation and procedures](../workstation-ci.md).
