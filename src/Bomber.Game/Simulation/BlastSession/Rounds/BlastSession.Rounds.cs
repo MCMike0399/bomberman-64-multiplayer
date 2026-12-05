@@ -180,7 +180,7 @@ public sealed partial class BlastSession
         if(_stage.Id==BlastStages.InTheGutter)ResolveGutterIris();
         TickPlayerCarrying(dt);
         ResolveBodyContacts(dt);
-        if(_stage.Id==BlastStages.LostAtSea&&!_practice)TickSeaSurge(context,dt);
+        if(_stage.Id==BlastStages.LostAtSea&&!_practice)TickSeaSurge(dt);
         UpdateGhostContacts();
         DrownSubmergedEntities();
         if(_phase==RoundPhase.Hurry&&_stage.Id is BlastStages.BlizzardBattle or BlastStages.InTheGutter)KillInClosedColumns(context);

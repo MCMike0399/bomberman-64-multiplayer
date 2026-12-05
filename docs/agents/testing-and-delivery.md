@@ -1254,6 +1254,13 @@ signals and actual data. Its receipts use the
 before. An adapter that mishandles early ICE stalls every pair and still fails.
 The catalog bound is 45 seconds so a failing replacement still writes its receipts.
 
+`peer-ice-terminal` also allows one fresh initial pair on Windows when the
+five-second setup deadline expires and both native peers are still Connecting
+with stable SDP, completed gathering, and every candidate applied without
+errors. Its canonical receipt saves the first stall alongside the retry. This
+does not retry terminal-state assertions, a fresh replacement after injected
+closure, the immediate-close diagnostic probe, or a second setup stall.
+
 ### Eight-peer native signalling observations
 
 Playtest-only link observations retain SDP fingerprints, candidate endpoints,

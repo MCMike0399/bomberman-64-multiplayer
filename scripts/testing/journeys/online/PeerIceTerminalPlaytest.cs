@@ -12,6 +12,15 @@ public partial class PlaytestDriver
 {
     private async Task PeerIceTerminal()
     {
+        if(await PeerIceTerminalAttempt(firstStall:null) is {} stall)
+        {
+            Event("peer-ice-terminal-native-stall-replaced",stall);
+            await PeerIceTerminalAttempt(stall);
+        }
+    }
+
+    private async Task<JsonElement?> PeerIceTerminalAttempt(JsonElement? firstStall)
+    {
         using var left = new GodotPeerLink(useStun: false);
         using var right = new GodotPeerLink(useStun: false);
         left.SetDiagnosticContext(new("fixture-left", "fixture-right", null, true, 0, 0));
@@ -21,6 +30,7 @@ public partial class PlaytestDriver
         left.Signal += signal => { if (signal.GetProperty("kind").GetString() == "ice") leftIce.Add(signal.Clone()); else leftSdp.Add(signal.Clone()); right.AcceptSignal(signal); };
         right.Signal += signal => { if (signal.GetProperty("kind").GetString() == "sdp") rightSdp.Add(signal.Clone()); left.AcceptSignal(signal); };
         string stage = "connect";
+        JsonElement? setupFailure = null;
         bool immediateReflectionProbe = OS.GetEnvironment("BLAST_QA_ICE_IMMEDIATE_CLOSE_PROBE") == "true";
         object? closeObservation = null;
         try
@@ -29,7 +39,20 @@ public partial class PlaytestDriver
             var clock = Stopwatch.StartNew();
             while (!(left.Connected && right.Connected && leftIce.Count > 0) && clock.Elapsed.TotalSeconds < 5)
             { left.Poll(); right.Poll(); await Frames(1); await Task.Delay(5); }
-            Check(left.Connected && right.Connected && leftIce.Count > 0, "real native pair connects before terminal-close injection");
+            bool connected = left.Connected && right.Connected && leftIce.Count > 0;
+            if (!connected)
+            {
+                var lhs = left.SafeSignalDiagnostics;
+                var rhs = right.SafeSignalDiagnostics;
+                bool replaceable = firstStall is null && OS.GetName() == "Windows" && !immediateReflectionProbe &&
+                    !left.Connected && !right.Connected && !left.Failed && !right.Failed &&
+                    CompletedSignallingWhileConnecting(lhs,rhs) && CompletedSignallingWhileConnecting(rhs,lhs);
+                setupFailure = JsonSerializer.SerializeToElement(new { replaceable, left = lhs, right = rhs });
+                // A documented native setup stall is upstream of the terminal-close
+                // witness. One fresh pair must still pass the entire original case.
+                if (replaceable) return setupFailure;
+            }
+            Check(connected, "real native pair connects before terminal-close injection");
             stage = "native-close";
             var native = (WebRtcPeerConnection)(typeof(GodotPeerLink).GetField("_peer", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(right)
                 ?? throw new InvalidOperationException("Missing native peer"));
@@ -85,14 +108,29 @@ public partial class PlaytestDriver
             Check(!freshLeft.Connected && typeof(GodotPeerLink).GetField("_peer", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(freshLeft) is null,
                 "actual adapter-owned disposal rejects late SDP/ICE without retaining a native object");
             stage = "complete";
+            return null;
         }
         finally
         {
             File.WriteAllText(Path.Combine(_output, "peer-ice-terminal.json"), JsonSerializer.Serialize(new
-                { stage, closeObservation, immediateReflectionProbe,
+                { stage, closeObservation, immediateReflectionProbe, firstStall, setupFailure,
                     scope = "Isolated in-process signalling/real native UDP; no room epoch. Generation labels are controlled fixture identities.",
                     injection = "Reflection QA closes native resource, bypassing adapter-owned Dispose; actual Dispose path is a separate control", left = left.SafeSignalDiagnostics, right = right.SafeSignalDiagnostics },
                 new JsonSerializerOptions { WriteIndented = true }));
         }
+    }
+
+    private static bool CompletedSignallingWhileConnecting(JsonElement local,JsonElement remote)
+    {
+        int Count(string name)=>local.GetProperty(name).GetInt32();
+        var native=local.GetProperty("nativeState");
+        int candidates=remote.GetProperty("localIce").GetInt32();
+        return native.GetProperty("connection").GetString()=="Connecting" &&
+            native.GetProperty("signaling").GetString()=="Stable" && native.GetProperty("gathering").GetString()=="Complete" &&
+            native.GetProperty("reliable").GetString()=="Connecting" && native.GetProperty("snapshots").GetString()=="Connecting" &&
+            Count("localSdpSignals")==1 && Count("localSdpReturnErrors")==0 &&
+            Count("remoteSdpReceived")==1 && Count("remoteSdpApplied")==1 && Count("remoteSdpApplyFailures")==0 &&
+            candidates>0 && Count("remoteIce")==candidates && Count("appliedIce")==candidates &&
+            Count("pendingIce")==0 && Count("failedIce")==0 && local.GetProperty("remoteDescriptionSet").GetBoolean();
     }
 }

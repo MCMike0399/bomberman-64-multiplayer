@@ -16,23 +16,37 @@ public partial class TempleStageView
     }
 
     private readonly StandardMaterial3D?[] _seaSectorLenses=new StandardMaterial3D?[LostAtSeaRules.BeaconCount];
-    private MeshInstance3D? _seaSurgePlane;
-    private ShaderMaterial? _seaSurgePaint;
+    private readonly ShaderMaterial?[] _seaTreadPaint=new ShaderMaterial?[LostAtSeaRules.BeaconCount];
+    private readonly MeshInstance3D?[] _seaSurgePlanes=new MeshInstance3D?[2];
+    private readonly ShaderMaterial?[] _seaSurgePaints=new ShaderMaterial?[2];
     private int _seaVisualBeacon=-1;
+    private bool _seaVisualTwin,_seaVisualBrace,_seaVisualBlast;
     private float _seaVisualAge;
-    private bool _seaWashAccepted;
+    private bool _seaImpactAccepted;
+    private Color SeaSignalColor=>new(_seaVisualBlast
+        ?(_seaImpactAccepted?"fff1ad":"ff7453"):(_seaImpactAccepted?"c4f7ff":"ffbf4a"));
+    private Color SeaSignalEmission=>new(_seaVisualBlast
+        ?(_seaImpactAccepted?"ff9f28":"ff3618"):(_seaImpactAccepted?"72dcff":"ff9a2e"));
 
     public void SetSeaSurge(JsonElement surge)
     {
-        if(_seaSurgePlane is null)return;
+        if(_seaSurgePlanes[0] is null)return;
         _seaVisualBeacon=-1;
         if(surge.ValueKind!=JsonValueKind.Object)return;
         int index=surge.GetProperty("beacon").GetInt32();
         if(index<0||index>=LostAtSeaRules.BeaconCount)return;
         _seaVisualBeacon=index;
+        _seaVisualTwin=surge.TryGetProperty("twin",out var twin)&&twin.ValueKind==JsonValueKind.True;
+        var brace=surge.TryGetProperty("brace",out var value)?value.ValueKind:JsonValueKind.Undefined;
+        _seaVisualBrace=brace==JsonValueKind.True;
+        _seaVisualBlast=brace==JsonValueKind.False;
         _seaVisualAge=surge.GetProperty("age").GetSingle();
-        _seaWashAccepted=_seaVisualAge>=LostAtSeaRules.WarningSeconds;
+        _seaImpactAccepted=_seaVisualAge>=LostAtSeaRules.WarningSeconds;
     }
+
+    /// <summary>Sectors flooding in the current presented surge: one, or two for a swell set.</summary>
+    private bool SeaSectorStruck(int beacon)=>_seaVisualBeacon>=0&&
+        (beacon==_seaVisualBeacon||_seaVisualTwin&&beacon==LostAtSeaRules.Partner(_seaVisualBeacon));
 
     private void BuildSeaSalvageDeck(Material enamel,Material rubber,Material orange)
     {
@@ -62,6 +76,7 @@ public partial class TempleStageView
             float width=tread.Right-tread.Left,depth=tread.Front-tread.Back;
             var paint=new ShaderMaterial{Shader=treadShader};
             paint.SetShaderParameter("tread_size",new Vector2(width,depth));
+            _seaTreadPaint[index]=paint;
             AddChild(new MeshInstance3D
             {
                 Name="SalvageGripTread"+index,Mesh=plane,MaterialOverride=paint,
@@ -70,13 +85,17 @@ public partial class TempleStageView
             });
         }
         if(!IncludeScenery)return;
-        _seaSurgePaint=new ShaderMaterial{Shader=StageShader(SeaSurgeShader),RenderPriority=-4};
-        _seaSurgePlane=new MeshInstance3D
+        for(int slot=0;slot<_seaSurgePlanes.Length;slot++)
         {
-            Name="SalvageBeaconSector",Mesh=plane,MaterialOverride=_seaSurgePaint,Visible=false,
-            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,
-        };
-        AddChild(_seaSurgePlane);
+            _seaSurgePaints[slot]=new ShaderMaterial{Shader=StageShader(SeaSurgeShader),RenderPriority=-4};
+            _seaSurgePlanes[slot]=new MeshInstance3D
+            {
+                Name=slot==0?"SalvageBeaconSector":"SalvageSwellSetSector",Mesh=plane,MaterialOverride=_seaSurgePaints[slot],Visible=false,
+                CastShadow=GeometryInstance3D.ShadowCastingSetting.Off,
+            };
+            AddChild(_seaSurgePlanes[slot]);
+        }
+        BuildSeaCountInLanterns(enamel,rubber);
 
         var hatch=Prop(this,"SalvageWinchHatch",new(Width/2f,-.36f,Depth/2f));
         Box(hatch,Vector3.Zero,new(2.75f,.16f,2.3f),rubber,.09f);
@@ -90,42 +109,57 @@ public partial class TempleStageView
 
     private void ProcessSeaSurge(float delta)
     {
-        if(_seaSurgePlane is null||_seaSurgePaint is null)return;
+        if(_seaSurgePlanes[0] is null)return;
         bool surgeActive=_seaVisualBeacon>=0;
-        _seaSurgePlane.Visible=surgeActive;
         // The decorative night pool can outshine the active sector's lens.
         if(_seaDeckWarmLight is {} light)light.Visible=!surgeActive;
-        if(!surgeActive)return;
-
-        if(WeatherActive)
+        if(surgeActive&&WeatherActive)
         {
-            float finish=_seaWashAccepted?LostAtSeaRules.WarningSeconds+LostAtSeaRules.WashSeconds
+            float finish=_seaImpactAccepted?LostAtSeaRules.WarningSeconds+LostAtSeaRules.WashSeconds
                 :LostAtSeaRules.WarningSeconds-.001f;
             _seaVisualAge=Math.Min(_seaVisualAge+delta,finish);
         }
-
-        var beacon=LostAtSeaRules.Beacons[_seaVisualBeacon];
-        var zone=beacon.Zone;
-        float width=zone.Right-zone.Left,depth=zone.Front-zone.Back;
-        _seaSurgePlane.Position=new((zone.Left+zone.Right)/2,.042f,(zone.Back+zone.Front)/2);
-        _seaSurgePlane.Scale=new(width,1,depth);
-        _seaSurgePaint.SetShaderParameter("zone_size",new Vector2(width,depth));
-        _seaSurgePaint.SetShaderParameter("inward",new Vector2(beacon.X<Width/2?1:-1,beacon.Z<Depth/2?1:-1));
-        _seaSurgePaint.SetShaderParameter("wash",_seaWashAccepted);
-        _seaSurgePaint.SetShaderParameter("progress",_seaWashAccepted
+        float progress=_seaImpactAccepted
             ?Mathf.Clamp((_seaVisualAge-LostAtSeaRules.WarningSeconds)/LostAtSeaRules.WashSeconds,0,1)
-            :Mathf.Clamp(_seaVisualAge/LostAtSeaRules.WarningSeconds,0,1));
-        if(_seaSectorLenses[_seaVisualBeacon] is {} lens)
+            :Mathf.Clamp(_seaVisualAge/LostAtSeaRules.WarningSeconds,0,1);
+
+        int slot=0;
+        for(int index=0;index<LostAtSeaRules.BeaconCount;index++)
         {
-            lens.AlbedoColor=new Color(_seaWashAccepted?"b3f5ff":"ffb941");
-            lens.Emission=new Color(_seaWashAccepted?"72dcff":"ff992d");
-            lens.EmissionEnergyMultiplier=2.4f+.60f*PresentationMath.Sin(_seaVisualAge*11f);
+            bool struck=SeaSectorStruck(index);
+            // Rubber in a flooding sector pulses cyan while standing on it braces a
+            // player. Treads stay unlit when the sector is charging a Hurry blast.
+            _seaTreadPaint[index]?.SetShaderParameter("brace",!_seaVisualBrace?0f:struck&&!_seaImpactAccepted
+                ?.55f+.45f*PresentationMath.Sin(_seaVisualAge*9f):struck?1f-progress:0f);
+            if(!struck)continue;
+            var beacon=LostAtSeaRules.Beacons[index];
+            var zone=beacon.Zone;
+            float width=zone.Right-zone.Left,depth=zone.Front-zone.Back;
+            var plane=_seaSurgePlanes[slot]!;var paint=_seaSurgePaints[slot]!;slot++;
+            plane.Visible=true;
+            plane.Position=new((zone.Left+zone.Right)/2,.042f,(zone.Back+zone.Front)/2);
+            plane.Scale=new(width,1,depth);
+            paint.SetShaderParameter("zone_size",new Vector2(width,depth));
+            paint.SetShaderParameter("inward",new Vector2(beacon.X<Width/2?1:-1,beacon.Z<Depth/2?1:-1));
+            paint.SetShaderParameter("impact",_seaImpactAccepted);
+            paint.SetShaderParameter("blast",_seaVisualBlast);
+            paint.SetShaderParameter("progress",progress);
+            if(_seaSectorLenses[index] is {} lens)
+            {
+                lens.AlbedoColor=SeaSignalColor;
+                lens.Emission=SeaSignalEmission;
+                lens.EmissionEnergyMultiplier=2.4f+.60f*PresentationMath.Sin(_seaVisualAge*11f);
+            }
         }
+        for(;slot<_seaSurgePlanes.Length;slot++)_seaSurgePlanes[slot]!.Visible=false;
+        ProcessSeaCountInLanterns(progress);
+        ProcessSeaSwellCrests(progress);
     }
 
     private const string SeaTreadShader="""
 shader_type spatial;
 uniform vec2 tread_size=vec2(5.0,2.0);
+uniform float brace=0.0;
 void fragment(){
     vec2 p=(UV+.5)*tread_size;
     vec2 borders=min(p,tread_size-p);
@@ -134,7 +168,9 @@ void fragment(){
     float hazard=step(.44,fract((p.x+p.y)*2.5));
     float centered=(tread_size.x>tread_size.y?p.y:p.x);
     float ribs=1.0-smoothstep(.05,.15,abs(fract(centered*7.0)-.5));
-    ALBEDO=mix(vec3(.095,.145,.195)+.037*ribs,mix(vec3(.13,.19,.24),vec3(.81,.61,.26),hazard),edge_band);
+    vec3 stripe=mix(vec3(.81,.61,.26),vec3(.62,.97,1.0),brace);
+    ALBEDO=mix(vec3(.095,.145,.195)+.037*ribs,mix(vec3(.13,.19,.24),stripe,hazard),edge_band);
+    EMISSION=vec3(.25,.80,1.0)*brace*(.55*edge_band+.12*ribs);
     ROUGHNESS=.94;
 }
 """;
@@ -144,7 +180,8 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never;
 uniform vec2 zone_size=vec2(10.5);
 uniform vec2 inward=vec2(1.0);
-uniform bool wash=false;
+uniform bool impact=false;
+uniform bool blast=false;
 uniform float progress=0.0;
 void fragment(){
     vec2 uv=UV+.5;
@@ -153,7 +190,15 @@ void fragment(){
     float edge=min(boundary.x,boundary.y);
     float border=1.0-smoothstep(.12,.22,edge);
     float along=(uv.x*inward.x+uv.y*inward.y)*.5+.5-(inward.x+inward.y)*.25;
-    if(wash){
+    if(impact && blast){
+        float burn=1.0-smoothstep(.14,1.0,progress);
+        float flash=1.0-smoothstep(0.0,.20,progress);
+        float shock=1.0-smoothstep(.015,.09,abs(max(abs(uv.x-.5),abs(uv.y-.5))*2.0-progress*2.4));
+        float embers=pow(max(0.0,sin(p.x*3.1+p.y*2.3-progress*38.0)),5.0);
+        float heat=max(max(shock,flash),max(embers*.4,border*.65));
+        ALBEDO=mix(vec3(.88,.11,.015),vec3(1.45,1.17,.57),heat);
+        ALPHA=(.25+.52*heat)*burn;
+    }else if(impact){
         float foam=1.0-smoothstep(.03,.16,abs(along-progress+sin(p.x*2.7+p.y)*.029));
         float spray=pow(max(0.0,sin(p.x*3.1+p.y*1.3+progress*29.0)),3.0);
         float recede=1.0-smoothstep(.40,1.0,progress);
@@ -162,7 +207,9 @@ void fragment(){
     }else{
         float chevrons=step(.68,fract(along*9.0-progress*3.5));
         float pulse=.78+.22*sin(progress*34.0);
-        ALBEDO=mix(vec3(.53,.25,.10),vec3(1.0,.67,.20),max(border,chevrons*.49));
+        vec3 dark=blast?vec3(.45,.045,.023):vec3(.53,.25,.10);
+        vec3 bright=blast?vec3(1.0,.25,.11):vec3(1.0,.67,.20);
+        ALBEDO=mix(dark,bright,max(border,chevrons*.49));
         ALPHA=(.08+max(border*.73,chevrons*.26))*pulse;
     }
 }

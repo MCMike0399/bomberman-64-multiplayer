@@ -44,6 +44,13 @@ internal static class PeerFrameChecks
             invalidSurge["d"]!["seaSurge"]![field]=field=="beacon"?4:99;
             Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalidSurge)),"reject invalid Lost at Sea surge "+field);
         }
+        foreach(string flag in new[]{"twin","brace"})
+        {
+            var invalidFlag=JsonNode.Parse(sea.StateJson!)!;invalidFlag["d"]!["seaSurge"]![flag]=1;
+            Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalidFlag)),"reject a non-boolean Lost at Sea surge "+flag+" flag");
+        }
+        var olderSurge=JsonNode.Parse(sea.StateJson!)!;olderSurge["d"]!["seaSurge"]!.AsObject().Remove("twin");olderSurge["d"]!["seaSurge"]!.AsObject().Remove("brace");
+        Check(PeerFrameRules.Valid(JsonSerializer.SerializeToElement(olderSurge)),"accept a single-sector surge without the swell set or brace flags");
         Check(new SessionSettings(Stage:"lost-at-sea").ToWireSettings()["stage"]=="lost-at-sea","Lost at Sea room setting survives the wire");
         var snow=new LocalMatch(new MatchOptions{Stage="blizzard-battle",HumanPlayers=2,BotPlayers=0});
         for(int tick=0;tick<110;tick++)snow.Tick();
