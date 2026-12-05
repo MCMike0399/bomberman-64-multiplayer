@@ -48,7 +48,7 @@ flowchart LR
 | `src/Bomber.Game` | Rules and authority (folders below): match hosts/options, online registration and rooms, tutorial course, simulation | Godot, transport, rendering |
 | `src/Bomber.Client` | Engine-facing sessions, peer transport, input policies, signed updates (folders below) | Godot types |
 | `src/Bomber.DesktopLauncher` | Windows pre-engine startup/recovery and focus-scoped accessibility shortcut lifetime | Authority rules or graphics presets |
-| `src/Bomber.Server` | Independent ASP.NET host registering the `blast` game | Game rules |
+| `src/Bomber.Server` | Independent ASP.NET host and lobby telemetry adapter | Game rules |
 | `src/Bomber.Cluster` | Optional pressure-aware placement plugin with `plugin.json` | Game rules |
 | `scripts/` | Screens, rendering, audio, devices, harness | Authority decisions |
 
@@ -67,8 +67,8 @@ its owner's inputs/results may stay beside it (`ThrowProjection` in
 | Folder | Namespace | Owns |
 | --- | --- | --- |
 | `Bomber.Game/Matches/` | `Bomber.Game.Matches` | `MatchOptions`/`AdvancedRules`/`PlayerInput`, `PlayerNames`, and the authority hosts outside the kernel: `LocalMatch` (deterministic local clock) and `PeerMatch` (elected player host) |
-| `Bomber.Game/Online/` | `Bomber.Game.Online` | Kernel registrations (`BomberRealtimeGame`, public/peer/adaptive room games, `WaitingRoomMatchmaker`), `OnlineProtocol` release admission, `RoomRules` validation |
-| `Bomber.Game/Online/Rooms/` | `Bomber.Game.Online.Rooms` | Persistent room sessions: `PartySession`, `PeerRoomSession`, `AdaptiveRoomSession`, `RoomHostQuality` |
+| `Bomber.Game/Online/` | `Bomber.Game.Online` | Public/private lobby registrations and common `LobbyGames` contract, `WaitingRoomMatchmaker`, `OnlineProtocol` release admission, and `RoomRules` validation |
+| `Bomber.Game/Online/Rooms/` | `Bomber.Game.Online.Rooms` | `AdaptiveRoomSession` coordinates persistent membership and authority. `QuickPlayLobby` owns the public roster clock. `PartySession` and `PeerRoomSession` drive dedicated and player-hosted matches. |
 | `Bomber.Game/Tutorial/` | `Bomber.Game.Tutorial` | Lesson catalog shared by authority and the lesson browser |
 | `Bomber.Game/Simulation/` | `Bomber.Game.Simulation` | `BlastSession.cs`, the authority, and its MIT `LICENSE` covering this folder |
 | `Bomber.Game/Simulation/BlastSession/` | `Bomber.Game.Simulation` (partials) | `Players/` input, movement, contacts, grapple, ghosts, eliminations; `Bombs/` actions, travel, kicks, aim, explosions; `Bots/`; `Items/` loot; `Rounds/` rounds, tutorial, Blizzard and meteor events; `Snapshots/` state and presentation output |

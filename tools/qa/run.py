@@ -182,7 +182,7 @@ class Suite:
                         candidate = match.group(1)
                         try:
                             with urllib.request.urlopen(candidate + '/realtime/v1/games', timeout=1) as response:
-                                if any(item['id'] == 'blast' for item in json.load(response)['value']):
+                                if any(item['id'] == 'blast-room' for item in json.load(response)['value']):
                                     origin = candidate
                                     break
                         except Exception:

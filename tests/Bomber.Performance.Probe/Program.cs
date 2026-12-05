@@ -19,7 +19,7 @@ try
     {
         var guest=await Api("guests",new{displayName="Perf "+i});peers.Add(new Peer(guest.GetProperty("token").GetString()!,i));
     }
-    var settings=new Dictionary<string,string>{{"party","on"},{"hosting","server"},{"stage","sunken-temple"},{"bots",bots.ToString()},{"wins","5"},{"round-seconds","120"},{"bot-difficulty","normal"},{"ghosts","on"},{"sudden-death","on"}};
+    var settings=new Dictionary<string,string>{{"hosting","server"},{"stage","sunken-temple"},{"bots",bots.ToString()},{"wins","5"},{"round-seconds","120"},{"bot-difficulty","normal"},{"ghosts","on"},{"sudden-death","on"}};
     var created=await Api("lobbies",new{game="blast-room",visibility="private",settings},peers[0].Token);
     lobbyId=created.GetProperty("lobby").GetProperty("lobbyId").GetString();string code=created.GetProperty("lobby").GetProperty("joinCode").GetString()!;
     await peers[0].Connect(origin,created.GetProperty("reservation"));

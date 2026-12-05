@@ -3,6 +3,7 @@ using System.Text.Json;
 using Bomber.Client.Peer;
 using Bomber.Client.Diagnostics;
 using Bomber.Game.Matches;
+using Bomber.Game.Online;
 
 namespace Bomber.Client.Sessions;
 
@@ -111,12 +112,12 @@ public sealed partial class NetworkSession : ISession
         try
         {
             await session.InitializeAsync(displayName, settings, mode, joinCode, cancellationToken).ConfigureAwait(false);
-            if(mode is NetworkMode.CreatePrivate or NetworkMode.CreatePeer or NetworkMode.QuickPlay)
+            if(mode is NetworkMode.CreatePrivate or NetworkMode.QuickPlay)
             {
                 try { await session._partyReady.Task.WaitAsync(TimeSpan.FromSeconds(10),cancellationToken).ConfigureAwait(false); }
-                catch(TimeoutException) { throw new InvalidOperationException("This server needs the party update before it can host leader-controlled rooms."); }
+                catch(TimeoutException) { throw new InvalidOperationException("The server did not return a lobby status. Try joining again."); }
             }
-            if (mode is (NetworkMode.CreatePrivate or NetworkMode.CreatePeer) && settings.Teams != new TeamRules())
+            if (mode == NetworkMode.CreatePrivate && settings.Teams != new TeamRules())
                 await session.ApplyInitialTeamRules(settings, cancellationToken).ConfigureAwait(false);
             return session;
         }
@@ -149,9 +150,9 @@ public sealed partial class NetworkSession : ISession
         _token = guest.GetProperty("token").GetString()!;
         PlayerId = guest.GetProperty("playerId").GetString();
         JsonElement reservation;
-        if (mode is NetworkMode.CreatePrivate or NetworkMode.CreatePeer)
+        if (mode == NetworkMode.CreatePrivate)
         {
-            var created = await RequestAsync(HttpMethod.Post, "lobbies", new { game = mode == NetworkMode.CreatePeer ? "blast-peer" : "blast-room", visibility = "private", settings = wireSettings }, ct);
+            var created = await RequestAsync(HttpMethod.Post, "lobbies", new { game = LobbyGames.PrivateRoom, visibility = "private", settings = wireSettings }, ct);
             var lobby = created.GetProperty("lobby");
             JoinCode = lobby.GetProperty("joinCode").GetString();
             _messages.Add(JsonSerializer.SerializeToElement(new { t = "sys.lobby", d = lobby }));
@@ -167,7 +168,7 @@ public sealed partial class NetworkSession : ISession
         else
         {
             Volatile.Write(ref _status, "Searching for players");
-            var ticket = await RequestAsync(HttpMethod.Post, "queue", new { game = "blast-online" }, ct);
+            var ticket = await RequestAsync(HttpMethod.Post, "queue", new { game = LobbyGames.QuickPlay }, ct);
             _ticketId = ticket.GetProperty("ticketId").GetString();
             while (ticket.GetProperty("state").GetString() == "queued")
                 ticket = await RequestAsync(HttpMethod.Get, $"queue/{Uri.EscapeDataString(_ticketId!)}?waitSeconds=10", null, ct);

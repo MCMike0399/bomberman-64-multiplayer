@@ -98,7 +98,7 @@ internal static class CapacityProbe
             _stage = stageOverride ?? new[] { "sunken-temple", "rock-garden", "up-and-down", "top-rules" }[index % 4];
             var settings = new Dictionary<string, string>
             {
-                ["party"] = "on", ["hosting"] = "server", ["stage"] = _stage, ["bots"] = bots.ToString(), ["wins"] = "5",
+                ["hosting"] = "server", ["stage"] = _stage, ["bots"] = bots.ToString(), ["wins"] = "5",
                 ["round-seconds"] = "120", ["bot-difficulty"] = "hard", ["ghosts"] = "on", ["sudden-death"] = "on",
                 ["drop-percent"] = "100", ["block-percent"] = "100", ["item-seconds"] = "60",
                 ["max-fire"] = "5", ["max-bombs"] = "8", ["effect-seconds"] = "30"

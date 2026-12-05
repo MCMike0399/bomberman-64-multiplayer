@@ -11,7 +11,6 @@ public static class RoomRules
         var candidate=current.ToDictionary();
         foreach(var property in data.EnumerateObject())
         {
-            if(property.Name=="party")continue;
             if(!AdvancedRules.SettingKeys.Contains(property.Name) && property.Name is not (TeamRules.FormatKey or TeamRules.AttackKey or TeamRules.SeatsKey or "hosting" or "stage" or "bots" or "wins" or "round-seconds" or "ghosts" or "sudden-death" or "bot-difficulty")||property.Value.ValueKind!=JsonValueKind.String)return false;
             candidate[property.Name]=property.Value.GetString()!;
         }

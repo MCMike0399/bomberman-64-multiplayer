@@ -45,8 +45,8 @@ including for teammates already knocked out. Timeouts and no survivors
 remain draws. The normal wins target and the finish announcement apply to
 teams. A permanent departure that leaves just one side in the match ends
 it by forfeit. The roster locks during online Team Battle, with reconnects
-retaining reserved seats. Direct legacy battles without a waiting room remain
-free-for-all because they cannot validate the team roster before starting.
+retaining reserved seats. The waiting lobby validates the occupied sides
+before the match starts. Quick Play is free-for-all only.
 The same authority rules apply offline, on the dedicated server and when a
 player hosts.
 

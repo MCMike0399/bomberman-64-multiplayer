@@ -7,8 +7,9 @@ Read this page only for an explicit LAN party or relay task.
 
 The server runs `Bomber.Server`, which registers Blast Circuit on the Burbuja
 kernel and owns all match rules and CPU players. Each Mac app controls one human.
-There are at most eight participants per room. Use the current v0.23 client and server for leader-controlled rooms and persistent
-parties. Older clients use the legacy automatic-match protocol.
+There are at most eight participants per room. Use matching client and server
+release identities. This setup exposes the same code-only private rooms and
+Quick Play as the regular server.
 
 For friends together on one Wi-Fi, an organizer's Mac can relay the game port
 over its existing SSH connection to the remote server. Friends need only the
@@ -44,7 +45,7 @@ curl --fail http://127.0.0.1:18496/realtime/v1/games
 Use the host's existing local Docker context. This is an independent Compose
 project named `blast-circuit`; it does not require Swarm. `BLAST_PORT` and
 `BLAST_BIND` can override its default loopback publication. The image runs as
-the .NET `app` user and the health check requires registration of `blast`.
+the .NET `app` user and the health check requires registration of `blast-room`.
 Docker restarts the service unless explicitly stopped. The server holds rooms
 in memory: restarting it ends matches and invalidates guest sessions.
 The single-node deployment intentionally issues relative socket URLs so the

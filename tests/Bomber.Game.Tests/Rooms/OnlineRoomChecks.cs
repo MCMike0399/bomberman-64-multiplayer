@@ -11,7 +11,7 @@ internal static class OnlineRoomChecks
         int passed = 0;
         void Check(bool condition, string name) { if (!condition) throw new Exception("FAIL " + name); passed++; }
         ConnectionLifecycleChecks(Check);
-        var legacy=new Context();var legacyRoom=new PeerRoomSession(new("legacy","blast-peer",legacy.Settings,64));
+        var legacy=new Context();var legacyRoom=new PeerRoomSession(new("legacy",LobbyGames.PrivateRoom,legacy.Settings,64));
         var legacyHost=legacy.Add("old-host",0);var legacyGuest=legacy.Add("old-guest",1);
         foreach(var p in new[]{legacyHost,legacyGuest})
         {legacyRoom.OnPlayerJoined(legacy,p);legacyRoom.OnMessage(legacy,p,new("peer.hello",JsonSerializer.SerializeToElement(new{version=3}),null,legacy.Now));}
@@ -22,7 +22,7 @@ internal static class OnlineRoomChecks
         Check(legacy.Frames.Last(f=>f.Type=="party.status").Data.GetProperty("notice").GetString()==OnlineProtocol.UpdateMessage,"incompatible peers receive the release-specific update instruction");
         legacyRoom.OnMessage(legacy,legacyGuest,new("peer.hello",JsonSerializer.SerializeToElement(new{version=OnlineProtocol.Revision}),null,legacy.Now));
         Check(legacy.Frames.Last(f=>f.Type=="party.status").Data.GetProperty("canStart").GetBoolean(),"matching updated peers can start");
-        var c = new Context(); var room = new PeerRoomSession(new("peer", "blast-peer", c.Settings, 64));
+        var c = new Context(); var room = new PeerRoomSession(new("peer", LobbyGames.PrivateRoom, c.Settings, 64));
         var host = c.Add("host", 0); room.OnPlayerJoined(c, host);
         Send(host,"peer.hello",new{version=OnlineProtocol.Revision});
         Send(host, "party.start", new { });
@@ -48,7 +48,7 @@ internal static class OnlineRoomChecks
         Check(Status().GetProperty("phase").GetString() == "lobby" && Status().GetProperty("epoch").GetInt32() > epoch, "host loss invalidates interrupted match");
         Send(second,"party.start",new{});
         c.Connected.Add("host"); room.OnPlayerConnectionChanged(c, host, true);
-        Check(Status().GetProperty("phase").GetString()=="lobby","reconnecting into a new peer match resets its roster safely");
+        Check(Status().GetProperty("phase").GetString()=="playing","a retained guest reconnect does not reset the successor’s match");
         Send(host,"peer.hello",new{version=OnlineProtocol.Revision});
         Check(Status().GetProperty("leaderId").GetString() == "second", "former host reconnect cannot reclaim authority");
         Send(second, "party.start", new { }); epoch = Status().GetProperty("epoch").GetInt32();
@@ -58,7 +58,7 @@ internal static class OnlineRoomChecks
         Check(Status().GetProperty("leaderId").GetString() == "host", "stale heartbeat cannot reverse election");
         {
             // Owned software-renderer QA servers may lengthen, never shorten, the lease.
-            var slow = new Context(); var slowRoom = new PeerRoomSession(new("slow", "blast-peer", slow.Settings, 64), lease: PeerHostLease.From(60));
+            var slow = new Context(); var slowRoom = new PeerRoomSession(new("slow", LobbyGames.PrivateRoom, slow.Settings, 64), lease: PeerHostLease.From(60));
             var slowHost = slow.Add("host", 0); var slowGuest = slow.Add("guest", 1);
             slowRoom.OnPlayerJoined(slow, slowHost); slowRoom.OnPlayerJoined(slow, slowGuest);
             foreach (var p in new[] { slowHost, slowGuest }) slowRoom.OnMessage(slow, p, new("peer.hello", JsonSerializer.SerializeToElement(new { version = OnlineProtocol.Revision }), null, slow.Now));
@@ -72,17 +72,17 @@ internal static class OnlineRoomChecks
             try { PeerHostLease.From(5); } catch (ArgumentOutOfRangeException) { rejected = true; }
             Check(rejected && PeerHostLease.From(null) == PeerHostLease.Production && PeerHostLease.Production.Silence == TimeSpan.FromSeconds(6), "configuration cannot shorten the six-second production lease");
         }
-        var publicRoom = new PartySession(new("random","blast-lobby",c.Settings,64),2);
+        var publicRoom = new PublicAdaptiveRoomGame().CreateSession(new("random",LobbyGames.QuickPlay,c.Settings,64));
         var alone = new Context(); var solo = alone.Add("solo",0); publicRoom.OnPlayerJoined(alone,solo);
         alone.State = LobbyState.Running; publicRoom.OnMatchStarted(alone);
         publicRoom.OnMessage(alone,solo,new("party.start",JsonSerializer.SerializeToElement(new {}),null,alone.Now));
         Check(!alone.Frames.Last(f=>f.Type=="party.status").Data.GetProperty("canStart").GetBoolean(),"public room also requires two humans despite CPUs");
-        var strategy = new WaitingRoomMatchmaker(); var rules = new PublicLobbyGame().Rules;
-        var tickets = new[] { new MatchTicket("t2","p2","blast-lobby",null,0,DateTimeOffset.UnixEpoch.AddSeconds(1)),new MatchTicket("t1","p1","blast-lobby",null,0,DateTimeOffset.UnixEpoch) };
-        var decisions = strategy.Decide(new("blast-lobby",rules,tickets,[],DateTimeOffset.UtcNow));
+        var strategy = new WaitingRoomMatchmaker(); var rules = new PublicAdaptiveRoomGame().Rules;
+        var tickets = new[] { new MatchTicket("t2","p2",LobbyGames.QuickPlay,null,0,DateTimeOffset.UnixEpoch.AddSeconds(1)),new MatchTicket("t1","p1",LobbyGames.QuickPlay,null,0,DateTimeOffset.UnixEpoch) };
+        var decisions = strategy.Decide(new(LobbyGames.QuickPlay,rules,tickets,[],DateTimeOffset.UtcNow));
         Check(decisions.Single().TicketIds.SequenceEqual(new[]{"t1","t2"}),"new waiting-room reservations preserve FIFO");
-        Check(strategy.Decide(new("blast-lobby",rules,tickets.Take(1).ToArray(),[],DateTimeOffset.UtcNow)).Count==1,"singleton queue can enter waiting room");
-        decisions = strategy.Decide(new("blast-lobby",rules,tickets,[new("open","global",LobbyState.Open,1,0)],DateTimeOffset.UtcNow));
+        Check(strategy.Decide(new(LobbyGames.QuickPlay,rules,tickets.Take(1).ToArray(),[],DateTimeOffset.UtcNow)).Count==1,"singleton queue can enter waiting room");
+        decisions = strategy.Decide(new(LobbyGames.QuickPlay,rules,tickets,[new("open","global",LobbyState.Open,1,0)],DateTimeOffset.UtcNow));
         Check(decisions[0] is BackfillDecision && decisions.SelectMany(d=>d.TicketIds).Distinct().Count()==2,"backfill and overflow never assign a ticket twice");
         var incompatible=c.Add("old-client",6);room.OnPlayerJoined(c,incompatible);
         Send(incompatible,"peer.hello",new{version=99});
@@ -92,7 +92,7 @@ internal static class OnlineRoomChecks
         Send(host,"peer.frame",new{epoch="bad",to="second",payload=new{}});
         Send(host,"appearance",new{index="bad"});
         Check(Status().GetProperty("phase").GetString()=="lobby","malformed control scalars cannot unwind coordinator");
-        var idle=new Context();var idleRoom=new PeerRoomSession(new("idle","blast-peer",idle.Settings,64));
+        var idle=new Context();var idleRoom=new PeerRoomSession(new("idle",LobbyGames.PrivateRoom,idle.Settings,64));
         var idleHost=idle.Add("idle-host",0);var idlePeer=idle.Add("idle-peer",1);
         foreach(var p in new[]{idleHost,idlePeer})
         {idleRoom.OnPlayerJoined(idle,p);idleRoom.OnMessage(idle,p,new("peer.hello",JsonSerializer.SerializeToElement(new{version=OnlineProtocol.Revision}),null,idle.Now));}
@@ -104,7 +104,7 @@ internal static class OnlineRoomChecks
         idle.Tick=420;idleRoom.OnTick(idle);
         Check(idle.Frames.Last(f=>f.Type=="party.status").Data.GetProperty("leaderId").GetString()=="idle-host","a responsive former host becomes eligible without stealing current leadership");
         // One authority sends each snapshot separately to seven authenticated relay recipients.
-        var full = new Context(); var fullRoom = new PeerRoomSession(new("full", "blast-peer", full.Settings, 64));
+        var full = new Context(); var fullRoom = new PeerRoomSession(new("full", LobbyGames.PrivateRoom, full.Settings, 64));
         var roster = Enumerable.Range(0, 8).Select(i => full.Add("relay-" + i, i)).ToArray();
         foreach (var p in roster)
         { fullRoom.OnPlayerJoined(full, p); FullSend(p, "peer.hello", new { version = OnlineProtocol.Revision }); }
@@ -131,9 +131,8 @@ internal static class OnlineRoomChecks
     }
     private static void ConnectionLifecycleChecks(Action<bool,string> check)
     {
-        foreach(bool stable in new[]{false,true})
         {
-            var c=new Context();var room=new PeerRoomSession(new("grace","blast-peer",c.Settings,64),stableRoster:stable);
+            var c=new Context();var room=new PeerRoomSession(new("grace",LobbyGames.PrivateRoom,c.Settings,64));
             var a=c.Add("a",0);var b=c.Add("b",1);var d=c.Add("c",2);
             void Send(RealtimePlayer p,string type,object data)=>room.OnMessage(c,p,new(type,JsonSerializer.SerializeToElement(data),null,c.Now));
             JsonElement Status()=>c.Frames.Last(f=>f.Type=="party.status").Data;
@@ -160,26 +159,26 @@ internal static class OnlineRoomChecks
             c.Frames.Clear();Send(b,"peer.state",new{epoch,to=d.PlayerId,payload=new{t="state",d=new{}}});
             check(c.Frames.Count==1&&c.Frames[0].Recipient==d.PlayerId,"successor continues relaying authoritative state after old-seat expiry");
             c.Connected.Remove(d.PlayerId);room.OnPlayerConnectionChanged(c,d,false);
-            check(Status().GetProperty("phase").GetString()==(stable?"playing":"lobby"),
-                "active guest loss retains the stable-roster policy and cancels an ordinary peer match");
+            check(Status().GetProperty("phase").GetString()=="playing",
+                "active guest loss does not interrupt player authority");
         }
-        foreach(bool stable in new[]{false,true})foreach(bool hostLeaves in new[]{false,true})
+        foreach(bool hostLeaves in new[]{false,true})
         {
-            var c=new Context();var room=new PeerRoomSession(new("direct-leave","blast-peer",c.Settings,64),stableRoster:stable);
+            var c=new Context();var room=new PeerRoomSession(new("direct-leave",LobbyGames.PrivateRoom,c.Settings,64));
             var players=new[]{c.Add("a",0),c.Add("b",1),c.Add("c",2)};
             void Send(RealtimePlayer p,string type,object data)=>room.OnMessage(c,p,new(type,JsonSerializer.SerializeToElement(data),null,c.Now));
             JsonElement Status()=>c.Frames.Last(f=>f.Type=="party.status").Data;
             foreach(var p in players){room.OnPlayerJoined(c,p);Send(p,"peer.hello",new{version=OnlineProtocol.Revision});}
             Send(players[0],"party.start",new{});var leaving=players[hostLeaves?0:1];
             c.Connected.Remove(leaving.PlayerId);room.OnPlayerLeft(c,leaving,LeaveReason.Left);
-            check(Status().GetProperty("phase").GetString()==(stable&&!hostLeaves?"playing":"lobby"),
+            check(Status().GetProperty("phase").GetString()==(hostLeaves?"lobby":"playing"),
                 "direct departure without a prior disconnect still follows host/guest match policy");
         }
     }
 
     private sealed class Context : ISessionContext
     {
-        public string LobbyId=>"peer"; public string GameId=>"blast-peer";
+        public string LobbyId=>"peer"; public string GameId=>LobbyGames.PrivateRoom;
         public LobbyState State{get;set;}=LobbyState.Running;
         public IReadOnlyDictionary<string,string> Settings{get;}=new MatchOptions{BotPlayers=7}.ToSettings();
         private readonly List<RealtimePlayer> _players=[];

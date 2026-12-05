@@ -8,14 +8,14 @@ internal static class UpAndDownNetworkChecks
 {
     public static async Task Run(Uri origin)
     {
-        await RunMode(origin,NetworkMode.CreatePrivate);
-        await RunMode(origin,NetworkMode.CreatePeer);
+        await RunMode(origin,"server");
+        await RunMode(origin,"peer");
     }
-    private static async Task RunMode(Uri origin,NetworkMode mode)
+    private static async Task RunMode(Uri origin,string hosting)
     {
         var settings=new SessionSettings(Stage:BlastStages.UpAndDown,Bots:0,SuddenDeath:false)
-            {Advanced=new AdvancedRules {BlockPercent=0}};
-        await using var host=await NetworkSession.ConnectAsync(origin,"Up & Down host",settings,mode);
+            {Hosting=hosting,Advanced=new AdvancedRules {BlockPercent=0}};
+        await using var host=await NetworkSession.ConnectAsync(origin,"Up & Down host",settings);
         await using var peer=await NetworkSession.ConnectAsync(origin,"Up & Down observer",settings,NetworkMode.JoinCode,host.JoinCode);
         await PartyNetworkChecks.Start(host);
         JsonElement? stage=null,state=null;
@@ -37,7 +37,7 @@ internal static class UpAndDownNetworkChecks
             }
             throw new TimeoutException("Up & Down network state did not arrive.");
         }
-        await Pump(()=>stage is not null&&state is {} s&&s.GetProperty("phase").GetInt32()==1);
+        await Pump(()=>host.Party?.Hosting==(hosting=="server"?"cluster":"peer")&&stage is not null&&state is {} s&&s.GetProperty("phase").GetInt32()==1);
         var data=stage!.Value;int width=data.GetProperty("width").GetInt32();
         Check(data.GetProperty("cells")[21*width+18].GetProperty("below").GetProperty("t").GetInt32()==2,"live network stage carries the middle-pier underpass");
         Check(data.GetProperty("cells")[12*width+3].GetProperty("t").GetInt32()==2&&
@@ -68,7 +68,7 @@ internal static class UpAndDownNetworkChecks
         await Pump(()=>state!.Value.GetProperty("bombs").GetArrayLength()>0);
         host.SendInput(0,default);
         Check(state!.Value.GetProperty("bombs")[0].GetProperty("y").GetSingle()==2,"network placement under the ring stays on the pier");
-        Console.WriteLine($"PASS {mode} Up & Down layered stage transport, real route traversal and below-ring bomb placement");
+        Console.WriteLine($"PASS {hosting} Up & Down layered stage transport, real route traversal and below-ring bomb placement");
     }
     private static void Check(bool condition,string message){if(!condition)throw new Exception(message);}
 }

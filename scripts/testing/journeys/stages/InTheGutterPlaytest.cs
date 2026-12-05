@@ -121,23 +121,33 @@ public partial class PlaytestDriver
 
     private async Task InTheGutterNetworkTour()
     {
-        foreach(var mode in new[]{NetworkMode.CreatePrivate,NetworkMode.CreatePeer})
+        foreach(var hosting in new[]{"server","peer"})
         {
             var settings=new SessionSettings(Stage:BlastStages.InTheGutter,Bots:0,SuddenDeath:false)
-                {Hosting=mode==NetworkMode.CreatePeer?"peer":"server",Advanced=new AdvancedRules{BlockPercent=0}};
-            await _root.StartOnlineAsync(new Uri(_server),"Waterworks host",settings,mode);
+                {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
+            await _root.StartOnlineAsync(new Uri(_server),"Waterworks host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
-            await using var peer=await NetworkSession.ConnectAsync(new Uri(_server),"Waterworks observer",settings,NetworkMode.JoinCode,host.JoinCode);
-            Action pump=()=>peer.Advance(1d/30);GetTree().ProcessFrame+=pump;
+            await using var peer=await JoinStageObserver(new Uri(_server),"Waterworks observer",settings,host);
+            bool stageSeen=false,currentSeen=false,bombSeen=false;
+            bool observingAction=false;
+            using var live=KeepFixtureLive(peer,frame=>
+            {
+                var kind=frame.GetProperty("t").GetString();
+                var data=frame.GetProperty("d");
+                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.InTheGutter;
+                if(kind!="state"||!observingAction)return;
+                currentSeen|=data.GetProperty("gutter").ValueKind==System.Text.Json.JsonValueKind.Object;
+                bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0);
+            });
             try
             {
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 while(host.Party?.CanStart!=true&&clock.Elapsed.TotalSeconds<20)
                 {await Frames(1);await Task.Delay(16);}
-                Check(host.Party?.CanStart==true,mode+" admits two compatible Gutter clients");host.RequestStart();
-                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,mode+" starts real Gutter authority",900);
-                Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.InTheGutter,mode+" accepts the correct stage");
-                Check(Player.GetProperty("y").GetSingle()==2,mode+" starts on the real elevated post before dropping");
+                Check(host.Party?.CanStart==true,hosting+" admits two compatible Gutter clients");host.RequestStart();
+                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,hosting+" starts real Gutter authority",900);
+                Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.InTheGutter,hosting+" accepts the correct stage");
+                Check(Player.GetProperty("y").GetSingle()==2,hosting+" starts on the real elevated post before dropping");
                 float startX=Player.GetProperty("x").GetSingle(),startZ=Player.GetProperty("z").GetSingle();
                 long releaseSequence=host.InputSequence;int pulses=0;
                 // Flow continues after release, so a stationary X target is not a
@@ -147,47 +157,38 @@ public partial class PlaytestDriver
                 {
                     releaseSequence=await NetworkPulse(host,new PlayerInput(0,1),milliseconds:180);pulses++;
                     await WaitState(_=>Player.GetProperty("ack").GetInt64()>releaseSequence,
-                        mode+" authority acknowledges the ordinary released drop input",180);
+                        hosting+" authority acknowledges the ordinary released drop input",180);
                 }
                 Input(0,default);
                 int releasedSnapshots=_root.SnapshotCount;
                 await WaitState(_=>_root.SnapshotCount>=releasedSnapshots+3&&Player.GetProperty("ack").GetInt64()>releaseSequence,
-                    mode+" observes fresh authority after the final movement release",180);
+                    hosting+" observes fresh authority after the final movement release",180);
                 await WaitState(_=>Player.GetProperty("alive").GetBoolean()&&Player.GetProperty("y").GetSingle()==0,
-                    mode+" ordinary movement drops onto safe shallow floor",180);
+                    hosting+" ordinary movement drops onto safe shallow floor",180);
                 float floorX=Player.GetProperty("x").GetSingle(),floorZ=Player.GetProperty("z").GetSingle();
                 var acceptedStage=_root.LatestStage!.Value;int width=acceptedStage.GetProperty("width").GetInt32();
                 var floor=acceptedStage.GetProperty("cells")[(int)MathF.Floor(floorZ)*width+(int)MathF.Floor(floorX)];
                 Check(floorZ>=8.5f&&floorZ<11.5f&&floor.GetProperty("k").GetInt32()==(int)CellKind.Floor&&floor.GetProperty("t").GetInt32()==0,
-                    mode+" released walk reaches the actual clear shallow cross-channel");
-                Event("gutter-network-released-drop",new{mode,pulses,startX,startZ,floorX,floorZ,releaseSequence,
+                    hosting+" released walk reaches the actual clear shallow cross-channel");
+                Event("gutter-network-released-drop",new{hosting,pulses,startX,startZ,floorX,floorZ,releaseSequence,
                     ack=Player.GetProperty("ack").GetInt64(),current=State.GetProperty("gutter").GetProperty("x").GetSingle()});
+                observingAction=true;
                 long bombSequence=await NetworkPulse(host,new PlayerInput(0,0,A:true));
                 await WaitState(s=>Player.GetProperty("ack").GetInt64()>bombSequence&&s.GetProperty("bombs").EnumerateArray().Any(b=>
                     b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0),
-                    mode+" authority acknowledges ordinary primary input and a real ground bomb",180);
-                bool stageSeen=false,currentSeen=false,bombSeen=false;clock.Restart();
+                    hosting+" authority acknowledges ordinary primary input and a real ground bomb",180);
+                clock.Restart();
                 while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&currentSeen&&bombSeen))
-                {
-                    await Frames(1);await Task.Delay(16);
-                    foreach(var frame in peer.DrainMessages())
-                    {
-                        string? kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
-                        if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.InTheGutter;
-                        if(kind!="state")continue;
-                        currentSeen|=data.GetProperty("gutter").ValueKind==System.Text.Json.JsonValueKind.Object;
-                        bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0);
-                    }
-                }
-                Event("gutter-network-observer",new{mode,stageSeen,currentSeen,bombSeen});
-                Check(stageSeen,mode+" observer receives the real Gutter stage");
-                Check(currentSeen,mode+" observer receives the accepted current schedule");
-                Check(bombSeen,mode+" observer receives the real ground bomb");
-                await Capture("in-the-gutter-network-"+mode.ToString().ToLowerInvariant());
+                {await Frames(1);await Task.Delay(16);}
+                Event("gutter-network-observer",new{hosting,stageSeen,currentSeen,bombSeen});
+                Check(stageSeen,hosting+" observer receives the real Gutter stage");
+                Check(currentSeen,hosting+" observer receives the accepted current schedule");
+                Check(bombSeen,hosting+" observer receives the real ground bomb");
+                await Capture("in-the-gutter-network-"+hosting);
             }
             finally
             {
-                Input(0,default);GetTree().ProcessFrame-=pump;_root.Back();await Frames(3);
+                Input(0,default);_root.Back();await Frames(3);
             }
         }
     }

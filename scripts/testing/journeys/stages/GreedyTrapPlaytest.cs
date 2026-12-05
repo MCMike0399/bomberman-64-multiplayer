@@ -257,50 +257,49 @@ public partial class PlaytestDriver
 
     private async Task GreedyTrapNetworkTour()
     {
-        foreach(var mode in new[]{NetworkMode.CreatePrivate,NetworkMode.CreatePeer})
+        foreach(var hosting in new[]{"server","peer"})
         {
             var settings=new SessionSettings(Stage:BlastStages.GreedyTrap,Bots:0,SuddenDeath:false)
-                {Hosting=mode==NetworkMode.CreatePeer?"peer":"server",Advanced=new AdvancedRules{BlockPercent=0}};
-            await _root.StartOnlineAsync(new Uri(_server),"Greedy host",settings,mode);
+                {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
+            await _root.StartOnlineAsync(new Uri(_server),"Greedy host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
-            await using var peer=await NetworkSession.ConnectAsync(new Uri(_server),"Greedy observer",settings,NetworkMode.JoinCode,host.JoinCode);
-            // Peer heartbeats and transport polling belong on the engine thread,
-            // including while ordinary MoveTo inputs drive the host's stairs.
-            Action pump=()=>peer.Advance(1d/30);GetTree().ProcessFrame+=pump;
+            await using var peer=await JoinStageObserver(new Uri(_server),"Greedy observer",settings,host);
+            bool stageSeen=false,bottomSeen=false,bombSeen=false;
+            bool observingAction=false;
+            using var live=KeepFixtureLive(peer,frame=>
+            {
+                var kind=frame.GetProperty("t").GetString();
+                var data=frame.GetProperty("d");
+                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.GreedyTrap;
+                if(kind!="state"||!observingAction)return;
+                bottomSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("y").GetSingle()==0);
+                bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0);
+            });
             try
             {
             // Keep a delayed-observer regression on the narrow server-backed
             // route. This is deliberate controller lag, not simulated physics.
-            _slowMovementFeedback=mode==NetworkMode.CreatePrivate;
-            _delayedPeerFeedback=mode==NetworkMode.CreatePeer;
+            _slowMovementFeedback=hosting=="server";
+            _delayedPeerFeedback=hosting=="peer";
             var clock=System.Diagnostics.Stopwatch.StartNew();
             while(host.Party?.CanStart!=true&&clock.Elapsed.TotalSeconds<20)
-            {peer.Advance(1d/30);await Frames(1);await Task.Delay(16);}
-            Check(host.Party?.CanStart==true,mode+" has two compatible humans and explicit start authority");host.RequestStart();
-            await WaitState(s=>s.GetProperty("phase").GetInt32()==1,mode+" starts the real Greedy Trap authority",900);
-            Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.GreedyTrap,mode+" renders the accepted Greedy Trap layout");
+            {await Frames(1);await Task.Delay(16);}
+            Check(host.Party?.CanStart==true,hosting+" has two compatible humans and explicit start authority");host.RequestStart();
+            await WaitState(s=>s.GetProperty("phase").GetInt32()==1,hosting+" starts the real Greedy Trap authority",900);
+            Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.GreedyTrap,hosting+" renders the accepted Greedy Trap layout");
             await MoveTo(9.5f,2.5f,240);await MoveTo(9.5f,5.5f,240);
-            Check(Math.Abs(Player.GetProperty("y").GetSingle()-1)<.03f,mode+" ordinary north stairs reach the ring");
+            Check(Math.Abs(Player.GetProperty("y").GetSingle()-1)<.03f,hosting+" ordinary north stairs reach the ring");
             await MoveTo(5.5f,5.5f,240);await MoveTo(5.5f,6.5f,120);await MoveTo(7.5f,6.5f,240);
-            Check(Player.GetProperty("y").GetSingle()==0,mode+" ordinary lower stairs reach the basin");
+            Check(Player.GetProperty("y").GetSingle()==0,hosting+" ordinary lower stairs reach the basin");
+            observingAction=true;
             Input(0,new PlayerInput(0,0,A:true));await Frames(3);Input(0,default);
-            bool stageSeen=false,bottomSeen=false,bombSeen=false;clock.Restart();
+            clock.Restart();
             while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&bottomSeen&&bombSeen))
-            {
-                peer.Advance(1d/30);await Frames(1);await Task.Delay(16);
-                foreach(var frame in peer.DrainMessages())
-                {
-                    var kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
-                    if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.GreedyTrap;
-                    if(kind!="state")continue;
-                    bottomSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("y").GetSingle()==0);
-                    bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0);
-                }
+            {await Frames(1);await Task.Delay(16);}
+            Check(stageSeen&&bottomSeen&&bombSeen,hosting+" second client receives the real stage, lower player and lower bomb");
+            await Capture("greedy-trap-network-"+hosting);_root.Back();await Frames(3);
             }
-            Check(stageSeen&&bottomSeen&&bombSeen,mode+" second client receives the real stage, lower player and lower bomb");
-            await Capture("greedy-trap-network-"+mode.ToString().ToLowerInvariant());_root.Back();await Frames(3);
-            }
-            finally{_slowMovementFeedback=false;_delayedPeerFeedback=false;GetTree().ProcessFrame-=pump;}
+            finally{_slowMovementFeedback=false;_delayedPeerFeedback=false;}
         }
     }
 }

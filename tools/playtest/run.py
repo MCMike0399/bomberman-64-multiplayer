@@ -111,7 +111,7 @@ def wait_for_runtime(runtime, trace, timeout, startup_timeout, result):
 def healthy(origin):
     try:
         with urllib.request.urlopen(origin.rstrip('/') + '/realtime/v1/games', timeout=1) as response:
-            return any(g['id'] == 'blast' for g in json.load(response)['value'])
+            return any(g['id'] == 'blast-room' for g in json.load(response)['value'])
     except Exception:
         return False
 

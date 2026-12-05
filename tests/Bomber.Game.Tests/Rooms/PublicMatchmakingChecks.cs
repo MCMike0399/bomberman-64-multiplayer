@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Diagnostics.Metrics;
 using Bomber.Game.Online;
+using Bomber.Game.Online.Rooms;
 using Burbuja.Realtime.Abstractions;
 
 internal static class PublicMatchmakingChecks
@@ -82,7 +83,8 @@ internal static class PublicMatchmakingChecks
         full.At(67);
         Check(!full.Waiting && full.Status.GetProperty("players").GetArrayLength() == 8, "eight stable players start together at the deadline");
 
-        var capacity = new Fixture(); capacity.Context.Limits["simulation"] = 0;
+        var roomEvents = new List<LobbyEvent>();
+        var capacity = new Fixture(new LobbyTrace(roomEvents.Add)); capacity.Context.Limits["simulation"] = 0;
         capacity.Join("one"); capacity.Join("two"); capacity.At(60);
         Check(capacity.Waiting && capacity.StartAt == 60000 && capacity.Context.Claims.Count == 0,
             "expired countdown waits safely when no execution capacity is available");
@@ -90,16 +92,39 @@ internal static class PublicMatchmakingChecks
         int statuses = capacity.Context.Frames.Count(f => f.Type == "party.status");
         capacity.At(62); capacity.At(64);
         Check(capacity.Context.Frames.Count(f => f.Type == "party.status") == statuses, "unchanged capacity retries do not churn lobby UI");
+        Check(roomEvents.Count(e => e.Event == "start_wait") == 1 && roomEvents.All(e => e.Event != "match_started"),
+            "capacity retries emit one wait event and never imply a match started");
         capacity.At(65); var newcomer = capacity.Join("newcomer"); capacity.Context.Limits["simulation"] = 1;
         Check(capacity.StartAt == 125000 && capacity.Status.GetProperty("notice").GetString() == "",
             "a new arrival clears stale capacity text and restarts the minute after an expired wait");
         capacity.At(66); Check(capacity.Waiting, "free capacity cannot revive a start for the old roster");
         capacity.At(125); Check(!capacity.Waiting, "capacity recovery starts only after the new roster's full minute");
+        Check(roomEvents.Single(e => e.Event == "start_wait_cancelled") is { Reason: "roster_changed", WaitMilliseconds: 5000 } &&
+            roomEvents.Single(e => e.Event == "match_started") is { Kind: "quick_play", Authority: "cluster", Match: 1, Connected: 3 },
+            "the changed roster cancels its first wait and the actual start records the selected authority");
         capacity.Disconnect(newcomer);
         Check(!capacity.Waiting && capacity.StartAt is null, "ordinary guest disconnect does not restart a healthy dedicated match");
         capacity.Reconnect(newcomer);
         Check(!capacity.Waiting && capacity.Status.GetProperty("match").GetInt32() == 1,
             "an in-progress retained-seat reconnect keeps the match and does not create a lobby timer");
+
+        var cancelledStartEvents = new List<LobbyEvent>();
+        var cancelledStart = new Fixture(new LobbyTrace(cancelledStartEvents.Add));
+        cancelledStart.Context.Limits["simulation"] = 0;
+        cancelledStart.Join("steady"); var onCountdown = cancelledStart.Join("on-countdown");
+        cancelledStart.At(60);
+        cancelledStart.Context.Limits["simulation"] = 1;
+        cancelledStart.Context.State = LobbyState.Countdown;
+        cancelledStart.At(62);
+        Check(cancelledStart.Status.GetProperty("phase").GetString() == "starting", "accepted capacity waits on the kernel countdown");
+        cancelledStart.Disconnect(onCountdown);
+        Check(cancelledStart.Waiting && cancelledStartEvents.Any(e => e is { Event: "start_wait_cancelled", WaitMilliseconds: 2000 }) &&
+            cancelledStartEvents.All(e => e.Event != "match_started"), "a cancelled kernel countdown ends the corresponding product start wait");
+        cancelledStart.Context.State = LobbyState.Running;
+        cancelledStart.Reconnect(onCountdown);
+        cancelledStart.At(122);
+        Check(cancelledStartEvents.Single(e => e.Event == "match_started").WaitMilliseconds is null,
+            "the replacement countdown does not inherit the previous attempt's wait");
 
         var cancelled = new Fixture(); cancelled.Context.Limits["simulation"] = 0;
         var ca = cancelled.Join("a"); cancelled.Join("b"); cancelled.At(60); cancelled.Leave(ca);
@@ -207,7 +232,8 @@ internal static class PublicMatchmakingChecks
         public JsonElement Status => Context.Status;
         public long? StartAt => Status.GetProperty("startAt").ValueKind == JsonValueKind.Number ? Status.GetProperty("startAt").GetInt64() : null;
         public bool Waiting => Status.GetProperty("phase").GetString() == "lobby";
-        public Fixture() => Room = (GameSession)new PublicAdaptiveRoomGame().CreateSession(new("public-qa", "blast-online", Context.Settings, 64));
+        public Fixture(LobbyTrace? trace = null) =>
+            Room = (GameSession)new PublicAdaptiveRoomGame(trace).CreateSession(new("public-qa", LobbyGames.QuickPlay, Context.Settings, 64));
         public RealtimePlayer Join(string id)
         { var player = Context.Add(id, Context.Players.Count); Room.OnPlayerJoined(Context, player); return player; }
         public void At(double seconds) { Context.Tick = (long)Math.Round(seconds * 30); Room.OnTick(Context); }

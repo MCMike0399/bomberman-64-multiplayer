@@ -1,7 +1,8 @@
 # Adaptive multiplayer rooms
 
-Adaptive rooms were delivered in v0.29.1. Quick Play's dedicated-only policy
-is source work from 2026-12-01. v0.50.0 can still fall back to a player host.
+Adaptive rooms were delivered in v0.29.1. Quick Play is dedicated-only in the
+current release line. Older builds, including v0.50.0, could fall back to a player
+host.
 [Delivery evidence and operating limits](smart-multiplayer-release-029.md) records the original verified release.
 This implements the first persistent-room/local-or-peer milestone of the
 [placement research](multiplayer-placement-research.md) and
@@ -58,6 +59,30 @@ arrival time. An expired seat records one departure. The server emits
 and outcome. Use these records and fleet slot occupancy to decide whether to
 reserve public slots within R13's total capacity.
 
+## Server lobby logs
+
+`lobby_request` records the outcome, HTTP status and handling duration for
+create, code join, seat reservation, leave, queue and queue cancellation
+requests. Queue acceptance is not match success. Handling duration is not
+latency to the client. Frequent ticket polling and health checks are excluded.
+These events show aggregate admission outcomes and do not link individual
+HTTP requests to room lifecycle events.
+
+`lobby_lifecycle` distinguishes Quick Play from private lobbies. It records
+seat admission, disconnect/reconnect, permanent departure, start, completion
+and interruption. Follow the opaque room ID and match number on the owning
+worker. Room-local slot numbers distinguish social ownership, peer authority
+and the affected seat without identifying players across rooms. A pending start
+logs one `start_wait`, not one per retry. The next start or cancellation includes
+the duration. An immediate start has no wait duration. The existing `quick_play_metric`
+events still capture individual public wait outcomes.
+
+These logs do not include display names, codes, player tokens, addresses,
+request URLs or gameplay payloads. `authority=peer` identifies who simulates
+the match, not whether its packets used direct WebRTC or the relay. Use the
+client transport diagnostics for path selection and RTT. Check the retained
+time window on both workers before interpreting missing events.
+
 ## Peer handshake recovery (source work after v0.45.0)
 
 A freshly created native peer link has 15 seconds to become Connected. If it
@@ -108,9 +133,10 @@ choice for avoiding player authority and direct-peer candidate exchange.
 
 ## Resource and placement policy
 
-The deployed pool accepts only `blast-room` and `blast-online`. Legacy `blast`,
-`blast-lobby`, and `blast-peer` remain standalone regression interfaces, but
-cannot bypass production budgets through the cluster's allowed-game filters.
+The registered lobbies are `blast-room` (private) and `blast-online` (Quick
+Play). Automatic, server-only and player-hosted are policies inside the private
+lobby. The standalone IDs `blast`, `blast-lobby` and `blast-peer` are retired
+rather than kept as unbudgeted aliases.
 
 | Budget | Lifetime | Configuration |
 | --- | --- | --- |
@@ -121,8 +147,8 @@ cannot bypass production budgets through the cluster's allowed-game filters.
 Every peer match reserves fallback capacity before starting; direct success is
 not permission to admit unlimited fallback demand. Per-sender message/byte
 limits, bounded buffers and the container's existing CPU/memory ceilings remain.
-Room counts and active matches have independent limits. R13 is the sole
-production worker. See [workstation hosting](workstation-ci.md) for the
+Room counts and active matches have independent limits. R11 is preferred and
+R13 is the fallback. See [workstation hosting](workstation-ci.md) for the
 configured limits and [cluster operations](cluster-hosting.md) for qualification.
 The Compose template defaults unconfigured peer capacity to zero.
 
