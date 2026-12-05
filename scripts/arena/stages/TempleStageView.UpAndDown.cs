@@ -8,6 +8,9 @@ namespace BlastCircuit.Arena.Stages;
 
 public partial class TempleStageView
 {
+    internal static bool IsUpAndDownPerimeter(int x, int z) =>
+        x is 1 or 2 or 21 or 22 || z is 4 or 5 or 21 or 22;
+
     /// <summary>Original procedural stonework: suspended decks remain visibly open underneath.</summary>
     private void BuildUpAndDown()
     {
@@ -123,14 +126,16 @@ public partial class TempleStageView
             // fight in both the battle camera and the scaled menu miniature.
             Box(stonework,new(x+.5f,y-(thickness+.06f)/2,z+.5f),new(1,thickness-.06f,1),_masonry,.012f);
             Box(stonework,new(x+.5f,y-.025f,z+.5f),new(.98f,.05f,.98f),_stone,.012f);
-            if(bridge && (x is 2 or 21 || Layout.At(x-1,z).Below is not null && Layout.At(x+1,z).Below is not null))
+            if(bridge && IsUpAndDownPerimeter(x,z))
             {
                 Box(stonework,new(x+.5f,y+.004f,z+.5f),new(.79f,.008f,.79f),purple,.025f);
                 Box(stonework,new(x+.5f,y+.012f,z+.14f),new(.59f,.012f,.024f),purpleLight);
             }
             // Entry arrows are inlays: they explain the flights without adding rails.
-            if(!bridge && cell.Tier==2 && (x is 6 or 17) && (z is 7 or 14 or 21))
-                Arrow(new(x+.5f,y+.018f,z+.5f),x==6?1:-1);
+            if(!bridge && cell.Tier==2)
+                for(int direction=-1;direction<=1;direction+=2)
+                    if(Layout.AtHeight(x+direction,z,cell.Tier).Kind==CellKind.Ramp)
+                        Arrow(new(x+.5f,y+.018f,z+.5f),direction);
         }
         void Arrow(Vector3 at,int direction)
         {
@@ -155,12 +160,14 @@ public partial class TempleStageView
     }
 
     /// <summary>Trim this display instance without modifying shared gameplay meshes.</summary>
-    internal void FitUpAndDownMiniature(float radius,float bottom)
+    internal void FitUpAndDownMiniature(float scale)
     {
         if(Layout.Id!=BlastStages.UpAndDown)return;
-        // An opaque circular sea belongs to the round stand. Screen refraction
-        // here would sample the unrelated menu theatre outside the miniature.
-        _water.Mesh=PrimitiveTemplates.Get("CylinderMesh",("top_radius",radius),("bottom_radius",radius),("height",.02f),("radial_segments",96));
+        // Keep the captured sea template while scaling the wider terrain to fit the plinth.
+        const float displayRadius=4.45f, templateRadius=displayRadius/(8.1f/26f);
+        float seaScale=displayRadius/(templateRadius*scale), bottom=-.31f/scale;
+        _water.Mesh=PrimitiveTemplates.Get("CylinderMesh",("top_radius",templateRadius),("bottom_radius",templateRadius),("height",.02f),("radial_segments",96));
+        _water.Scale=new(seaScale,1,seaScale);
         _water.MaterialOverride=_art.Color(new("246c80"),.55f);
         Trim(this);
         void Trim(Node parent)

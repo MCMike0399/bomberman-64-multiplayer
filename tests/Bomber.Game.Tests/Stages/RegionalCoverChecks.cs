@@ -102,6 +102,7 @@ internal static class RegionalCoverChecks
             foreach(int z in Enumerable.Range(7,17))foreach(int x in new[]{5,18})Clear(x,z);
             for(int z=12;z<=23;z++)Clear(11,z);
             foreach(int z in new[]{7,14,21})for(int x=3;x<=20;x++)Clear(x,z);
+            foreach(int z in new[]{8,15,20})foreach(int x in new[]{5,6,10,11,12,13,17,18})Clear(x,z);
             targets.AddRange([(5,18,2),(18,18,2),(11,18,0),(11,23,0),(11,7,4)]);
         }
         else if(id==BlastStages.TopRules)

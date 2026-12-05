@@ -36,10 +36,17 @@ public partial class PlaytestDriver
         await Adjust("StageSelector",Key.Right);Check(menu.Settings.Stage=="up-and-down","right selects authority Up & Down");await Capture("setup-up-and-down");
         var upAndDown=AuditDescendants(_root).OfType<TempleStageView>().Single(t=>t.GetParent().Name=="ArenaDiorama"&&t.IsVisibleInTree());
         var displayMeshes=AuditDescendants(upAndDown).OfType<MeshInstance3D>().Where(m=>m.IsVisibleInTree()&&m.Mesh!=null).ToArray();
-        var belowStand=displayMeshes.Where(m=>((upAndDown.GetParent<Node3D>().GlobalTransform.AffineInverse()*m.GlobalTransform)*m.Mesh.GetAabb()).Position.Y<-.312f).ToArray();
+        Aabb StandBounds(MeshInstance3D mesh) =>
+            (upAndDown.GetParent<Node3D>().GlobalTransform.AffineInverse()*mesh.GlobalTransform)*mesh.Mesh.GetAabb();
+        var belowStand=displayMeshes.Where(m=>StandBounds(m).Position.Y<-.312f).ToArray();
         Check(belowStand.Length==0,"Up & Down miniature foundations stop above the display stand");
-        Check(displayMeshes.Any(m=>PrimitiveTemplates.Is(m.Mesh,"CylinderMesh")&&PrimitiveTemplates.Parameter(m.Mesh,"radial_segments").AsInt32()==96&&Mathf.IsEqualApprox(PrimitiveTemplates.Parameter(m.Mesh,"top_radius").AsSingle()*upAndDown.Scale.X,4.45f)),
-            "Up & Down miniature sea fits the circular stand without square water corners");
+        Check(displayMeshes.Any(m=>
+        {
+            if(!PrimitiveTemplates.Is(m.Mesh,"CylinderMesh")||PrimitiveTemplates.Parameter(m.Mesh,"radial_segments").AsInt32()!=96)
+                return false;
+            var bounds=StandBounds(m);
+            return Mathf.IsEqualApprox(bounds.Size.X,8.9f)&&Mathf.IsEqualApprox(bounds.Size.Z,8.9f);
+        }),"Up & Down miniature sea fits the circular stand without square water corners");
         if(!_headless)
         {
             using var image=Image.LoadFromFile(_screenshots[^1]);int green=0;

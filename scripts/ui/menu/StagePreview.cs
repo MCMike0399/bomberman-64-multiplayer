@@ -1,3 +1,4 @@
+using BlastCircuit.Arena.Stages;
 using Godot;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.Rules;
@@ -128,7 +129,7 @@ public partial class StagePreview : Control
         {
             var cell=tile.Cell;float y=cell.Kind==CellKind.Ramp?(cell.RampFromTier+cell.RampToTier)/2:cell.Tier;
             var diamond=new[]{Project(tile.X,tile.Z,y),Project(tile.X+1,tile.Z,y),Project(tile.X+1,tile.Z+1,y),Project(tile.X,tile.Z+1,y)}.Select(p=>offset+p*scale).ToArray();
-            bool perimeter=tile.X is 2 or 21||tile.Z is 2 or 21;
+            bool perimeter=TempleStageView.IsUpAndDownPerimeter(tile.X,tile.Z);
             var color=cell.Kind==CellKind.Ramp||cell.Below!=null&&perimeter?new Color("79639c"):
                 cell.Tier==4&&cell.Below==null?new Color("a7b74f"):new Color("d3ded7");
             DrawColoredPolygon(diamond,color);

@@ -7,11 +7,14 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
 
 ## Authored layout
 
-- A 24×26 grid contains a narrow high ring and a broad green crown at
-  elevation 4. Pale staggered north/south links connect crown and perimeter.
+- A 24×26 grid contains a high ring and a broad green crown at elevation 4.
+  Pale staggered north/south links connect crown and perimeter. The ring and
+  links are two cells wide. The ring gained its second lane on the outside,
+  preserving the spawn lanes and inward drop edges.
 - Long pale middle piers sit at elevation 2. Six purple flights connect crown
   to both piers and both piers to the two ends of the low central reward deck
-  at elevation 0. Each flight spans three cells and two elevation units.
+  at elevation 0. Each two-cell-wide flight spans three cells and two elevation
+  units. The front pair now catches some inward drops from the ring.
 - Water fills the gaps. The piers continue beneath both end rails. The low deck
   runs beneath the front rail and south link. These are independently walkable
   surfaces. Exposed edges have ordinary gravity and lethal water contact.
@@ -41,7 +44,7 @@ a plausible visual reading, not a verified original coordinate census. No origin
 
 ## Rendered views
 
-These reference views predate the rear-rail realignment.
+These reference views predate the rear-rail realignment and two-cell widening.
 
 ![Ordinary battle camera](images/up-and-down-overview.png)
 
@@ -86,9 +89,11 @@ on that seed, rather than CPU win rate or general human-rated difficulty.
 ## Verification
 
 The `UpAndDownChecks` managed journey and native `up-and-down` scenario retain
-round trips through all six flights and the confirmed underpasses. The native
-journey uses ordinary inputs in practice, then an ordinary cover-filled
-three-human match; it observes sea contact and timed low/middle flooding.
+round trips through all six flights and the confirmed underpasses. Ordinary-input
+checks walk the added lanes on the ring, links and flights, then distinguish
+front-flight landings from lethal outward exits. The native journey uses ordinary
+inputs in practice, then an ordinary cover-filled three-human match. It observes
+sea contact and timed low/middle flooding.
 Inspection cameras are labeled separately from ordinary battle-camera captures.
 The scenario belongs to both graphical `all` and `core-headless`.
 `asset-audit` also checks menu-plate face winding and legacy packet presentation;
