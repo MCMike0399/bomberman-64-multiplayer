@@ -21,6 +21,7 @@ internal static class PeerNetworkChecks
         var sessions = new List<NetworkSession>{host,second,third};
         var states = new Dictionary<string,JsonElement>();
         var results = new Dictionary<string,JsonElement>();
+        NetworkSession? transportOnly = null;
         await Until(()=>host.Party?.CanStart==true && third.Party is not null);
         second.RequestStart(); await Pump(200);
         Check(host.Party?.Phase=="lobby","peer guest cannot start");
@@ -73,9 +74,10 @@ internal static class PeerNetworkChecks
         leader.RequestStart();await Until(()=>sessions.All(s=>s.Party?.Phase=="playing"));
         var stalled=sessions.Single(s=>s.PlayerId==leader.Party!.HostId);
         int playingEpoch=leader.Party!.Epoch;
-        // Run without the client receive watchdog so this proves the server lease rather than a socket abort.
         int stalledGeneration=stalled.ConnectionGeneration;
-        // Keep signaling alive but stop polling the elected authority.
+        // Drain reliable socket frames without advancing peer authority or renewing its lease.
+        // Stopping both fills the bounded client queue before the server lease expires.
+        transportOnly=stalled;
         sessions.Remove(stalled);
         var remaining=sessions.Single();
         await Until(()=>remaining.Party is {Phase:"lobby",HostId:null} party&&party.Epoch>playingEpoch);
@@ -98,6 +100,7 @@ internal static class PeerNetworkChecks
                     }
                     if(s.IsEnded)throw new Exception(s.Status);
                 }
+                transportOnly?.DrainMessages();
                 await Task.Delay(20,deadline.Token);
             }
         }

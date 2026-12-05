@@ -20,8 +20,9 @@ await using var app = BurbujaApplication.CreateApp(new WebApplicationOptions
         {
             var log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Bomber.Lobby");
             return new Bomber.Game.Online.Rooms.LobbyTrace(e =>
-                log.LogInformation("lobby_lifecycle event={LobbyEvent} room={RoomId} kind={LobbyKind} policy={Policy} authority={Authority} match={Match} connected={Connected} reason={Reason} wait_ms={WaitMs}",
-                    e.Event, e.RoomId, e.Kind, e.Policy, e.Authority, e.Match, e.Connected, e.Reason, e.WaitMilliseconds));
+                log.LogInformation("lobby_lifecycle event={LobbyEvent} room={RoomId} kind={LobbyKind} policy={Policy} authority={Authority} match={Match} connected={Connected} owner_slot={OwnerSlot} authority_slot={AuthoritySlot} affected_slot={AffectedSlot} reason={Reason} wait_ms={WaitMs}",
+                    e.Event, e.RoomId, e.Kind, e.Policy, e.Authority, e.Match, e.Connected,
+                    e.OwnerSlot, e.AuthoritySlot, e.AffectedSlot, e.Reason, e.WaitMilliseconds));
         });
         builder.Services.AddSingleton<IRealtimeGame, AdaptiveRoomGame>();
         builder.Services.AddSingleton<IRealtimeGame, PublicAdaptiveRoomGame>();

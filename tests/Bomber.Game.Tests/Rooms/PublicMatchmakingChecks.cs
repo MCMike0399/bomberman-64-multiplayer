@@ -108,6 +108,24 @@ internal static class PublicMatchmakingChecks
         Check(!capacity.Waiting && capacity.Status.GetProperty("match").GetInt32() == 1,
             "an in-progress retained-seat reconnect keeps the match and does not create a lobby timer");
 
+        var cancelledStartEvents = new List<LobbyEvent>();
+        var cancelledStart = new Fixture(new LobbyTrace(cancelledStartEvents.Add));
+        cancelledStart.Context.Limits["simulation"] = 0;
+        cancelledStart.Join("steady"); var onCountdown = cancelledStart.Join("on-countdown");
+        cancelledStart.At(60);
+        cancelledStart.Context.Limits["simulation"] = 1;
+        cancelledStart.Context.State = LobbyState.Countdown;
+        cancelledStart.At(62);
+        Check(cancelledStart.Status.GetProperty("phase").GetString() == "starting", "accepted capacity waits on the kernel countdown");
+        cancelledStart.Disconnect(onCountdown);
+        Check(cancelledStart.Waiting && cancelledStartEvents.Any(e => e is { Event: "start_wait_cancelled", WaitMilliseconds: 2000 }) &&
+            cancelledStartEvents.All(e => e.Event != "match_started"), "a cancelled kernel countdown ends the corresponding product start wait");
+        cancelledStart.Context.State = LobbyState.Running;
+        cancelledStart.Reconnect(onCountdown);
+        cancelledStart.At(122);
+        Check(cancelledStartEvents.Single(e => e.Event == "match_started").WaitMilliseconds is null,
+            "the replacement countdown does not inherit the previous attempt's wait");
+
         var cancelled = new Fixture(); cancelled.Context.Limits["simulation"] = 0;
         var ca = cancelled.Join("a"); cancelled.Join("b"); cancelled.At(60); cancelled.Leave(ca);
         cancelled.Context.Limits["simulation"] = 1; cancelled.At(62);

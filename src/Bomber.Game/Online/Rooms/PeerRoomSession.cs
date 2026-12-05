@@ -26,6 +26,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? l
     private int _epoch = 1, _match;
     private string? _host;
     private string _phase = "lobby", _notice = "";
+    internal string? ResetCause { get; private set; }
     private DateTimeOffset _lease, _returnAt;
     public override int? MinPlayersToStart => 1;
     private TeamRules _teams = TeamRules.FromSettings(options.Settings);
@@ -55,7 +56,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? l
         _members[p.PlayerId] = p; _disconnected.Remove(p.PlayerId); _order.TryAdd(p.PlayerId, ++_serial);
         _handshakes[p.PlayerId] = c.Now;
         // A changed roster starts a new epoch; existing rounds cannot admit uninitialised peers.
-        if (_phase == "playing") Reset("A player joined. Start a fresh match when everyone is ready.");
+        if (_phase == "playing") Reset("A player joined. Start a fresh match when everyone is ready.", "roster_changed");
         Elect(c); Publish(c);
     }
     public override void OnPlayerLeft(ISessionContext c, RealtimePlayer p, LeaveReason reason)
@@ -83,8 +84,8 @@ public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? l
         Trace($"member player={id} connected={connected}");
         if (affectsMatch && _phase == "playing" && id == _host) Reset(connected
             ? "A player reconnected. The interrupted match was discarded; start again with the restored roster."
-            : id == _host ? "Host left. A new host is taking over; the interrupted match was discarded."
-            : "A player disconnected. The interrupted match was discarded.");
+            : "Host left. A new host is taking over; the interrupted match was discarded.",
+            connected ? "peer_reconnected" : "peer_disconnected");
         Elect(c); Publish(c);
     }
     private void Elect(ISessionContext c)
@@ -94,7 +95,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? l
         if (next != _host) { Trace($"elect next={next ?? "-"}"); _host = next; _epoch++; }
         _lease = c.Now;
     }
-    private void Reset(string notice) { _phase = "lobby"; _epoch++; _notice = notice; }
+    private void Reset(string notice, string? cause = null) { _phase = "lobby"; _epoch++; _notice = notice; ResetCause = cause; }
     private bool Enough(ISessionContext c) => _members.Keys.Count(c.IsConnected) >= 2 && _host is not null && _members.Keys.Where(c.IsConnected).All(_ready.Contains) && TeamsReady(c);
     public override void OnMatchStarted(ISessionContext c) => Publish(c);
 
@@ -122,7 +123,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? l
             else
             {
                 _ready.Remove(p.PlayerId); _incompatible.Add(p.PlayerId); _handshakes.TryAdd(p.PlayerId,c.Now);
-                if(_phase=="playing")Reset(OnlineProtocol.UpdateMessage);
+                if(_phase=="playing")Reset(OnlineProtocol.UpdateMessage, "incompatible_client");
                 c.Send(p.PlayerId,"party.error",new{message=OnlineProtocol.UpdateMessage});Publish(c);
             }
             return;
@@ -173,7 +174,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? l
         {
             Trace($"lease-expired silence={(c.Now - _lease).TotalSeconds:F1}s limit={(lease ?? PeerHostLease.Production).Silence.TotalSeconds:F0}s");
             if (_host is not null) _expiredHosts.Add(_host);
-            Reset("Host stopped responding. A new host is taking over; the interrupted match was discarded.");
+            Reset("Host stopped responding. A new host is taking over; the interrupted match was discarded.", "peer_lease_expired");
             Elect(c); Publish(c);
         }
         if (_phase == "results" && c.Now >= _returnAt) { Reset("Ready for another match."); Publish(c); }

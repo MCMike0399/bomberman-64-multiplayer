@@ -65,12 +65,16 @@ reserve public slots within R13's total capacity.
 create, code join, seat reservation, leave, queue and queue cancellation
 requests. Queue acceptance is not match success. Handling duration is not
 latency to the client. Frequent ticket polling and health checks are excluded.
+These events show aggregate admission outcomes and do not link individual
+HTTP requests to room lifecycle events.
 
 `lobby_lifecycle` distinguishes Quick Play from private lobbies. It records
 seat admission, disconnect/reconnect, permanent departure, start, completion
 and interruption. Follow the opaque room ID and match number on the owning
-worker. A pending start logs one `start_wait`, not one per retry. The next start
-or cancellation includes the duration. The existing `quick_play_metric`
+worker. Room-local slot numbers distinguish social ownership, peer authority
+and the affected seat without identifying players across rooms. A pending start
+logs one `start_wait`, not one per retry. The next start or cancellation includes
+the duration. An immediate start has no wait duration. The existing `quick_play_metric`
 events still capture individual public wait outcomes.
 
 These logs do not include display names, codes, player tokens, addresses,

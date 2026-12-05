@@ -13,6 +13,7 @@ public sealed class AdaptiveRoomSession : GameSession
     private readonly RoomHostQuality _quality = new();
     private readonly LobbyTrace? _trace;
     private bool _opened;
+    private int? _peerAuthoritySlot;
     private DateTimeOffset? _startWaitSince;
     private readonly Dictionary<string, RealtimePlayer> _members = [];
     private readonly Dictionary<string, long> _joined = [];
@@ -56,7 +57,7 @@ public sealed class AdaptiveRoomSession : GameSession
         // A reservation made during the countdown can be claimed after gameplay starts.
         if (!AcceptsNewPlayers && !_members.ContainsKey(p.PlayerId))
         {
-            Trace(c, "seat_rejected", "match_in_progress");
+            Trace(c, "seat_rejected", "match_in_progress", affectedSlot: p.Slot);
             c.Kick(p.PlayerId, IsPublic ? "This Quick Play match has started. Use Play online to find another lobby." :
                 "This match has started. Join again when the room returns to its lobby.");
             return;
@@ -65,7 +66,7 @@ public sealed class AdaptiveRoomSession : GameSession
         _members[p.PlayerId] = p; _joined.TryAdd(p.PlayerId, ++_joinSerial); ElectLeader(c);
         _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
         if (!_opened) { _opened = true; Trace(c, "room_opened"); }
-        Trace(c, "seat_joined");
+        Trace(c, "seat_joined", affectedSlot: p.Slot);
         if (_active is null && _phase == "lobby") _quickPlay?.ObserveArrival(p.PlayerId, c.Now);
         RefreshPublicCountdown(c);
         _server.OnPlayerJoined(Wrap(c, false), p); _peer.OnPlayerJoined(Wrap(c, true), p);
@@ -78,7 +79,7 @@ public sealed class AdaptiveRoomSession : GameSession
         _members.Remove(p.PlayerId); _joined.Remove(p.PlayerId); _quality.Remove(p.PlayerId); _budgets.Remove(p.PlayerId); ElectLeader(c);
         _connections.Remove(p.PlayerId);
         string departure = reason == LeaveReason.Disconnected ? "expired" : "left";
-        Trace(c, "seat_left", departure);
+        Trace(c, "seat_left", departure, affectedSlot: p.Slot);
         if (_members.Count == 0) Trace(c, "room_empty");
         _quickPlay?.Depart(p.PlayerId, c.Now, departure);
         RefreshPublicCountdown(c);
@@ -90,7 +91,7 @@ public sealed class AdaptiveRoomSession : GameSession
         if (!_members.ContainsKey(p.PlayerId)) return;
         CancelPendingStart(c);
         if (connected) _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
-        Trace(c, connected ? "seat_reconnected" : "seat_disconnected");
+        Trace(c, connected ? "seat_reconnected" : "seat_disconnected", affectedSlot: p.Slot);
         if (connected && _active is null && _phase == "lobby") _quickPlay?.ObserveArrival(p.PlayerId, c.Now);
         _quality.Remove(p.PlayerId); ElectLeader(c);
         RefreshPublicCountdown(c, reconnect: connected);
@@ -224,8 +225,11 @@ public sealed class AdaptiveRoomSession : GameSession
     };
     private void ElectLeader(ISessionContext c)
     {
-        if (_leader is null || !_members.ContainsKey(_leader) || !c.IsConnected(_leader))
-        { _leader = Connected(c).FirstOrDefault(); _startRequested = false; }
+        if (_leader is not null && _members.ContainsKey(_leader) && c.IsConnected(_leader)) return;
+        string? previous = _leader;
+        _leader = Connected(c).FirstOrDefault();
+        _startRequested = false;
+        if (_opened && previous != _leader) Trace(c, "owner_changed");
     }
     private RealtimePlayer? PeerHost(ISessionContext c) => _peerStatus?["leaderId"]?.GetValue<string>() is { } id && c.IsConnected(id) ? _members.GetValueOrDefault(id) : null;
     private void Release(ISessionContext c)
@@ -252,10 +256,12 @@ public sealed class AdaptiveRoomSession : GameSession
         if (FinishStartWait(c.Now) is { } wait) Trace(c, "start_wait_cancelled", reason, wait);
     }
 
-    private void Trace(ISessionContext c, string name, string? reason = null, long? waitMilliseconds = null)
+    private int? SlotOf(string? player) => player is not null ? _members.GetValueOrDefault(player)?.Slot : null;
+
+    private void Trace(ISessionContext c, string name, string? reason = null, long? waitMilliseconds = null, int? affectedSlot = null)
     {
         _trace?.Write(new(name, c.LobbyId, IsPublic ? "quick_play" : "private", _policy, AuthorityName(_active),
-            _matchSerial, _members.Keys.Count(c.IsConnected), reason, waitMilliseconds));
+            _matchSerial, _members.Keys.Count(c.IsConnected), SlotOf(_leader), _peerAuthoritySlot, affectedSlot, reason, waitMilliseconds));
     }
     private Context Wrap(ISessionContext c, bool peer) => new(this, c, peer);
 
@@ -305,17 +311,32 @@ public sealed class AdaptiveRoomSession : GameSession
                 if (phase == "playing")
                 {
                     _matchSerial++;
+                    if (peer && _trace is not null) _peerAuthoritySlot = SlotOf(data["leaderId"]?.GetValue<string>());
                     Trace(c, "match_started", waitMilliseconds: FinishStartWait(c.Now));
                 }
                 else if (phase == "results") Trace(c, "match_completed");
-                else if (phase == "lobby" && _phase == "playing") Trace(c, "match_interrupted", "authority_reset");
-                else if (phase == "lobby" && _phase == "results") Trace(c, "room_reopened");
+                else if (phase == "lobby")
+                {
+                    if (_phase == "playing") Trace(c, "match_interrupted", peer ? _peer.ResetCause ?? "authority_reset" : "authority_reset");
+                    else if (_phase == "results") Trace(c, "room_reopened");
+                    else if (_phase == "starting")
+                    {
+                        const string reason = "countdown_cancelled";
+                        if (FinishStartWait(c.Now) is { } wait) Trace(c, "start_wait_cancelled", reason, wait);
+                        else Trace(c, "start_aborted", reason);
+                    }
+                }
             }
             _phase = phase;
             if (!_selecting && _phase is "results" or "lobby")
             {
                 Release(c);
-                if (_phase == "lobby") { _active = null; _notice = data["notice"]?.GetValue<string>() ?? "Ready for another match."; }
+                if (_phase == "lobby")
+                {
+                    _active = null;
+                    _peerAuthoritySlot = null;
+                    _notice = data["notice"]?.GetValue<string>() ?? "Ready for another match.";
+                }
             }
         }
         Publish(c);
