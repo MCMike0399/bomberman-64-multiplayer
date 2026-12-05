@@ -132,8 +132,18 @@ public partial class PlaytestDriver
                 {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
             await _root.StartOnlineAsync(new Uri(_server),"Meadow host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
-            await using var observer=await NetworkSession.ConnectAsync(new Uri(_server),"Meadow observer",settings,NetworkMode.JoinCode,host.JoinCode);
-            Action pump=()=>observer.Advance(1d/30);GetTree().ProcessFrame+=pump;
+            await using var observer=await JoinStageObserver(new Uri(_server),"Meadow observer",settings,host);
+            bool stageSeen=false,floorSeen=false,bombSeen=false;
+            bool observingAction=false;
+            using var live=KeepFixtureLive(observer,frame=>
+            {
+                var kind=frame.GetProperty("t").GetString();
+                var data=frame.GetProperty("d");
+                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.FieldOfGrass;
+                if(kind!="state"||!observingAction)return;
+                floorSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&Math.Abs(p.GetProperty("y").GetSingle())<.03f);
+                bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&Math.Abs(b.GetProperty("y").GetSingle())<.03f);
+            });
             try
             {
                 var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -144,24 +154,15 @@ public partial class PlaytestDriver
                 Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.FieldOfGrass,hosting+" renders the accepted meadow layout");
                 await MoveTo(2.5f,9.5f,240);await MoveTo(10.5f,9.5f,300);
                 Check(Math.Abs(Player.GetProperty("y").GetSingle())<.03f,hosting+" ordinary input descends the continuous bank into grass");
+                observingAction=true;
                 Input(0,new PlayerInput(0,0,A:true));await Frames(3);Input(0,default);
-                bool stageSeen=false,floorSeen=false,bombSeen=false;clock.Restart();
+                clock.Restart();
                 while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&floorSeen&&bombSeen))
-                {
-                    await Frames(1);await Task.Delay(16);
-                    foreach(var frame in observer.DrainMessages())
-                    {
-                        var kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
-                        if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.FieldOfGrass;
-                        if(kind!="state")continue;
-                        floorSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&Math.Abs(p.GetProperty("y").GetSingle())<.03f);
-                        bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&Math.Abs(b.GetProperty("y").GetSingle())<.03f);
-                    }
-                }
+                {await Frames(1);await Task.Delay(16);}
                 Check(stageSeen&&floorSeen&&bombSeen,hosting+" observer receives actual stage, descended player and planted meadow bomb");
                 await Capture("field-of-grass-network-"+hosting);
             }
-            finally{Input(0,default);GetTree().ProcessFrame-=pump;if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
+            finally{Input(0,default);if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
         }
     }
 

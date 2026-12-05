@@ -432,8 +432,18 @@ public partial class PlaytestDriver
                 {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
             await _root.StartOnlineAsync(new Uri(_server),"Sea host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
-            await using var observer=await NetworkSession.ConnectAsync(new Uri(_server),"Sea observer",settings,NetworkMode.JoinCode,host.JoinCode);
-            Action pump=()=>observer.Advance(1d/30);GetTree().ProcessFrame+=pump;
+            await using var observer=await JoinStageObserver(new Uri(_server),"Sea observer",settings,host);
+            bool stageSeen=false,coastSeen=false,surgeSeen=false;
+            float? releasedX=null;
+            using var live=KeepFixtureLive(observer,frame=>
+            {
+                var kind=frame.GetProperty("t").GetString();
+                var data=frame.GetProperty("d");
+                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.LostAtSea;
+                if(kind!="state"||releasedX is not { } x)return;
+                coastSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>x+.3f);
+                surgeSeen|=data.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Object;
+            });
             try
             {
                 var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -445,29 +455,17 @@ public partial class PlaytestDriver
                 clock.Restart();
                 while(Player.GetProperty("x").GetSingle()<8&&clock.Elapsed.TotalSeconds<8){await Frames(1);await Task.Delay(16);}
                 Check(Player.GetProperty("x").GetSingle()>=8,hosting+" ordinary input crosses the rim onto glass");
-                Input(0,default);float released=Player.GetProperty("x").GetSingle();clock.Restart();
+                Input(0,default);float released=Player.GetProperty("x").GetSingle();releasedX=released;clock.Restart();
                 while(Player.GetProperty("x").GetSingle()<released+.35f&&clock.Elapsed.TotalSeconds<3){await Frames(1);await Task.Delay(16);}
                 Check(Player.GetProperty("x").GetSingle()>released+.3f,hosting+" authoritative glass inertia survives actual network input release");
-                bool stageSeen=false,coastSeen=false,surgeSeen=false;clock.Restart();
+                clock.Restart();
                 while(clock.Elapsed.TotalSeconds<22&&!(stageSeen&&coastSeen&&surgeSeen))
-                {
-                    await Frames(1);await Task.Delay(16);
-                    foreach(var frame in observer.DrainMessages())
-                    {
-                        var kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
-                        if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.LostAtSea;
-                        if(kind=="state")
-                        {
-                            coastSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>released+.3f);
-                            surgeSeen|=data.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Object;
-                        }
-                    }
-                }
+                {await Frames(1);await Task.Delay(16);}
                 Check(stageSeen&&coastSeen,hosting+" second client observes the real stage and inertial ground movement");
                 Check(surgeSeen,hosting+" second client receives the active beacon warning");
                 await Capture("lost-at-sea-network-"+hosting);
             }
-            finally{Input(0,default);GetTree().ProcessFrame-=pump;if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
+            finally{Input(0,default);if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
         }
     }
 }

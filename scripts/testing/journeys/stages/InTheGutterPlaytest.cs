@@ -127,8 +127,18 @@ public partial class PlaytestDriver
                 {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
             await _root.StartOnlineAsync(new Uri(_server),"Waterworks host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
-            await using var peer=await NetworkSession.ConnectAsync(new Uri(_server),"Waterworks observer",settings,NetworkMode.JoinCode,host.JoinCode);
-            Action pump=()=>peer.Advance(1d/30);GetTree().ProcessFrame+=pump;
+            await using var peer=await JoinStageObserver(new Uri(_server),"Waterworks observer",settings,host);
+            bool stageSeen=false,currentSeen=false,bombSeen=false;
+            bool observingAction=false;
+            using var live=KeepFixtureLive(peer,frame=>
+            {
+                var kind=frame.GetProperty("t").GetString();
+                var data=frame.GetProperty("d");
+                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.InTheGutter;
+                if(kind!="state"||!observingAction)return;
+                currentSeen|=data.GetProperty("gutter").ValueKind==System.Text.Json.JsonValueKind.Object;
+                bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0);
+            });
             try
             {
                 var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -162,23 +172,14 @@ public partial class PlaytestDriver
                     hosting+" released walk reaches the actual clear shallow cross-channel");
                 Event("gutter-network-released-drop",new{hosting,pulses,startX,startZ,floorX,floorZ,releaseSequence,
                     ack=Player.GetProperty("ack").GetInt64(),current=State.GetProperty("gutter").GetProperty("x").GetSingle()});
+                observingAction=true;
                 long bombSequence=await NetworkPulse(host,new PlayerInput(0,0,A:true));
                 await WaitState(s=>Player.GetProperty("ack").GetInt64()>bombSequence&&s.GetProperty("bombs").EnumerateArray().Any(b=>
                     b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0),
                     hosting+" authority acknowledges ordinary primary input and a real ground bomb",180);
-                bool stageSeen=false,currentSeen=false,bombSeen=false;clock.Restart();
+                clock.Restart();
                 while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&currentSeen&&bombSeen))
-                {
-                    await Frames(1);await Task.Delay(16);
-                    foreach(var frame in peer.DrainMessages())
-                    {
-                        string? kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
-                        if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.InTheGutter;
-                        if(kind!="state")continue;
-                        currentSeen|=data.GetProperty("gutter").ValueKind==System.Text.Json.JsonValueKind.Object;
-                        bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0);
-                    }
-                }
+                {await Frames(1);await Task.Delay(16);}
                 Event("gutter-network-observer",new{hosting,stageSeen,currentSeen,bombSeen});
                 Check(stageSeen,hosting+" observer receives the real Gutter stage");
                 Check(currentSeen,hosting+" observer receives the accepted current schedule");
@@ -187,7 +188,7 @@ public partial class PlaytestDriver
             }
             finally
             {
-                Input(0,default);GetTree().ProcessFrame-=pump;_root.Back();await Frames(3);
+                Input(0,default);_root.Back();await Frames(3);
             }
         }
     }

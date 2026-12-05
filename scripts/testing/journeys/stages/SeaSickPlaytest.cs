@@ -232,8 +232,18 @@ public partial class PlaytestDriver
                 {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
             await _root.StartOnlineAsync(new Uri(_server),"Ship host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
-            await using var peer=await NetworkSession.ConnectAsync(new Uri(_server),"Ship observer",settings,NetworkMode.JoinCode,host.JoinCode);
-            Action pump=()=>peer.Advance(1d/30);GetTree().ProcessFrame+=pump;
+            await using var peer=await JoinStageObserver(new Uri(_server),"Ship observer",settings,host);
+            bool stageSeen=false,gallerySeen=false,bombSeen=false;
+            bool observingAction=false;
+            using var live=KeepFixtureLive(peer,frame=>
+            {
+                var kind=frame.GetProperty("t").GetString();
+                var data=frame.GetProperty("d");
+                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.SeaSick;
+                if(kind!="state"||!observingAction)return;
+                gallerySeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&Math.Abs(p.GetProperty("y").GetSingle()-1)<.03f);
+                bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&Math.Abs(b.GetProperty("y").GetSingle()-1)<.03f);
+            });
             try
             {
                 var clock=System.Diagnostics.Stopwatch.StartNew();
@@ -242,24 +252,15 @@ public partial class PlaytestDriver
                 await WaitState(s=>s.GetProperty("phase").GetInt32()==1,hosting+" starts real ship authority",900);
                 await MoveTo(4.5f,4.5f,240);await MoveTo(1.5f,4.5f,240);
                 Check(Math.Abs(Player.GetProperty("y").GetSingle()-1)<.03f,hosting+" ordinary port stairs reach the gallery");
+                observingAction=true;
                 Input(0,new PlayerInput(0,0,A:true));await Frames(3);Input(0,default);
-                bool stageSeen=false,gallerySeen=false,bombSeen=false;clock.Restart();
+                clock.Restart();
                 while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&gallerySeen&&bombSeen))
-                {
-                    await Frames(1);await Task.Delay(16);
-                    foreach(var frame in peer.DrainMessages())
-                    {
-                        var kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
-                        if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.SeaSick;
-                        if(kind!="state")continue;
-                        gallerySeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&Math.Abs(p.GetProperty("y").GetSingle()-1)<.03f);
-                        bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&Math.Abs(b.GetProperty("y").GetSingle()-1)<.03f);
-                    }
-                }
+                {await Frames(1);await Task.Delay(16);}
                 Check(stageSeen&&gallerySeen&&bombSeen,hosting+" observer receives the ship, gallery player and supported bomb");
                 await Capture("sea-sick-network-"+hosting);_root.Back();await Frames(3);
             }
-            finally{GetTree().ProcessFrame-=pump;}
+            finally{Input(0,default);if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
         }
     }
 }
