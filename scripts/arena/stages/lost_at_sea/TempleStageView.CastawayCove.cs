@@ -176,7 +176,12 @@ public partial class TempleStageView
             var (sin,cos)=PresentationMath.SinCos(phase);
             float x=-3.3f+1.0f*sin,z=16.5f+1.6f*cos;
             turtle.Position=new(x,SceneryWaterHeight-.15f+.04f*PresentationMath.Sin(t*1.1f)+SeaSwellLift(x,z),z);
-            turtle.Rotation=new(0,Mathf.Atan2(-1.0f*cos,1.6f*sin),.06f*sin);
+            // Split the swim heading and bank to keep native atan2/Euler rounding
+            // out of the stored basis. Local forward follows the existing orbit.
+            var forward=new Vector3(-cos,0,1.6f*sin).Normalized();
+            var right=Vector3.Up.Cross(forward);
+            var (bankSin,bankCos)=PresentationMath.SinCos(.06f*sin);
+            turtle.Basis=new(right*bankCos+Vector3.Up*bankSin,Vector3.Up*bankCos-right*bankSin,forward);
             float stroke=PresentationMath.Sin(t*2.2f);
             for(int i=0;i<4;i++)
             {
@@ -222,7 +227,7 @@ public partial class TempleStageView
                 var stem=Prop(garden,"KelpFrond",new(bx+(frond==0?-.75f:.8f),.2f,bz+.3f));
                 Bead(stem,new(0,height/2,0),new(.2f,height,.42f),kelp);
                 float seed=(index+frond)*.9f;
-                _sceneryMotion.Add(t=>stem.Rotation=new(.12f*PresentationMath.Sin(t*.8f+seed),seed,.1f*PresentationMath.Sin(t*.63f+seed)));
+                _sceneryMotion.Add(t=>stem.Basis=PresentationMath.Rotation(new(.12f*PresentationMath.Sin(t*.8f+seed),seed,.1f*PresentationMath.Sin(t*.63f+seed))));
             }
         }
     }
