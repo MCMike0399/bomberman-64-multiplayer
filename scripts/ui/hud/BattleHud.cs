@@ -3,6 +3,7 @@ using Bomber.Client.Controls;
 using System.Text.Json;
 using BlastCircuit.InputDevices;
 using Bomber.Game.Matches;
+using Bomber.Game.Simulation.State;
 namespace BlastCircuit.UI.Hud;
 
 /// <summary>Fuse clock flanked by participant tokens; game state remains owned by the session.</summary>
@@ -21,7 +22,8 @@ public partial class BattleHud : Control
     private string _signature="";
     private bool _connectionWarning,_latchedBombCarry;
     private float _hurryAge,_bannerAge;
-    private int _phaseNumber=-1,_round,_winsTarget=2;
+    private RoundPhase? _roundPhase;
+    private int _winsTarget=2;
     private float _roundSeconds;
     public override void _Ready()
     {
@@ -89,34 +91,31 @@ public partial class BattleHud : Control
             token.WinTarget=_winsTarget;token.Wins=p.GetProperty("wins").GetInt32();
             token.Refresh();
         }
-        int phase=state.GetProperty("phase").GetInt32(),round=state.GetProperty("round").GetInt32();
-        float timeLeft=state.GetProperty("timeLeft").GetSingle();int seconds=Math.Max(0,(int)Math.Ceiling(timeLeft));
-        if(phase!=_phaseNumber){_hurryAge=0;_bannerAge=0;_phaseNumber=phase;}
-        if(round!=_round){_round=round;if(_roundSeconds<=0)_roundSeconds=timeLeft;}
-        _roundSeconds=Math.Max(_roundSeconds,timeLeft);
+        var phase=(RoundPhase)state.GetProperty("phase").GetInt32();
+        int round=state.GetProperty("round").GetInt32();
+        if(phase!=_roundPhase){_hurryAge=0;_bannerAge=0;_roundPhase=phase;}
+        bool hurry=phase==RoundPhase.Hurry;
         bool flood=state.TryGetProperty("hurryMode",out var mode)&&mode.GetString()=="water";
         int waterDelay=state.TryGetProperty("waterStartsIn",out var delay)?(int)Math.Ceiling(delay.GetSingle()):0;
-        _clock.Infinite=Practice;_clock.Hurry=phase==2;
-        _clock.Time=Practice?"∞":$"{seconds/60}:{seconds%60:00}";
-        _clock.Fuse=Practice||_roundSeconds<=0?1:Math.Clamp(timeLeft/_roundSeconds,0,1);
         bool meteors=state.TryGetProperty("hurryMode",out var hazardMode)&&hazardMode.GetString()=="meteors";
         bool avalanche=state.TryGetProperty("hurryMode",out var snowMode)&&snowMode.GetString()=="avalanche";
         bool surge=state.TryGetProperty("hurryMode",out var waveMode)&&waveMode.GetString()=="sea-surge";
-        _clock.Caption=Practice?"Practice":phase==2&&flood?(waterDelay>0?$"Flood in {waterDelay}":"Water rising"):phase==2&&meteors?"Fireballs falling":phase==2&&avalanche?"Avalanche closing":phase==2&&surge?"Beacon surges":"Round "+round;
-        _clock.QueueRedraw();
+        _clock.Caption=Practice?"Practice":hurry&&flood?(waterDelay>0?$"Flood in {waterDelay}":"Water rising"):hurry&&meteors?"Fireballs falling":hurry&&avalanche?"Avalanche closing":hurry&&surge?"Beacon surges":"Round "+round;
         // Accepted outcome, rather than score order: the leader may have lost this round.
         var ending=state.GetProperty("events").EnumerateArray().LastOrDefault(e=>e.GetProperty("round").GetInt32()==round&&e.GetProperty("kind").GetString()=="round-over");
         string? winnerId=ending.ValueKind==JsonValueKind.Object?ending.GetProperty("playerId").GetString():null;
         string? reason=ending.ValueKind==JsonValueKind.Object?ending.GetProperty("reason").GetString():null;
+        _clock.Infinite=Practice;
+        _clock.SetCountdown(round,phase,state.GetProperty("timeLeft").GetSingle(),_roundSeconds,timedOut:reason=="time_up");
         var winner=players.FirstOrDefault(p=>p.GetProperty("id").GetString()==winnerId);
-        string banner=phase switch{0=>"Get Ready!",2 when _hurryAge<3=>"Hurry Up!",3 when reason=="time_up"=>"Time's Up!",3 when winnerId is null=>"Draw!",3=>"Game!",_=>""};
-        _phase.Text=banner;_phase.AddThemeColorOverride("font_color",phase==2?ArcadeTheme.Red:ArcadeTheme.Gold);
-        _phaseDetail.Text=phase==2&&_hurryAge<3&&flood?"Get to high ground":phase==2&&_hurryAge<3&&avalanche?"Move away from the side walls":"";
-        if(phase==3)
+        string banner=phase switch{RoundPhase.Ready=>"Get Ready!",RoundPhase.Hurry when _hurryAge<3=>"Hurry Up!",RoundPhase.Over when reason=="time_up"=>"Time's Up!",RoundPhase.Over when winnerId is null=>"Draw!",RoundPhase.Over=>"Game!",_=>""};
+        _phase.Text=banner;_phase.AddThemeColorOverride("font_color",hurry?ArcadeTheme.Red:ArcadeTheme.Gold);
+        _phaseDetail.Text=hurry&&_hurryAge<3&&flood?"Get to high ground":hurry&&_hurryAge<3&&avalanche?"Move away from the side walls":"";
+        if(phase==RoundPhase.Over)
             _phaseDetail.Text=winner.ValueKind==JsonValueKind.Object
                 ? $"{PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32())} wins the {(winner.GetProperty("wins").GetInt32()>=_winsTarget?"match":"round")}!"
                 : reason=="time_up"?"Draw · No point awarded":"No survivors · No point awarded";
-        _recovery.Text=phase==3?"":Hint(state,players,onlinePlayerId);_hint.Visible=_recovery.Text.Length>0;
+        _recovery.Text=phase==RoundPhase.Over?"":Hint(state,players,onlinePlayerId);_hint.Visible=_recovery.Text.Length>0;
     }
     private static string Hint(JsonElement state,JsonElement[] players,string? onlinePlayerId)
     {
@@ -183,17 +182,17 @@ public partial class BattleHud : Control
     }
     public override void _Process(double delta)
     {
-        if(_phaseNumber==2)_hurryAge+=(float)delta;
+        if(_roundPhase==RoundPhase.Hurry)_hurryAge+=(float)delta;
         _bannerAge+=(float)delta;
         _clock.PivotOffset=_clock.Size/2;
-        _clock.Scale=Vector2.One*(_phaseNumber==2?1+Mathf.Sin(_hurryAge*8)*.035f:1);
+        _clock.Scale=Vector2.One*(_roundPhase==RoundPhase.Hurry?1+Mathf.Sin(_hurryAge*8)*.035f:1);
         // The banner slams in once per phase change rather than breathing constantly.
         _phase.PivotOffset=_phase.Size/2;
         float slam=Mathf.Clamp(_bannerAge/.28f,0,1);
         _phase.Scale=Vector2.One*(1+(1-slam)*(1-slam)*.6f);
         _phase.Modulate=new Color(1,1,1,Mathf.Clamp(_bannerAge/.12f,0,1));
     }
-    public void Reset(){_signature="";_hurryAge=0;_phaseNumber=-1;_round=0;_roundSeconds=0;}
+    public void Reset(){_signature="";_hurryAge=0;_roundPhase=null;_roundSeconds=0;_clock.ResetCountdown();}
 }
 
 public enum TokenStatus {Alive,Dizzy,Held,Ghost,Out}

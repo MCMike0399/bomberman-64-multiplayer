@@ -1,6 +1,7 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using BlastCircuit.UI.Hud;
 using System.Text.Json;
 namespace BlastCircuit.Testing;
 
@@ -37,11 +38,45 @@ public partial class PlaytestDriver
 
         _root.StartLocal(new SessionSettings(Bots:0,Wins:1,Ghosts:false,SuddenDeath:false,RoundSeconds:60),2);
         Input(1,default);
-        await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"ordinary clock expiry reaches announcement",2100);
+        await WaitState(s=>s.GetProperty("phase").GetInt32()==0,"timed round shows Ready",150);
+        var clock=_root.FindChildren("*","",true,false).OfType<FuseClock>().Single();
+        Check(clock.Fuse==1&&clock.Time=="1:00"&&!clock.BurstVisible,"Ready starts with a full fuse for the configured minute");
+        await Capture("fuse-clock-full",0);
+        await WaitState(s=>s.GetProperty("timeLeft").GetSingle()<=30,"timed round reaches halfway",1100);
+        CheckFuse("halfway");
+        Check(Math.Abs(clock.Fuse-.5f)<.002f&&clock.Time=="0:30","thirty seconds leave half of the fuse and the matching digits");
+        await Capture("fuse-clock-half",0);
+        await WaitState(s=>s.GetProperty("timeLeft").GetSingle()<=1,"timed round reaches its final second",1000);
+        CheckFuse("final second");
+        Check(clock.Fuse>0&&clock.Fuse<=1f/60&&clock.Time=="0:01","a final sliver stays lit with one second remaining");
+        await Capture("fuse-clock-last-second",0);
+        await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"ordinary clock expiry reaches announcement",45);
+        Check(clock.Fuse==0&&clock.Time=="0:00"&&clock.BurstVisible,"the HUD bomb bursts with the accepted timeout at zero");
         Check(Announcement().Text=="Time's Up!"&&Detail().Text=="Draw · No point awarded","timeout announces Time's Up and the draw");
-        Check(_root.ScreenName=="Match"&&State.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("wins").GetInt32()==0),"timeout keeps living players and unchanged scores in arena");
+        Check(_root.ScreenName=="Match"&&State.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("alive").GetBoolean()&&p.GetProperty("wins").GetInt32()==0),"timeout keeps living players and unchanged scores in arena");
+        Check(Presentation.GetProperty("explosions").GetArrayLength()==0,"the clock explosion does not create an arena blast");
+        await Capture("fuse-clock-burst",2);
         await Frames(12);await Capture("finish-time-up-draw");
+        int expiredSnapshots=_root.SnapshotCount;
+        await Frames(24);
+        Check(_root.SnapshotCount>expiredSnapshots&&clock.Time=="0:00"&&!clock.BurstVisible,"new timeout snapshots do not replay the burst");
+        await Capture("fuse-clock-spent",0);
+        await WaitState(s=>s.GetProperty("round").GetInt32()==2,"timeout resets for the next round",150);
+        Check(clock.Fuse==1&&clock.Time=="1:00"&&!clock.BurstVisible,"next Ready restores an intact fuse after the blast");
         _root.Back();await Frames(3);
+
+        _root.StartLocal(new SessionSettings(Bots:0),1,practice:true);
+        await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"untimed practice reaches fight",150);
+        await Frames(30);
+        Check(clock.Fuse==1&&clock.Time=="∞"&&!clock.BurstVisible,"practice keeps an unlit full fuse and an unlimited clock");
+        _root.Back();await Frames(3);
+
+        void CheckFuse(string sample)
+        {
+            float remaining=State.GetProperty("timeLeft").GetSingle();
+            Check(State.GetProperty("phase").GetInt32()==1&&Math.Abs(clock.Fuse-remaining/60)<.0001f&&!clock.BurstVisible,
+                $"fuse length matches the accepted round time at {sample}");
+        }
 
         async Task SelfBomb(bool final,string label)
         {
@@ -51,6 +86,8 @@ public partial class PlaytestDriver
             await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"real self-elimination reaches "+label,200);
             Check(BlastEffects()==blastEffects+1&&Presentation.GetProperty("explosions").GetArrayLength()==1,"deciding bomb starts one visible blast for "+label);
             Check(_root.ScreenName=="Match","finish stays in the arena before "+label+" results");
+            var finishedClock=_root.FindChildren("*","",true,false).OfType<FuseClock>().Single();
+            Check(finishedClock.Fuse>0&&!finishedClock.BurstVisible,"early finish keeps the remaining HUD fuse and does not detonate for "+label);
             var winner=State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("alive").GetBoolean());
             var name=PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32());
             Check(Announcement().Text=="Game!"&&Detail().Text==$"{name} wins the {(final?"match":"round")}!","HUD names the accepted "+label+" winner");

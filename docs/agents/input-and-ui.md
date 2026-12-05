@@ -34,6 +34,12 @@ the frozen battlefield and updated score remain visible before Results or the
 next Ready phase. Final results are captured at elimination and emitted after
 the interval by the shared local/server/peer authority.
 
+The HUD bomb's remaining cord is the accepted time left divided by the
+configured round duration, including during Hurry. The spark follows the tip
+to the cap. Only an accepted clock timeout bursts the icon, once per round,
+with no effect on the arena. An early finish freezes the remaining cord
+unlit, the next Ready restores it, and untimed Practice stays unlit at ∞.
+
 The [original-game research](../round-ending-research.md) separates the verified
 announcer wording/arena hold from our visible Game banner, names, timing and
 synthesized sound. `round-ending` covers actual bombs, simultaneous deaths,
