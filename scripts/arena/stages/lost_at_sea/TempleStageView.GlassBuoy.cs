@@ -89,7 +89,9 @@ public partial class TempleStageView
 
         // Menu miniatures have their own plinth. The world ocean is terrain,
         // including on Low, but never spreads across the menu theatre.
-        if(IncludeScenery)BuildBuoyOcean();
+        if(!IncludeScenery)return;
+        BuildBuoyOcean();
+        BuildSeaSwellCrests();
     }
 
     private Vector2[] BuoyInnerContour()=>

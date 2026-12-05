@@ -37,6 +37,7 @@ public partial class TempleStageView
             LightEnergy=.05f,OmniRange=2.8f,OmniAttenuation=2.0f,ShadowEnabled=false};
         buoy.AddChild(buoyLight);_buoyLights.Add(buoyLight);
         BuildSalvageStation(white,orange,rubber,brass);
+        BuildCastawayCove(white,orange,rubber,brass);
     }
 
     private Node3D? _salvageBell;
@@ -139,21 +140,22 @@ public partial class TempleStageView
     private void ProcessObservatoryBuoy()
     {
         if(_observationBuoy is null)return;
-        _observationBuoy.Position=new(-3.5f,SceneryWaterHeight+.17f+PresentationMath.Sin(_seaClock*.8f)*.05f,12.2f);
+        _observationBuoy.Position=new(-3.5f,SceneryWaterHeight+.17f+PresentationMath.Sin(_seaClock*.8f)*.05f+SeaSwellLift(-3.5f,12.2f),12.2f);
         _observationBuoy.Basis=PresentationMath.Rotation(new(0,0,.10f+PresentationMath.Sin(_seaClock*.65f)*.045f));
         if(_salvageBell is not null)
         {
             var baseHeight=SceneryWaterHeight+.13f;
             float bob=GraphicsQuality.Current==GraphicsPreset.Low?0:PresentationMath.Sin(_seaClock*1.09f)*.075f;
-            _salvageBell.Position=new(Width+3f,baseHeight+bob,Depth*.62f);
+            _salvageBell.Position=new(Width+3f,baseHeight+bob+SeaSwellLift(Width+3f,Depth*.62f),Depth*.62f);
             _salvageBell.Basis=PresentationMath.Rotation(new(0,-.30f,bob*.84f));
         }
         if(_salvageBoat is not null)
         {
             float bob=GraphicsQuality.Current==GraphicsPreset.Low?0:PresentationMath.Sin(_seaClock*.81f+1.8f)*.056f;
-            _salvageBoat.Position=new(Width+3.5f,SceneryWaterHeight+bob,Depth*.34f);
+            _salvageBoat.Position=new(Width+3.5f,SceneryWaterHeight+bob+SeaSwellLift(Width+3.5f,Depth*.34f),Depth*.34f);
             _salvageBoat.Basis=PresentationMath.Rotation(new(bob*.95f,.18f,bob*-.6f));
         }
+        ProcessCastawayCove();
     }
 
     private void BuildObservatoryWreckRibs(Node3D wreck,Material paint)
