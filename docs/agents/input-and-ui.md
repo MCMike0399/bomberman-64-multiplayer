@@ -257,11 +257,26 @@ physical observation explicitly records them. Label synthetic results as such.
 WASD and arrows belong in native Godot `ui_*` actions. Keep ordinary text entry
 working; global key interception can steal W/A/S/D from text fields. Install
 per-device face-button confirm/cancel actions for embedded popup menus as well.
-Use [MenuStickNavigation](../../src/Bomber.Client/Controls/MenuStickNavigation.cs) for
-sampled held-stick navigation, hysteresis and repeat: an axis that gradually
-crosses the engage threshold or stops sending changed reports must still work.
-D-pad holds use the same repeat timing; their native initial events remain intact
-for short taps and popups. D-pad intent takes priority over a held stick.
+[MenuStickNavigation](../../src/Bomber.Client/Controls/MenuStickNavigation.cs)
+samples the left stick for menus only. A tilt reaching 0.45 moves one item. A firm
+hold repeats 400 ms after reaching 0.55 and then about every 120 ms, even
+without more reports. Repeating stops below 0.50. The stick retains a direction only
+while its signed axis is at least 0.30. It favors that axis near diagonals but
+accepts a deliberate turn or reversal. It emits at most one step per poll,
+so a delayed frame does not queue a burst. After a hotplug, focus loss, disabled
+menu period or D-pad override, a held stick is ignored until it settles below
+0.45 on both axes. This leaves room for drift while at rest. D-pad taps still go
+to Godot immediately and D-pad holds keep the same repeat timing.
+
+The managed client suite replays biased drift, quantized and noisy diagonals,
+sparse reports and frame stalls. The windowed `controllers` journey checks
+actual menu focus through injected Godot events and the Switch USB publication
+bridge. Neither enters through the Windows controller driver. A missing release
+still looks like a hold, and a single sample over the engage threshold in the
+opposite direction can still look like an intentional reversal.
+For a Windows report, record the controller model, wired/wireless connection,
+whether a remapper is active, and whether Controls lists one device or two for
+a single physical pad. Separate menu steps from in-match movement in the report.
 
 Menu navigation (2026-10-25 source): each page declares focus columns in
 `ArcadeMenu.Navigation`. Up/down stays in a column and reaches its Back/primary

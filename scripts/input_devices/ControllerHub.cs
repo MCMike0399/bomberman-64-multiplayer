@@ -186,10 +186,13 @@ public partial class ControllerHub : Node
         if(_testDevices==null&&_native!=null)
             next.AddRange(_native.Devices.Select(d=>new ControllerDevice(new(NativeId(d.Id),d.Guid,d.Name),ControllerFamily.Nintendo,true,"USB")));
         if(_devices.SequenceEqual(next))return;
+        foreach(var previous in _devices.Where(d=>d.Mapped&&!next.Contains(d)))
+            _menuSticks.Remove(previous.Device.RuntimeId);
         var oldIds=_devices.Select(d=>d.Device.RuntimeId).ToHashSet();
         var oldBindings=Bindings?.Seats.Select(s=>s.RuntimeId).ToArray();
         _devices=next;ConfigureDeviceMenuActions();Bindings?.Refresh(next.Where(d=>d.Mapped).Select(d=>d.Device).ToArray());
-        foreach(var id in oldIds.Except(next.Select(d=>d.Device.RuntimeId)))_taps.Remove(id);
+        foreach(var id in oldIds.Except(next.Select(d=>d.Device.RuntimeId)))
+        {_taps.Remove(id);_menuDpads.Remove(id);_menuDpadLast.Remove(id);}
         if(oldBindings!=null&&Bindings!=null)
             for(int seat=0;seat<oldBindings.Length;seat++)
                 if(oldBindings[seat]!=Bindings.DeviceIdForSeat(seat))
@@ -229,12 +232,17 @@ public partial class ControllerHub : Node
         foreach(var device in _devices.Where(d=>d.Mapped))
         {
             int id=device.Device.RuntimeId;
-            if(!_menuSticks.TryGetValue(id,out var navigation))_menuSticks[id]=navigation=new();
+            if(!_menuSticks.TryGetValue(id,out var navigation))
+            {
+                _menuSticks[id]=navigation=new();
+                // A held battle/tester stick (or a cached report on reconnect) is not a menu gesture.
+                navigation.RequireNeutral();
+            }
             var dpad=ReadMenuDpad(id);
             int direction;
             if(dpad!=Vector2.Zero)
             {
-                navigation.Reset();
+                SuppressMenuStick(id,navigation);
                 if(!_menuDpads.TryGetValue(id,out var repeat))_menuDpads[id]=repeat=new();
                 direction=repeat.Step(dpad.X,dpad.Y,delta);
             }
@@ -248,8 +256,12 @@ public partial class ControllerHub : Node
             Input.ParseInputEvent(new InputEventAction {Action=action,Pressed=true,Strength=1});
             Input.ParseInputEvent(new InputEventAction {Action=action,Pressed=false});
         }
-        foreach(int removed in _menuSticks.Keys.Except(_devices.Select(d=>d.Device.RuntimeId)).ToArray())
-        {_menuSticks.Remove(removed);_menuDpads.Remove(removed);_menuDpadLast.Remove(removed);}
+    }
+    private static void SuppressMenuStick(int id,MenuStickNavigation navigation)
+    {
+        navigation.RequireNeutral();
+        // Arm on a resting sample even during D-pad use, so a fresh tilt is not lost on release.
+        navigation.Step(Input.GetJoyAxis(id,JoyAxis.LeftX),Input.GetJoyAxis(id,JoyAxis.LeftY),0);
     }
     private static Vector2 DpadVector(JoyButton button)=>button switch
     {JoyButton.DpadLeft=>Vector2.Left,JoyButton.DpadRight=>Vector2.Right,JoyButton.DpadUp=>Vector2.Up,JoyButton.DpadDown=>Vector2.Down,_=>Vector2.Zero};
@@ -365,6 +377,7 @@ public partial class ControllerHub : Node
             ObservedInput?.Invoke(button.Device,"button:"+button.ButtonIndex,1);
             if(_focused&&MenuNavigationEnabled&&!TesterActive&&DpadVector(button.ButtonIndex) is var dpad&&dpad!=Vector2.Zero)
             {
+                if(_menuSticks.TryGetValue(button.Device,out var navigation))SuppressMenuStick(button.Device,navigation);
                 _menuDpadLast[button.Device]=button.ButtonIndex;
                 if(!_menuDpads.TryGetValue(button.Device,out var repeat))_menuDpads[button.Device]=repeat=new();
                 // Native GUI receives this press immediately, including sub-frame taps and popups.
