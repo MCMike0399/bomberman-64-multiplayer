@@ -28,7 +28,17 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
     private string _phase = "lobby", _notice = "";
     private DateTimeOffset _lease, _returnAt;
     public override int? MinPlayersToStart => 1;
-    public override bool AcceptsNewPlayers => !stableRoster || _phase != "playing";
+    private TeamRules Teams => TeamRules.FromSettings(_settings);
+    private int Bots => int.TryParse(_settings.GetValueOrDefault("bots"), out int count) ? count : 0;
+    private bool TeamsReady(ISessionContext c) => Teams.HasOpponents(
+        _members.Values.Select(p => p.Slot), Bots, _members.Values.Where(p => c.IsConnected(p.PlayerId)).Select(p => p.Slot));
+    public override bool AcceptsNewPlayers => _phase != "playing" || !stableRoster && !Teams.Enabled;
+    internal void SetLobbyRules(ISessionContext c, IReadOnlyDictionary<string, string> rules)
+    {
+        if (_phase != "lobby") return;
+        _settings = rules;
+        Publish(c);
+    }
     internal bool EligibleHost(ISessionContext c, string id) => _members.ContainsKey(id) && c.IsConnected(id) && _ready.Contains(id) && !_expiredHosts.Contains(id);
     internal bool SelectHost(ISessionContext c, string id)
     {
@@ -39,7 +49,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
 
     public override void OnPlayerJoined(ISessionContext c, RealtimePlayer p)
     {
-        if (stableRoster && _phase == "playing")
+        if (!AcceptsNewPlayers && !_members.ContainsKey(p.PlayerId))
         { c.Kick(p.PlayerId, "This match has started. Join again when the room returns to its lobby."); return; }
         _members[p.PlayerId] = p; _disconnected.Remove(p.PlayerId); _order.TryAdd(p.PlayerId, ++_serial);
         _handshakes[p.PlayerId] = c.Now;
@@ -84,7 +94,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
         _lease = c.Now;
     }
     private void Reset(string notice) { _phase = "lobby"; _epoch++; _notice = notice; }
-    private bool Enough(ISessionContext c) => _members.Keys.Count(c.IsConnected) >= 2 && _host is not null && _members.Keys.Where(c.IsConnected).All(_ready.Contains);
+    private bool Enough(ISessionContext c) => _members.Keys.Count(c.IsConnected) >= 2 && _host is not null && _members.Keys.Where(c.IsConnected).All(_ready.Contains) && TeamsReady(c);
     public override void OnMatchStarted(ISessionContext c) => Publish(c);
 
     public override void OnMessage(ISessionContext c, RealtimePlayer p, InboundMessage message)
@@ -120,7 +130,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
         { _appearances[p.PlayerId] = suit; Publish(c); return; }
         if (message.Type == "party.settings" && p.PlayerId == _host && _phase == "lobby")
         {
-            if (RoomRules.TryUpdate(_settings, d, out var rules)) { _settings = rules; Publish(c); }
+            if (RoomRules.TryUpdate(_settings, d, out var rules)) SetLobbyRules(c, rules);
             return;
         }
         if (message.Type == "party.start" && p.PlayerId == _host && _phase == "lobby" && Enough(c))
@@ -170,7 +180,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
     private void Publish(ISessionContext c) => c.Broadcast("party.status", new
     {
         leaderId = _host, phase = _phase, match = _match, canStart = _phase == "lobby" && Enough(c),
-        bots = int.TryParse(_settings.GetValueOrDefault("bots"), out int bots) ? bots : 0,
+        bots = Bots, teamsReady = TeamsReady(c),
         settings = _settings, hosting = "peer", minimumHumans = 2, epoch = _epoch, seed = options.Seed,
         requiredOnlineProtocol=OnlineProtocol.Revision,
         notice = _incompatible.Any(c.IsConnected) ? OnlineProtocol.UpdateMessage : _phase == "lobby" && _members.Keys.Where(c.IsConnected).Any(id=>!_ready.Contains(id)) ? "Checking peer compatibility..." : _notice,

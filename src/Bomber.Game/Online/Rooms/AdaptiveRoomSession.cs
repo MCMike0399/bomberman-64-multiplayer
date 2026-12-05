@@ -46,13 +46,19 @@ public sealed class AdaptiveRoomSession : GameSession
         _peer = new PeerRoomSession(options, stableRoster: true, lease, trace);
     }
     public override int? MinPlayersToStart => 1;
-    public override bool AcceptsNewPlayers => _public ? _active is null && _phase == "lobby" : _active != "peer" || _phase != "playing";
+    public override bool AcceptsNewPlayers => _public
+        ? _active is null && _phase == "lobby"
+        : _active == "peer" ? _peer.AcceptsNewPlayers : _server.AcceptsNewPlayers;
 
     public override void OnPlayerJoined(ISessionContext c, RealtimePlayer p)
     {
         // A reservation made during the countdown can be claimed after gameplay starts.
-        if (_public && !AcceptsNewPlayers && !_members.ContainsKey(p.PlayerId))
-        { c.Kick(p.PlayerId, "This Quick Play match has started. Use Play online to find another lobby."); return; }
+        if (!AcceptsNewPlayers && !_members.ContainsKey(p.PlayerId))
+        {
+            c.Kick(p.PlayerId, _public ? "This Quick Play match has started. Use Play online to find another lobby." :
+                "This match has started. Join again when the room returns to its lobby.");
+            return;
+        }
         CancelPendingStart();
         _members[p.PlayerId] = p; _joined.TryAdd(p.PlayerId, ++_joinSerial); ElectLeader(c);
         _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
@@ -129,8 +135,7 @@ public sealed class AdaptiveRoomSession : GameSession
             _countdown = null; _startRequested = false;
             _server.OnMessage(Wrap(c, false), p, message);
             _policy = _serverStatus?["settings"]?["hosting"]?.GetValue<string>() ?? "auto";
-            var peerHost = PeerHost(c);
-            if (peerHost is not null) _peer.OnMessage(Wrap(c, true), peerHost, message);
+            _peer.SetLobbyRules(Wrap(c, true), _server.Rules);
             Publish(c); return;
         }
         if (message.Type == "appearance")
@@ -142,7 +147,7 @@ public sealed class AdaptiveRoomSession : GameSession
 
     private void Start(ISessionContext c)
     {
-        if (_active is not null || _leader is null || !Enough(c)) return;
+        if (_active is not null || _phase != "lobby" || _leader is null || !Enough(c)) { _startRequested = false; return; }
         var players = Connected(c);
         var candidate = _policy == "server" ? null : _quality.Best(players, id => _peer.EligibleHost(c, id), c.Now);
         bool preferPeer = _policy == "peer" || candidate is { AllDirect: true } &&
@@ -190,7 +195,7 @@ public sealed class AdaptiveRoomSession : GameSession
     {
         int humans = Connected(c).Count;
         int bots = _serverStatus?["bots"]?.GetValue<int>() ?? 0;
-        return humans >= (_public || _policy == "peer" ? 2 : 1) && humans + bots >= 2;
+        return humans >= (_public || _policy == "peer" ? 2 : 1) && humans + bots >= 2 && _server.TeamsReady(c);
     }
     private List<string> Connected(ISessionContext c) => _members.Keys.Where(c.IsConnected).OrderBy(id => _joined[id]).ToList();
     private bool RefreshPublicCountdown(ISessionContext c, bool reconnect = false)
@@ -255,6 +260,7 @@ public sealed class AdaptiveRoomSession : GameSession
         data["phase"] = _phase;
         data["match"] = _matchSerial;
         data["canStart"] = !_public && _active is null && _phase == "lobby" && Enough(c);
+        data["teamsReady"] = _server.TeamsReady(c);
         data["minimumHumans"] = _public || _policy == "peer" ? 2 : 1;
         data["publicRoom"] = _public;
         data["startAt"] = _countdown?.ToUnixTimeMilliseconds();

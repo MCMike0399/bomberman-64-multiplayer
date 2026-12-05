@@ -9,6 +9,10 @@ namespace Bomber.Game.Simulation;
 
 public sealed partial class BlastSession
 {
+    private bool CanReceiveBombImpactFrom(BlastPlayer victim, BlastBomb bomb) =>
+        bomb.LastTouchedById is { } toucher ? CanAffect(victim, toucher, bomb.LastTouchedTeam) :
+        CanAffect(victim, bomb.OwnerId, bomb.OwnerTeam);
+
     // Placement keeps strict connected surfaces. Only an already moving kick may
     // leave a higher edge, including diagonal routes whose two edges both descend.
     private bool BombCellsDescend(int ax,int az,int bx,int bz,float y=float.PositiveInfinity)
@@ -66,7 +70,7 @@ public sealed partial class BlastSession
             }
             foreach(var p in _players.Values)
             {
-                if(!CanReceiveBombImpact(p)||
+                if(!CanReceiveBombImpact(p) || !CanReceiveBombImpactFrom(p,b) ||
                     p.Airborne||Math.Abs(p.Y-b.FlyY)>.6f)continue;
                 if((p.X-b.X)*b.FlyVX+(p.Z-b.Z)*b.FlyVZ<=0)continue;
                 if(Dist2(nx,nz,p.X,p.Z)>=(PlayerRadius+BlastBomb.Radius)*(PlayerRadius+BlastBomb.Radius))continue;
@@ -80,7 +84,7 @@ public sealed partial class BlastSession
             {
                 if(other==b||other.Exploded||other.State!=BombState.Resting||Math.Abs(BombY(other)-b.FlyY)>.6f)continue;
                 if(Dist2(nx,nz,other.X,other.Z)>=(BlastBomb.Radius*2+.05f)*(BlastBomb.Radius*2+.05f))continue;
-                if(b.FlyVX*b.FlyVX+b.FlyVZ*b.FlyVZ>0)LaunchKickedBomb(other,b.FlyVX,b.FlyVZ,b.LastTouchedById);
+                if(b.FlyVX*b.FlyVX+b.FlyVZ*b.FlyVZ>0)LaunchKickedBomb(other,b.FlyVX,b.FlyVZ,b.LastTouchedById,b.LastTouchedTeam);
                 nx=b.X;nz=b.Z;b.FlyVX=b.FlyVZ=0;break;
             }
             b.X=nx;b.Z=nz;b.CellX=(int)MathF.Floor(nx);b.CellZ=(int)MathF.Floor(nz);
@@ -250,7 +254,7 @@ public sealed partial class BlastSession
         // Check collision with a player (stun) or another resting bomb (billiard).
         foreach (var p in _players.Values)
         {
-            if (!CanReceiveBombImpact(p) || p.Airborne || Math.Abs(p.Y - _stage.SurfaceAt(nx, nz,previousY)) > .6f) continue;
+            if (!CanReceiveBombImpact(p) || !CanReceiveBombImpactFrom(p,b) || p.Airborne || Math.Abs(p.Y - _stage.SurfaceAt(nx, nz,previousY)) > .6f) continue;
             // A player following an outgoing kick must not collide with its trailing edge.
             if((p.X-b.X)*b.VX+(p.Z-b.Z)*b.VZ<=0)continue;
             if (Dist2(nx, nz, p.X, p.Z) < (PlayerRadius + BlastBomb.Radius) * (PlayerRadius + BlastBomb.Radius))
@@ -272,7 +276,7 @@ public sealed partial class BlastSession
             if (Dist2(nx, nz, other.X, other.Z) < (BlastBomb.Radius * 2 + 0.05f) * (BlastBomb.Radius * 2 + 0.05f))
             {
                 // Transfer the shot, including its brief launch hop, without resetting either fuse.
-                LaunchKickedBomb(other,b.VX,b.VZ,b.LastTouchedById);
+                LaunchKickedBomb(other,b.VX,b.VZ,b.LastTouchedById,b.LastTouchedTeam);
                 b.State = BombState.Resting;
                 b.VX = 0; b.VZ = 0;
                 return;
@@ -306,7 +310,7 @@ public sealed partial class BlastSession
         // A head hit is a bomb coming down onto a player's head; on the way up it clears the thrower.
         foreach (var p in _players.Values)
         {
-            if (!CanReceiveBombImpact(p) || b.HeadImpactPlayerId == p.Id) continue;
+            if (!CanReceiveBombImpact(p) || !CanReceiveBombImpactFrom(p,b) || b.HeadImpactPlayerId == p.Id) continue;
             if (b.FlyVY > 0 || b.FlyY > p.Y + HeadHeight || b.FlyY < p.Y) continue;
             if (Dist2(b.X, b.Z, p.X, p.Z) < (PlayerRadius + BlastBomb.Radius) * (PlayerRadius + BlastBomb.Radius))
             {

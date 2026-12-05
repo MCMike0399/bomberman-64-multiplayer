@@ -30,6 +30,8 @@ public sealed class LocalMatch
     internal LocalMatch(MatchOptions options, StageLayout? arena)
     {
         options.Validate();
+        if (!options.Teams.HasOpponents(Enumerable.Range(0, options.HumanPlayers), options.BotPlayers))
+            throw new ArgumentException("Choose at least two teams before starting.", nameof(options));
         _context = new LocalContext(options, Receive);
         _session = new BlastSession(new GameSessionOptions("local", "blast", _context.Settings, options.Seed), arena, options.Practice, options.PlayerAppearances, options.TutorialLesson);
         foreach (var player in _context.Players) _session.OnPlayerJoined(_context, player);

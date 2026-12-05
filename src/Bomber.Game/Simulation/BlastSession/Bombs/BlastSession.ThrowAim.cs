@@ -55,7 +55,7 @@ public sealed partial class BlastSession
         if(player.HasFocus && input.Length<.001f)
         {
             float tx=player.X+aim.X*aim.Range,tz=player.Z+aim.Z*aim.Range;
-            var target=_players.Values.Where(p=>p.Id!=player.Id&&p.Alive&&!p.Ghost&&
+            var target=_players.Values.Where(p=>p.Id!=player.Id&&CanAffect(p,player.Id,TeamOf(player))&&p.Alive&&!p.Ghost&&
                 Dist2(tx,tz,p.X,p.Z)<1.1f*1.1f &&
                 !BlastGeometry.Occluded(_stage,_softBlocks,player.X,player.Y+.8f,player.Z,p.X,p.Y+.8f,p.Z))
                 .OrderBy(p=>Dist2(tx,tz,p.X,p.Z)).FirstOrDefault();

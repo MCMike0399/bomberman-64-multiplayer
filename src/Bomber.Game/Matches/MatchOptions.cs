@@ -5,6 +5,7 @@ namespace Bomber.Game.Matches;
 
 public sealed record MatchOptions
 {
+    public TeamRules Teams { get; init; } = new();
     public AdvancedRules Advanced { get; init; } = new();
     public int HumanPlayers { get; init; } = 1;
     public int BotPlayers { get; init; } = 3;
@@ -31,7 +32,9 @@ public sealed record MatchOptions
         ["ghosts"] = Ghosts ? "on" : "off",
         ["bots"] = BotPlayers.ToString(CultureInfo.InvariantCulture),
     };
-        Advanced.WriteTo(settings);return settings;
+        Advanced.WriteTo(settings);
+        Teams.WriteTo(settings);
+        return settings;
     }
 
     internal void Validate()
@@ -39,6 +42,8 @@ public sealed record MatchOptions
         Advanced.Validate();
         if (HumanPlayers is < 1 or > 8 || BotPlayers is < 0 or > 7 || HumanPlayers + BotPlayers > 8 || HumanPlayers + BotPlayers < (Practice ? 1 : 2))
             throw new ArgumentOutOfRangeException(nameof(HumanPlayers), "A match needs 2–8 total participants and at least one human.");
+        if (Teams.Enabled && Practice)
+            throw new ArgumentException("Team Battle is not available in Practice.", nameof(Teams));
         if (PlayerAppearances.Count != 0 && (PlayerAppearances.Count != HumanPlayers + BotPlayers || PlayerAppearances.Any(index=>index is < 0 or > 7)))
             throw new ArgumentException("Appearances must contain one index (0–7) per active participant.",nameof(PlayerAppearances));
         if (Stage is not ("sunken-temple" or "rock-garden" or "up-and-down" or "top-rules" or "blizzard-battle" or "greedy-trap" or "field-of-grass" or "in-the-gutter" or "sea-sick" or "lost-at-sea") && !(Practice && Stage == "circuit-garden")) throw new ArgumentException("Unknown stage.", nameof(Stage));

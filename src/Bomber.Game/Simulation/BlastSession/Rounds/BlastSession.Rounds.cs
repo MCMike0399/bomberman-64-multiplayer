@@ -1,6 +1,7 @@
 // Adapted from burbuja-kernel Example.Blast, MIT (copyright 2026 MCMike0399).
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
 using Burbuja.Realtime.Abstractions;
+using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
@@ -153,6 +154,18 @@ public sealed partial class BlastSession
 
         if(_phase==RoundPhase.Hurry&&BlastStages.UsesMeteors(_stage.Id))TickGardenMeteors(context,dt);
 
+        // A permanent departure can leave no opposing side. A reconnecting
+        // player still owns their seat and does not concede their team.
+        if (_teamRules.Enabled)
+        {
+            var remaining = _players.Values.FirstOrDefault();
+            if (remaining is not null && _players.Values.All(p => IsAlly(remaining,p)))
+            {
+                EndRound(context, null, "forfeit", TeamOf(remaining));
+                return;
+            }
+        }
+
         // Time limit: draw.
         if (!_practice && timeLeft <= 0)
         {
@@ -192,13 +205,17 @@ public sealed partial class BlastSession
 
         TickTutorial(dt);
 
-        // Check win condition.
-        var living = _players.Values.Count(p => p.Alive && !p.Ghost);
-        if (!_practice && living <= 1)
+        if (_practice) return;
+        BlastPlayer? survivor = null;
+        foreach (var player in _players.Values)
         {
-            var winner = _players.Values.FirstOrDefault(p => p.Alive && !p.Ghost);
-            EndRound(context, winner?.Id, living == 0 ? "no_survivors" : "last_standing");
+            if (!player.Alive || player.Ghost) continue;
+            if (survivor is not null && !IsAlly(survivor, player)) return;
+            survivor = player;
         }
+        if (survivor is null) EndRound(context, null, "no_survivors");
+        else if (_teamRules.Enabled) EndRound(context, null, "last_team_standing", TeamOf(survivor));
+        else EndRound(context, survivor.Id, "last_standing");
     }
 
     private float WaterLevelAfter(float seconds) => _tutorialLesson?.Id=="flood" ? _waterLevel+Math.Max(0,seconds)*FloodRules.RisePerSecond : !_practice && _suddenDeath && _stage.RisingWater
@@ -220,26 +237,31 @@ public sealed partial class BlastSession
         _items.RemoveAll(item=>FloodRules.Submerged(_stage.SurfaceAt(item.X,item.Z,item.Tier),_waterLevel));
     }
 
-    private void EndRound(ISessionContext context, string? winnerId, string reason)
+    private void EndRound(ISessionContext context, string? winnerId, string reason, BattleTeam team = BattleTeam.None)
     {
         _phase = RoundPhase.Over;
         _coverRespawns.Clear();
         _phaseTimer = 3f;
-        Present("round-over", playerId: winnerId, reason: reason);
-
-        if (winnerId is not null && _players.TryGetValue(winnerId, out var winner))
-            winner.Wins++;
-
-        // Check match win.
-        if (winnerId is not null && _players.TryGetValue(winnerId, out var w) && w.Wins >= _winsTarget)
+        bool matchWon = false;
+        if (team != BattleTeam.None)
         {
-            var details = BuildScoreboard(reason);
-            // Capture the accepted outcome now, but keep the final round's frozen
-            // arena visible for the same announcement interval as every other round.
-            _pendingMatchResult = w.IsBot
-                ? new MatchResult("bot_won", [], details)
-                : new MatchResult("won", [winnerId], details);
+            int wins = _teamWins[team] = _teamWins.GetValueOrDefault(team) + 1;
+            matchWon = wins >= _winsTarget || reason == "forfeit";
+            if (matchWon)
+            {
+                var humans = _players.Values.Where(p => TeamOf(p) == team && !p.IsBot).OrderBy(p => p.Slot).Select(p => p.Id).ToArray();
+                _pendingMatchResult = new MatchResult(humans.Length == 0 ? "bot_won" : "won", humans, BuildScoreboard(reason, team));
+            }
         }
+        else if (winnerId is not null && _players.TryGetValue(winnerId, out var winner))
+        {
+            matchWon = ++winner.Wins >= _winsTarget;
+            if (matchWon)
+                _pendingMatchResult = winner.IsBot
+                    ? new MatchResult("bot_won", [], BuildScoreboard(reason))
+                    : new MatchResult("won", [winnerId], BuildScoreboard(reason));
+        }
+        Present("round-over", playerId: winnerId, reason: reason, team: team, matchWon: team != BattleTeam.None && matchWon);
         BroadcastState(context); // Deliver the finish and winning point immediately, even on an odd tick.
     }
 

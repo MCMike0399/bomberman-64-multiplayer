@@ -30,7 +30,7 @@ internal static class PeerLoadProbe
         try
         {
             var guest = await Api("guests", new { displayName = "Peer capacity allocator" }); allocator = guest.GetProperty("token").GetString();
-            var created = await Api("lobbies", new { game = "blast-room", visibility = "private", region, settings = settings.ToWireSettings() }, allocator);
+            var created = await Api("lobbies", new { game = "blast-room", visibility = "private", region, settings = settings.ToCreationSettings() }, allocator);
             var lobby = created.GetProperty("lobby"); room = lobby.GetProperty("lobbyId").GetString(); code = lobby.GetProperty("joinCode").GetString(); server = lobby.GetProperty("serverId").GetString();
             allocatorReserved = true;
             if (region is not null && lobby.GetProperty("region").GetString() != region) throw new InvalidOperationException("Refusing to load a different region.");

@@ -112,7 +112,9 @@ public partial class ArcadeMenu
         rail.AddChild(new Control {CustomMinimumSize=new(0,6)});
         // Secondary pages read as links at the foot of the rules rather than floating labels.
         _editPlayers=Link(rail,"Change players",()=>Navigation?.Invoke("Roster"));_editPlayers.Name="EditPlayers";
-        Link(rail,"Advanced settings",()=>Navigation?.Invoke("Advanced")).Name="AdvancedSettings";
+        var more = StudioTheme.Row(rail, 18);
+        Link(more,"Advanced settings",()=>Navigation?.Invoke("Advanced")).Name="AdvancedSettings";
+        _teamSettings = Link(more,"Team Battle · Off",()=>Navigation?.Invoke("Teams"));_teamSettings.Name="TeamBattleSettings";
         _notice=StudioTheme.Hint(Inset(rules,22),"",15);_notice.SizeFlagsVertical=SizeFlags.ExpandFill;_notice.VerticalAlignment=VerticalAlignment.Bottom;
         _launch=new ArcadeModeButton {Name="LaunchMatch",Text="Start Battle",Position=new(786,706),Size=new(570,90),FaceColor=StudioTheme.Clay};screen.AddChild(_launch);_launch.Pressed+=()=>LocalRequested?.Invoke();
         RegisterNavigation("Setup",[back],[_launch],[_stageDial],Choices(rail));
@@ -123,12 +125,14 @@ public partial class ArcadeMenu
     {
         bool editable=leader&&party.Phase=="lobby"&&!party.PublicRoom;
         _stageDial.Disabled=!editable;
+        _teamSettings.Disabled=!editable;
         foreach(var dial in _ruleDials)dial.Disabled=!editable;
         ((Button)_screens["Setup"].FindChild("AdvancedSettings",true,false)).Disabled=!editable;
         _launch.Disabled=!editable||!party.CanStart;
         _launch.Text=party.PublicRoom?"Starting automatically":leader?"Start Battle":"Waiting for host";
         if(party.PublicRoom)_launch.Disabled=true;
         _rosterSummary.Text=$"Same room • {party.Bots} CPU rivals";
+        _teamSettings.Text=(_teams.Enabled ? "Team Battle · On" : "Team Battle · Off");
         _notice.Text=party.PublicRoom?"The next battle starts automatically when the room is ready.":leader?"Choose an arena and start the next battle with this room.":"The room host chooses the next arena. You stay in the same room.";
         RefreshNavigation();
     }
@@ -202,6 +206,7 @@ public partial class ArcadeMenu
     public void Configure(SessionSettings settings,int humans=1)
     {
         _advanced=settings.Advanced;
+        _teams=settings.Teams;
         _hostingPreference=Math.Max(0,Array.IndexOf(new[]{"auto","server","peer"},settings.Hosting));
         _difficulty.Select(Array.IndexOf(new[]{"easy","normal","hard"},settings.BotDifficulty=="medium"?"normal":settings.BotDifficulty));_stage.Select(Math.Max(0,Array.IndexOf(StageIds,settings.Stage)));_bots.Value=settings.Bots;_wins.Value=settings.Wins;_rounds.Value=settings.RoundSeconds;_sudden.ButtonPressed=settings.SuddenDeath;_ghosts.ButtonPressed=settings.Ghosts;_localPlayers.ConfigureCounts(humans,settings.Bots);UpdateStageDescription();
     }

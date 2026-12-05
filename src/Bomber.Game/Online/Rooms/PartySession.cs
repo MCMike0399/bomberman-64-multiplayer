@@ -22,9 +22,16 @@ public sealed class PartySession(GameSessionOptions options, int minimumHumans =
     private MatchResult? _result, _pendingResult;
     private int Bots => _settings.TryGetValue("bots", out var text) && int.TryParse(text, out var count) ? Math.Clamp(count, 0, 7) : 0;
     public override int? MinPlayersToStart => 1;
+    internal IReadOnlyDictionary<string, string> Rules => _settings;
+    private TeamRules Teams => TeamRules.FromSettings(_settings);
+    public override bool AcceptsNewPlayers => _phase is not ("starting" or "playing") || !Teams.Enabled;
+    internal bool TeamsReady(ISessionContext context) => Teams.HasOpponents(
+        _members.Values.Select(p => p.Slot), Bots, _members.Values.Where(p => context.IsConnected(p.PlayerId)).Select(p => p.Slot));
 
     public override void OnPlayerJoined(ISessionContext context, RealtimePlayer player)
     {
+        if (!AcceptsNewPlayers && !_members.ContainsKey(player.PlayerId))
+        { context.Kick(player.PlayerId, "This Team Battle has started. Join again when the room returns to its lobby."); return; }
         _members[player.PlayerId] = player;
         _joined.TryAdd(player.PlayerId, ++_joinSequence);
         Elect(context);
@@ -52,7 +59,7 @@ public sealed class PartySession(GameSessionOptions options, int minimumHumans =
         if (_leader is not null && _members.ContainsKey(_leader) && context.IsConnected(_leader)) return;
         _leader = _members.Values.OrderBy(p => _joined[p.PlayerId]).FirstOrDefault(p => context.IsConnected(p.PlayerId))?.PlayerId;
     }
-    private bool EnoughPlayers(ISessionContext context) => _members.Keys.Count(context.IsConnected) >= minimumHumans && _members.Keys.Count(context.IsConnected) + Bots >= 2;
+    private bool EnoughPlayers(ISessionContext context) => _members.Keys.Count(context.IsConnected) >= minimumHumans && _members.Keys.Count(context.IsConnected) + Bots >= 2 && TeamsReady(context);
     private void CancelInvalidStart(ISessionContext context)
     {
         if (_requested && (_leader is null || !EnoughPlayers(context))) { _requested = false; _phase = "lobby"; }
@@ -60,7 +67,7 @@ public sealed class PartySession(GameSessionOptions options, int minimumHumans =
     public override void OnMatchStarted(ISessionContext context)
     {
         // Kernel ticks enable the room. Only an authenticated leader's command enables a match.
-        if (_requested) Start(context);
+        if (_requested && EnoughPlayers(context)) Start(context);
         else Publish(context);
     }
     public override void OnMessage(ISessionContext context, RealtimePlayer player, InboundMessage message)
@@ -120,7 +127,7 @@ public sealed class PartySession(GameSessionOptions options, int minimumHumans =
     {
         leaderId = _leader, phase = _phase, match = _matchNumber,
         minimumHumans, hosting = "cluster",
-        canStart = _phase == "lobby" && EnoughPlayers(context), bots = Bots, settings = _settings,
+        canStart = _phase == "lobby" && EnoughPlayers(context), teamsReady = TeamsReady(context), bots = Bots, settings = _settings,
         players = _members.Values.OrderBy(p => p.Slot).Select(p => new { playerId = p.PlayerId, displayName = PlayerNames.Display(p.DisplayName,p.Slot), slot = p.Slot, connected = context.IsConnected(p.PlayerId) }).ToArray()
     });
     private static void SendResult(ISessionContext context, MatchResult result, string? recipient = null)

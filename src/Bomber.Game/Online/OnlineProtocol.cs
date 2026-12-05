@@ -1,6 +1,6 @@
 namespace Bomber.Game.Online;
 
-/// <summary>Every release has an exact admission token. Schema 9 requires clients that can show cover respawn warnings.</summary>
+/// <summary>Every release has an exact admission token. Schema 10 requires clients that can show teams and team results.</summary>
 public static class OnlineProtocol
 {
     private static string Metadata(string key) => typeof(OnlineProtocol).Assembly

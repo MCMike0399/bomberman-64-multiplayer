@@ -6,6 +6,7 @@ if(args.Contains("--in-the-gutter")){InTheGutterChecks.Run();return;}
 if(args.Contains("--sea-sick")){int count=0;SeaSickChecks.Run((name,check)=>{check();count++;Console.WriteLine("PASS "+name);});Console.WriteLine($"Passed {count} Sea Sick integration checks.");return;}
 if(args.Contains("--lost-at-sea")){int count=0;LostAtSeaChecks.Run((name,check)=>{check();count++;Console.WriteLine("PASS "+name);});Console.WriteLine($"Passed {count} Lost at Sea integration checks.");return;}
 if(args.Contains("--stale-input")){StaleInputChecks.Run();return;}
+if(args.Contains("--team-battle")){TeamBattleChecks.Run((name,check)=>{check();Console.WriteLine("PASS "+name);});return;}
 if(args.Contains("--round-ending")){Console.WriteLine($"Passed {RoundEndingChecks.Run()} round ending integration checks.");return;}
 if(args.Contains("--blast-hitbox")){Console.WriteLine($"Passed {BlastHitboxChecks.Run()} blast hitbox integration checks.");return;}
 if(args.Contains("--blizzard-battle")){BlizzardBattleChecks.Run();return;}
@@ -62,6 +63,7 @@ passed += AdaptiveRoomChecks.Run();
 passed += PublicMatchmakingChecks.Run();
 passed += RoundEndingChecks.Run();
 MatchRulesChecks.Run(Run);
+TeamBattleChecks.Run(Run);
 TerrainChecks.Run(Run);
 CoverRespawnChecks.Run(Run);
 GreedyTrapChecks.Run(Run);
