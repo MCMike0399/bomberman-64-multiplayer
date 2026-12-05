@@ -140,10 +140,15 @@ public partial class PlaytestDriver
             Input(0,new PlayerInput(1,0));await Frames(1);
             Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);
             Input(0,new PlayerInput(0,0,B:true));await Frames(2);
-            for(int i=0;i<3;i++)
+            string? carrier=Player.GetProperty("id").GetString();
+            for(int charge=1;charge<=3;charge++)
             {
                 Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);
-                Input(0,new PlayerInput(0,0,B:true));await Frames(14);
+                Input(0,new PlayerInput(0,0,B:true));
+                // The waterline witness needs the actual three-pump blast radius.
+                await WaitState(s=>s.GetProperty("bombs").EnumerateArray().Any(b=>
+                    b.GetProperty("carrierId").GetString()==carrier&&b.GetProperty("pumps").GetInt32()==charge),
+                    $"shoreline carrier completes pump {charge} before throwing",45);
             }
             Input(0,default);await Frames(3);
             await WaitState(s=>s.GetProperty("hazards").GetArrayLength()>0,"real charged shoreline bomb detonates",130);

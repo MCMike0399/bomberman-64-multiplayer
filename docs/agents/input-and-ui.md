@@ -642,7 +642,7 @@ player's own audio, vibration and update preferences. Start still requires the
 leader's explicit action.
 
 Each primary tap queues one charge level; the progress hint shows the active
-level and percent. Normal charge is .45 seconds/level; Focus is .15, with gentle
+level and percent. Normal charge is .55 seconds/level; Focus is .20, with gentle
 assist only while the aimed cursor is neutral. The bomb slot and ability slot
 have separate HUD symbols. Ghosts have no bomb controls or bomb collision.
 
