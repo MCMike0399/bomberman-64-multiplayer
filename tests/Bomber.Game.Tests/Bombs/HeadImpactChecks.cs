@@ -19,7 +19,7 @@ internal static class HeadImpactChecks
         Step(m,64);
         m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,10);m.SetInput(0,default);Step(m,2);
         if(Player(m,0).GetProperty("carrying").GetString()!="bomb")throw new InvalidOperationException("Fixture did not lift.");
-        for(int i=0;i<pumps;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,14);}
+        for(int i=0;i<pumps;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,16);}
         m.SetInput(0,new PlayerInput(0,0,AimTarget:target));m.Tick();
         m.SetInput(0,new PlayerInput(0,0,B:true,AimTarget:target));m.Tick();m.SetInput(0,default);
         int index=self?0:1,knockdowns=0,landing=-1,explosion=-1,hit=-1;float clearance=-1;bool flying=true;

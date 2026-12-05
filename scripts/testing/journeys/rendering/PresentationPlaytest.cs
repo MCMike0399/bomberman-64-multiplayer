@@ -23,7 +23,7 @@ public partial class PlaytestDriver
                 else
                 {
                     Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);Input(0,new PlayerInput(0,0,B:true));await Frames(2);
-                    for(int i=0;i<pumps;i++){Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);Input(0,new PlayerInput(0,0,B:true));await Frames(14);}
+                    for(int i=0;i<pumps;i++){Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);Input(0,new PlayerInput(0,0,B:true));await Frames(18);}
                     Input(0,default);await Frames(3);
                     Check(Cue("pump")-pumpBefore==pumps,"accepted pumps each play once: "+tier);
                     Check(Cue("throw")==throwBefore+1,"accepted throw plays once: "+tier);

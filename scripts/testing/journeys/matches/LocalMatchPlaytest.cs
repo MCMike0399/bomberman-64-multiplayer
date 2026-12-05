@@ -19,7 +19,7 @@ public partial class PlaytestDriver
         Input(0,default); await Frames(4);
         Input(0,new PlayerInput(0,0,B:true)); await Frames(4);
         Check(Player.GetProperty("carrying").GetString()=="bomb","lift input carries bomb");
-        Input(0,new PlayerInput(0,0,A:true,B:true)); await Frames(16);
+        Input(0,new PlayerInput(0,0,A:true,B:true)); await Frames(20);
         Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()>=1,"pump input enlarges held bomb");
         await Capture("bomb-held-pumped");
         Input(0,new PlayerInput(1,0)); await Frames(4);
@@ -102,7 +102,7 @@ public partial class PlaytestDriver
         await Capture("pump-stage-0");
         for(var charge=1;charge<=3;charge++)
         {
-            Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(16);
+            Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(19);
             Check(Visual.GetProperty("pumpIntensity").GetSingle()>.1f,$"body squash pose is active during pump{charge}");
             await Capture($"pump-action-{charge}");
             Input(0,new PlayerInput(0,0,B:true));await Frames(12);

@@ -60,7 +60,7 @@ public partial class PlaytestDriver
         for(int pump=0;pump<3;pump++)
         {
             Input(0,new PlayerInput(0,0,A:true,B:true,Aim:true));await Frames(2);
-            Input(0,new PlayerInput(0,0,B:true,Aim:true));await Frames(14);
+            Input(0,new PlayerInput(0,0,B:true,Aim:true));await Frames(18);
         }
         var pumped=PrecisionPreview;
         Check(pumped.Pumps==3&&Math.Abs(pumped.X-far.X)<.03f&&Math.Abs(pumped.Z-far.Z)<.03f&&Math.Abs(pumped.Y-far.Y)<.03f,"three real pump presses enlarge power while preserving the deliberately selected landing");
@@ -234,7 +234,7 @@ public partial class PlaytestDriver
                     await VerifyNativePointerStays(observed);
                     Check(At(target),name+": incidental mouse motion after centering leaves the stick target selected");
                 }
-                Carry(true);await ControllerFrames(2);Carry(false);await ControllerFrames(14);
+                Carry(true);await ControllerFrames(2);Carry(false);await ControllerFrames(18);
                 Check(HandlingBomb.GetProperty("pumps").GetInt32()==1&&At(target),name+$": pumping keeps the pointed target ({Ring()} vs {target})");
                 await Capture("precision-input-"+(pad?.RuntimeId.ToString()??"keyboard")+"-pointer",0);
                 Primary(true);Primary(false);await ControllerFrames(4);
