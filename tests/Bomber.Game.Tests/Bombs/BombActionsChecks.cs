@@ -17,7 +17,7 @@ internal static class BombActionsChecks
             Assert(F(B(m),"fuse")<lifted,"Carried timed fuse stopped burning.");
             m.SetInput(0,default);Step(m,2);
             Assert(P(m).GetProperty("carrying").GetString()=="bomb","Releasing A unexpectedly threw the bomb.");
-            m.SetInput(0,new PlayerInput(0,0,true));Step(m,16);
+            m.SetInput(0,new PlayerInput(0,0,true));Step(m,18);
             Assert(B(m).GetProperty("pumps").GetInt32()==1,"Fresh A tap failed to inflate the carried bomb.");
             var fuse=F(B(m),"fuse");
             m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);

@@ -262,7 +262,7 @@ and the input guide; older iteration tables are historical.
   the hold threshold. Movement intent cancels the candidate so a departing player
   does not retrieve a bomb from behind and accidentally pump instead of planting.
 - Carry readies a bomb overhead or picks up a nearby bomb. A later Carry press
-  pumps it at .45 seconds per level (.15 with Focus). Primary throws it and
+  pumps it at .55 seconds per level (.20 with Focus). Primary throws it and
   cancels incomplete charge. Releasing either button or clearing inputs leaves
   the bomb overhead, with the fuse running. Nearby downed-player lifts keep
   their carry-release throw.
@@ -308,17 +308,16 @@ and the input guide; older iteration tables are historical.
   `EndpointLabel` is diagnostic metadata, not visible text. Match/phase gating and
   explicit hide-before-QueueFree prevent a carrier's overlay surviving into Results.
   [Reticle diagnosis](../history/iteration17-reticle.md), [aim rules](../history/iteration16-aim.md).
-- Carried fuse (2026-11-29, supersedes the paused carried fuse): grabbing a timed
-  bomb (any lift, pickup or overhead creation) restarts its spawn fuse (2.5 s, Bouncing
-  3.5 s) and it keeps burning overhead. An incomplete charge level holds the fuse; each
-  completed level restarts it. After the third level it counts down, so a camping
-  carrier eventually detonates overhead. Throws keep the remaining fuse, but a thrown
-  timed bomb never airbursts: until first touchdown it keeps at least
-  `ThrownLandingFuseSeconds` (.4 s), so a late throw lands and explodes shortly after
-  (user decision 2026-11-29). The throw advisory therefore ignores the carried fuse. Remote bombs are
-  the only exclusion. `--carried-fuse` (CarriedFuseChecks) owns this contract; bots do
-  not carry, and `TimedDangerField` still treats carried bombs as no timed threat.
-  Stopping a normal bomb against a corner must retain its fuse; wall contact never grants remote mode.
+- Normal, Red and Bouncing bombs share a 2.5-second base fuse (2026-12-05
+  balance pass). Grabbing or creating one overhead restarts the fuse, which then
+  runs while held. An incomplete charge holds it and each completed level restarts
+  it. After the third level it runs out unless the bomb is thrown soon enough.
+- A timed throw keeps its remaining fuse, with a minimum of 0.70 seconds once it
+  settles. A Bouncing throw gets that window after its last rebound so the timer
+  cannot end on a hop. The throw advisory ignores the carried fuse for this reason.
+  Chain reactions can still ignite a bomb early. Kicked bombs keep their usual
+  countdown, even against a wall. `--carried-fuse` checks planted, carried and
+  thrown timing, including the same late throw against a stationary or fleeing player.
 - Blue remotes wait while their owner can command them. Losing owner/connection,
   living status or remote capability resumes the remaining ordinary fuse.
 - Remote command selects the oldest eligible owned remote, including moving bombs.
@@ -335,10 +334,10 @@ and the input guide; older iteration tables are historical.
   existing remote ownership, bomb travel and fuse timing. Its former drop weight
   now belongs to Haste. The `motionRate` snapshot field remains a constant 1 for
   peer-frame compatibility.
-  Bouncing bombs reflect from walls, roll normally when kicked, and rebound up to three times from charged thrown landings and
-  retain a finite 3.5-second fuse. Stop cancels kicked-bomb travel; gravity still settles a bomb over a drop.
-  Uncharged throws settle on first landing. The user explicitly rejected automatic
-  hopping during rolls; do not restore that superseded experiment. All other normal fuses remain 2.5 seconds.
+  Bouncing bombs reflect from walls, roll normally when kicked, and rebound up
+  to three times when thrown with charge. Uncharged throws settle on first
+  landing. Stop cancels kicked travel while gravity can still settle a bomb over
+  a drop. Do not restore automatic hopping during ordinary rolls.
 - Each charge level increases gravity by 20%. Head contacts cap upward rebound
   and dissipate horizontal speed; large bombs must not relaunch like balloons.
   Authority, preview and deliberate aimed launch share the same weight/flight math.
@@ -549,11 +548,13 @@ focused authority/AI checks. Online revision 5 gates the newly supported arena.
   connecting spawn avenues. Up & Down has 36 lower/middle blocks, keeping its
   ring, summit, bridges and flights clear.
 - Advanced match settings default to a uniform independent 40% chance per
-  destroyed block. Item weights are Fire/Bomb 30% each,
-  Heart/Focus/Tiny/Big/Haste/Slow 5% each; Remote/Red/Bounce divide the remaining 10% equally.
-  Thus upgrades lead (60%), buffs/debuffs follow (30%) and bomb types are rare (10%). Disabled types are
-  removed before drawing and remaining weights are renormalized. An empty pool
-  yields nothing. Death/swap/training items also respect the enabled pool.
+  destroyed block. Fire and Bomb each account for 38% of drops (15.2% per
+  destroyed block, up from 12%). Big and Slow each account for 1% of drops
+  (0.4% per destroyed block, down from 2%). The pool remains ordered by
+  category (76% upgrades, 15% buffs/debuffs, 9% bomb types).
+  Disabled types are removed before drawing and remaining weights are
+  renormalized. An empty pool yields nothing. Death/swap/training items also
+  respect the enabled pool.
 - `AdvancedRules` owns drop chance (0–100%), block amount (0–100% of the authored
   regional budget), item lifetime (5–60s), blast cap (1–5), bomb cap (1–8), effect
   duration (5–30s) and per-item exclusions. Defaults: 40%, 100%, 20s, 5, 5, 10s.
@@ -613,6 +614,9 @@ screenshots, plus the existing stage journeys for real movement/bomb/loot checks
 
 ### Item density tuning (2026-10-25)
 
+The 2026-12-05 balance pass revises the weights and keeps the 40% default.
+The authored practice cache is unchanged.
+
 The requested priority means relative appearance frequency: capacity/blast upgrades,
 then buffs/debuffs (including Heart and Focus), then bomb equipment. Every crate
 still rolls independently, including opening crates. There is no guaranteed first
@@ -635,7 +639,7 @@ within the first eight opened crates were:
 - 45%: 39.57 / 94.5%; more clutter for roughly four extra early-upgrade points.
 - 55%: 49.16 / 96.1%; the former density leaves substantially more items.
 
-40% is the selected compromise: roughly 27% fewer expected drops than 55%, with
+The October pass selected 40%: roughly 27% fewer expected drops than 55%, with
 24 upgrade, 12 effect and four bomb-type drops expected per 100 destroyed blocks.
 Measured all-block totals at 40% versus the former 55% were Temple 35.10/49.16,
 Rock Garden 6.49/8.82, Up & Down 4.66/6.58 and Top Rules 4.80/6.48. Their 40%
@@ -702,6 +706,9 @@ and full-type assertions when integrating that change.
   Easy has occasional attack intent so cautious spacing cannot suppress every attack.
 - A body backed against stone needs body-aware route checks. Off-center diagonal
   contact needs ordinary axis-separated motion probes and brief alternate steering.
+  Repeated sidestep reversals toward the same blocked waypoint cause a brief route
+  replan when the current cell is safe. The Up & Down Medium four-CPU seed 9876
+  fixture retains the in-cell loop that periodic displacement missed.
 - Measure zero-input idle as well as blocked requested movement. Neutral score optima
   can freeze without issuing movement. Bounded safe exploration and expiring failed
   waypoints recover without teleporting, increasing speed or bypassing collision.
@@ -726,6 +733,11 @@ and full-type assertions when integrating that change.
   planned step to a cell that burns no sooner than the current one. A tight-margin
   escape precedes the one-step least-risk fallback. These remove the step-forward,
   step-back pattern that three disagreeing horizons produced in CPU-versus-CPU fights.
+- When the only live bomb is the CPU's own timed bomb, an escape step the body
+  has already started wins ties between equally short safe routes. The search
+  still checks current terrain and danger. In the Rock Garden Hard seed 64
+  regression, re-centering for alternating turns spent the remaining fuse before
+  the bot cleared its own blast.
 - Steering checks the projected hurtbox on each tick before the next reaction.
   It uses the remaining lifetime of active blasts and the fuse of resting bombs.
   A CPU can enter a blast while its center stays in a graph cell marked safe.

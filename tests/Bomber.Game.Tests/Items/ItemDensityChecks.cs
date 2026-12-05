@@ -27,8 +27,12 @@ internal static class ItemDensityChecks
         int modes=counts.Where(p=>PowerUpRules.IsBombType(p.Key)).Sum(p=>p.Value);
         Assert(AdvancedRules.ItemTypes.All(counts.ContainsKey),"The weighted pool lost an enabled item type.");
         Assert(upgrades>effects&&effects>modes,"Drop priority must be stack upgrades, then buffs/debuffs, then bomb types.");
-        Assert(upgrades is >58000 and <62000&&effects is >28000 and <32000&&modes is >8000 and <12000,"Loot group shares left the 60/30/10 target.");
-        Assert(new AdvancedRules().DropPercent==40&&AdvancedRules.FromSettings(new Dictionary<string,string>()).DropPercent==40,"Local and omitted online defaults must both use 40% drops.");
+        var defaults=new AdvancedRules();
+        foreach(string type in new[]{"fire","bomb"})
+            Assert(counts[type]/100000d*defaults.DropPercent is >14.8 and <15.6,$"{type} must drop from about 15.2% of all broken blocks, not just gain pool share.");
+        foreach(string type in new[]{"slow","big"})
+            Assert(counts[type]/100000d*defaults.DropPercent is >.30 and <.50,$"{type} should drop from about .4% of all broken blocks.");
+        Assert(defaults.DropPercent==40&&AdvancedRules.FromSettings(new Dictionary<string,string>()).DropPercent==40,"Local and omitted online defaults must both use 40% drops.");
         foreach(string stage in new[]{BlastStages.SunkenTemple,BlastStages.CircuitGarden})
         {
             var seen=new HashSet<string>();

@@ -164,7 +164,6 @@ public sealed partial class BlastSession
             CellX = cx, CellZ = cz, Tier = (int)MathF.Round(_stage.SurfaceAt(x, z,p.Y)), LandingY = _stage.SurfaceAt(x,z,p.Y),
             FireLevel = p.FireLevel,
             Mode = p.BombType,
-            FuseTimer = p.BombType=="bounce"?BlastBomb.BouncingFuseSeconds:BlastBomb.FuseSeconds,
         };
         _bombs.Add(bomb);
         if(p.IsBot&&BotEnemyInRange(bomb.X,BombY(bomb),bomb.Z,bomb.BlastRadius,p.Id,bomb.IsRed))_aiLastThreat[p.Id]=_roundTimer;
@@ -273,7 +272,7 @@ public sealed partial class BlastSession
     /// Remote bombs keep waiting for their owner's command.</summary>
     private static void RestartCarriedFuse(BlastBomb bomb)
     {
-        if (!bomb.IsRemote) bomb.FuseTimer = bomb.SpawnFuseSeconds;
+        if (!bomb.IsRemote) bomb.FuseTimer = BlastBomb.FuseSeconds;
     }
 
     private void PumpBomb(BlastPlayer p)

@@ -297,7 +297,7 @@ public sealed partial class BlastSession
         _aiCandidate.CellX=(int)x;_aiCandidate.CellZ=(int)z;_aiCandidate.Tier=(int)MathF.Round(_stage.SurfaceAt(x,z,bot.Y));
         _aiCandidate.LandingY=_stage.SurfaceAt(x,z,bot.Y);
         _aiCandidate.FireLevel=bot.FireLevel;_aiCandidate.Pumps=0;_aiCandidate.Mode=bot.HasRemote?"normal":bot.BombType;
-        _aiCandidate.FuseTimer=(_aiCandidate.IsBouncy?3.5f:BlastBomb.FuseSeconds)-.25f;_aiCandidate.State=BombState.Resting;
+        _aiCandidate.FuseTimer=BlastBomb.FuseSeconds-.25f;_aiCandidate.State=BombState.Resting;
         _aiCandidateBombs.Clear();_aiCandidateBombs.AddRange(_bombs);_aiCandidateBombs.Add(_aiCandidate);
         _aiPlacementDanger.Build(_softBlocks,_aiCandidateBombs,_hazards,_meteors);BotAddKickLanes(_aiPlacementDanger,_aiCandidateBombs);
         AddCoverWarnings(_aiPlacementDanger);
@@ -347,6 +347,23 @@ public sealed partial class BlastSession
         int head=0,tail=0;_aiQueue[tail++]=start;_aiSeen[start]=_aiGeneration;_aiDepth[start]=0;_aiFirst[start]=start;
         float bestScore=float.NegativeInfinity,committedScore=float.NegativeInfinity;int best=-1,bestCell=-1,committedFirst=-1;
         int committed=!escape&&_aiCommittedGoals.TryGetValue(bot.Id,out int held)?held:-1;
+        int startedEdge=0;
+        if(escape&&ReferenceEquals(danger,_aiDanger)&&float.IsFinite(danger.Begins[start])&&
+            _bombs.Count==1&&!_bombs[0].Exploded&&!_bombs[0].IsRemote&&_bombs[0].OwnerId==bot.Id)
+        {
+            // Revalidate the live route, but try the step the body has already
+            // started first among equally short escapes. Turning back to center
+            // on every reaction can spend the fuse without leaving this cell.
+            int step=BotMotionFor(bot).Waypoint;
+            float offsetX=bot.X-(_aiGraph.X(start)+.5f),offsetZ=bot.Z-(_aiGraph.Z(start)+.5f);
+            for(int d=0;d<4;d++)
+            {
+                if(step<0||_aiGraph.Edges[start*4+((d+bot.Slot)%4)]!=step)continue;
+                int dx=_aiGraph.X(step)-_aiGraph.X(start),dz=_aiGraph.Z(step)-_aiGraph.Z(start);
+                if(dx*offsetX+dz*offsetZ>.07f)startedEdge=d;
+                break;
+            }
+        }
         while(head<tail)
         {
             int cell=_aiQueue[head++],depth=_aiDepth[cell];float arrival=depth*BotStepSeconds(bot);
@@ -364,7 +381,8 @@ public sealed partial class BlastSession
             if(depth>=maxDepth)continue;
             for(int d=0;d<4;d++)
             {
-                int next=_aiGraph.Edges[cell*4+((d+bot.Slot)%4)];
+                int edge=depth==0?(d==0?startedEdge:d==startedEdge?0:d):d;
+                int next=_aiGraph.Edges[cell*4+((edge+bot.Slot)%4)];
                 if(next<0||_aiSeen[next]==_aiGeneration||!BotOpen(next,start,bot,danger))continue;
                 float nextArrival=(depth+1)*BotStepSeconds(bot);
                 // A body overlaps a cell after its center leaves, and turns add

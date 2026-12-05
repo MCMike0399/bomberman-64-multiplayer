@@ -153,8 +153,7 @@ internal sealed class TimedDangerField
     }
     private bool[] _exclusive=new bool[64];
     /// <summary>Lobbed bombs land on heads (a two-second knockdown) and burst where they land.
-    /// Depending on the release's carried-fuse rules a late throw may wait until shortly
-    /// after touchdown, so cover both the fuse and touchdown-plus-.4-second readings.</summary>
+    /// Forecast both an early trigger and the latest expected blast at touchdown.</summary>
     private void AddLanding(SoftBlockGrid soft,BlastBomb b,float time)
     {
         // Delegates are created once and read the flight height and cover from fields.
@@ -175,7 +174,7 @@ internal sealed class TimedDangerField
             if(position.Y>floor)continue;
             if(position.X<0||position.Z<0||position.X>=_stage.Width||position.Z>=_stage.Height)return;
             AddSphere(soft,position.X,floor,position.Z,.95f,true,Math.Max(0,t-.25f),t+.15f,impact:true);
-            float burst=t+ThrownLandingFuse;
+            float burst=t+(b.HoldFuseUntilLanding?BlastBomb.ThrownLandingFuseSeconds:LandingForecastMargin);
             AddSphere(soft,position.X,floor,position.Z,b.BlastRadius,b.IsRed,Math.Max(0,Math.Min(time,burst)-.15f),Math.Max(time,burst)+.55f);
             return;
         }
@@ -186,7 +185,7 @@ internal sealed class TimedDangerField
     private Func<int,int,CellKind>? _flightKind;
     private Func<int,int,bool>? _flightCover;
     private Func<int,int,float>? _flightObstacle;
-    private const float ThrownLandingFuse=.4f;
+    private const float LandingForecastMargin=.4f;
     /// <summary>Impact knocks a body down for over a second. A kick covers more than two
     /// cells in a fifth of a second, so sample its path at sub-cell spacing from now.</summary>
     private void AddRollImpact(SoftBlockGrid soft,BlastBomb b)

@@ -7,7 +7,7 @@ namespace Bomber.Game.Simulation.Rules;
 public static class PowerUpRules
 {
     public const int StartingBombs=2,MaximumBombs=5,MaximumNormalFire=5,MaximumMegaFire=8;
-    public const float ItemLifetime=20,SwapPickupDelay=1.5f,NormalPumpSeconds=.45f,FocusPumpSeconds=.15f;
+    public const float ItemLifetime=20,SwapPickupDelay=1.5f,NormalPumpSeconds=.55f,FocusPumpSeconds=.20f;
     public const double DropChance=AdvancedRules.DefaultDropPercent/100d;
     public static bool IsBombType(string type)=>type is "red" or "remote" or "bounce";
     public static bool IsAbility(string type)=>type is "heart" or "focus";
@@ -16,8 +16,8 @@ public static class PowerUpRules
     public static string? ChooseDrop(Random random,AdvancedRules? rules)
     {
         rules??=new();
-        // 60% stacking upgrades, 30% buffs/debuffs, 10% bomb equipment.
-        var pool=new (string Type,int Weight)[]{("fire",90),("bomb",90),("heart",15),("focus",15),("tiny",15),("big",15),("haste",15),("slow",15),("remote",10),("red",10),("bounce",10)}.Where(item=>rules.Allows(item.Type)).ToArray();
+        // Fire and Bomb are the common upgrades. Big and Slow are rare even within the effect pool.
+        var pool=new (string Type,int Weight)[]{("fire",152),("bomb",152),("heart",13),("focus",13),("tiny",13),("big",4),("haste",13),("slow",4),("remote",12),("red",12),("bounce",12)}.Where(item=>rules.Allows(item.Type)).ToArray();
         int total=pool.Sum(item=>item.Weight);if(total==0)return null;
         int roll=random.Next(total);
         foreach(var item in pool){roll-=item.Weight;if(roll<0)return item.Type;}

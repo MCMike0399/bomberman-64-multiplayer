@@ -36,7 +36,7 @@ public partial class PlaytestDriver
         await Capture("bomb-a-held-release",0);
         for(int charge=1;charge<=3;charge++)
         {
-            Input(0,new PlayerInput(0,0,A:true));await Frames(16);
+            Input(0,new PlayerInput(0,0,A:true));await Frames(20);
             Check(HandlingBomb.GetProperty("pumps").GetInt32()==charge,$"fresh Nintendo A press pumps held bomb to stage {charge}");
             await Frames(8);
             Check(HandlingBomb.GetProperty("pumps").GetInt32()==charge,"holding A does not repeat a pump");
