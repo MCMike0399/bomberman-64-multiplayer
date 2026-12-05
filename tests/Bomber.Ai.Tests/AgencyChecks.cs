@@ -25,6 +25,10 @@ static class AgencyChecks
             !danger.Safe(touchdown,touchdownTime+1.02f,touchdownTime+1.02f),
             "CPU landing forecast still covers a late timed throw during its post-touchdown blast");
 
+        var wallEscape=AgencyDiagnostics.IdleHuman("rock-garden","hard",64,ticks:930,startingBombs:3,blockRespawnSeconds:0);
+        Check(wallEscape.BotDeaths==0&&wallEscape.HumanPressureBombs>=6,
+            $"Hard CPU survives its Rock Garden escape while pressuring a rival ({wallEscape.BotDeaths} deaths, {wallEscape.HumanPressureBombs} threats)");
+
         var easyPatrol=AgencyDiagnostics.PressureSweep("easy",true,startingBombs:3);
         Check(easyPatrol.Deaths==0,$"Easy CPU survives all 24 patrol variants after kick recovery (deaths={easyPatrol.Deaths})");
 

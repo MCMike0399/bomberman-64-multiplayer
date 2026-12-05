@@ -725,6 +725,11 @@ and full-type assertions when integrating that change.
   planned step to a cell that burns no sooner than the current one. A tight-margin
   escape precedes the one-step least-risk fallback. These remove the step-forward,
   step-back pattern that three disagreeing horizons produced in CPU-versus-CPU fights.
+- When the only live bomb is the CPU's own timed bomb, an escape step the body
+  has already started wins ties between equally short safe routes. The search
+  still checks current terrain and danger. In the Rock Garden Hard seed 64
+  regression, re-centering for alternating turns spent the remaining fuse before
+  the bot cleared its own blast.
 - Steering checks the projected hurtbox on each tick before the next reaction.
   It uses the remaining lifetime of active blasts and the fuse of resting bombs.
   A CPU can enter a blast while its center stays in a graph cell marked safe.
