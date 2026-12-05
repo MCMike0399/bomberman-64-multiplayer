@@ -59,16 +59,15 @@ earlier evidence. Linux and Windows run each variant in its own job.
 Ready runtime PRs build managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, installed Mac functional and graphical menu cases, and the real three-OS
-staged match. The short Mac part checks the rendered shoreline blast and plays local
-and private Team Battle through the result and rematch. The standalone
+staged match. All three installed clients play local and private Team Battle through the result
+and rematch. The short Mac part finishes with Team Battle and the rendered shoreline blast. The standalone
 eight-player peer capacity case uses a real 30 FPS cap on each desktop.
-The first Metal shoreline launch allows 240 seconds for engine startup, then
+The Metal shoreline launch allows 240 seconds for engine startup, then
 120 seconds for the scenario after the playtest driver attaches.
 A release identity change, unknown diff or the `ci:tours` label selects all
-Mac parts and joins their exact-source receipts on the PR. The Mac
-regression matrix queues `other-cases` first on PRs and runs one part at a time
-for full-tour runs to leave hosted Macs available for Quick Play, packaged replay and network
-fault measurements. On PR #181, the Mac Quick Play client and `other-cases`
+Mac parts and joins their exact-source receipts on the PR. Feature PRs use one Mac regression slot. A release identity change can use two,
+leaving three of the five hosted slots for Quick Play, packaged replay and
+network fault measurements. On PR #181, the Mac Quick Play client and `other-cases`
 both expired while waiting for a hosted runner. [Verification run](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46917239048)
 
 Packaged replay and captured-input checks run through their own jobs.

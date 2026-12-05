@@ -44,13 +44,13 @@ class VerificationScopeTests(unittest.TestCase):
         self.commit('docs/start.md', 'changed')
         self.assertFalse(plan(self.base)[0])
         self.commit('src/Rules.cs', 'runtime')
-        self.assertEqual((True, ['pr-smoke']), plan(self.base))
+        self.assertEqual((True, ['pr-smoke'], 1), plan(self.base))
         all_parts = ['other-cases', 'tours-1', 'tours-2']
-        self.assertEqual((True, all_parts), plan(self.base, tours=True))
-        self.assertEqual((True, all_parts), plan(''))
+        self.assertEqual((True, all_parts, 1), plan(self.base, tours=True))
+        self.assertEqual((True, all_parts, 1), plan(''))
         self.commit('Release.props', 'new release')
         self.commit('README.md', 'describe changes')
-        self.assertEqual((True, all_parts), plan(self.base))
+        self.assertEqual((True, all_parts, 2), plan(self.base))
 
     def git(self, *args):
         return subprocess.check_output(['git', *args], cwd=self.root, stderr=subprocess.DEVNULL, text=True)

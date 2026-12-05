@@ -422,11 +422,12 @@ runs the installed functional/menu cases plus a rendered shoreline blast and Tea
 standalone eight-player room runs at real 30 FPS. Add the `ci:tours` label to any pull request
 that changes stages, scenery, menus, tour scripts or scenario checks, then push
 (the label is read when a run starts; closing and reopening also works). All 25
-tours then run in two parts, queued after `other-cases`. Only one Mac regression
-part runs at a time on a PR to limit contention with Quick Play and the other
-hosted Mac jobs. Main runs all three parts in parallel and joins their receipts. CI exports and
+tours then run in two parts, queued after `other-cases`. Feature PRs run one Mac regression part at a time. Release identity PRs can
+run two in parallel, leaving three hosted slots for Quick Play, replay and network faults. Main runs all three parts in parallel and joins their receipts. CI exports and
 smokes the app with `package-export`. The installed DMG owns the native
 network checks against the same server archive Windows and Linux consume.
+The Windows installer and Linux AppImage also exercise Team Battle through
+local and private results and rematch in their native headless jobs.
 For a batched release, open a ready integration PR with the combined heads, conflict
 resolutions and version bump before pushing main. A change to `Release.props`
 automatically selects and joins all three Mac parts. Read the green run on the

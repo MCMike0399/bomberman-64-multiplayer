@@ -78,9 +78,9 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertEqual({'package','startup-gate'},self.needs('update-gate'))
         self.assertEqual({'scope','package','server'},self.needs('mac-regression-parts'))
 
-    def test_ready_pr_mac_regression_queues_one_part_at_a_time(self):
+    def test_mac_regression_uses_selected_parts_and_runner_limit(self):
         regression=self.job('mac-regression-parts')
-        self.assertIn("max-parallel: ${{ github.event_name == 'pull_request' && 1 || 3 }}",regression)
+        self.assertIn("max-parallel: ${{ fromJSON(needs.scope.outputs.mac-slots) }}",regression)
         self.assertIn('fromJSON(needs.scope.outputs.mac-parts)', regression)
         scope = self.job('scope')
         self.assertIn('github.event.pull_request.base.sha || github.event.before', scope)

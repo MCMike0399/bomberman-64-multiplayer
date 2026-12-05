@@ -53,7 +53,7 @@ def main():
     verifier = importlib.util.module_from_spec(verifier_spec); verifier_spec.loader.exec_module(verifier)
     cases = []; native_repeats = []
     if args.ci_part == 'pr-smoke':
-        scenarios = ('shore-blast', 'team-battle', *validation.MAC_CI_PARTS['other-cases'])
+        scenarios = (*validation.MAC_CI_PARTS['other-cases'], 'team-battle', 'shore-blast')
     elif args.ci_part:
         scenarios = validation.MAC_CI_PARTS[args.ci_part]
     else:

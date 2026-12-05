@@ -137,7 +137,7 @@ def inspect_archive(directory, target, revision, release, *, expected_project_no
 
 
 def inspect(directory, revision, release, targets=None, *, include_graphics=True, expected_project_notice=PROJECT_NOTICE,
-            allow_legacy_windows_update=False):
+            allow_legacy_windows_update=False, allow_historical_smoke=False):
     """Require a native-OS exported smoke, bound to these exact archive bytes."""
     from download_formats import FILES
     for target in (TARGETS if targets is None else targets):
@@ -150,7 +150,7 @@ def inspect(directory, revision, release, targets=None, *, include_graphics=True
                 smoke.get('archiveSha256') != digest(directory / item['archive']) or
                 smoke.get('os') != settings['os']):
             raise RuntimeError('Desktop exported smoke is missing or mismatched: ' + target)
-        desktop_validation.inspect_receipt(smoke, settings, revision, release)
+        desktop_validation.inspect_receipt(smoke, settings, revision, release, allow_historical_smoke=allow_historical_smoke)
         if smoke.get('suite')!='headless-regression':raise RuntimeError('Headless desktop regression is missing or mismatched')
         reports=[smoke]
         if include_graphics:

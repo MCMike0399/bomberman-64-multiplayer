@@ -24,6 +24,7 @@ jobs:
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
       mac-parts: ${{ steps.scope.outputs.mac-parts }}
+      mac-slots: ${{ steps.scope.outputs.mac-slots }}
       full-mac: ${{ steps.scope.outputs.full-mac }}
       divemac-ready: ${{ steps.scope.outputs.divemac-ready }}
     steps:
@@ -832,7 +833,7 @@ jobs:
     strategy:
       fail-fast: false
       # Ready PRs also need hosted Macs for Quick Play, replay and network fault measurements.
-      max-parallel: ${{ github.event_name == 'pull_request' && 1 || 3 }}
+      max-parallel: ${{ fromJSON(needs.scope.outputs.mac-slots) }}
       matrix:
         part: ${{ fromJSON(needs.scope.outputs.mac-parts) }}
     steps:

@@ -13,6 +13,7 @@ sys.path.append(str(ROOT / 'tools/playtest'))
 from contracts import catalog, expanded
 
 HEADLESS = ('core-headless', 'peer-ice-order', 'peer-ice-terminal', 'peer-rooms', 'peer-capacity', 'adaptive-rooms', 'greedy-trap-network', 'field-of-grass-network', 'in-the-gutter-network', 'sea-sick-network', 'lost-at-sea-network', 'adaptive-slow-poll')
+DESKTOP_HEADLESS = (*HEADLESS, 'team-battle')
 GRAPHICAL = ('controller-popups', 'all', 'menu-preview', 'water-surface')
 # Windows/Linux CI renders in software (WARP/llvmpipe), where one serial `all`
 # process needs about 5 h (llvmpipe) to 20 h (WARP). The catalog composes `all`
@@ -85,13 +86,16 @@ def inspect_report(report, scenario, settings, revision, release, graphical):
         inspect_display_restart(report.get('displayRestart', {}), report)
 
 
-def inspect_receipt(receipt, settings, revision, release):
+def inspect_receipt(receipt, settings, revision, release, *, allow_historical_smoke=False):
     if receipt.get('schemaVersion') != 2 or receipt.get('suite') not in ('headless-regression', 'graphical-regression'):
         raise RuntimeError('Full desktop regression receipt is required')
     graphical = receipt['suite'] == 'graphical-regression'
     cases = receipt.get('cases', [])
-    expected = SHARDED_GRAPHICAL if graphical else HEADLESS
-    if [case.get('scenario') for case in cases] != list(expected):
+    names = tuple(case.get('scenario') for case in cases)
+    expected = SHARDED_GRAPHICAL if graphical else DESKTOP_HEADLESS
+    if allow_historical_smoke and not graphical and names == HEADLESS:
+        expected = HEADLESS
+    if names != expected:
         raise RuntimeError('Desktop regression is missing required gameplay/multiplayer cases')
     if graphical and [leaf for case in cases[1:-2] for leaf in case.get('completedScenarios', [])] != expanded('all', catalog()):
         raise RuntimeError('Desktop regression tours do not cover the complete all-suite in order')

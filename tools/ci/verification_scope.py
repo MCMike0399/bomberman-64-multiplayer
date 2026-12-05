@@ -37,9 +37,13 @@ def verification_plan(event, base, draft, tours, root=ROOT):
     docs_only = paths and all(str(path) == 'README.md' or
                               path.parts[0] == 'docs' and path.suffix == '.md' for path in paths)
     runtime = not (event == 'pull_request' and draft or docs_only)
-    full = event != 'pull_request' or tours or paths is None or PurePosixPath('Release.props') in paths
+    release_change = paths is not None and PurePosixPath('Release.props') in paths
+    full = event != 'pull_request' or tours or paths is None or release_change
     parts = ['other-cases', 'tours-1', 'tours-2'] if full else ['pr-smoke']
-    return runtime, parts
+    slots = 3
+    if event == 'pull_request':
+        slots = 2 if release_change else 1
+    return runtime, parts, slots
 
 
 def main():
@@ -49,10 +53,11 @@ def main():
     # Dispatch is the explicit way to request every lane, regardless of the diff.
     event = os.environ.get('GITHUB_EVENT_NAME')
     draft = event == 'pull_request' and os.environ.get('DRAFT_PR') == 'true'
-    required, parts = verification_plan(event, args.base, draft, os.environ.get('CI_TOURS') == 'true')
+    required, parts, slots = verification_plan(event, args.base, draft, os.environ.get('CI_TOURS') == 'true')
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write('runtime=' + str(required).lower() + '\n')
+            stream.write(f'mac-slots={slots}\n')
             stream.write('mac-parts=' + json.dumps(parts) + '\n')
             stream.write('full-mac=' + str('tours-1' in parts).lower() + '\n')
             stream.write('divemac-ready=' + str(divemac_ready(os.environ, int(time.time()))).lower() + '\n')

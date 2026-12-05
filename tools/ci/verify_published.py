@@ -117,7 +117,8 @@ def verify_assets(directory, version):
     if desktop_packages.present(directory):
         desktop_packages.inspect(directory, revision, release, targets=desktop_packages.present_targets(directory),
                                  include_graphics=policy is None or policy['requiresGpu'], expected_project_notice=notice,
-                                 allow_legacy_windows_update=True)
+                                 allow_legacy_windows_update=True,
+                                 allow_historical_smoke=release_gpu_policy.version(version) <= (0, 54, 0))
         if policy and policy['requiresGpu']:
             gpu_release_gates.inspect_all(directory,revision,fingerprint=policy['renderFingerprint'],targets=desktop_packages.present_targets(directory),legacy=legacy)
         for target in desktop_packages.present_targets(directory):
