@@ -16,9 +16,13 @@ await using var app = BurbujaApplication.CreateApp(new WebApplicationOptions
         builder.Services.AddSingleton(Bomber.Game.Online.Rooms.PeerHostLease.From(builder.Configuration.GetValue<double?>("Blast:PeerHostLeaseSeconds")));
         builder.Services.AddSingleton(services => new Bomber.Game.Online.Rooms.PeerRoomTrace(message =>
             services.GetRequiredService<ILoggerFactory>().CreateLogger("Bomber.PeerRoom").LogInformation("{PeerRoomEvent}", message)));
-        builder.Services.AddSingleton<IRealtimeGame, BomberRealtimeGame>();
-        builder.Services.AddSingleton<IRealtimeGame, PublicLobbyGame>();
-        builder.Services.AddSingleton<IRealtimeGame, PeerRoomGame>();
+        builder.Services.AddSingleton(services =>
+        {
+            var log = services.GetRequiredService<ILoggerFactory>().CreateLogger("Bomber.Lobby");
+            return new Bomber.Game.Online.Rooms.LobbyTrace(e =>
+                log.LogInformation("lobby_lifecycle event={LobbyEvent} room={RoomId} kind={LobbyKind} policy={Policy} authority={Authority} match={Match} connected={Connected} reason={Reason} wait_ms={WaitMs}",
+                    e.Event, e.RoomId, e.Kind, e.Policy, e.Authority, e.Match, e.Connected, e.Reason, e.WaitMilliseconds));
+        });
         builder.Services.AddSingleton<IRealtimeGame, AdaptiveRoomGame>();
         builder.Services.AddSingleton<IRealtimeGame, PublicAdaptiveRoomGame>();
         builder.Services.AddHostedService<Bomber.Server.PerformanceReporter>();
@@ -28,6 +32,7 @@ await using var app = BurbujaApplication.CreateApp(new WebApplicationOptions
         builder.Services.AddHostedService(services => services.GetRequiredService<Bomber.Server.SocketProgressReporter>());
     },
 });
+app.UseMiddleware<Bomber.Server.LobbyRequestLogging>();
 app.UseMiddleware<Bomber.Server.ClientProtocolMiddleware>();
 app.UseMiddleware<Bomber.Server.ConnectionTelemetryMiddleware>();
 app.MapGet("/game", () => Results.Ok(new { game = "blast", client = "Godot C#", protocol = "/realtime/v1", tickRate = LocalMatch.TickRate,

@@ -13,11 +13,11 @@ internal static class PeerNetworkChecks
     private static async Task RunStage(Uri origin,string stage)
     {
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(50));
-        var settings = new SessionSettings(Stage:stage,Bots:0,Wins:1);
-        await using var host = await NetworkSession.ConnectAsync(origin,"Peer host",settings,NetworkMode.CreatePeer,cancellationToken:deadline.Token);
+        var settings = new SessionSettings(Stage:stage,Bots:0,Wins:1){Hosting="peer"};
+        await using var host = await NetworkSession.ConnectAsync(origin,"Peer host",settings,NetworkMode.CreatePrivate,cancellationToken:deadline.Token,fastReceiveRecovery:false);
         Check(host.IsLeader && host.Party?.CanStart == false,"peer host waits for a second human");
-        await using var second = await NetworkSession.ConnectAsync(origin,"Peer second",settings,NetworkMode.JoinCode,host.JoinCode,cancellationToken:deadline.Token);
-        await using var third = await NetworkSession.ConnectAsync(origin,"Peer third",settings,NetworkMode.JoinCode,host.JoinCode,cancellationToken:deadline.Token);
+        await using var second = await NetworkSession.ConnectAsync(origin,"Peer second",settings,NetworkMode.JoinCode,host.JoinCode,cancellationToken:deadline.Token,fastReceiveRecovery:false);
+        await using var third = await NetworkSession.ConnectAsync(origin,"Peer third",settings,NetworkMode.JoinCode,host.JoinCode,cancellationToken:deadline.Token,fastReceiveRecovery:false);
         var sessions = new List<NetworkSession>{host,second,third};
         var states = new Dictionary<string,JsonElement>();
         var results = new Dictionary<string,JsonElement>();
@@ -27,6 +27,7 @@ internal static class PeerNetworkChecks
         host.RequestStart();
         await Until(()=>sessions.All(s=>states.TryGetValue(s.PlayerId!,out var state)&&state.GetProperty("phase").GetInt32()==1));
         Check(sessions.All(s=>s.PeerTransport=="Relay"),"forced relay scenario is labeled honestly");
+        Check(sessions.All(s=>s.Party?.Hosting=="peer"),"private lobby selected player authority");
         var before = Position(states[host.PlayerId!],second.PlayerId!);
         second.SendInput(0,new PlayerInput(0,1,A:true));
         await Until(()=>Position(states[host.PlayerId!],second.PlayerId!)!=before && states[third.PlayerId!].GetProperty("bombs").GetArrayLength()>0);
@@ -51,27 +52,35 @@ internal static class PeerNetworkChecks
             await Until(()=>states[third.PlayerId!].GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>16&&p.GetProperty("y").GetSingle()==0));
             Check(true,"peer-hosted Top Rules descends fractional stairs and crosses below three bridges as observed by a guest");
         }
-        int epoch=second.Party!.Epoch;
-        sessions.Remove(host); await host.DisposeAsync();
-        await Until(()=>second.IsLeader && second.Party?.Phase=="lobby" && third.Party?.Epoch>epoch);
-        Check(second.Party!.Epoch>epoch && second.LobbyId==third.LobbyId,"host departure transfers same room and invalidates old match");
-        states.Clear(); second.RequestStart();
-        await Until(()=>sessions.All(s=>states.TryGetValue(s.PlayerId!,out var state)&&state.GetProperty("players").GetArrayLength()==2));
-        Check(second.IsLeader && !third.IsLeader,"new host runs a fresh two-peer match");
-        await Until(()=>states[second.PlayerId!].GetProperty("phase").GetInt32()==1);
-        second.SendInput(0,new PlayerInput(0,0,A:true));await Pump(100);second.ReleaseInputs();
-        await Until(()=>states[third.PlayerId!].GetProperty("phase").GetInt32()==3);
-        Check(third.Party?.Phase=="playing"&&!results.ContainsKey(third.PlayerId!),"peer guest receives the final arena announcement before results");
+        int epoch=host.Party!.Epoch;
+        var outgoing=sessions.Single(s=>s.PlayerId==host.Party.HostId);
+        sessions.Remove(outgoing); await outgoing.DisposeAsync();
+        var leader=sessions[0]; var other=sessions[1];
+        await Until(()=>leader.IsLeader && leader.Party?.Phase=="lobby" && other.Party?.Epoch>epoch);
+        Check(leader.Party!.Epoch>epoch && leader.LobbyId==other.LobbyId,"host departure keeps the same room and invalidates old match");
+        states.Clear(); leader.RequestStart();
+        await Until(()=>sessions.All(s=>s.Party?.Hosting=="peer"&&states.TryGetValue(s.PlayerId!,out var state)&&state.GetProperty("players").GetArrayLength()==2));
+        Check(leader.IsLeader && !other.IsLeader,"remaining players start a fresh two-peer match");
+        await Until(()=>states[leader.PlayerId!].GetProperty("phase").GetInt32()==1);
+        leader.SendInput(0,new PlayerInput(0,0,A:true));await Pump(100);leader.ReleaseInputs();
+        await Until(()=>states[other.PlayerId!].GetProperty("phase").GetInt32()==3);
+        Check(other.Party?.Phase=="playing"&&!results.ContainsKey(other.PlayerId!),"peer receives the final arena announcement before results");
         await Pump(1500);
-        Check(third.Party?.Phase=="playing"&&states[third.PlayerId!].GetProperty("phase").GetInt32()==3&&!results.ContainsKey(third.PlayerId!),"peer finish remains visible before result delivery");
-        await Until(()=>third.Party?.Phase=="results"&&results.ContainsKey(third.PlayerId!));
-        Check(results[third.PlayerId!].GetProperty("winners").EnumerateArray().Any(p=>p.GetString()==third.PlayerId),"peer result comes from an actual bomb elimination");
-        await Until(()=>third.Party?.Phase=="lobby"&&second.Party?.Phase=="lobby");
-        second.RequestStart();await Until(()=>third.Party?.Phase=="playing");
-        // Keep signalling alive but stop polling the new host's authority: cluster lease must expire.
-        sessions.Remove(second);
-        await Until(()=>third.IsLeader && third.Party?.Phase=="lobby");
-        Check(third.Party!.Epoch>epoch,"stalled host lease transfers leadership without needing socket closure");
+        Check(other.Party?.Phase=="playing"&&states[other.PlayerId!].GetProperty("phase").GetInt32()==3&&!results.ContainsKey(other.PlayerId!),"peer finish remains visible before result delivery");
+        await Until(()=>other.Party?.Phase=="results"&&results.ContainsKey(other.PlayerId!));
+        Check(results[other.PlayerId!].GetProperty("winners").EnumerateArray().Any(p=>p.GetString()==other.PlayerId),"peer result comes from an actual bomb elimination");
+        await Until(()=>other.Party?.Phase=="lobby"&&leader.Party?.Phase=="lobby");
+        leader.RequestStart();await Until(()=>sessions.All(s=>s.Party?.Phase=="playing"));
+        var stalled=sessions.Single(s=>s.PlayerId==leader.Party!.HostId);
+        int playingEpoch=leader.Party!.Epoch;
+        // Run without the client receive watchdog so this proves the server lease rather than a socket abort.
+        int stalledGeneration=stalled.ConnectionGeneration;
+        // Keep signaling alive but stop polling the elected authority.
+        sessions.Remove(stalled);
+        var remaining=sessions.Single();
+        await Until(()=>remaining.Party is {Phase:"lobby",HostId:null} party&&party.Epoch>playingEpoch);
+        Check(stalled.Status=="Connected"&&stalled.ConnectionGeneration==stalledGeneration&&remaining.Party!.LeaderId==leader.PlayerId,
+            "a stalled authority lease reopens the room without closing its socket or changing social ownership");
         Console.WriteLine("PASS "+stage+" peer relay gameplay, authenticated start, departure migration and stalled-host recovery");
 
         async Task Pump(int milliseconds)

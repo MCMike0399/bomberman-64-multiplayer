@@ -12,7 +12,8 @@ var origin = args.FirstOrDefault(a => !a.StartsWith("--")) ?? "http://127.0.0.1:
 using var http = new HttpClient { BaseAddress = new Uri(origin), Timeout = TimeSpan.FromSeconds(10) };
 var clock = Stopwatch.StartNew();
 var games = await Api(HttpMethod.Get, "/realtime/v1/games");
-Check(games.GetProperty("value").EnumerateArray().Any(g => g.GetProperty("id").GetString() == "blast"), "blast game registered");
+var lobbyGames = games.GetProperty("value").EnumerateArray().Select(g => g.GetProperty("id").GetString()).ToHashSet();
+Check(lobbyGames.SetEquals([LobbyGames.PrivateRoom, LobbyGames.QuickPlay]), "only supported lobby games are registered");
 
 if(args.Contains("--team-battle-only"))
 {
@@ -47,12 +48,13 @@ if (args.Contains("--client-only")) return;
 for (var humans = 2; humans <= 8; humans++)
 {
     var clients = new List<Peer>();
+    string? lobbyId = null;
     try
     {
         for (var i = 0; i < humans; i++) clients.Add(await Guest($"Smoke {humans}-{i}"));
         var created = await Api(HttpMethod.Post, "/realtime/v1/lobbies", CreateBody(0), clients[0].Token);
         var lobby = created.GetProperty("lobby");
-        var lobbyId = lobby.GetProperty("lobbyId").GetString()!;
+        lobbyId = lobby.GetProperty("lobbyId").GetString()!;
         var code = lobby.GetProperty("joinCode").GetString()!;
         await clients[0].Connect(created.GetProperty("reservation"), http.BaseAddress!);
         for (var i = 1; i < humans; i++)
@@ -62,13 +64,21 @@ for (var humans = 2; humans <= 8; humans++)
         }
         var welcomes = await Task.WhenAll(clients.Select(p => p.Wait("sys.welcome")));
         Check(welcomes.All(w => w.GetProperty("d").GetProperty("lobby").GetProperty("lobbyId").GetString() == lobbyId), $"{humans} clients share authoritative lobby");
+        await StartDedicated(clients[0], humans);
         var snapshots = await Task.WhenAll(clients.Select(p => p.Wait("state", d => d.GetProperty("players").GetArrayLength() == humans)));
         var identities = snapshots[0].GetProperty("d").GetProperty("players").EnumerateArray().Select(p => p.GetProperty("id").GetString()).Order().ToArray();
         Check(snapshots.All(s => s.GetProperty("d").GetProperty("players").EnumerateArray().Select(p => p.GetProperty("id").GetString()).Order().SequenceEqual(identities)), "all peers see the same roster");
         if (humans == 2) await MovementAndReconnect(clients[0], clients[1], lobbyId);
         Console.WriteLine($"PASS {humans} simultaneous human clients, shared roster and state");
     }
-    finally { foreach (var p in clients) await p.DisposeAsync(); }
+    finally
+    {
+        foreach (var p in clients)
+        {
+            if (lobbyId is not null) await LeaveIfPresent(lobbyId, p.Token);
+            await p.DisposeAsync();
+        }
+    }
 }
 
 await using (var solo = await Guest("Smoke solo"))
@@ -76,6 +86,7 @@ await using (var solo = await Guest("Smoke solo"))
     var created = await Api(HttpMethod.Post, "/realtime/v1/lobbies", CreateBody(7), solo.Token);
     await solo.Connect(created.GetProperty("reservation"), http.BaseAddress!);
     await solo.Wait("sys.welcome");
+    await StartDedicated(solo, 1);
     var frame = await solo.Wait("state", d => d.GetProperty("players").GetArrayLength() == 8);
     var players = frame.GetProperty("d").GetProperty("players").EnumerateArray().ToArray();
     Check(players.Count(p => p.GetProperty("bot").GetBoolean()) == 7, "one human and seven server bots");
@@ -85,35 +96,73 @@ await using (var solo = await Guest("Smoke solo"))
 }
 Console.WriteLine($"ALL NETWORK SMOKE CHECKS PASSED ({clock.Elapsed.TotalSeconds:F1}s)");
 
+async Task StartDedicated(Peer owner, int connected)
+{
+    await owner.Wait("party.status", d => d.GetProperty("canStart").GetBoolean() &&
+        d.GetProperty("players").EnumerateArray().Count(p => p.GetProperty("connected").GetBoolean()) == connected);
+    await owner.Send(new { t = "party.start", d = new { } });
+    await owner.Wait("party.status", d => d.GetProperty("hosting").GetString() == "cluster" &&
+        d.GetProperty("phase").GetString() == "playing");
+}
+
 async Task PeerReconnect()
 {
     await using var host=await Guest("Reconnect peer host");
     await using var second=await Guest("Replacement peer host");
     await using var third=await Guest("Remaining peer");
-    var created=await Api(HttpMethod.Post,"/realtime/v1/lobbies",new{game="blast-peer",visibility="private",settings=new{bots="0"}},host.Token);
-    string id=created.GetProperty("lobby").GetProperty("lobbyId").GetString()!;
-    string code=created.GetProperty("lobby").GetProperty("joinCode").GetString()!;
-    await host.Connect(created.GetProperty("reservation"),http.BaseAddress!);
-    foreach(var peer in new[]{second,third})await peer.Connect(await Api(HttpMethod.Post,"/realtime/v1/lobbies/join",new{code},peer.Token),http.BaseAddress!);
-    foreach(var peer in new[]{host,second,third})await peer.Send(new{t="peer.hello",d=new{version=Bomber.Game.Online.OnlineProtocol.Revision}});
-    await host.Wait("party.status",d=>d.GetProperty("canStart").GetBoolean());
-    await host.Send(new{t="party.start",d=new{}});var playing=await second.Wait("party.status",d=>d.GetProperty("phase").GetString()=="playing");
-    var runningDeadline=Stopwatch.StartNew();
-    while((await Api(HttpMethod.Get,$"/realtime/v1/lobbies/{id}",token:host.Token)).GetProperty("state").GetString()!="running")
+    var created = await Api(HttpMethod.Post, "/realtime/v1/lobbies", CreateBody(0, "peer"), host.Token);
+    string id = created.GetProperty("lobby").GetProperty("lobbyId").GetString()!;
+    string code = created.GetProperty("lobby").GetProperty("joinCode").GetString()!;
+    try
     {
-        if(runningDeadline.Elapsed.TotalSeconds>10)throw new TimeoutException("Peer room did not enable reconnect grace");
-        await host.Send(new{t="peer.heartbeat",d=new{epoch=playing.GetProperty("d").GetProperty("epoch").GetInt32()}});
-        await Task.Delay(100);
+        await host.Connect(created.GetProperty("reservation"), http.BaseAddress!);
+        foreach (var peer in new[] { second, third })
+            await peer.Connect(await Api(HttpMethod.Post, "/realtime/v1/lobbies/join", new { code }, peer.Token), http.BaseAddress!);
+        var first = await host.Wait("party.status", d => Ready(d, 3));
+        int originalEpoch = await StartPeer(host, [host, second, third], first.GetProperty("d"));
+        using var runningDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        while ((await Api(HttpMethod.Get, $"/realtime/v1/lobbies/{id}", token: host.Token)).GetProperty("state").GetString() != "running")
+        {
+            await host.Send(new { t = "peer.heartbeat", d = new { epoch = originalEpoch } });
+            await Task.Delay(100, runningDeadline.Token);
+        }
+        await host.Disconnect();
+        var successor = await second.Wait("party.status", d => Ready(d, 2) &&
+            d.GetProperty("leaderId").GetString() == second.PlayerId);
+        int epoch = await StartPeer(second, [second, third], successor.GetProperty("d"));
+        var reservation = await Api(HttpMethod.Post, $"/realtime/v1/lobbies/{id}/join", new { }, host.Token);
+        Check(reservation.GetProperty("playerId").GetString() == host.PlayerId, "the former authority retains its original seat");
+        await host.Connect(reservation, http.BaseAddress!);
+        var restored = await second.Wait("party.status", d => d.GetProperty("players").EnumerateArray().Any(p =>
+            p.GetProperty("playerId").GetString() == host.PlayerId && p.GetProperty("connected").GetBoolean()));
+        var status = restored.GetProperty("d");
+        Check(status.GetProperty("leaderId").GetString() == second.PlayerId && status.GetProperty("hostId").GetString() == second.PlayerId &&
+            status.GetProperty("phase").GetString() == "playing" && status.GetProperty("epoch").GetInt32() == epoch,
+            "former authority reconnect does not interrupt or reclaim the successor's match");
+        Console.WriteLine("PASS real socket interruption, authority replacement and former-host reconnect");
     }
-    await host.Disconnect();
-    await second.Wait("party.status",d=>d.GetProperty("leaderId").GetString()==second.PlayerId&&d.GetProperty("phase").GetString()=="lobby");
-    await second.Send(new{t="party.start",d=new{}});await second.Wait("party.status",d=>d.GetProperty("phase").GetString()=="playing");
-    await host.Connect(await Api(HttpMethod.Post,$"/realtime/v1/lobbies/{id}/join",new{},host.Token),http.BaseAddress!);
-    await host.Send(new{t="peer.hello",d=new{version=Bomber.Game.Online.OnlineProtocol.Revision}});
-    var restored=await second.Wait("party.status",d=>d.GetProperty("phase").GetString()=="lobby"&&d.GetProperty("canStart").GetBoolean());
-    Check(restored.GetProperty("d").GetProperty("leaderId").GetString()==second.PlayerId,"former host reconnect keeps elected host and resets peer roster safely");
-    foreach(var peer in new[]{host,second,third})await Api(HttpMethod.Post,$"/realtime/v1/lobbies/{id}/leave",new{},peer.Token);
-    Console.WriteLine("PASS real socket interruption, host replacement and former-host reconnect");
+    finally
+    {
+        foreach (var peer in new[] { host, second, third })
+            await LeaveIfPresent(id, peer.Token);
+    }
+
+    static bool Ready(JsonElement data, int expected) => data.GetProperty("canStart").GetBoolean() &&
+        data.GetProperty("players").EnumerateArray().Count(p => p.GetProperty("connected").GetBoolean()) == expected;
+
+    async Task<int> StartPeer(Peer owner, Peer[] connected, JsonElement ready)
+    {
+        int epoch = ready.GetProperty("epoch").GetInt32();
+        // Deterministic valid measurements exercise the real selection contract.
+        foreach (var peer in connected)
+            await peer.Send(new { t = "peer.quality", d = new { epoch, serverRtt = 30,
+                frameGap = peer == owner ? 10 : 150,
+                links = connected.Where(p => p != peer).Select(p => new { id = p.PlayerId, rtt = 20, loss = 0, direct = false, samples = 3 }) } });
+        await owner.Send(new { t = "party.start", d = new { } });
+        var started = await owner.Wait("party.status", d => d.GetProperty("phase").GetString() == "playing");
+        Check(started.GetProperty("d").GetProperty("hostId").GetString() == owner.PlayerId, "qualified peer runs the private match");
+        return started.GetProperty("d").GetProperty("epoch").GetInt32();
+    }
 }
 
 async Task QuickPlay()
@@ -215,13 +264,17 @@ async Task LobbyAppearanceCatchup()
     await using var joiner=await Guest("Appearance late joiner");
     var reservation=await Api(HttpMethod.Post,"/realtime/v1/lobbies/join",new {code},joiner.Token);
     await joiner.Connect(reservation,http.BaseAddress!);
-    await joiner.Wait("appearance",d=>d.GetProperty("playerId").GetString()==host.PlayerId&&d.GetProperty("index").GetInt32()==6);
+    await joiner.Wait("party.status", d => d.GetProperty("phase").GetString() == "lobby" &&
+        d.GetProperty("players").EnumerateArray().Any(p => p.GetProperty("playerId").GetString() == host.PlayerId &&
+            p.GetProperty("appearance").GetInt32() == 6));
     var beforeStart=await Api(HttpMethod.Get,$"/realtime/v1/lobbies/{id}",token:host.Token);
     Check(beforeStart.GetProperty("state").GetString() is "open" or "countdown","late join receives selection before match starts");
     await joiner.Disconnect();await Task.Delay(100);
     var restored=await Api(HttpMethod.Post,$"/realtime/v1/lobbies/{id}/join",new {},joiner.Token);
     await joiner.Connect(restored,http.BaseAddress!);
-    await joiner.Wait("appearance",d=>d.GetProperty("playerId").GetString()==host.PlayerId&&d.GetProperty("index").GetInt32()==6);
+    await joiner.Wait("party.status", d => d.GetProperty("phase").GetString() == "lobby" &&
+        d.GetProperty("players").EnumerateArray().Any(p => p.GetProperty("playerId").GetString() == host.PlayerId &&
+            p.GetProperty("appearance").GetInt32() == 6));
     var restoredLobby=await Api(HttpMethod.Get,$"/realtime/v1/lobbies/{id}",token:host.Token);
     Check(restoredLobby.GetProperty("state").GetString() is "open" or "countdown","reconnecting lobby client receives selection before match starts");
     Console.WriteLine("PASS private lobby late-join and reconnect receive existing host appearance before match snapshots");
@@ -271,7 +324,15 @@ async Task<JsonElement> ProductState(NetworkSession session,Func<JsonElement,boo
     throw new TimeoutException("Product client waiting for authoritative state: "+session.Status);
 }
 
-object CreateBody(int bots) => new { game = "blast", visibility = "private", settings = new Dictionary<string,string> { ["stage"]="rock-garden", ["bots"]=bots.ToString(), ["wins"]="3", ["round-seconds"]="120", ["sudden-death"]="off", ["ghosts"]="on" } };
+object CreateBody(int bots, string hosting = "server") => new { game = LobbyGames.PrivateRoom, visibility = "private", settings = new Dictionary<string,string> { ["hosting"]=hosting, ["stage"]="rock-garden", ["bots"]=bots.ToString(), ["wins"]="3", ["round-seconds"]="120", ["sudden-death"]="off", ["ghosts"]="on" } };
+async Task LeaveIfPresent(string lobbyId, string token)
+{
+    using var request = new HttpRequestMessage(HttpMethod.Post, $"/realtime/v1/lobbies/{lobbyId}/leave") { Content = JsonContent.Create(new { }) };
+    request.Headers.Add("x-player-token", token);
+    using var response = await http.SendAsync(request);
+    if (response.StatusCode != System.Net.HttpStatusCode.NotFound) response.EnsureSuccessStatusCode();
+}
+
 async Task<Peer> Guest(string name)
 {
     var guest = await Api(HttpMethod.Post, "/realtime/v1/guests", new { displayName = name });
@@ -347,6 +408,7 @@ sealed class Peer(string playerId,string token) : IAsyncDisposable
         var builder=new UriBuilder(url) { Scheme=url.Scheme=="https" ? "wss" : "ws" };
         await socket.ConnectAsync(builder.Uri,stop.Token);
         reader=Read(socket,stop.Token);
+        await Send(new {t="peer.hello", d=new {version=OnlineProtocol.Revision}});
     }
     async Task Read(ClientWebSocket ws,CancellationToken ct)
     {

@@ -1,50 +1,26 @@
-# Random lobbies and peer hosting
+# Peer hosting in private lobbies
 
-The current v0.29 flow and resource/recovery contract is
-[Adaptive multiplayer rooms](smart-multiplayer.md). The v0.27 mode descriptions
-below document the legacy standalone regression interfaces. Production pools
-accept the adaptive modes; do not deploy these legacy IDs into unbudgeted pools.
+Choose **Player hosted** when creating a private room. The owner shares the
+code, edits rules and starts matches. A different player may run the simulation.
+[Adaptive multiplayer rooms](smart-multiplayer.md) covers Automatic, Server only
+and worker placement. The separate standalone peer and random lobby APIs are
+retired.
 
-## Legacy standalone modes
-
-Online Battle offers **Random lobby**, **Host peer room**, the existing
-cluster-hosted **Create private room**, and **Join room** for either room code.
-
-Random lobby uses the shared cluster queue. Its FIFO admission can place the
-first player in a waiting room immediately; later players fill available rooms.
-The first connected member becomes lobby host and chooses when to start.
-At least **two connected humans** are required. CPUs do not satisfy that minimum.
-The cluster runs this match, so changing lobby host does not move its simulation.
-Existing private cluster rooms retain their human-plus-CPU practice-friendly rule.
-
-Peer rooms use the same product simulation on the elected player's device.
-Authenticated cluster membership routes WebRTC signalling and elects the host.
-Gameplay uses encrypted direct WebRTC data channels when healthy; otherwise it
-uses the authenticated cluster WebSocket relay. The HUD identifies **Direct P2P**,
-**P2P + relay**, or **Relay**. Relay changes the route, not the simulation owner.
-No port forwarding, listening HTTP service, or shared host password is required.
-The cluster remains required for room membership and host authority.
+The cluster authenticates membership and reserves fallback relay capacity.
+Gameplay uses encrypted direct WebRTC channels when healthy, otherwise the
+authenticated WebSocket relay. The HUD shows **Direct P2P**, **P2P + relay**,
+or **Relay**. Switching route does not change the simulation owner.
 
 ## Failure behavior
 
-- A peer host leaving or losing its signalling connection transfers hosting to
-  the oldest connected eligible member. Reconnecting does not reclaim hosting.
-- A six-second host heartbeat timeout handles a stalled lobby or simulation whose
-  socket remains open. A responsive former host becomes eligible again without
-  displacing the current host. The cluster alone grants replacement authority.
-- A new host returns the same room to its lobby. The interrupted match is
-  discarded, with no winner awarded. Scores and mid-round physics are not
-  checkpointed or migrated. The new host starts a fresh match with two humans.
-- Peer membership changes, including a former host reconnecting during the next
-  match, return the room to its lobby, keeping
-  every participant on the same roster. Room code and chosen rules survive.
-- Each peer match and host change increments a generation number. Old-generation
-  signalling, inputs, snapshots and completion messages are rejected.
-- Direct-channel probes detect silent data loss within two seconds and select
-  the relay. Probes continue so a healthy direct path can resume. Missing remote
-  input is released after half a second, preventing stuck movement/buttons.
-- A room's cluster node failing still loses the room, as with existing cluster
-  matches. New-room cluster failover is separate from player host transfer.
+- Losing the selected authority returns everyone to the same lobby with the
+  same code and rules. The interrupted match awards no winner. The room owner
+  can start a new match with at least two humans.
+- A guest leaving or reconnecting does not reset a healthy match. Retained
+  seats can reconnect without reclaiming authority. New seats have to wait.
+- Host or match changes invalidate old peer epochs. Silent direct-link loss
+  can fall back to the relay without resetting the match.
+- A worker failure ends its rooms. Worker failover applies to new rooms.
 
 ## Boundaries
 
@@ -84,7 +60,7 @@ TURN service.
   plus malformed and oversized rendering payload rejection.
 - `dotnet run --project tests/Bomber.Smoke -- SERVER --peer-only`: three actual
   HTTP/WebSocket clients, forced relay gameplay, departure and stalled-host
-  takeover. `--quick-only` checks random waiting rooms and explicit start.
+  takeover. `--quick-only` checks public waiting rooms and automatic start.
 - `python3 tools/playtest/run.py --scenario peer-rooms --start-server --build`:
   real WebRTC links, gameplay, direct packet counters, silent-link failure and
   relay recovery, replacement direct connections, eight-player direct delivery, real-time pacing,

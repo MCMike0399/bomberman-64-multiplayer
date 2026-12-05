@@ -122,7 +122,10 @@ internal static class AdaptiveFleetChecks
             using var guestHttp = new HttpClient(); guestHttp.DefaultRequestHeaders.Add(OnlineProtocol.HeaderName, OnlineProtocol.WireRevision);
             legacyRequest.Content = JsonContent.Create(new { game = "blast-peer", visibility = "private", settings = new { bots = "0" } });
             using var refused = await guestHttp.SendAsync(legacyRequest, ct);
-            Check(refused.StatusCode == HttpStatusCode.ServiceUnavailable, "legacy peer mode cannot bypass the adaptive resource pools");
+            using var refusal = JsonDocument.Parse(await refused.Content.ReadAsStringAsync(ct));
+            Check(refused.StatusCode == HttpStatusCode.NotFound &&
+                refusal.RootElement.GetProperty("error").GetProperty("code").GetString() == "unknown_game",
+                "retired peer mode cannot bypass the adaptive resource pools");
             var availableBefore = await Fleet(primary.Origin);
             int rooms = availableBefore.GetProperty("value").EnumerateArray().Sum(s => s.GetProperty("lobbies").GetInt32());
             for (int i = rooms; i < 16; i++)

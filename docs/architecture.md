@@ -30,7 +30,7 @@ flowchart TD
 |---|---|---|
 | `src/Bomber.Game` | `Matches`: options and local/peer authority hosts; `Online`: realtime registration, admission and room sessions; `Tutorial`; `Simulation`: game rules (`BlastSession`, `State`, `Stages`, `Rules`, `Ai`) | Kernel realtime contracts; no Godot rendering |
 | `src/Bomber.Client` | `Sessions`: `ISession`, local accumulator, HTTP/WebSocket lobby/reconnect/input handling, bounded message handoff; `Peer`: peer-room transport; `Controls`: input policies; `Updates` | Game and .NET APIs; no Godot dependency |
-| `src/Bomber.Server` | Independent ASP.NET executable registering classic, random-lobby and peer-room modes | Game and Burbuja.Hosting |
+| `src/Bomber.Server` | Independent ASP.NET executable registering private and Quick Play lobbies and logging their outcomes | Game and Burbuja.Hosting |
 | `src/Bomber.Cluster` | Optional pressure-aware placement plugin for the public cluster | Kernel core/realtime abstractions |
 | `scripts/input_devices` | Device/focus/menu handling and physical-to-semantic intent (`ControllerHub`, `PlayerControls`) | Godot plus client input policies |
 | `scripts/app` (`GameRoot`) | Screen/session lifecycle, input dispatch, accepted messages and HUD composition | Session interface and presentation |

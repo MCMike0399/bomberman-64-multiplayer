@@ -59,7 +59,7 @@ def main():
                     if match:
                         try:
                             with urllib.request.urlopen(match.group(1) + '/realtime/v1/games', timeout=1) as response:
-                                if any(g['id'] == 'blast' for g in json.load(response)['value']):
+                                if any(g['id'] == 'blast-room' for g in json.load(response)['value']):
                                     origin = match.group(1)
                                     break
                         except (OSError, ValueError):

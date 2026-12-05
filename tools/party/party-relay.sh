@@ -30,7 +30,7 @@ case "$action" in
     printf 'http://%s:%s\n' "$address" "$port" > "$state/url"
     ready=false
     for attempt in {1..10}; do
-      if curl --fail --silent --max-time 2 "$(cat "$state/url")/realtime/v1/games" | grep -q '"blast"'; then
+      if curl --fail --silent --max-time 2 "$(cat "$state/url")/realtime/v1/games" | grep -q '"blast-room"'; then
         ready=true
         break
       fi

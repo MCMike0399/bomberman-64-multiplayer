@@ -11,13 +11,13 @@ public partial class PlaytestDriver
 {
     private async Task PeerRooms()
     {
-        var settings=new SessionSettings(Stage:"top-rules",Bots:0,Wins:1);
+        var settings=new SessionSettings(Stage:"top-rules",Bots:0,Wins:1){Hosting="peer"};
         await DrawPeerArenaBeforeJoining(settings);
         _root.Navigate("Online"); await Frames(3); await Capture("peer-online-options");
         Check(_root.FindChildren("*","",true,false).OfType<Godot.Button>().Any(b=>b.IsVisibleInTree()&&b.Text=="Create private room") && _root.FindChildren("*","",true,false).OfType<Godot.Button>().Any(b=>b.IsVisibleInTree()&&b.Text=="Play online"),"online screen offers automatic private rooms and public matchmaking");
-        await _root.StartOnlineAsync(new Uri(_server),"Peer host",settings,NetworkMode.CreatePeer);
+        await _root.StartOnlineAsync(new Uri(_server),"Peer host",settings,NetworkMode.CreatePrivate);
         var host=(NetworkSession)_root.ActiveSession!;
-        Check(host.Party?.Hosting=="peer"&&!host.Party.CanStart,"peer room requires two connected people");
+        Check(host.Party?.HostingPolicy=="peer"&&!host.Party.CanStart,"peer room requires two connected people");
         await Capture("peer-waiting-for-player");
         bool dropDirect=false;
         await using var second=await NetworkSession.ConnectAsync(new Uri(_server),"Peer second",new SessionSettings(Bots:0),NetworkMode.JoinCode,host.JoinCode,peerFactory:()=>new FaultablePeerLink(()=>dropDirect,!new Uri(_server).IsLoopback));
@@ -46,15 +46,26 @@ public partial class PlaytestDriver
         await Until(()=>states[third.PlayerId!].GetProperty("presentationSeq").GetInt64()>beforeRelay,"gameplay continues through relay after silent direct loss");
         second.ReleaseInputs();dropDirect=false;
         await Until(()=>second.PeerTransport=="Direct P2P","healthy direct transport resumes after fallback");
-        int epoch=second.Party!.Epoch;
-        _root.Back(); await host.DisposeAsync();
-        await Until(()=>second.IsLeader&&third.Party?.Epoch>epoch&&second.Party?.Phase=="lobby","leaving host transfers room to oldest remaining peer");
-        states.Clear();second.RequestStart();
-        await Until(()=>peers.All(p=>p.PeerTransport=="Direct P2P"&&states.ContainsKey(p.PlayerId!)),"new host rebuilds direct channels and starts a fresh match");
-        Check(second.LobbyId==third.LobbyId,"host takeover keeps the room identity");
-        Event("peer-transport",new {second=second.PeerTransport,third=third.PeerTransport,epoch=second.Party!.Epoch});
+        int epoch=host.Party!.Epoch;
+        var room=new[]{host,second,third};
+        var outgoing=room.Single(p=>p.PlayerId==host.Party.HostId);
+        var survivors=room.Where(p=>p!=outgoing).ToArray();
+        if(outgoing==host)_root.Back();
+        if(outgoing==second)liveSecond.Dispose();
+        if(outgoing==third)liveThird.Dispose();
+        await outgoing.DisposeAsync();
+        await Until(()=>survivors[0].IsLeader&&survivors.All(p=>p.Party is {Phase:"lobby"} party&&party.Epoch>epoch),
+            "leaving the elected authority reopens the same lobby for the remaining players");
+        states.Clear();survivors[0].RequestStart();
+        await Until(()=>survivors.All(p=>p.PeerTransport=="Direct P2P"&&p.Party?.Phase=="playing"&&
+            (p==host?_root.LatestState is {} state&&state.GetProperty("players").GetArrayLength()==2:
+            states.TryGetValue(p.PlayerId!,out var remote)&&remote.GetProperty("players").GetArrayLength()==2)),
+            "replacement authority rebuilds direct channels and starts a fresh match");
+        Check(survivors.All(p=>p.LobbyId==host.LobbyId),"host takeover keeps the room identity");
+        Event("peer-transport",new {routes=survivors.Select(p=>p.PeerTransport),epoch=survivors[0].Party!.Epoch});
         await Capture("peer-host-takeover-complete");
         liveSecond.Dispose();liveThird.Dispose();await second.DisposeAsync();await third.DisposeAsync();
+        if(outgoing!=host){_root.Back();await host.DisposeAsync();}
         await PeerFullRoom();
 
         async Task Until(Func<bool> predicate,string description)
@@ -79,9 +90,9 @@ public partial class PlaytestDriver
 
     private async Task PeerFullRoom()
     {
-        var settings=new SessionSettings(Bots:0);
+        var settings=new SessionSettings(Bots:0){Hosting="peer"};
         await DrawPeerArenaBeforeJoining(settings);
-        await _root.StartOnlineAsync(new Uri(_server),"Eight-peer host",settings,NetworkMode.CreatePeer);
+        await _root.StartOnlineAsync(new Uri(_server),"Eight-peer host",settings,NetworkMode.CreatePrivate);
         var host=(NetworkSession)_root.ActiveSession!;
         var guests=new List<NetworkSession>();var states=new Dictionary<string,JsonElement>();
         var rosters=new Dictionary<string,int>();var actorIndices=new Dictionary<string,int>();

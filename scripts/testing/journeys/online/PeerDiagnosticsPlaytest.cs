@@ -17,7 +17,7 @@ public partial class PlaytestDriver
     // Relay continuity and direct recovery are reported as separate predicates.
     private async Task PeerLinkRecovery()
     {
-        await _root.StartOnlineAsync(new Uri(_server),"Recovery host",new SessionSettings(Stage:"top-rules",Bots:0,Wins:1),NetworkMode.CreatePeer);
+        await _root.StartOnlineAsync(new Uri(_server),"Recovery host",new SessionSettings(Stage:"top-rules",Bots:0,Wins:1){Hosting="peer"},NetworkMode.CreatePrivate);
         var host=(NetworkSession)_root.ActiveSession!;
         await using var second=await NetworkSession.ConnectAsync(new Uri(_server),"Recovery second",new SessionSettings(Bots:0),NetworkMode.JoinCode,host.JoinCode,
             peerFactory:()=>new GodotPeerLink(useStun:!new Uri(_server).IsLoopback));

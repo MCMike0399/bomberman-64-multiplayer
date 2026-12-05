@@ -5,7 +5,7 @@ using Bomber.Game.Matches;
 namespace Bomber.Game.Online.Rooms;
 
 /// <summary>Authenticated membership, host leases and bounded signalling/relay. Never simulates the game.</summary>
-public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoster = false, PeerHostLease? lease = null, PeerRoomTrace? trace = null) : GameSession
+public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? lease = null, PeerRoomTrace? trace = null) : GameSession
 {
     internal static int RelayByteLimit(int recipients) => Math.Clamp(recipients, 1, 7) * 2 * 1024 * 1024;
     private readonly Dictionary<string, RealtimePlayer> _members = [];
@@ -32,7 +32,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
     private int Bots => int.TryParse(_settings.GetValueOrDefault("bots"), out int count) ? count : 0;
     private bool TeamsReady(ISessionContext c) => _teams.HasOpponents(
         _members.Values.Select(p => p.Slot), Bots, _members.Values.Where(p => c.IsConnected(p.PlayerId)).Select(p => p.Slot));
-    public override bool AcceptsNewPlayers => _phase != "playing" || !stableRoster && !_teams.Enabled;
+    public override bool AcceptsNewPlayers => _phase != "playing";
     internal void SetLobbyRules(ISessionContext c, IReadOnlyDictionary<string, string> rules)
     {
         if (_phase != "lobby") return;
@@ -81,7 +81,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
     private void Changed(ISessionContext c, string id, bool connected, bool affectsMatch)
     {
         Trace($"member player={id} connected={connected}");
-        if (affectsMatch && _phase == "playing" && (!stableRoster || id == _host)) Reset(connected
+        if (affectsMatch && _phase == "playing" && id == _host) Reset(connected
             ? "A player reconnected. The interrupted match was discarded; start again with the restored roster."
             : id == _host ? "Host left. A new host is taking over; the interrupted match was discarded."
             : "A player disconnected. The interrupted match was discarded.");
@@ -149,7 +149,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
         if (message.Type is not ("peer.signal" or "peer.frame" or "peer.state") || !d.TryGetProperty("to", out var to) || to.ValueKind != JsonValueKind.String) return;
         var target = to.GetString()!;
         if (target == p.PlayerId || !_members.ContainsKey(target) || !c.IsConnected(target) ||
-            (p.PlayerId != _host && target != _host && !(stableRoster && _phase == "lobby" && message.Type == "peer.signal"))) return;
+            (p.PlayerId != _host && target != _host && !(_phase == "lobby" && message.Type == "peer.signal"))) return;
         if (!d.TryGetProperty("payload", out var payload) || payload.ValueKind != JsonValueKind.Object) return;
         if (message.Type == "peer.signal")
         {

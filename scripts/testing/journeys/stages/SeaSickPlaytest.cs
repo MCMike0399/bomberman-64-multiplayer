@@ -226,11 +226,11 @@ public partial class PlaytestDriver
 
     private async Task SeaSickNetworkTour()
     {
-        foreach(var mode in new[]{NetworkMode.CreatePrivate,NetworkMode.CreatePeer})
+        foreach(var hosting in new[]{"server","peer"})
         {
             var settings=new SessionSettings(Stage:BlastStages.SeaSick,Bots:0,SuddenDeath:false)
-                {Hosting=mode==NetworkMode.CreatePeer?"peer":"server",Advanced=new AdvancedRules{BlockPercent=0}};
-            await _root.StartOnlineAsync(new Uri(_server),"Ship host",settings,mode);
+                {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
+            await _root.StartOnlineAsync(new Uri(_server),"Ship host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
             await using var peer=await NetworkSession.ConnectAsync(new Uri(_server),"Ship observer",settings,NetworkMode.JoinCode,host.JoinCode);
             Action pump=()=>peer.Advance(1d/30);GetTree().ProcessFrame+=pump;
@@ -238,10 +238,10 @@ public partial class PlaytestDriver
             {
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 while(host.Party?.CanStart!=true&&clock.Elapsed.TotalSeconds<20){await Frames(1);await Task.Delay(16);}
-                Check(host.Party?.CanStart==true,mode+" Sea Sick room admits two compatible humans");host.RequestStart();
-                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,mode+" starts real ship authority",900);
+                Check(host.Party?.CanStart==true,hosting+" Sea Sick room admits two compatible humans");host.RequestStart();
+                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,hosting+" starts real ship authority",900);
                 await MoveTo(4.5f,4.5f,240);await MoveTo(1.5f,4.5f,240);
-                Check(Math.Abs(Player.GetProperty("y").GetSingle()-1)<.03f,mode+" ordinary port stairs reach the gallery");
+                Check(Math.Abs(Player.GetProperty("y").GetSingle()-1)<.03f,hosting+" ordinary port stairs reach the gallery");
                 Input(0,new PlayerInput(0,0,A:true));await Frames(3);Input(0,default);
                 bool stageSeen=false,gallerySeen=false,bombSeen=false;clock.Restart();
                 while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&gallerySeen&&bombSeen))
@@ -256,8 +256,8 @@ public partial class PlaytestDriver
                         bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&Math.Abs(b.GetProperty("y").GetSingle()-1)<.03f);
                     }
                 }
-                Check(stageSeen&&gallerySeen&&bombSeen,mode+" observer receives the ship, gallery player and supported bomb");
-                await Capture("sea-sick-network-"+mode.ToString().ToLowerInvariant());_root.Back();await Frames(3);
+                Check(stageSeen&&gallerySeen&&bombSeen,hosting+" observer receives the ship, gallery player and supported bomb");
+                await Capture("sea-sick-network-"+hosting);_root.Back();await Frames(3);
             }
             finally{GetTree().ProcessFrame-=pump;}
         }

@@ -126,11 +126,11 @@ public partial class PlaytestDriver
 
     private async Task FieldOfGrassNetworkTour()
     {
-        foreach(var mode in new[]{NetworkMode.CreatePrivate,NetworkMode.CreatePeer})
+        foreach(var hosting in new[]{"server","peer"})
         {
             var settings=new SessionSettings(Stage:BlastStages.FieldOfGrass,Bots:0,SuddenDeath:false)
-                {Hosting=mode==NetworkMode.CreatePeer?"peer":"server",Advanced=new AdvancedRules{BlockPercent=0}};
-            await _root.StartOnlineAsync(new Uri(_server),"Meadow host",settings,mode);
+                {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
+            await _root.StartOnlineAsync(new Uri(_server),"Meadow host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
             await using var observer=await NetworkSession.ConnectAsync(new Uri(_server),"Meadow observer",settings,NetworkMode.JoinCode,host.JoinCode);
             Action pump=()=>observer.Advance(1d/30);GetTree().ProcessFrame+=pump;
@@ -139,11 +139,11 @@ public partial class PlaytestDriver
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 while(host.Party?.CanStart!=true&&clock.Elapsed.TotalSeconds<20)
                 {await Frames(1);await Task.Delay(16);}
-                Check(host.Party?.CanStart==true,mode+" meadow room admits two compatible humans");host.RequestStart();
-                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,mode+" starts actual meadow authority",900);
-                Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.FieldOfGrass,mode+" renders the accepted meadow layout");
+                Check(host.Party?.CanStart==true,hosting+" meadow room admits two compatible humans");host.RequestStart();
+                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,hosting+" starts actual meadow authority",900);
+                Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.FieldOfGrass,hosting+" renders the accepted meadow layout");
                 await MoveTo(2.5f,9.5f,240);await MoveTo(10.5f,9.5f,300);
-                Check(Math.Abs(Player.GetProperty("y").GetSingle())<.03f,mode+" ordinary input descends the continuous bank into grass");
+                Check(Math.Abs(Player.GetProperty("y").GetSingle())<.03f,hosting+" ordinary input descends the continuous bank into grass");
                 Input(0,new PlayerInput(0,0,A:true));await Frames(3);Input(0,default);
                 bool stageSeen=false,floorSeen=false,bombSeen=false;clock.Restart();
                 while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&floorSeen&&bombSeen))
@@ -158,8 +158,8 @@ public partial class PlaytestDriver
                         bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&Math.Abs(b.GetProperty("y").GetSingle())<.03f);
                     }
                 }
-                Check(stageSeen&&floorSeen&&bombSeen,mode+" observer receives actual stage, descended player and planted meadow bomb");
-                await Capture("field-of-grass-network-"+mode.ToString().ToLowerInvariant());
+                Check(stageSeen&&floorSeen&&bombSeen,hosting+" observer receives actual stage, descended player and planted meadow bomb");
+                await Capture("field-of-grass-network-"+hosting);
             }
             finally{Input(0,default);GetTree().ProcessFrame-=pump;if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
         }

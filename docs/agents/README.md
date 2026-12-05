@@ -50,9 +50,13 @@ update the current guide rather than silently reviving old behavior.
 
 ## Current decisions that supersede earlier experiments
 
-- 2026-12-01: R13 (Alienware 2) hosts the production game node, deploy runner
-  and Linux GPU qualification. R11 hosts the Windows GPU VM and its controller.
+- Since 2026-12-03 R11 is the preferred game worker and R13 provides fallback.
+  R13 owns deployment and Linux GPU qualification. The Windows GPU VM is on R11.
   [Hosting, isolation and procedures](../workstation-ci.md).
+- Lobby source registers only private and Quick Play rooms. Internal
+  authority and transport remain separate. Before release, update any live
+  health checks still looking for the retired classic ID.
+  [Lobby lifecycle and logs](../smart-multiplayer.md) · [Readiness](../cluster-hosting.md#readiness-prerequisite-for-retiring-legacy-lobbies).
 
 - v0.45.1 delivers Connecting retry and interruption resilience, including the
   common movement-silence guard and terminal native peers. Packaged three-OS

@@ -101,13 +101,23 @@ uncompressed input-size limit remains enforced. Credentials travel in HTTP/upgra
 requests, outside game frames. See the kernel's opt-in compression contract and
 [Microsoft's transport guidance](https://learn.microsoft.com/en-us/aspnet/core/fundamentals/websockets?view=aspnetcore-10.0#compression).
 
+### Readiness prerequisite for retiring legacy lobbies
+
+Before deploying a server that removed the old `blast` lobby ID, confirm that
+both host-resident Compose health checks use `blast-room`. A release package
+replaces runtime bytes, not the operator's Compose file. The old exact-ID
+health check would mark the new worker unhealthy even when the game is online.
+Both the current and rollback runtimes advertise `blast-room`. Change the probes
+under the normal drain procedure if still needed and verify container health
+before restoring placement. LAN operators should likewise regenerate their
+Compose context with the updated private-room check.
+
 ## Adaptive execution limits
 
 From v0.29, `BLAST_MAX_LOBBIES` limits coordination rooms independently of
 `BLAST_SIMULATIONS` (active dedicated matches) and `BLAST_PEER_MATCHES` (active
-player-hosted matches with relay fallback reserved). Only `blast-room` and
-`blast-online` accept production reservations, so legacy modes cannot bypass
-these limits. Peer capacity defaults to zero until guarded hardware measurements
+player-hosted matches with relay fallback reserved). Only `blast-room` and `blast-online` accept reservations. The retired
+standalone modes are no longer registered. Peer capacity defaults to zero until guarded hardware measurements
 pass. Keep the established physical CPU/memory ceilings during rollout.
 [Adaptive rooms](smart-multiplayer.md) defines selection and recovery.
 
