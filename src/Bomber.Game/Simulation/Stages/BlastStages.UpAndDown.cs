@@ -52,11 +52,14 @@ public static partial class BlastStages
         for (int z = 11; z < frontRail; z++) { Bridge(13, z); Bridge(14, z); }
         // Random caches can occupy any safe lower/middle floor outside these
         // through-routes, rather than filling a fixed list of paired shelves.
+        // The mid-pier cross routes let an inward drop reach the center lanes
+        // without getting boxed into a pocket between rows of cover.
         var clear = new HashSet<(int X, int Z)>();
         for (int x = 0; x < width; x++) for (int z = 0; z < height; z++)
             if (cells[x,z].Tier>=4 || cells[x,z].Below is not null ||
                 x is 5 or 11 or 18 || z is 7 or 14 or 21 or 22 ||
-                (z is 8 or 15 or 20 && x is 6 or 10 or 12 or 13 or 17))
+                (z is 8 or 15 or 20 && x is 6 or 10 or 12 or 13 or 17) ||
+                (z == 11 && x is >= 3 and <= 5 or >= 18 and <= 20))
                 clear.Add((x,z));
         return new StageLayout
         {

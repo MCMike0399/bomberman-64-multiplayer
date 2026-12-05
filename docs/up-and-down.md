@@ -21,9 +21,10 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
 - The first four spawns occupy the ring corners; four additional starts support
   this project's eight-player matches on the upper perimeter.
 - Normal cover is 36 blocks: twelve below and twelve on each middle pier,
-  sampled randomly beside clear center aisles. Ring, crown, bridges, center lanes and
-  flights stay clear. Advanced block/drop rules still apply. Practice clears
-  cover through its existing rules.
+  sampled randomly beside clear center aisles. A cross aisle on each pier
+  links inward drops from the side rail to its center without cover pockets.
+  Ring, crown, bridges and flights stay clear. Advanced block/drop rules still
+  apply. Practice clears cover through its existing rules.
 - Sudden death uses the shared rising-water policy, beginning at the one-minute
   warning. Low terrain submerges before the piers; the ring is the last refuge.
 

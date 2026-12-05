@@ -37,7 +37,10 @@ internal static class UpAndDownAiChecks
             "CPU recovery rejects a stair sidestep that reaches water before the next reaction");
         Check((bool)probe.Invoke(steering.Session,[actor,start,-1f,0f])!,
             "CPU recovery retains a supported direction along the same stair");
-        Console.WriteLine("PASS Up & Down layered CPU occupancy, danger, lower-cover combat and full-reaction stair recovery");return 5;
+        var pier = AgencyDiagnostics.AllBots(stage.Id, "hard", seed: 64, bots: 4, startingBombs: 3, blockRespawnSeconds: 0);
+        Check(pier.LongestPingPongStreak <= 20,
+            $"Up & Down seeded four-CPU match has no sustained pier shuffle ({pier.LongestPingPongStreak} reversals)");
+        Console.WriteLine("PASS Up & Down layered CPU occupancy, danger, lower-cover combat, full-reaction stair recovery and pier movement");return 6;
     }
     private static void Check(bool condition,string message){if(!condition)throw new Exception(message);}
 }
