@@ -20,6 +20,15 @@ SPEC.loader.exec_module(qa)
 
 
 class HarnessTests(unittest.TestCase):
+    def test_failed_managed_check_reports_its_public_test_location(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = self.suite(temporary)
+            suite.profile = 'managed'
+            message = '   at Fixture.Check() in /work/tests/Bomber.Client.Tests/Program.cs:line 42'
+            failure = f'print({message!r}); raise SystemExit(1)'
+            self.assertFalse(suite.step('Bomber.Client.Tests', [sys.executable, '-c', failure]))
+            self.assertEqual(['tests/Bomber.Client.Tests/Program.cs:42'], suite.steps[0]['testLocations'])
+
     def test_each_playtest_has_its_own_receipt_directory(self):
         with tempfile.TemporaryDirectory() as temporary:
             suite = Mock(output=Path(temporary), godot='fixture', desktop='isolated', vm='fixture')
@@ -245,6 +254,14 @@ class HarnessTests(unittest.TestCase):
             self.assertTrue(suite.steps[0]['evidence']['switch2UsbBackend'])
             self.assertEqual([c.args[0] for c in suite.playtest.call_args_list], ['package-smoke', 'peer-rooms', 'adaptive-rooms', 'adaptive-slow-poll'])
             self.assertEqual(suite.playtest.call_args_list[1].kwargs['origin'], 'http://127.0.0.1:12345')
+
+    def test_ci_export_smokes_the_bundle_and_defers_network_to_the_installed_dmg(self):
+        suite = Mock(profile='package-export', steps=[])
+        with patch.object(qa, 'ensure_controller_backend'), patch.object(qa, 'controller_files'):
+            qa.execute(suite, app=Path('fixture.app'))
+        suite.playtest.assert_called_once_with('package-smoke', app=Path('fixture.app'), headless=True)
+        suite.server.assert_not_called()
+        suite.build.assert_called_once_with('Bomberman64Multiplayer.csproj')
 
     def test_package_refuses_incomplete_backend_after_bootstrap(self):
         with tempfile.TemporaryDirectory() as temporary:

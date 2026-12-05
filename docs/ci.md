@@ -9,12 +9,12 @@ The canonical entry point is `python3 tools/qa/run.py --profile PROFILE`. CI cal
 
 | Profile/job | Environment | Evidence and boundary |
 | --- | --- | --- |
-| `public` | Every PR and main push, hosted Ubuntu | Python syntax, tracked private-file boundary, Markdown link/anchor resolution, tool contract tests (`tools/{ci,cluster,packaging,party,playtest,qa}`), deterministic PCM tests. No kernel credentials. Proven documentation-only pushes stop here; manual dispatch and unknown history run all enabled lanes. |
+| `public` | Every PR and main push, hosted Ubuntu | Python syntax, tracked private-file boundary, Markdown link/anchor resolution, tool contract tests (`tools/{ci,cluster,packaging,party,playtest,qa}`), deterministic PCM tests. No kernel credentials. Proven documentation-only PRs and pushes stop here; manual dispatch and unknown history run all enabled lanes. |
 | `server` | Main and same-repository runtime PRs, hosted Ubuntu, about 2 min | Portable Release server and plugin publish, staging, a real boot with release admission and one connection, then the server ZIP every other lane consumes. |
 | `managed` | Main and same-repository runtime PRs, hosted Ubuntu, beside the native lanes | Managed gameplay/client/AI/audio checks, then real HTTP/WebSocket smoke, adaptive relay and the fleet drill against the extracted server ZIP from `server` (`--server-archive`). Run locally without that option, it builds the same ZIP first. |
 | `headless` | Main and same-repository runtime PRs, hosted Ubuntu, Godot .NET | Resource import/build and simulation scenarios. No screenshot/rendering claim. |
 | `graphical` | Trusted main, isolated macOS ARM64 Metal runner | Windowed real Godot journeys and actual viewport captures. No physical-controller claim. |
-| `package` | Hosted macOS ARM64 on PRs and retries. Trusted main can use [DiveMac](workstation-ci.md#divemac-package-runner). | Self-contained Apple Silicon export, bundle/signature checks and exported-app headless smoke. Artifact is ad-hoc signed. |
+| `package-export` | Hosted macOS ARM64 on PRs and retries. Trusted main can use [DiveMac](workstation-ci.md#divemac-package-runner). | Self-contained Apple Silicon export, bundle/signature checks and exported-app headless smoke. The installed DMG runs the network journeys against the packaged server. The local `package` profile also runs them before archiving. Artifact is ad-hoc signed. |
 | Release gates | Trusted main after `package`. Startup uses DiveMac when available and the update gate uses hosted macOS ARM64. | The archived app on paravirtual Metal: saved-settings startup for every preset/display mode, then an actual signed update from the latest published release. Required for deployment/publication. See [release gates](releases.md#release-gates). |
 
 ## Enabling trusted builds
@@ -48,6 +48,7 @@ startup/update gates remain main-only.
 Draft PRs run the public profile while their author iterates. Marking a same-repository
 PR ready starts full Verification for its current head. It also starts the
 network interruption workflow if the changed paths affect that workflow.
+All network interruption jobs check out the PR test merge, including stacked PRs.
 The network interruption workflow runs the short macOS baseline and candidate
 campaigns sequentially on one hosted Mac, saving one runner assignment per run.
 Each variant verifies its own runtime and starts fresh loopback sessions. Both
@@ -58,16 +59,20 @@ earlier evidence. Linux and Windows run each variant in its own job.
 Ready runtime PRs build managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, installed Mac functional and graphical menu cases, and the real three-OS
-staged match. The `ci:tours` label adds both Mac tour jobs to the PR. The Mac
+staged match. The short Mac part checks the rendered shoreline blast and plays local
+and private Team Battle through the result and rematch. The standalone
+eight-player peer capacity case uses a real 30 FPS cap on each desktop.
+A release identity change, unknown diff or the `ci:tours` label selects all
+Mac parts and joins their exact-source receipts on the PR. The Mac
 regression matrix queues `other-cases` first on PRs and runs one part at a time
-to leave hosted Macs available for Quick Play, packaged replay and network
+for full-tour runs to leave hosted Macs available for Quick Play, packaged replay and network
 fault measurements. On PR #181, the Mac Quick Play client and `other-cases`
 both expired while waiting for a hosted runner. [Verification run](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46917239048)
 
 Packaged replay and captured-input checks run through their own jobs.
 
 For a red public contract, the job log includes bounded failure tails for the
-public boundary, CI contract, startup and desktop updater checks. Raw private
+public boundary, CI contract, startup and desktop updater checks. A failing managed test records public test file and line locations when the .NET stack supplies them. Raw private
 build logs stay out of those artifacts. The native cohort names the stage,
 target and first changed inventory path for captured-input mismatches. Crossplay
 checks the staged server identity on loopback, then waits for the HTTPS tunnel

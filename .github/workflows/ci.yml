@@ -23,6 +23,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
+      mac-parts: ${{ steps.scope.outputs.mac-parts }}
+      full-mac: ${{ steps.scope.outputs.full-mac }}
       divemac-ready: ${{ steps.scope.outputs.divemac-ready }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -32,7 +34,8 @@ jobs:
       - name: Select verification scope (unknown history requires every lane)
         id: scope
         env:
-          BASE_SHA: ${{ github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          CI_TOURS: ${{ contains(github.event.pull_request.labels.*.name, 'ci:tours') }}
           DIVEMAC_READY_AT: ${{ vars.BLAST_DIVEMAC_READY_AT }}
           DRAFT_PR: ${{ github.event.pull_request.draft }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"
@@ -127,6 +130,7 @@ jobs:
             artifacts/Blast-Circuit-server-dotnet10.zip
             artifacts/Blast-Circuit-server-dotnet10.zip.sha256
             artifacts/server-build-metadata.json
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
       - if: always()
@@ -294,7 +298,7 @@ jobs:
             native/macos/SDL-LICENSE.txt
             native/macos/libusb-LICENSE.txt
           key: controllers-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.controller-toolchain.outputs.sdk }}-${{ hashFiles('tools/controllers/**') }}
-      - run: python3 tools/qa/run.py --profile package
+      - run: python3 tools/qa/run.py --profile package-export
       - name: Archive tested app preserving permissions and symlinks
         working-directory: artifacts
         run: |
@@ -314,6 +318,7 @@ jobs:
             artifacts/Blast-Circuit-macos-arm64.dmg
             artifacts/Blast-Circuit-macos-arm64.dmg.sha256
             artifacts/Blast-Circuit-macos-arm64-download.json
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
       - if: always()
@@ -438,6 +443,7 @@ jobs:
           path: |
             artifacts/Blast-Circuit-windows-x64-update-fixture.zip
             artifacts/Blast-Circuit-windows-x64-update-fixture.zip.sha256
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
           overwrite: true
@@ -448,6 +454,7 @@ jobs:
             artifacts/Blast-Circuit-windows-x64.zip
             artifacts/Blast-Circuit-windows-x64.zip.sha256
             artifacts/Blast-Circuit-windows-x64-metadata.json
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
 
@@ -483,6 +490,7 @@ jobs:
           path: |
             artifacts/Blast-Circuit-linux-x64-update-fixture.zip
             artifacts/Blast-Circuit-linux-x64-update-fixture.zip.sha256
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
           overwrite: true
@@ -493,6 +501,7 @@ jobs:
             artifacts/Blast-Circuit-linux-x64.zip
             artifacts/Blast-Circuit-linux-x64.zip.sha256
             artifacts/Blast-Circuit-linux-x64-metadata.json
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
 
@@ -538,6 +547,7 @@ jobs:
             artifacts/Blast-Circuit-${{ matrix.target }}.AppImage
             artifacts/Blast-Circuit-${{ matrix.target }}.AppImage.sha256
             artifacts/Blast-Circuit-${{ matrix.target }}-download.json
+          compression-level: 0
           retention-days: 14
           if-no-files-found: error
 
@@ -816,7 +826,7 @@ jobs:
 
   mac-regression-parts:
     name: Exported macos-arm64 regression (${{ matrix.part }})
-    needs: [package, server]
+    needs: [scope, package, server]
     runs-on: macos-15
     timeout-minutes: 90
     strategy:
@@ -824,7 +834,7 @@ jobs:
       # Ready PRs also need hosted Macs for Quick Play, replay and network fault measurements.
       max-parallel: ${{ github.event_name == 'pull_request' && 1 || 3 }}
       matrix:
-        part: ${{ fromJSON(github.event_name != 'pull_request' && '["tours-1","tours-2","other-cases"]' || (contains(github.event.pull_request.labels.*.name, 'ci:tours') && '["other-cases","tours-1","tours-2"]' || '["other-cases"]')) }}
+        part: ${{ fromJSON(needs.scope.outputs.mac-parts) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -879,7 +889,7 @@ jobs:
 
   mac-regression:
     name: Exported macos-arm64 regression
-    needs: mac-regression-parts
+    needs: [scope, mac-regression-parts]
     if: ${{ !cancelled() && needs.mac-regression-parts.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -892,26 +902,26 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: github.event_name == 'pull_request'
+        if: needs.scope.outputs.full-mac != 'true'
         with:
-          name: Blast-Circuit-macos-arm64-regression-other-cases
+          name: Blast-Circuit-macos-arm64-regression-pr-smoke
           path: artifacts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: github.event_name != 'pull_request'
+        if: needs.scope.outputs.full-mac == 'true'
         with:
           name: Blast-Circuit-macos-arm64-regression-tours-1
           path: artifacts/tours-1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: github.event_name != 'pull_request'
+        if: needs.scope.outputs.full-mac == 'true'
         with:
           name: Blast-Circuit-macos-arm64-regression-tours-2
           path: artifacts/tours-2
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: github.event_name != 'pull_request'
+        if: needs.scope.outputs.full-mac == 'true'
         with:
           name: Blast-Circuit-macos-arm64-regression-other-cases
           path: artifacts/other-cases
-      - if: github.event_name != 'pull_request'
+      - if: needs.scope.outputs.full-mac == 'true'
         run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:

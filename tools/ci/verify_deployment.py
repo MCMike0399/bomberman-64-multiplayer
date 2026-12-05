@@ -11,6 +11,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
+from release_gpu_policy import version
+
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
@@ -84,6 +86,11 @@ def verify(targets, release, revision):
         status, headers, games = request(origin, '/realtime/v1/games', release['admissionToken'])
         if status != 200 or headers != [release['admissionToken']] or not games.get('value'):
             raise RuntimeError('deployment realtime readiness failed: ' + name)
+        if version(release['version']) >= (0, 54, 0):
+            rows = games['value']
+            ids = [row.get('id') for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+            if not isinstance(rows, list) or len(rows) != 2 or 'blast-room' not in ids or 'blast-online' not in ids:
+                raise RuntimeError('deployment discovery must advertise private rooms and Quick Play: ' + name)
         # Same schema, different release: this catches gates which accidentally compare only revision.
         obsolete = f"{release['protocolRevision']}/0.0.0/1"
         for path, body in (('/realtime/v1/guests', {}), ('/realtime/v1/connect', None)):

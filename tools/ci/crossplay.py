@@ -16,6 +16,7 @@ import urllib.error
 import urllib.request
 import zipfile
 from desktop_rendering import report_matches
+from release_gpu_policy import version
 
 ROOT = Path(__file__).resolve().parents[2]
 TARGETS = ('windows-x64', 'linux-x64', 'macos-arm64')
@@ -201,8 +202,15 @@ def inspect_summary(receipt, revision, release, directory=None):
     expected = set(receipt.get('roster', []))
     if len(expected) != 3 or not receipt.get('lobbyId') or type(receipt.get('deadline')) is not int:
         raise RuntimeError('Three-platform receipt is missing its shared public match')
+    # Released v0.54.0 clients record the authority generation at the completed-action barrier.
+    require_generation = version(release['version']) >= (0, 54, 0)
     for report in reports:
         target = report['target']; state = report.get('crossplay', {})
+        if require_generation and (
+                state.get('role') != target or state.get('passed') is not True or
+                any(type(state.get(key)) is not int or state[key] < 1 or
+                    state[key] != reports[0]['crossplay'].get(key) for key in ('match', 'epoch', 'round'))):
+            raise RuntimeError('Clients did not witness the same match, authority epoch and round: ' + target)
         if (report.get('passed') is not True or report.get('revision') != revision or report.get('release') != release or
                 report.get('runtimeErrors') != [] or type(report.get('assertions')) is not int or report['assertions'] <= 0 or not report.get('captures') or
                 state.get('lobbyId') != receipt['lobbyId'] or state.get('deadline') != receipt['deadline'] or set(state.get('roster', [])) != expected or

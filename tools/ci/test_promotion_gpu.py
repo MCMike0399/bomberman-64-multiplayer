@@ -33,6 +33,20 @@ class GithubFailureDiagnostics(unittest.TestCase):
         for secret in secrets:self.assertNotIn(secret,message)
         self.assertLessEqual(len(message),1550)
 
+    def test_transient_status_reads_recover_but_writes_and_permanent_errors_do_not_repeat(self):
+        get = ('api', 'repos/example/game/actions/runs/7')
+        with patch.object(promotion, 'github_command', side_effect=[RuntimeError('HTTP 502'), 'done']) as call, patch.object(promotion.time, 'sleep'):
+            self.assertEqual('done', promotion.gh(*get))
+            self.assertEqual([get, get], [c.args for c in call.call_args_list])
+        for args, error, count in [(get, 'HTTP 502', 3), (get, 'HTTP 403', 1),
+                                   ((*get, '-X', 'POST'), 'HTTP 502', 1),
+                                   (('release', 'create', 'v1'), 'HTTP 502', 1)]:
+            with self.subTest(args=args, error=error), patch.object(promotion.time, 'sleep'), patch.object(
+                    promotion, 'github_command', side_effect=RuntimeError(error)) as call:
+                with self.assertRaisesRegex(RuntimeError, error):
+                    promotion.gh(*args)
+                self.assertEqual(count, call.call_count)
+
     def test_timed_out_transfer_retries_exact_artifact_without_merging_partial_files(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

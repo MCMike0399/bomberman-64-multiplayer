@@ -180,8 +180,8 @@ public contract skipped every other lane, so one branch needed a cycle per defec
 | `Trusted server package` builds the server ZIP in its own short job; the managed lane tests that ZIP in parallel | Native lanes, Mac regression, crossplay and the GPU start no longer wait 12-20 min for the managed suites |
 | `Verification scope` replaces the public contracts as the gate of the trusted lanes | One run reports every failing lane; public contracts are still required for promotion |
 | Saved startups run in `Exported <target> saved startups`, beside the native checks | The hosted Windows lane (26-44 min, software rendered) splits into two parallel jobs |
-| Pull requests run the Mac `other-cases` part instead of the headless-only subset | Setup miniature, menu preview and water checks fail before merge |
-| `ci:tours` pull-request label runs all 25 tours on hosted Metal as two parallel parts | A stale tour check is found on the pull request; the one-process `all` remains the main-only release receipt |
+| Ordinary runtime pull requests run the installed Mac functional, menu, water and shoreline cases | Setup miniature, menu preview and water checks fail before merge |
+| `ci:tours` or a release identity change runs every hosted Metal tour on the PR | A stale tour check is found on the pull request; all three exact-source Mac receipts are joined before merge |
 | The update gate starts after the startup gate | At most five hosted Mac jobs are ready at once, so the hour-long tour never queues behind a short gate |
 
 Expected, not yet measured on a release: lanes and the GPU start about 6 min in,

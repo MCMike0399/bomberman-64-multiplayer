@@ -18,7 +18,7 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
-PROFILES = ('public', 'server', 'managed', 'headless', 'graphical', 'package')
+PROFILES = ('public', 'server', 'managed', 'headless', 'graphical', 'package', 'package-export')
 CONTROLLER_FILES = ('libSDL3.dylib', 'libusb-1.0.dylib', 'SDL-LICENSE.txt', 'libusb-LICENSE.txt')
 FOOTERS = {
     'Bomber.Game.Tests': r'^Passed (?P<count>\d+) game integration checks\.$',
@@ -102,7 +102,7 @@ class Suite:
             'python': platform.python_version(), 'platform': platform.platform(),
             'dotnet': version(['dotnet', '--version']),
         }
-        if profile in ('headless', 'graphical', 'package'):
+        if profile in ('headless', 'graphical', 'package', 'package-export'):
             self.provenance['godot'] = version([godot, '--version'])
 
     def step(self, name, command, timeout=300, validate=None, engine_log=False, footer=None):
@@ -119,6 +119,15 @@ class Suite:
                 record['pid'] = process.pid
                 record['exitCode'] = process.wait(timeout=timeout)
             if record['exitCode'] != 0:
+                if self.profile == 'managed' and name in FOOTERS:
+                    # Keep public suite locations in the receipt without publishing raw server/build logs.
+                    with open(record['log'], errors='replace') as log:
+                        frames = [f'{match[1]}:{match[2]}' for line in log if (match := re.search(
+                            r'\bin .*[\\/](tests[\\/]Bomber\.[A-Za-z.]+[\\/][\w./\\-]+\.cs):line (\d+)\s*$',
+                            line))]
+                    if frames:
+                        record['testLocations'] = list(dict.fromkeys(frames))[:12]
+                        print('  Test stack: ' + ', '.join(record['testLocations']), flush=True)
                 raise RuntimeError(f'Command exited {record["exitCode"]}; inspect {record["log"]}')
             if engine_log and re.search(r'(^|\s)(ERROR:|SCRIPT ERROR:|Unhandled exception|FATAL:)', Path(record['log']).read_text(errors='replace')):
                 raise RuntimeError('Godot logged an engine/script error')
@@ -425,10 +434,11 @@ def execute(suite, app=None, server_archive=None):
         return
     suite.require('webrtc-backend', [sys.executable, 'tools/networking/bootstrap_webrtc.py'], timeout=180)
     suite.build('Bomberman64Multiplayer.csproj')
-    suite.build('src/Bomber.Server/Bomber.Server.csproj')
+    if suite.profile != 'package-export':
+        suite.build('src/Bomber.Server/Bomber.Server.csproj')
     suite.require('godot-resource-import', [suite.godot, '--headless', '--path', str(ROOT), '--editor', '--import', '--quit'],
                   timeout=180, engine_log=True)
-    if suite.profile == 'package':
+    if suite.profile in ('package', 'package-export'):
         app = app or ROOT / 'artifacts/exports/Blast Circuit.app'
         ensure_controller_backend(suite)
         suite.require('controller-backend-runtime', [sys.executable, 'tools/controllers/check-macos-backend.py', str(ROOT / 'native/macos')])
@@ -436,6 +446,8 @@ def execute(suite, app=None, server_archive=None):
         suite.steps.append({'name': 'controller-bundle-audit', 'passed': True, 'seconds': 0,
                             'evidence': controller_files(app / 'Contents/Frameworks/Controllers')})
         suite.playtest('package-smoke', app=app, headless=True)
+        if suite.profile == 'package-export':
+            return
         with suite.server() as origin:
             suite.playtest('peer-rooms', origin=origin, app=app, headless=True)
             suite.playtest('adaptive-rooms', origin=origin, app=app, headless=True)

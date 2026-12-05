@@ -23,7 +23,7 @@ def write_crossplay(directory, revision=SHA, release=None, *, sharded_mac=False)
             'assertions': 20, 'runtimeErrors': [], 'captures': {'countdown.png': 'a' * 64, 'reset.png': 'b' * 64, 'gameplay.png': 'c' * 64},
             'downloadSha256': desktop.digest(directory / download_formats.FILES[target]),
             'serverArchiveSha256': desktop.digest(directory / 'Blast-Circuit-server-dotnet10.zip'),
-            'crossplay': {'passed': True, 'role': target, 'lobbyId': 'shared-public-lobby', 'deadline': deadline, 'roster': roster,
+            'crossplay': {'passed': True, 'role': target, 'match': 1, 'epoch': 11, 'round': 1, 'lobbyId': 'shared-public-lobby', 'deadline': deadline, 'roster': roster,
                 'resetObserved': True, 'moved': roster, 'bombOwners': roster, 'bombBlasts': roster, 'hosting': 'cluster', 'snapshots': 80,
                 'firstGameplayServerTime': deadline, 'firstServerTime': deadline + 3000, 'lastServerTime': deadline + 23000,
                 'lateExcluded': target == 'linux-x64', 'driver': {'windows-x64': 'vulkan', 'linux-x64': 'vulkan', 'macos-arm64': 'metal'}[target],
@@ -66,6 +66,22 @@ class CrossplayTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'exact player download'): crossplay.inspect_summary(broken, SHA, RELEASE, root)
             broken = copy.deepcopy(original); broken['reports'][0]['serverArchiveSha256'] = '0' * 64
             with self.assertRaisesRegex(RuntimeError, 'exact staged server'): crossplay.inspect_summary(broken, SHA, RELEASE, root)
+
+    def test_same_lobby_actions_from_different_authority_generations_cannot_qualify(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write_desktop(root)
+            (root / 'Blast-Circuit-macos-arm64.zip').write_bytes(b'Mac archive')
+            (root / download_formats.FILES['macos-arm64']).write_bytes(b'Mac download')
+            release = dict(RELEASE, version='0.54.0')
+            write_crossplay(root, release=release)
+            receipt = json.loads((root / crossplay.RECEIPT).read_text())
+            crossplay.inspect_summary(receipt, SHA, release)
+            for key, value in [('role', 'windows-x64'), ('match', 2), ('round', None), ('epoch', True)]:
+                broken = copy.deepcopy(receipt)
+                broken['reports'][1]['crossplay'][key] = value
+                with self.subTest(key=key), self.assertRaisesRegex(RuntimeError, 'same match'):
+                    crossplay.inspect_summary(broken, SHA, release)
 
     def test_mac_full_regression_is_bound_to_server_bytes(self):
         with tempfile.TemporaryDirectory() as temporary:

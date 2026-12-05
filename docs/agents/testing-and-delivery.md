@@ -401,9 +401,11 @@ updates and ad-hoc app signing remain the chosen delivery policy.
 QA. Run actionlint over all three workflow files. Server delivery now includes
 the exact plugins used by the fleet drill. Both manual and automatic publication
 require the protected deployment gate and matching live release identities.
+For v0.54.0 and later the packaged server and every deployment target must
+advertise exactly `blast-room` and `blast-online` in discovery.
 
 The [release-latency policy](../releases.md#release-latency) owns the fast path:
-documentation-only pushes stop after public contracts, public controller libraries
+documentation-only PRs and pushes stop after public contracts, public controller libraries
 can be cached, and publication prepares the signed draft before server cutover.
 Deployment and publication share one protected runner and one fresh fleet match
 cycle. Retry a failed publication with the same run; the durable successful
@@ -416,12 +418,19 @@ ready PR the trusted lanes start independently of the public result:
 read the whole run once and fix every red lane in one push instead of one per
 cycle. Before calling a red job a flake, check whether it has ever passed on that
 branch; a job that an earlier failure used to skip has no history. The Mac job
-runs the main `other-cases` part. Add the `ci:tours` label to any pull request
+runs the installed functional/menu cases plus a rendered shoreline blast and Team Battle through the rematch. The
+standalone eight-player room runs at real 30 FPS. Add the `ci:tours` label to any pull request
 that changes stages, scenery, menus, tour scripts or scenario checks, then push
 (the label is read when a run starts; closing and reopening also works). All 25
 tours then run in two parts, queued after `other-cases`. Only one Mac regression
 part runs at a time on a PR to limit contention with Quick Play and the other
-hosted Mac jobs. Main runs all three parts in parallel and joins their receipts.
+hosted Mac jobs. Main runs all three parts in parallel and joins their receipts. CI exports and
+smokes the app with `package-export`. The installed DMG owns the native
+network checks against the same server archive Windows and Linux consume.
+For a batched release, open a ready integration PR with the combined heads, conflict
+resolutions and version bump before pushing main. A change to `Release.props`
+automatically selects and joins all three Mac parts. Read the green run on the
+combined merge revision, including any branch whose final push skipped CI.
 Use the PR label sparingly on a train of branches because the repository has
 five hosted Mac slots, including the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
 a green run of the head being merged, and after merging one branch of a train

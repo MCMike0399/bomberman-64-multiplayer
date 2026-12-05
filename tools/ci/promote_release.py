@@ -49,6 +49,18 @@ def github_command(*arguments):
 
 
 def gh(*arguments):
+    # These forms are GETs. Release writes and commands with request data must run once.
+    if (len(arguments) >= 2 and arguments[0] == 'api' and arguments[1].startswith('repos/')
+            and all(flag in ('--paginate', '--slurp') for flag in arguments[2:])):
+        for attempt in range(3):
+            try:
+                return github_command(*arguments)
+            except (subprocess.TimeoutExpired, RuntimeError) as error:
+                if attempt == 2 or not (isinstance(error, subprocess.TimeoutExpired)
+                                        or TRANSIENT_DOWNLOAD_ERROR.search(str(error))):
+                    raise
+                print('Transient GitHub API read failed; retrying.', file=sys.stderr, flush=True)
+                time.sleep(2 ** (attempt + 1))
     if arguments[:2] != ('run', 'download') or '--name' not in arguments or arguments[-2] != '--dir':
         return github_command(*arguments)
 
