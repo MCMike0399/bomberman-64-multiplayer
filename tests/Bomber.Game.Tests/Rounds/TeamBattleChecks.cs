@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Bomber.Game.Matches;
 using Bomber.Game.Online;
+using Burbuja.Realtime.Abstractions;
 using static GameFixtures;
 
 internal static class TeamBattleChecks
@@ -20,6 +21,55 @@ internal static class TeamBattleChecks
             var malformed = JsonSerializer.SerializeToElement(new Dictionary<string,string> { ["team-seats"] = "902" });
             Assert(!RoomRules.TryUpdate(accepted, malformed, out var unchanged) && ReferenceEquals(accepted, unchanged),
                 "Malformed team settings must leave the current rules untouched.");
+        });
+
+        run("team settings are validated before legacy room creation completes", () =>
+        {
+            IRealtimeGame[] games = [new BomberRealtimeGame(), new PeerRoomGame()];
+            var acceptedMalformed = new List<string>();
+            foreach (var game in games)
+            {
+                try
+                {
+                    game.CreateSession(new("fixture", game.Id, new Dictionary<string, string>
+                    {
+                        ["party"] = "on", ["team-seats"] = "9",
+                    }, 64));
+                    acceptedMalformed.Add(game.Id);
+                }
+                catch (FormatException) { }
+            }
+            Assert(acceptedMalformed.Count == 0, "Room creation accepted invalid teams: " + string.Join(", ", acceptedMalformed));
+        });
+
+        run("legacy bare battles cannot bypass the Team Battle lobby gate", () =>
+        {
+            var game = new BomberRealtimeGame();
+            bool rejected = false;
+            try
+            {
+                game.CreateSession(new("fixture", game.Id, new Dictionary<string, string>
+                {
+                    ["battle-format"] = "teams", ["team-seats"] = "11111111",
+                }, 64));
+            }
+            catch (ArgumentException) { rejected = true; }
+            Assert(rejected, "A bare battle must not start Team Battle without validating occupied sides.");
+        });
+
+        run("peer team roster rejects an unknown seat without blocking a reconnect", () =>
+        {
+            var settings = new MatchOptions { BotPlayers = 0, Teams = new() { Enabled = true } }.ToSettings();
+            var host = new RealtimePlayer("host", "Host", 0, new Dictionary<string, string>());
+            var guest = new RealtimePlayer("guest", "Guest", 1, new Dictionary<string, string>());
+            var late = new RealtimePlayer("late", "Late", 2, new Dictionary<string, string>());
+            var match = new PeerMatch("fixture", settings, 64, [host, guest], new Dictionary<string, int>(), (_, _, _) => { });
+            match.ReleaseInput(guest.PlayerId);
+            match.RestorePlayer(late, 2);
+            Assert(match.Players.Select(p => p.PlayerId).SequenceEqual(new[] { "host", "guest" }),
+                "An unknown seat changed the locked roster.");
+            match.RestorePlayer(guest, 1);
+            Assert(match.IsConnected(guest.PlayerId), "Restoring an existing seat did not reconnect it.");
         });
 
         run("mixed local rosters balance automatically and keep suits", () =>

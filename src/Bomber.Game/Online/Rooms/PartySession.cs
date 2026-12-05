@@ -23,9 +23,9 @@ public sealed class PartySession(GameSessionOptions options, int minimumHumans =
     private int Bots => _settings.TryGetValue("bots", out var text) && int.TryParse(text, out var count) ? Math.Clamp(count, 0, 7) : 0;
     public override int? MinPlayersToStart => 1;
     internal IReadOnlyDictionary<string, string> Rules => _settings;
-    private TeamRules Teams => TeamRules.FromSettings(_settings);
-    public override bool AcceptsNewPlayers => _phase is not ("starting" or "playing") || !Teams.Enabled;
-    internal bool TeamsReady(ISessionContext context) => Teams.HasOpponents(
+    private TeamRules _teams = TeamRules.FromSettings(options.Settings);
+    public override bool AcceptsNewPlayers => _phase is not ("starting" or "playing") || !_teams.Enabled;
+    internal bool TeamsReady(ISessionContext context) => _teams.HasOpponents(
         _members.Values.Select(p => p.Slot), Bots, _members.Values.Where(p => context.IsConnected(p.PlayerId)).Select(p => p.Slot));
 
     public override void OnPlayerJoined(ISessionContext context, RealtimePlayer player)
@@ -76,7 +76,12 @@ public sealed class PartySession(GameSessionOptions options, int minimumHumans =
         if(message.Type=="party.settings")
         {
             if(message.Format!=FrameFormat.Text||player.PlayerId!=_leader||_phase!="lobby"||!context.IsConnected(player.PlayerId))return;
-            if(RoomRules.TryUpdate(_settings,message.Data,out var settings)){_settings=settings;Publish(context);}
+            if (RoomRules.TryUpdate(_settings, message.Data, out var settings))
+            {
+                _teams = TeamRules.FromSettings(settings);
+                _settings = settings;
+                Publish(context);
+            }
             else context.Send(player.PlayerId,"party.error",new {message="Invalid room settings. No rules were changed."});
             return;
         }

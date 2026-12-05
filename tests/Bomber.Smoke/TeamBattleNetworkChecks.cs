@@ -46,27 +46,30 @@ internal static class TeamBattleNetworkChecks
         await Until(() => clients.All(c => c.Party is { Phase:"lobby", CanStart:true, Settings:{} rules } && TeamRules.FromSettings(rules)==accepted),
             "same connected room returns with the same rules");
 
-        if (hosting == "server")
+        results.Clear();
+        owner.RequestStart();
+        await Until(() => clients.All(c => c.Party is { Phase:"playing", Match:2 }),"the rematch starts in the same room");
+        try
         {
-            results.Clear();
-            owner.RequestStart();
-            await Until(() => clients.All(c => c.Party is { Phase:"playing", Match:2 }),"the rematch starts in the same room");
-            try
-            {
-                await using var late = await NetworkSession.ConnectAsync(server, "Late guest", settings, NetworkMode.JoinCode, owner.JoinCode);
-                Check(false,"a newcomer must not enter an active Team Battle");
-            }
-            catch (HttpRequestException error) when (error.StatusCode is System.Net.HttpStatusCode.Conflict)
-            {
-                Check(true,"a newcomer is rejected while team seats are locked");
-            }
-            await guest.DisposeAsync();
-            clients.Remove(guest);
-            await Until(() => results.ContainsKey(owner),"permanent departure resolves the remaining team match");
-            var forfeit = results[owner].GetProperty("details");
-            Check(forfeit.GetProperty("reason").GetString()=="forfeit" && forfeit.GetProperty("winningTeam").GetInt32()==1,
-                "the remaining Red Team wins by forfeit");
+            await using var late = await NetworkSession.ConnectAsync(server, "Late guest", settings, NetworkMode.JoinCode, owner.JoinCode);
+            Check(false,"a newcomer must not enter an active Team Battle");
         }
+        catch (HttpRequestException error) when (error.StatusCode is System.Net.HttpStatusCode.Conflict)
+        {
+            Check(true,"a newcomer is rejected while team seats are locked");
+        }
+        // The social owner need not host the simulation. Keep the elected
+        // authority connected so this tests a forfeit, not host migration.
+        bool keepGuest = hosting == "peer" && owner.Party?.AuthorityId == guest.PlayerId;
+        var departing = keepGuest ? owner : guest;
+        var remaining = keepGuest ? guest : owner;
+        await departing.DisposeAsync();
+        clients.Remove(departing);
+        await Until(() => results.ContainsKey(remaining),"permanent departure resolves the remaining team match");
+        var forfeit = results[remaining].GetProperty("details");
+        Check(forfeit.GetProperty("reason").GetString()=="forfeit" &&
+            forfeit.GetProperty("winningTeam").GetInt32()==(keepGuest ? 2 : 1),
+            "the remaining side wins by forfeit");
 
         void Check(bool passed, string message)
         {

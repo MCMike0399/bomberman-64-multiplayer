@@ -50,7 +50,7 @@ public sealed class PeerMatch : ISessionContext
     {
         if (Players.All(p => p.PlayerId != player.PlayerId))
         {
-            if (_roster.Count >= 8 || _roster.Any(p => p.Slot == player.Slot)) return;
+            if (!_game.AcceptsNewPlayers || _roster.Count >= 8 || _roster.Any(p => p.Slot == player.Slot)) return;
             _roster.Add(player);
             _game.OnPlayerJoined(this, player); // Running joins wait as ghosts until the next round.
         }

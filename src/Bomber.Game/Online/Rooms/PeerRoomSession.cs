@@ -28,14 +28,15 @@ public sealed class PeerRoomSession(GameSessionOptions options, bool stableRoste
     private string _phase = "lobby", _notice = "";
     private DateTimeOffset _lease, _returnAt;
     public override int? MinPlayersToStart => 1;
-    private TeamRules Teams => TeamRules.FromSettings(_settings);
+    private TeamRules _teams = TeamRules.FromSettings(options.Settings);
     private int Bots => int.TryParse(_settings.GetValueOrDefault("bots"), out int count) ? count : 0;
-    private bool TeamsReady(ISessionContext c) => Teams.HasOpponents(
+    private bool TeamsReady(ISessionContext c) => _teams.HasOpponents(
         _members.Values.Select(p => p.Slot), Bots, _members.Values.Where(p => c.IsConnected(p.PlayerId)).Select(p => p.Slot));
-    public override bool AcceptsNewPlayers => _phase != "playing" || !stableRoster && !Teams.Enabled;
+    public override bool AcceptsNewPlayers => _phase != "playing" || !stableRoster && !_teams.Enabled;
     internal void SetLobbyRules(ISessionContext c, IReadOnlyDictionary<string, string> rules)
     {
         if (_phase != "lobby") return;
+        _teams = TeamRules.FromSettings(rules);
         _settings = rules;
         Publish(c);
     }
