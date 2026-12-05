@@ -450,8 +450,9 @@ and the input guide; older iteration tables are historical.
   The 25x27 arena has five raised tiers, broader upper platforms, and a larger
   courtyard. Rock Garden is a 19x19 enclosed grassy court with five columns. Up & Down is a 24x26 suspended arena with
   three elevations, six long flights and real underpasses; see the
-  [stage contract](../up-and-down.md). Its twelve cover blocks intentionally
-  replace the former filled terrace layout and 88-block budget. The 2026-10-25
+  [stage contract](../up-and-down.md). Its ring, crown links and six flights
+  are two cells wide. The ring widens outward to keep the inward drop routes.
+  The filled terrace layout and 88-block budget are historical. The 2026-10-25
   correction widens each pier to the inward side-rail lip for ordinary drops
   without changing fall physics. Cover uses twelve randomly sampled low sites and twelve per
   pier; Advanced density selects subsets. The summit uses a flat mosaic rather

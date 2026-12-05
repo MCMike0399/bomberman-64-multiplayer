@@ -32,7 +32,8 @@ public partial class PlaytestDriver
         Check(sconces.Length==2&&sconces.SelectMany(n=>n.GetChildren().OfType<MeshInstance3D>()).All(n=>
             ((terrain.GlobalTransform.AffineInverse()*n.GlobalTransform)*n.Mesh.GetAabb()).End.Y<2*TempleStageView.HeightScale),
             "both core pier-head sconces remain below the tier-two standing surface");
-        foreach(var (x,z,tier) in new[]{(5.5f,10.5f,2),(11.5f,rearRail+.5f,4),(10.5f,16.5f,0)})
+        foreach(var (x,z,tier) in new[]{(5.5f,10.5f,2),(11.5f,rearRail+.5f,4),(11.5f,rearRail-.5f,4),
+            (1.5f,12.5f,4),(12.5f,6.5f,4),(14.5f,16.5f,4),(10.5f,16.5f,0)})
         {
             float top=tier*TempleStageView.HeightScale;
             var faces=AuditDescendants(terrain).OfType<MeshInstance3D>().Where(m=>m.Mesh!=null).Count(m=>
@@ -78,7 +79,9 @@ public partial class PlaytestDriver
                 label+" lands alive on the middle pier");
             await Capture($"up-and-down-{label}-landed");
         }
-        await Go(0,5,rearRail,4);
+        await Go(0,1,rearRail,4);await Go(0,1,frontRail+1,4);await Go(0,14,frontRail+1,4);
+        await Go(0,14,10,4);await Go(0,12,10,4);await Go(0,12,rearRail-1,4);
+        await Go(0,5,rearRail-1,4);await Go(0,5,rearRail,4);
         await Drop(new PlayerInput(0,1),"rear-rail-drop");
         await Go(0,5,7,2);await Go(0,11,7,4);await Go(0,11,rearRail,4);
         await Go(0,21,rearRail,4);await Go(0,21,frontRail,4);await Go(0,18,frontRail,4);
@@ -95,9 +98,11 @@ public partial class PlaytestDriver
         }
         await Go(0,2,rearRail,4);
         await Go(0,11,rearRail,4);await Go(0,11,7,4);await Capture("up-and-down-green-crown");
-        await Go(0,5,7,2);await Go(0,5,14,2);await Go(0,11,14,0);
+        await Go(0,11,8,4);await Go(0,5,8,2);await Go(0,5,15,2);await Go(0,11,15,0);
         await Capture("up-and-down-low-deck");
-        await Go(0,18,14,2);await Go(0,18,22,2);
+        await Go(0,11,22,0);
+        await Capture("up-and-down-low-under-ring");
+        await Go(0,11,15,0);await Go(0,18,15,2);await Go(0,18,22,2);
         await Capture("up-and-down-pier-under-ring");
         await Go(0,18,21,2);await Go(0,11,21,0);await Go(0,11,23,0);
         await Go(0,11,14,0);await Go(0,5,14,2);await Go(0,5,21,2);

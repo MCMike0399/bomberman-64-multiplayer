@@ -386,9 +386,11 @@ jitter to avoid reflected-deck banding.
 The graphical `water-surface` journey pins the water clock at three wave phases
 and samples clear water across all lighting profiles and presets. High samples
 above the speckle limit use a matched reflection-off frame to measure added
-contrast. A separate paired column check requires visible scene reflections. Its
-fixed 1600×1000 pixel probes require the ordinary battle camera; inspect the
-captures as well. `visual-glitches` separately protects foam/fire depth ordering.
+contrast. The widened crown link narrows the east sample, so that patch runs
+along the water channel. Paired samples below the lighthouse and east sea stack
+require visible scene reflections in open sea. These 1600×1000 pixel probes
+use the ordinary battle camera. Inspect the captures as well. `visual-glitches`
+separately protects foam/fire depth ordering.
 Godot's [screen-reading contract](https://docs.godotengine.org/en/stable/tutorials/shaders/screen-reading_shaders.html)
 explains why the opaque depth/color copy includes foreground occluders; it cannot
 supply hidden surfaces for a reflected ray.

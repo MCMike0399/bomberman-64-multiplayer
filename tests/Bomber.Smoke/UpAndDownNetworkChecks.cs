@@ -39,7 +39,11 @@ internal static class UpAndDownNetworkChecks
         }
         await Pump(()=>stage is not null&&state is {} s&&s.GetProperty("phase").GetInt32()==1);
         var data=stage!.Value;int width=data.GetProperty("width").GetInt32();
-        Check(data.GetProperty("cells")[21*width+18].GetProperty("below").GetProperty("t").GetInt32()==2,"live network stage carries the middle-pier underpass");
+        var cells = data.GetProperty("cells");
+        Check(cells[21*width+18].GetProperty("below").GetProperty("t").GetInt32()==2,"live network stage carries the middle-pier underpass");
+        Check(cells[22*width+18].GetProperty("t").GetInt32()==4 &&
+            cells[22*width+18].GetProperty("below").GetProperty("t").GetInt32()==2,
+            "live network stage carries both floors of the widened front rail");
         Check(data.GetProperty("cells")[12*width+3].GetProperty("t").GetInt32()==2&&
             data.GetProperty("cells")[12*width+20].GetProperty("t").GetInt32()==2,"live network stage carries both side-drop landing edges");
         JsonElement Player()=>state!.Value.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==host.PlayerId);
@@ -54,6 +58,8 @@ internal static class UpAndDownNetworkChecks
             Check(Math.Abs(Player().GetProperty("y").GetSingle()-y)<.04f,$"live peer observes route {x},{z} at height {y}");
         }
         float rearRail=MathF.Floor(Player().GetProperty("z").GetSingle())+.5f;
+        await Go(2.5f,rearRail-1,4);
+        await Go(5.5f,rearRail-1,4);
         await Go(5.5f,rearRail,4);
         host.SendInput(0,new PlayerInput(0,1));
         await Pump(()=>Player().GetProperty("falling").GetBoolean());
