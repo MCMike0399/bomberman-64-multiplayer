@@ -15,7 +15,7 @@ public partial class PlaytestDriver
     private async Task PostMatch()
     {
         await Results();
-        var settings=new SessionSettings(Bots:0,Wins:1,Ghosts:false){Hosting="server"};
+        var settings=new SessionSettings(Bots:0,Wins:1,Ghosts:false,RoundSeconds:180){Hosting="server"};
         await using var owner=await NetworkSession.ConnectAsync(new Uri(_server),"Map selection owner",settings,NetworkMode.CreatePrivate);
         // This fixture owner has no game loop. Keep it live like a client; a ~15
         // minute software-rendered match otherwise overflowed its control queue
@@ -34,10 +34,15 @@ public partial class PlaytestDriver
         Check(_root.ScreenName=="Match"&&ReferenceEquals(guest,_root.ActiveSession)&&guest.Status=="Connected","a second Esc resumes the same connected private match");
         await KeyPress(Key.Escape);await ActivateNamed("ResumeGame");
         Check(_root.ScreenName=="Match"&&ReferenceEquals(guest,_root.ActiveSession),"the Resume game button returns to the same private match");
+        await Until(()=>State.GetProperty("timeLeft").GetSingle()<=179,"online HUD has an accepted shortened countdown");
+        var fuse=_root.FindChildren("*","",true,false).OfType<FuseClock>().Single();
+        Check(fuse.Fuse<1&&Math.Abs(fuse.Fuse-State.GetProperty("timeLeft").GetSingle()/180)<.0001f&&!fuse.BurstVisible,
+            "online fuse length follows the server clock and configured round duration");
         await NetworkTap(guest,new PlayerInput(0,0,A:true));
         await Until(()=>_root.LatestState is {} finish&&finish.GetProperty("phase").GetInt32()==3,"online match publishes its arena finish before results");
         Check(_root.ScreenName=="Match"&&guest.Party?.Phase=="playing","online guest remains in the battle during the finish announcement");
         Check(VisibleText(_root).Contains("Game!",StringComparison.Ordinal)&&VisibleText(_root).Contains("Map selection owner wins the match!",StringComparison.Ordinal),"online guest sees the authoritative winner announcement");
+        Check(fuse.Fuse>0&&!fuse.BurstVisible,"online early finish does not detonate the HUD bomb");
         await Capture("online-match-finish-announcement");
         CtlKey(Key.Escape,true);CtlKey(Key.Escape,false);
         Check(_root.ScreenName=="Pause","Esc opens the game menu during the match finish announcement");
