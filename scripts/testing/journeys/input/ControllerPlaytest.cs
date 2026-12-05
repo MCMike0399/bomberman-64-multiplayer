@@ -245,14 +245,54 @@ public partial class PlaytestDriver
             CtlAxis(id,JoyAxis.LeftY,0);await ControllerFrames(2);CtlAxis(id,JoyAxis.LeftY,-.65f);await ControllerFrames(2);
             Check(FindButton("LOCAL BATTLE").HasFocus(),pad.Name+": neutral release rearms the same direction");
             CtlAxis(id,JoyAxis.LeftY,0);await ControllerFrames(2);
+            CtlAxis(id,JoyAxis.LeftY,.48f);await ControllerFrames(16);
+            Check(FindButton("ONLINE BATTLE").HasFocus(),pad.Name+": a sustained shallow tilt moves exactly one visible menu item");
+            CtlAxis(id,JoyAxis.LeftX,.4f);CtlAxis(id,JoyAxis.LeftY,0);await ControllerFrames(16);
+            Check(FindButton("ONLINE BATTLE").HasFocus(),pad.Name+": a weak other axis cannot repeat a released direction");
+            CtlAxis(id,JoyAxis.LeftX,0);await ControllerFrames(2);
+            FindButton("LOCAL BATTLE").GrabFocus();await ControllerFrames(1);
             CtlAxis(id,JoyAxis.LeftX,.6f);CtlAxis(id,JoyAxis.LeftY,.65f);await ControllerFrames(2);
             Check(FindButton("ONLINE BATTLE").HasFocus(),pad.Name+": diagonal stick selects a single menu direction");
             CtlAxis(id,JoyAxis.LeftX,.68f);await ControllerFrames(2);
             Check(FindButton("ONLINE BATTLE").HasFocus(),pad.Name+": near-diagonal noise keeps its navigation axis");
             CtlAxis(id,JoyAxis.LeftX,0);CtlAxis(id,JoyAxis.LeftY,0);await ControllerFrames(2);FindButton("LOCAL BATTLE").GrabFocus();await ControllerFrames(1);
         }
-        CtlButton(12,JoyButton.DpadDown,true);await ControllerFrames(2);CtlButton(12,JoyButton.DpadDown,false);await ControllerFrames(2);
-        Check(FindButton("ONLINE BATTLE").HasFocus(),"canonical D-pad navigates real menu");
+        var hub=ControllerHub.Current;
+        CtlAxis(12,JoyAxis.LeftY,.8f);await ControllerFrames(2);
+        Check(FindButton("ONLINE BATTLE").HasFocus(),"one canonical stick tilt changes menu focus before interruption");
+        hub.Notification((int)Node.NotificationApplicationFocusOut);
+        try {await Frames(16);Check(FindButton("ONLINE BATTLE").HasFocus(),"menu stick does not repeat while application focus is out");}
+        finally {hub.Notification((int)Node.NotificationApplicationFocusIn);}
+        await ControllerFrames(16);
+        Check(FindButton("ONLINE BATTLE").HasFocus(),"focus restoration does not treat a stale held stick as a new menu tilt");
+        CtlAxis(12,JoyAxis.LeftY,.34f);await ControllerFrames(2);
+        CtlAxis(12,JoyAxis.LeftY,-.8f);await ControllerFrames(2);
+        Check(FindButton("LOCAL BATTLE").HasFocus(),"a fresh stick tilt works after settling to sub-threshold drift following focus restoration");
+
+        CtlAxis(12,JoyAxis.LeftY,.8f);await ControllerFrames(2);
+        Check(FindButton("ONLINE BATTLE").HasFocus(),"the original device navigates before runtime-ID reuse");
+        hub.OverrideDevicesForPlaytest([new(12,"qa-replacement","Replacement Gamepad"),QaPads[1],QaPads[2]]);
+        await ControllerFrames(16);
+        Check(FindButton("ONLINE BATTLE").HasFocus(),"a replacement pad using the same runtime ID cannot inherit a menu hold");
+        CtlAxis(12,JoyAxis.LeftY,0);await ControllerFrames(2);
+        hub.OverrideDevicesForPlaytest(QaPads);await ControllerFrames(2);
+        CtlAxis(12,JoyAxis.LeftY,-.8f);await ControllerFrames(2);
+        Check(FindButton("LOCAL BATTLE").HasFocus(),"a centered rediscovered pad accepts a fresh tilt");
+
+        // The held stick must not move focus when a D-pad step finishes.
+        CtlButton(12,JoyButton.DpadDown,true);await ControllerFrames(2);CtlButton(12,JoyButton.DpadDown,false);await ControllerFrames(16);
+        Check(FindButton("ONLINE BATTLE").HasFocus(),"canonical D-pad moves once and releasing it does not revive the held stick");
+        CtlAxis(12,JoyAxis.LeftY,0);await ControllerFrames(2);
+        CtlButton(12,JoyButton.DpadUp,true);await ControllerFrames(2);
+        Check(FindButton("LOCAL BATTLE").HasFocus(),"D-pad moves immediately while the stick is resting");
+        CtlButton(12,JoyButton.DpadUp,false);CtlAxis(12,JoyAxis.LeftY,.8f);await ControllerFrames(2);
+        Check(FindButton("ONLINE BATTLE").HasFocus(),"fresh tilt in the same frame as a D-pad release is not swallowed");
+        CtlButton(12,JoyButton.DpadUp,true);CtlButton(12,JoyButton.DpadUp,false);await ControllerFrames(16);
+        Check(FindButton("LOCAL BATTLE").HasFocus(),"sub-frame D-pad tap takes effect and cancels a competing held stick");
+        CtlAxis(12,JoyAxis.LeftY,0);await ControllerFrames(2);
+        CtlAxis(12,JoyAxis.LeftY,.8f);await ControllerFrames(2);
+        CtlAxis(12,JoyAxis.LeftY,0);await ControllerFrames(2);
+        Check(FindButton("ONLINE BATTLE").HasFocus(),"a fresh tilt works again after sub-frame D-pad priority");
         Event("controller-menu-map",new {accept=EngineInput.IsActionPressed("ui_accept"),events=InputMap.ActionGetEvents("ui_accept").Select(e=>e.AsText()).ToArray()});
         CtlButton(12,JoyButton.A,true);await ControllerFrames(1);Event("controller-menu-pressed",new {screen=_root.ScreenName,accept=EngineInput.IsActionPressed("ui_accept")});CtlButton(12,JoyButton.A,false);await ControllerFrames(4);Event("controller-menu-released",new {screen=_root.ScreenName});Check(_root.ScreenName=="Online","canonical south confirms real online menu");
         CtlButton(12,JoyButton.B,true);await ControllerFrames(1);CtlButton(12,JoyButton.B,false);await ControllerFrames(4);Check(_root.ScreenName=="Modes","canonical east backs out of menu");await Capture("controllers-menu-events");
@@ -442,7 +482,10 @@ public partial class PlaytestDriver
         _root.StartLocal(new SessionSettings(Stage:"rock-garden",Bots:0),1,practice:true);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"retained-binding menu trial reaches fight",150);
         var session=_root.ActiveSession;var bindings=hub.Bindings;
-        _root.Navigate("Results");await ControllerFrames(3);FindButton("MAP SELECT").GrabFocus();await ControllerFrames(1);
+        CtlAxis(1001,JoyAxis.LeftX,.75f);await ControllerFrames(2);
+        _root.Navigate("Results");await ControllerFrames(16);
+        Check(FindButton("MAP SELECT").HasFocus(),"a held match stick does not scroll Results until centered");
+        CtlAxis(1001,JoyAxis.LeftX,0);await ControllerFrames(2);
         foreach(float value in new[]{.3f,.35f,.42f,.48f,.65f}){CtlAxis(1001,JoyAxis.LeftX,value);await ControllerFrames(1);}
         Check(FindButton("MODE SELECT").HasFocus(),"results analog navigation works while match controller bindings remain attached");
         CtlAxis(1001,JoyAxis.LeftX,0);await ControllerFrames(2);

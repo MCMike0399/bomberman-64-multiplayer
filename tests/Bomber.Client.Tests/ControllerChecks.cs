@@ -5,6 +5,58 @@ using Bomber.Game.Matches;
 
 static class ControllerChecks
 {
+    private static void MenuStickTraces(Action<bool,string> check)
+    {
+        // Replay the same gestures with different process rates, quantized reports and gaps
+        // between reports. Between reports the game polls the last known position.
+        foreach(var (hz,reportStride,levels) in new[]{(30,1,127),(60,5,127),(144,11,31)})
+        foreach(int direction in new[]{1,2,3,4})
+        {
+            const int seed=20261205;
+            var random=new Random(seed+direction);
+            var nav=new MenuStickNavigation();
+            double frameTime=1d/hz;
+            var steps=new List<(double At,int Direction)>();
+            float Quantize(float value)=>MathF.Round(value*levels)/levels;
+            void Replay(double duration,Func<(float Along,float Across)> report,bool stationary=false)
+            {
+                steps.Clear();
+                float x=0,y=0;
+                for(int frame=0;frame<(int)Math.Ceiling(hz*duration);frame++)
+                {
+                    if(frame==0||!stationary&&frame%reportStride==0)
+                    {
+                        var (along,across)=report();
+                        (x,y)=direction switch
+                        {1=>(-along,across),2=>(along,across),3=>(across,-along),_=>(across,along)};
+                        x=Quantize(x);y=Quantize(y);
+                    }
+                    int step=nav.Step(x,y,frameTime);
+                    if(step!=0)steps.Add((frame*frameTime,step));
+                }
+            }
+            string replay=$"{hz} FPS, report stride {reportStride}, {levels} levels, seed {seed+direction}, direction {direction}";
+            float Noise(float radius)=>((float)random.NextDouble()*2-1)*radius;
+            Replay(.7,()=>(.17f+Noise(.10f),-.13f+Noise(.12f)));
+            check(steps.Count==0,$"{replay}: biased idle noise is silent");
+            Replay(.6,()=>(.49f+Noise(.025f),Noise(.18f)));
+            check(steps.SequenceEqual(new[]{(0d,direction)}),$"{replay}: noisy shallow tilt steps once");
+            Replay(.65,()=>(.18f+Noise(.07f),.37f+Noise(.04f)));
+            check(steps.Count==0,$"{replay}: a perpendicular residual below press does not scroll");
+            Replay(.57,()=>(.75f,.05f),stationary:true);
+            check(steps.Count==3&&steps.All(step=>step.Direction==direction)
+                &&steps[0].At==0&&steps[1].At>=.39&&steps[1].At<=.4+frameTime+.001
+                &&steps[2].At-steps[1].At>=.119&&steps[2].At-steps[1].At<=.12+frameTime+.001,
+                $"{replay}: one report sustains timed repeats, got {string.Join(", ",steps)}");
+            Replay(.25,()=>(.62f+Noise(.035f),.62f+Noise(.035f)));
+            check(steps.Count>0&&steps.All(step=>step.Direction==direction),
+                $"{replay}: uneven diagonal reports keep the held axis");
+            int turn=direction is 1 or 2?4:2;
+            Replay(.12,()=>(.10f,.75f),stationary:true);
+            check(steps.SequenceEqual(new[]{(0d,turn)}),$"{replay}: an intentional right-angle turn takes effect immediately");
+        }
+    }
+
     public static void Run(Action<bool,string> check,Action<Action,string> throws)
     {
         static bool Near(float a,float b,float tolerance=.00001f)=>Math.Abs(a-b)<=tolerance;
@@ -12,11 +64,29 @@ static class ControllerChecks
         var menu=new MenuStickNavigation();
         check(menu.Step(0,.3f,.016)==0&&menu.Step(0,.44f,.016)==0&&menu.Step(0,.46f,.016)==4,"Menu stick activates on gradual press threshold crossing");
         check(menu.Step(0,.4f,.1)==0&&menu.Step(0,.35f,.1)==0,"Menu hysteresis does not retrigger around press threshold");
-        check(menu.Step(0,.6f,.21)==4&&menu.Step(0,.6f,.13)==4,"Menu held direction repeats independently of motion report frequency");
+        check(menu.Step(0,.6f,.21)==0&&menu.Step(0,.6f,.39)==0&&menu.Step(0,.6f,.02)==4
+            &&menu.Step(0,.6f,.13)==4,"Menu hold starts repeating only after a firm tilt and a fresh delay");
         check(menu.Step(0,-.6f,.01)==3,"Menu reversal is immediate without neutral report");
         check(menu.Step(0,0,.01)==0&&menu.Step(0,-.6f,.01)==3,"Menu neutral release rearms direction");
         menu.Reset();check(menu.Step(.6f,.65f,0)==4&&menu.Step(.68f,.65f,.01)==0,"Near-diagonal menu noise does not switch navigation axes");
         check(menu.Step(float.NaN,0,0)==0&&menu.Step(0,.6f,0)==4,"Malformed menu motion resets safely");
+        menu.Reset();
+        check(menu.Step(0,.48f,0)==4&&menu.Step(0,.48f,.5)==0,
+            "A deliberate shallow tilt moves once without auto-scrolling");
+        menu.Reset();
+        check(menu.Step(0,.7f,0)==4&&menu.Step(.4f,0,.5)==0&&menu.Step(.4f,0,.5)==0
+            &&menu.Step(0,.7f,0)==4,"A weak perpendicular axis cannot keep the released direction latched");
+        menu.Reset();
+        check(menu.Step(0,.8f,0)==4&&menu.Step(0,.52f,.35)==0&&menu.Step(0,.54f,.06)==4
+            &&menu.Step(0,.49f,.6)==0&&menu.Step(0,.53f,.6)==0,
+            "Firm hold tolerates small dips but downshifting to a nudge stops repetition");
+        menu.RequireNeutral();
+        check(menu.Step(0,.8f,1)==0&&menu.Step(float.NaN,0,.1)==0&&menu.Step(0,.8f,1)==0
+            &&menu.Step(.16f,.34f,.01)==0&&menu.Step(0,.8f,.01)==4,
+            "A stale hold or malformed reading cannot arm menu navigation; a fresh tilt after drifting rest does");
+        check(menu.Step(0,.8f,2)==4&&menu.Step(0,.8f,.01)==0&&menu.Step(0,.8f,.12)==4,
+            "A stalled frame emits at most one repeat and resumes without a queued burst");
+        MenuStickTraces(check);
         var cardinal=InputPolicy.Resolve(new PlayerInput(1,0));
         var diagonal=InputPolicy.Resolve(new PlayerInput(1,1));
         var analog=InputPolicy.Resolve(default,new PlayerInput(.3f,.4f));
