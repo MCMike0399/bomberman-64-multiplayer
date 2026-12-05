@@ -2,7 +2,7 @@
 
 Lost at Sea is a flat salvage observatory where a stingray circles a submerged
 wreck. Violet glass rewards long slides, while the rubber treads and pale rim let players
-stop sharply. Four corner-sector beacons announce incoming waves. The same
+stop sharply. Four corner-sector beacons announce incoming waves and Hurry blasts. The same
 authority governs local, dedicated-server and player-hosted matches.
 
 ## Inspected source and explicit adaptations
@@ -75,12 +75,16 @@ before turns and compensates its own observed lateral momentum; timed searches
 budget extra traversal time. Every difficulty uses the same physical traction.
 
 The first beacon is seeded by match and round. The warning rotates clockwise
-through all four sectors. The amber lens, audible cue and marked footprint stay
-committed for 3.2 seconds. The wash contacts the marked area once at the start
-of its 0.62-second splash. In ordinary fights it knocks players down. In Hurry
-it consumes a heart or eliminates a player and returns more quickly. A warning
-already under way keeps its original timing when Hurry starts. Practice has no
-surges. CPU planning reads the same footprint and impact timing as players.
+through all four sectors. The lit lens, audible cue and marked footprint stay
+committed for 3.2 seconds. In ordinary fights the wave knocks players down once
+at impact, followed by a 0.62-second wash. In Hurry the red-marked sector
+explodes once at impact and eliminates every living player inside its footprint.
+Hearts, brief invulnerability, treads and being lifted above the deck do not
+protect against the blast. A warning already under way changes to a blast
+warning without restarting its countdown when Hurry begins. An ordinary impact
+that has already happened remains a wash while it fades. Impacts return more
+quickly in Hurry. Practice has no surges. CPU planning reads the same footprint
+and impact timing as players.
 
 The opening lap floods one sector at a time. From the fifth surge of a round,
 every other surge is a **swell set**: the announced sector and its diagonally
@@ -90,12 +94,12 @@ the point.
 
 The rubber tread inside each sector is a **brace point** during ordinary
 fights. A player standing on any tread at impact is untouched, so the flooding
-sector's tread becomes a contested safe spot. Hurry's surges sweep the treads
-too, which keeps Hurry decisive. CPUs evacuate the whole marked footprint,
-including its tread; a CPU caught on a tread is still braced. Letting CPUs
+sector's tread becomes a contested safe spot. Hurry's blast covers the treads
+too. CPUs evacuate the whole marked footprint, including its tread. A CPU
+caught on a tread still braces against an ordinary wave. Letting CPUs
 route onto brace points led them into crowded dead ends and inverted the
-Hard/Medium tournament order (`Bomber.Ai.Tests`, 2026-12-04). Free resting bombs on
-the glass inside a flooded sector are carried toward the middle of the court at
+Hard/Medium tournament order (`Bomber.Ai.Tests`, 2026-12-04). A wave or blast
+launches free resting bombs on glass inside the marked sector toward the middle at
 6 cells per second. They then use the ordinary rolling path: glass carries them
 about ten cells, the rim and rubber stop them, and collisions, players and
 fuses behave as for a kicked bomb. Bombs on the rim or a tread, carried bombs
@@ -104,11 +108,12 @@ blast. Ordinary knockdown or elimination handles
 anything held by the victim.
 
 The authoritative snapshot carries the active beacon index, its elapsed time,
-a `twin` flag for a swell set and a `brace` flag that is false in Hurry. Brace and wash-carried bombs publish
-`sea-surge-brace` and `sea-surge-bomb` presentation events, and a swell set's
+a `twin` flag for a swell set and a `brace` flag that is false for a blast.
+Accepted blasts publish `sea-surge-blast` once per struck sector. Brace and
+launched bombs publish `sea-surge-brace` and `sea-surge-bomb` events, and a swell set's
 warnings carry the reason `swell-set`. The client bounds these snapshot
 values and uses the shared sector geometry to draw the warning; a surge without
-`twin` reads as a single sector and one without `brace` shows no brace cue. Published clients and servers need a
+`twin` reads as a single sector and one without `brace` shows neither brace nor blast cues. Published clients and servers need a
 coordinated release so both show and resolve the same floor hazard.
 
 The swell set, brace points and wash-carried bombs were added on 2026-12-04 at
@@ -128,7 +133,10 @@ new outboard mass sits below it. The deck carries four dark ribbed runways
 with hazard-striped edges, orange rescue beacons and a submerged winch hatch.
 The orange warning footprint turns into a cyan wash at the accepted impact.
 Three lanterns on the rim around each sector's corner count in the warning,
-lighting one by one and flashing cyan at impact. In ordinary fights the flooding
+lighting one by one and flashing cyan at impact. In Hurry the warning and
+lanterns turn red, then the sector flashes white-hot, with a square shock
+front, fireballs and the usual burn-out for eliminated players. The HUD calls
+these beacon blasts. In ordinary fights the flooding
 sector's rubber tread pulses cyan to show where players can brace, and a rolling ocean swell
 approaches from that side of the pontoon, breaking at impact. Floating props
 ride the swell as it passes. A swell set shows two footprints, two lantern
@@ -153,32 +161,31 @@ Focused `Bomber.Game.Tests -- --lost-at-sea` checks terrain, eight rim seats,
 ordinary-input coasting/countersteering, immediate rim stops, unchanged ordinary
 arenas, planted carried aim, finite settling/reset, real kicked-bomb glass/rim
 contrast with unchanged fuses, seeded scalable cargo, all four warnings,
-an ordinary knockdown, Hurry escape/impact, the first swell set flooding both
-opposite corners, a tread brace against an ordinary surge but not a Hurry
-wash, and wash-carried glass bombs beside unmoved tread and dry bombs.
+an ordinary knockdown, Hurry escape and lethal impact through a heart, a warning
+that upgrades mid-countdown, both sectors of a swell set in ordinary play and
+Hurry, treads bracing against a wave but not a blast, and wash-carried glass
+bombs beside unmoved tread and dry bombs.
 The `lost-at-sea` journey adds actual menu/scene construction, presets/lighting,
 the swimming stingray, rim/glass input comparison, a real kicked-bomb slide, eight-player CPU
-combat and the warning/impact on the rendered deck, including the rim count-in,
-tread brace signal and incoming swell. Graphical runs also wait for the first
-swell set of an ordinary four-seat round, about 90 seconds, and capture its two
-footprints and swells. `lost-at-sea-network`
-drives real dedicated and peer rooms, with a second client witnessing the stage,
-post-release inertia and the active beacon.
+combat and the rendered Hurry countdown, fireballs and elimination. Graphical
+runs also wait for the first swell set of an ordinary four-seat round, about
+90 seconds, and capture its two footprints, bracing treads and ocean swells.
+`lost-at-sea-network` drives real dedicated and peer rooms, with a second
+client witnessing the stage, post-release inertia, ordinary warning and
+Hurry blast warning and impact.
 Both are in `tour-25`, included in `all`; the local case is also in core headless
 and stage fidelity. The graphical `lost-at-sea-depth-witness` checks the ray
 against hidden controls across presets, pause and a full swim. Use the rendered
 captures to judge the glass, stingray visibility and gameplay readability.
 
-## Current gameplay verification
+## Historical verification
 
-The December 1 authority run passes ten focused checks, including all four
+The 2026-12-01 authority run passes ten focused checks, including all four
 beacons, warning before impact, ordinary knockdown and an input-driven escape
 from Hurry. Its Release-mode CPU soak passes all 12 stage cases. The exported
 Mac client passes 44 assertions across dedicated and peer rooms with zero
 runtime errors. The remote observer sees an active beacon and actual glass
 inertia. The shared source headless profile also passes.
-
-## Historical verification
 
 Source verification on 2026-11-15: all 4,052 game and 494 client checks passed;
 the eight focused authority checks and twelve 2,700-tick CPU soaks passed (longest

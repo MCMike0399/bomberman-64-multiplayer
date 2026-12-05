@@ -1,5 +1,6 @@
 using Godot;
 using BlastCircuit.Arena;
+using BlastCircuit.Arena.Effects;
 using BlastCircuit.Arena.Stages;
 using BlastCircuit.Rendering;
 using BlastCircuit.UI.Menu;
@@ -399,6 +400,9 @@ public partial class PlaytestDriver
                 "Hurry selects the northwest beacon and its own surge");
             var sector=(MeshInstance3D)LightingArena.FindChild("SalvageBeaconSector",true,false)!;
             await WaitState(_=>sector.Visible,"the northwest hazard footprint is visible before impact on Low",15);
+            var sectorPaint=(ShaderMaterial)sector.MaterialOverride;
+            Check(sectorPaint.GetShaderParameter("blast").AsBool()&&!sectorPaint.GetShaderParameter("impact").AsBool(),
+                "the marked sector charges red before the accepted blast");
             var active=(MeshInstance3D)LightingArena.FindChild("CoralOrangeTower6_6",true,false)!.FindChild("BeaconLampLens",true,false)!;
             var idle=(MeshInstance3D)LightingArena.FindChild("CoralOrangeTower14_6",true,false)!.FindChild("BeaconLampLens",true,false)!;
             Check(((StandardMaterial3D)active.MaterialOverride).EmissionEnergyMultiplier>
@@ -413,19 +417,24 @@ public partial class PlaytestDriver
                 "the northwest rim lanterns count in the warning while other sectors stay dark");
             var grip=(MeshInstance3D)LightingArena.FindChild("SalvageGripTread0",true,false)!;
             Check(((ShaderMaterial)grip.MaterialOverride).GetShaderParameter("brace").AsSingle()==0,
-                "Hurry surges sweep the treads, so the flooding sector's tread offers no brace signal");
+                "the charging blast offers no tread brace");
             var swellCrest=(Node3D)LightingArena.FindChild("OceanSwellCrest0",true,false)!;
             await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=2.2f,"the warning reaches its last lantern",90);
-            Check(swellCrest.Visible&&swellCrest.GlobalPosition.X<-1&&LensEnergy("SurgeCountInLantern0_2")>1,
-                "an ocean swell rolls toward the west side as all three lanterns light");
+            Check(!swellCrest.Visible&&LensEnergy("SurgeCountInLantern0_2")>1&&
+                !AuditDescendants(LightingArena).OfType<ExplosionView>().Any(),
+                "three lanterns finish the countdown without a wave or premature blast");
             await Capture("lost-at-sea-beacon-warning-high",0);
             await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=LostAtSeaRules.WarningSeconds,
-                "the accepted beacon warning arrives as a wave",160);
+                "the marked sector reaches its accepted blast",160);
             Check(!Player.GetProperty("alive").GetBoolean()&&State.GetProperty("players")[1].GetProperty("alive").GetBoolean(),
-                "the wave takes out the player in its footprint and spares the opposite side");
-            await Capture("lost-at-sea-beacon-impact",0);
+                "the explosion eliminates the player in its footprint and spares the opposite side");
+            await WaitState(_=>sectorPaint.GetShaderParameter("impact").AsBool(),"the sector flashes on the accepted impact",10);
+            Check(AuditDescendants(LightingArena).OfType<ExplosionView>().Count()==4&&
+                AuditDescendants(LightingArena).OfType<BurnoutEffect>().Count()==1&&!swellCrest.Visible,
+                "the sector renders fireballs and a burn-out instead of a water exit");
+            await Capture("lost-at-sea-beacon-impact",3);
             await WaitState(s=>s.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Null&&deckLight.Visible,
-                "decorative deck light returns after the wave recedes",40);
+                "decorative deck light returns after the blast fades",40);
             if(!_headless)
             {
                 // Four idle corner seats: the fifth surge of an ordinary round is the first swell set.
@@ -437,7 +446,9 @@ public partial class PlaytestDriver
                 await WaitState(s=>s.GetProperty("seaSurge").GetProperty("age").GetSingle()>=2.2f,"the swell set reaches its last lantern",90);
                 var sectors=new[]{"SalvageBeaconSector","SalvageSwellSetSector","OceanSwellCrest0","OceanSwellCrest1"}
                     .Select(name=>(Node3D)LightingArena.FindChild(name,true,false)!).ToArray();
-                Check(sectors.All(node=>node.Visible),"a swell set marks two opposite sectors and rolls two ocean swells");
+                Check(sectors.All(node=>node.Visible)&&sectors.Take(2).Cast<MeshInstance3D>().All(node=>
+                    !((ShaderMaterial)node.MaterialOverride).GetShaderParameter("blast").AsBool()),
+                    "an ordinary swell set marks two sectors and rolls two ocean swells");
                 int bracing=Enumerable.Range(0,LostAtSeaRules.BeaconCount).Count(index=>
                     ((ShaderMaterial)((MeshInstance3D)LightingArena.FindChild("SalvageGripTread"+index,true,false)!).MaterialOverride)
                     .GetShaderParameter("brace").AsSingle()>0);
@@ -460,7 +471,7 @@ public partial class PlaytestDriver
     {
         foreach(var mode in new[]{NetworkMode.CreatePrivate,NetworkMode.CreatePeer})
         {
-            var settings=new SessionSettings(Stage:BlastStages.LostAtSea,Bots:0,SuddenDeath:false)
+            var settings=new SessionSettings(Stage:BlastStages.LostAtSea,Bots:0,RoundSeconds:80)
                 {Hosting=mode==NetworkMode.CreatePeer?"peer":"server",Advanced=new AdvancedRules{BlockPercent=0}};
             await _root.StartOnlineAsync(new Uri(_server),"Sea host",settings,mode);
             var host=(NetworkSession)_root.ActiveSession!;
@@ -480,8 +491,8 @@ public partial class PlaytestDriver
                 Input(0,default);float released=Player.GetProperty("x").GetSingle();clock.Restart();
                 while(Player.GetProperty("x").GetSingle()<released+.35f&&clock.Elapsed.TotalSeconds<3){await Frames(1);await Task.Delay(16);}
                 Check(Player.GetProperty("x").GetSingle()>released+.3f,mode+" authoritative glass inertia survives actual network input release");
-                bool stageSeen=false,coastSeen=false,surgeSeen=false;clock.Restart();
-                while(clock.Elapsed.TotalSeconds<22&&!(stageSeen&&coastSeen&&surgeSeen))
+                bool stageSeen=false,coastSeen=false,surgeSeen=false,blastWarningSeen=false,blastSeen=false;clock.Restart();
+                while(clock.Elapsed.TotalSeconds<32&&!(stageSeen&&coastSeen&&surgeSeen&&blastWarningSeen&&blastSeen))
                 {
                     await Frames(1);await Task.Delay(16);
                     foreach(var frame in observer.DrainMessages())
@@ -491,12 +502,20 @@ public partial class PlaytestDriver
                         if(kind=="state")
                         {
                             coastSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>released+.3f);
-                            surgeSeen|=data.GetProperty("seaSurge").ValueKind==System.Text.Json.JsonValueKind.Object;
+                            var surge=data.GetProperty("seaSurge");
+                            if(surge.ValueKind==System.Text.Json.JsonValueKind.Object)
+                            {
+                                surgeSeen|=surge.GetProperty("brace").GetBoolean();
+                                blastWarningSeen|=!surge.GetProperty("brace").GetBoolean()&&
+                                    surge.GetProperty("age").GetSingle()<LostAtSeaRules.WarningSeconds;
+                            }
+                            blastSeen|=data.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="sea-surge-blast");
                         }
                     }
                 }
                 Check(stageSeen&&coastSeen,mode+" second client observes the real stage and inertial ground movement");
-                Check(surgeSeen,mode+" second client receives the active beacon warning");
+                Check(surgeSeen,mode+" second client receives the ordinary beacon warning");
+                Check(blastWarningSeen&&blastSeen,mode+" second client receives the Hurry blast warning and accepted impact");
                 await Capture("lost-at-sea-network-"+mode.ToString().ToLowerInvariant());
             }
             finally{Input(0,default);GetTree().ProcessFrame-=pump;if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}

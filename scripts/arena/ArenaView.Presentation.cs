@@ -46,6 +46,16 @@ public partial class ArenaView
                 case "sea-surge-brace":PowerupMessage(PositionOf(e),"BRACED!",false);CountEffect(kind);break;
                 case "sea-surge-bomb":CountEffect(kind);break;
                 case "sea-surge-impact":_audio.Splash();break;
+                case "sea-surge-blast":
+                    const float spacing=2.65f,radius=1.5f;
+                    _audio.Blast(radius*2);
+                    _shake=Mathf.Max(_shake,.12f);
+                    CountEffect(kind);
+                    var center=PositionOf(e);
+                    foreach(int x in new[]{-1,1})foreach(int z in new[]{-1,1})
+                        _effects.AddChild(new ExplosionView(_art,radius,false,reducedDetail:true)
+                        {Name="SeaSectorFireball",Position=center+new Vector3(x*spacing,.38f,z*spacing)});
+                    break;
                 case "gutter-charge":_audio.Lift();break;
                 case "gutter-pressure":_audio.Splash();break;
                 case "ghost-latch":_audio.Lift();CountEffect(kind);break;
@@ -70,7 +80,6 @@ public partial class ArenaView
                         pos.Y=WaterHeight;
                     }
                     if(water)_effects.AddChild(new ExitEffect(_art,true){Position=pos+Vector3.Up*.12f});
-                    else if(reason=="sea-surge")_effects.AddChild(new ExitEffect(_art,true){Position=pos+Vector3.Up*.12f});
                     else if(reason is "columns" or "avalanche")
                     {
                         int width=_terrain!.Width;bool left=pos.X<width/2f;

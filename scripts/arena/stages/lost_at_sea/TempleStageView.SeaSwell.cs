@@ -44,7 +44,7 @@ public partial class TempleStageView
     private void ProcessSeaCountInLanterns(float progress)
     {
         bool night=_lighting?.Label=="Night";
-        int lit=_seaWashAccepted?SeaCountInLanterns:Math.Min(SeaCountInLanterns,(int)(progress*SeaCountInLanterns)+1);
+        int lit=_seaImpactAccepted?SeaCountInLanterns:Math.Min(SeaCountInLanterns,(int)(progress*SeaCountInLanterns)+1);
         for(int index=0;index<LostAtSeaRules.BeaconCount;index++)
         {
             bool struck=SeaSectorStruck(index);
@@ -58,10 +58,10 @@ public partial class TempleStageView
                     lens.EmissionEnergyMultiplier=0;
                     continue;
                 }
-                bool newest=!_seaWashAccepted&&step==lit-1;
-                lens.AlbedoColor=new Color(_seaWashAccepted?"c4f7ff":"ffbf4a");
-                lens.Emission=new Color(_seaWashAccepted?"72dcff":"ff9a2e");
-                lens.EmissionEnergyMultiplier=_seaWashAccepted?3.0f+.9f*PresentationMath.Sin(_seaVisualAge*23f)
+                bool newest=!_seaImpactAccepted&&step==lit-1;
+                lens.AlbedoColor=SeaSignalColor;
+                lens.Emission=SeaSignalEmission;
+                lens.EmissionEnergyMultiplier=_seaImpactAccepted?3.0f+.9f*PresentationMath.Sin(_seaVisualAge*23f)
                     :newest?2.6f+1.0f*PresentationMath.Sin(_seaVisualAge*14f):3.0f;
             }
         }
@@ -103,12 +103,12 @@ public partial class TempleStageView
             _seaCrestWater.AlbedoColor=new Color(new Color(_lighting?.Label=="Night"?"2d6690":"6cb2d6"),.72f);
         for(int index=0;index<LostAtSeaRules.BeaconCount&&slot<_seaCrests.Length;index++)
         {
-            if(!SeaSectorStruck(index)||_seaCrests[slot] is not {} crest)continue;
+            if(_seaVisualBlast||!SeaSectorStruck(index)||_seaCrests[slot] is not {} crest)continue;
             var beacon=LostAtSeaRules.Beacons[index];
             float side=beacon.X<Width/2?-1:1;
             float rest=side<0?-1.3f:Width+1.3f,far=side<0?-9.5f:Width+9.5f;
             float z=(beacon.Zone.Back+beacon.Zone.Front)/2,x,height;
-            if(!_seaWashAccepted)
+            if(!_seaImpactAccepted)
             {
                 float travel=Mathf.SmoothStep(0,1,progress);
                 x=Mathf.Lerp(far,rest,travel);height=Mathf.Lerp(.25f,1f,travel);

@@ -51,10 +51,9 @@ public static class LostAtSeaRules
         return Vector2.Normalize(new(source.X<10?1:-1,source.Z<10?1:-1));
     }
 
-    /// <summary>The flooding sector that reaches a deck point, or null where the wash
-    /// misses it. Ordinary surges spare anything on a rubber tread; Hurry's surges
-    /// do not. Where a swell set's two footprints overlap, the nearer beacon owns
-    /// the point.</summary>
+    /// <summary>The striking sector at a deck point, if any. Treads can shelter players
+    /// from ordinary waves but not Hurry blasts. Where a swell set's two footprints
+    /// overlap, the nearer beacon owns the point.</summary>
     public static int? StrikingBeacon(int beacon,bool swellSet,bool treadsBrace,float x,float z)
     {
         if(treadsBrace&&OnTread(x,z))return null;

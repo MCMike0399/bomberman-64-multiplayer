@@ -42,7 +42,7 @@
     {
       "id": "scripts/arena/ArenaView.Presentation.cs:Box:1",
       "file": "scripts/arena/ArenaView.Presentation.cs",
-      "line": 117,
+      "line": 126,
       "call": "Box(root,new(0,.4f,0),Vector3.One*(.12f+i*.008f),material,.02f)",
       "callSha256": "0178c6207261d6c8a388d29a0a255a49ceaab857fac0ed6fee0cb7efcf39fd15",
       "domain": "owned-generator-or-helper"
@@ -7258,7 +7258,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:newSurfaceTool:1",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 61,
+      "line": 67,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "owned-generator-or-helper"
@@ -7266,7 +7266,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:surface.Commit:1",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 64,
+      "line": 70,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "owned-generator-or-helper"
@@ -7274,7 +7274,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:1",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 95,
+      "line": 101,
       "call": "Box(hatch,Vector3.Zero,new(2.75f,.16f,2.3f),rubber,.09f)",
       "callSha256": "2ad953744cd9a6402837e75c889964eb8a446a6e0e8bd29da92734482b121cf8",
       "domain": "owned-generator-or-helper"
@@ -7282,7 +7282,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:2",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 96,
+      "line": 102,
       "call": "Box(hatch,new(0,.086f,0),new(2.56f,.024f,2.13f),enamel,.03f)",
       "callSha256": "e441c0eec0f0b174219dde8b0bd55970dfbd63ca46fdfe602ed4703444359fec",
       "domain": "owned-generator-or-helper"
@@ -7290,7 +7290,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:3",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 99,
+      "line": 105,
       "call": "Box(hatch,new(side*.8f,.107f,0),new(.28f,.018f,1.87f),orange,.008f)",
       "callSha256": "0268a74d9d91274ff1d40ec05e4c58ca2d21fb31e3d6b82e9c5a6dedaad44f0a",
       "domain": "owned-generator-or-helper"
@@ -7298,7 +7298,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:4",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 100,
+      "line": 106,
       "call": "Box(hatch,new(0,.116f,side*.81f),new(1.23f,.035f,.10f),rubber,.012f)",
       "callSha256": "0b31b75cef80621fdbaa33f52d9ee960ba14de3931602300e7e03a62d7a5ab06",
       "domain": "owned-generator-or-helper"
@@ -7306,7 +7306,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:5",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 206,
+      "line": 224,
       "call": "Box(root,new(0,height/2,0),new(.82f,height,.82f),wood,.045f)",
       "callSha256": "63e45c0cc3e2a1f19f567c1bf3ccc88cf251e0946455414f080f399257af97f9",
       "domain": "owned-generator-or-helper"
@@ -7314,7 +7314,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:6",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 211,
+      "line": 229,
       "call": "Box(root,new(0,height/2,z),new(.09f,height*1.1f,.035f),ends,.01f)",
       "callSha256": "52ee669c1308db3dc752146828d4291b2de7161887bc77f11ba5b61baca2945c",
       "domain": "owned-generator-or-helper"
@@ -7322,7 +7322,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:7",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 214,
+      "line": 232,
       "call": "Box(root,new(0,y,z),new(.87f,.075f,.055f),binding,.01f)",
       "callSha256": "75ea373d03e8b2bc58222341aeab439a94b763eee4763c9c8bde857f8a9a9bdf",
       "domain": "owned-generator-or-helper"
@@ -7330,7 +7330,7 @@
     {
       "id": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs:Box:8",
       "file": "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs",
-      "line": 216,
+      "line": 234,
       "call": "Box(root,new(0,height+.015f,0),new(.88f,.03f,.88f),ends,.015f)",
       "callSha256": "5c18e657123b6e40b8b4b59ed76978ec8dbd1458de787927e2e4009912b60606",
       "domain": "owned-generator-or-helper"
@@ -13397,7 +13397,7 @@
   },
   "domainSources": {
     "scripts/arena/ArenaView.Closure.cs": "b5cbb051aeca0ffd4619a78added7af87bdd6707b52a37c07135dfe5cb8f3c21",
-    "scripts/arena/ArenaView.Presentation.cs": "8e16862596914437d7886ac702a6bd313cf2425c2e260c913c59bc3cd0e27c2b",
+    "scripts/arena/ArenaView.Presentation.cs": "51d616979c65f1818b9edd30c776e21de029bbe6d149a62d7803c56465f555be",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
     "scripts/arena/ArenaView.cs": "cf59d055c81710f14ce6f859ee04a2a335b0b888ed1d60278f9bf854eca9d595",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
@@ -13445,11 +13445,11 @@
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterExterior.cs": "0c22beae1ab5f9bea17e27e881e83b61948c79468fd440ec0c889944608ade74",
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterIris.cs": "49e15252f79db025fedb923a7030c9949209420e1190481093e912cc58bc382c",
     "scripts/arena/stages/in_the_gutter/TempleStageView.GutterShapes.cs": "09f92e3aec9512b2c9c5e197ddd885a79cbae5616ada342fe721401139ee4c12",
-    "scripts/arena/stages/lost_at_sea/TempleStageView.CastawayCove.cs": "29904fda9571c79680a4429576f25dd02214c9730711f064cf4cef7702012ce0",
+    "scripts/arena/stages/lost_at_sea/TempleStageView.CastawayCove.cs": "8a0a98a45d6466477a9f68c2e1bcb6647c5a3620c081be120bf43df5677d6a49",
     "scripts/arena/stages/lost_at_sea/TempleStageView.GlassBuoy.cs": "b37f3fadf1d109204e70d2d40d10e440356552950f08ba9e9cd34b547cc02037",
-    "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs": "819fb427a3e37da9e24e6fa56f2dde062c8e2b1cfbfb92b9dbc6e41672347034",
+    "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSea.cs": "32bd1c54e04a50a97d34f3c328e9f811c7d75abb35e5bcd53b7b0c25d1e1eb3f",
     "scripts/arena/stages/lost_at_sea/TempleStageView.LostAtSeaExterior.cs": "8b0636be231e0d24082d12ad356f06e0a1c16836e8186099de6a30a68065e343",
-    "scripts/arena/stages/lost_at_sea/TempleStageView.SeaSwell.cs": "ec44dbf28f7aba8a151b4a27310e6a8b547b813b51bf4e4386a00886031ed5d1",
+    "scripts/arena/stages/lost_at_sea/TempleStageView.SeaSwell.cs": "3c803579a434a0ef0630626264a14c96315d78e258e3da2c4cea46af6cc5056c",
     "scripts/arena/stages/lost_at_sea/TempleStageView.Stingray.cs": "1ad0e3cacdba53bd0aea0336fad58a1c02075b038cb7b6e4b75d64af686e291f",
     "scripts/arena/stages/sea_sick/TempleStageView.SeaSick.cs": "b8ac4ddf722ffa3f637e6257505d402159b3b84d9b8e9b4c9e916491261b9e18",
     "scripts/arena/stages/sea_sick/TempleStageView.SeaSickExterior.cs": "71f572fa2276bb68f9ceb265ec70aae9a3514a682f46e75f8920e5eddf4e6d45",

@@ -19,8 +19,10 @@ separate review; headless checks do not approve the art or establish delivery.
 [Stage contract and inspected references](../lost-at-sea.md) own the violet slippery
 glass, rubber salvage runways, eight rim starts and four beacon-triggered waves.
 From the fifth surge, every other wave is a swell set that floods two opposite
-sectors. Rubber treads brace players outside Hurry, and the wash carries free
-glass bombs inward. CPUs evacuate the marked footprint rather than brace.
+sectors. Rubber treads brace players against ordinary waves. During Hurry the
+marked sectors explode and eliminate any player still inside at impact, even
+with a heart. Both impacts launch free glass bombs inward. CPUs evacuate the
+marked footprint rather than brace.
 Ground acceleration and glass/rim bomb braking belong to shared authority;
 throw aiming, recovery and reset keep their normal safeguards. Use focused
 `--lost-at-sea` checks and the `lost-at-sea` / `lost-at-sea-network` journeys

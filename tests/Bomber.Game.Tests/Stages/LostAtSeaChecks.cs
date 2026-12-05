@@ -119,7 +119,7 @@ internal static class LostAtSeaChecks
             }
             Assert(order.Distinct().Count()==4&&knockedDown,"The stage did not produce the four visible beacons and a real ordinary wash.");
         });
-        run("Lost at Sea Hurry warns before a lethal wash and an ordinary rim exit evades it",()=>
+        run("Lost at Sea Hurry warns before a lethal sector blast and a rim exit evades it",()=>
         {
             LocalMatch Start()=>new(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=3,BotPlayers=0,Seed=64,
                 RoundSeconds=60,Ghosts=false,Advanced=new(){BlockPercent=0}});
@@ -130,13 +130,45 @@ internal static class LostAtSeaChecks
                 warning.GetProperty("meteors").GetArrayLength()==0,"Lost at Sea still uses shared fireballs or closing walls.");
             Assert(warning.GetProperty("seaSurge").GetProperty("beacon").GetInt32()==0&&Player(stay).GetProperty("alive").GetBoolean(),
                 "The first warning failed to mark the occupied northwest sector before damage.");
+            var first=Player(stay);
+            Session(stay).AiTestPlayers.Single(p=>p.Slot==0).HasHeart=true;
+            Step(stay,4);
+            Assert(Player(stay).GetProperty("heart").GetBoolean(),"The target must hold a heart before impact.");
             Step(stay,115);
-            Assert(!Player(stay).GetProperty("alive").GetBoolean()&&State(stay).GetProperty("players")[1].GetProperty("alive").GetBoolean(),
-                "The surge did not remove only the player who stayed in its sector.");
+            var impact=State(stay);
+            Assert(!Player(stay).GetProperty("alive").GetBoolean()&&impact.GetProperty("players")[1].GetProperty("alive").GetBoolean(),
+                "The sector blast must eliminate the heart holder and spare the player outside.");
+            var events=impact.GetProperty("events").EnumerateArray().ToArray();
+            Assert(events.Count(e=>e.GetProperty("kind").GetString()=="sea-surge-blast")==1&&
+                events.Any(e=>e.GetProperty("kind").GetString()=="death"&&e.GetProperty("reason").GetString()=="sea-surge-blast"&&
+                    e.GetProperty("playerId").GetString()==first.GetProperty("id").GetString()&&e.GetProperty("causedBy").ValueKind==System.Text.Json.JsonValueKind.Null),
+                "A single environmental blast and its uncredited elimination must be observable.");
 
             var leave=Start();Step(leave,100);leave.SetInput(0,new(1,0));Step(leave,66);leave.SetInput(0,default);Step(leave,42);
             Assert(Player(leave).GetProperty("x").GetSingle()>12&&Player(leave).GetProperty("alive").GetBoolean(),
                 "A player could not escape the published sector along the grippy rim.");
+        });
+        run("Lost at Sea upgrades a live warning when Hurry begins without resetting its count-in",()=>
+        {
+            var match=new LocalMatch(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=3,BotPlayers=0,Seed=64,
+                RoundSeconds=76,Advanced=new(){BlockPercent=0}});
+            Fight(match);
+            for(int tick=0;tick<500&&State(match).GetProperty("seaSurge").ValueKind!=System.Text.Json.JsonValueKind.Object;tick++)match.Tick();
+            var state=State(match);
+            var warning=state.GetProperty("seaSurge");
+            Assert(state.GetProperty("phase").GetInt32()==(int)RoundPhase.Fight&&warning.GetProperty("brace").GetBoolean(),
+                "The first sector must warn as an ordinary wave before Hurry.");
+            for(int tick=0;tick<90&&State(match).GetProperty("phase").GetInt32()!=(int)RoundPhase.Hurry;tick++)match.Tick();
+            state=State(match);
+            var charging=state.GetProperty("seaSurge");
+            Assert(state.GetProperty("phase").GetInt32()==(int)RoundPhase.Hurry&&
+                charging.GetProperty("beacon").GetInt32()==warning.GetProperty("beacon").GetInt32()&&!charging.GetProperty("brace").GetBoolean()&&
+                charging.GetProperty("age").GetSingle() is >1 and <3&&Player(match).GetProperty("alive").GetBoolean(),
+                "Hurry should change the current warning to a blast without restarting or striking early.");
+            Step(match,55);
+            state=State(match);
+            Assert(!Player(match).GetProperty("alive").GetBoolean()&&state.GetProperty("events").EnumerateArray().Any(e=>
+                e.GetProperty("kind").GetString()=="sea-surge-blast"),"The already marked sector must blast on its original schedule.");
         });
         run("Lost at Sea swell sets flood two opposite sectors after the opening lap",()=>
         {
@@ -170,6 +202,34 @@ internal static class LostAtSeaChecks
                 .Where(p=>p.GetProperty("slot").GetInt32()==seatByBeacon[first]||p.GetProperty("slot").GetInt32()==seatByBeacon[LostAtSeaRules.Partner(first)])
                 .Select(p=>p.GetProperty("id").GetString()!).ToHashSet();
             Assert(swellHits!.SetEquals(expected),$"The swell set knocked down {string.Join(",",swellHits!)} instead of {string.Join(",",expected)}.");
+        });
+        run("Lost at Sea Hurry swell set blasts both sectors and eliminates their overlap only once",()=>
+        {
+            var match=new LocalMatch(new MatchOptions{Stage=BlastStages.LostAtSea,HumanPlayers=5,BotPlayers=0,Seed=64,
+                RoundSeconds=142,Advanced=new(){BlockPercent=0}});
+            Fight(match);
+            var warning=State(match).GetProperty("seaSurge");
+            for(int tick=0;tick<2650;tick++)
+            {
+                match.Tick();
+                warning=State(match).GetProperty("seaSurge");
+                if(warning.ValueKind==System.Text.Json.JsonValueKind.Object&&warning.GetProperty("twin").GetBoolean()&&
+                    warning.GetProperty("age").GetSingle()>=3)break;
+            }
+            Assert(warning.GetProperty("beacon").GetInt32()==0&&warning.GetProperty("twin").GetBoolean()&&
+                !warning.GetProperty("brace").GetBoolean(),"The fifth warning should charge both northwest and southeast in Hurry.");
+            var session=Session(match);
+            string center=Player(match,4).GetProperty("id").GetString()!;
+            session.AiTestPosition(center,10.5f,10.5f);
+            session.AiTestPlayers.Single(p=>p.Id==center).InvincibleTimer=1;
+            Step(match,12);
+            var state=State(match);
+            var outSlots=state.GetProperty("players").EnumerateArray().Where(p=>!p.GetProperty("alive").GetBoolean())
+                .Select(p=>p.GetProperty("slot").GetInt32()).ToHashSet();
+            Assert(outSlots.SetEquals([0,3,4]),"The opposing sectors must eliminate their corner seats and the protected player in their overlap.");
+            var events=Events(match);
+            Assert(events.Count(e=>Kind(e)=="sea-surge-blast")==2&&events.Count(e=>Kind(e)=="death"&&
+                e.GetProperty("playerId").GetString()==center)==1,"Both sectors blast, but the player in the overlap is eliminated just once.");
         });
         run("Lost at Sea rubber treads brace players against ordinary surges but not Hurry",()=>
         {

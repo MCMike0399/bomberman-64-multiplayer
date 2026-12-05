@@ -254,9 +254,9 @@ public partial class TempleStageView
         for(int i=0;i<CastawayFloatCount;i++)
         {
             if(_castawayFloatLamps[i] is not {} lamp)continue;
-            bool lit=west&&(_seaWashAccepted||progress*(CastawayFloatCount+1)>i+1);
-            lamp.AlbedoColor=new Color(lit?(_seaWashAccepted?"c4f7ff":"ffbf4a"):night?"e7c48c":"5b5f66");
-            lamp.Emission=new Color(lit&&_seaWashAccepted?"72dcff":"ffb959");
+            bool lit=west&&(_seaImpactAccepted||progress*(CastawayFloatCount+1)>i+1);
+            lamp.AlbedoColor=lit?SeaSignalColor:new Color(night?"e7c48c":"5b5f66");
+            lamp.Emission=lit?SeaSignalEmission:new Color("ffb959");
             lamp.EmissionEnergyMultiplier=lit?2.1f:night?.7f:0;
         }
         if(_castawayLantern is not null)
