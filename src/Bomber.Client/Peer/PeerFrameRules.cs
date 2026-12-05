@@ -19,7 +19,7 @@ public static class PeerFrameRules
                     return Fields(d,"s:reason") && Array(d,"winners",8,w=>w.ValueKind==JsonValueKind.String&&w.GetString()!.Length<=128) &&
                         (!d.TryGetProperty("details",out var details)||details.ValueKind==JsonValueKind.Null||
                         (details.ValueKind==JsonValueKind.Object&&(!details.TryGetProperty("scoreboard",out _)||
-                        Array(details,"scoreboard",8,p=>Fields(p,"s:id i:slot i:appearance s:name i:wins b:bot")&&p.GetProperty("slot").GetInt32() is >=0 and <=7&&p.GetProperty("wins").GetInt32() is >=0 and <=5))));
+                        OptionalTeam(details,"winningTeam") && Array(details,"scoreboard",8,p=>OptionalTeam(p)&&Fields(p,"s:id i:slot i:appearance s:name i:wins b:bot")&&p.GetProperty("slot").GetInt32() is >=0 and <=7&&p.GetProperty("wins").GetInt32() is >=0 and <=5))));
                 case "appearance": return Fields(d,"s:playerId i:index") && d.GetProperty("index").GetInt32() is >=0 and <=7;
                 case "stage":
                     if (!Fields(d,"s:id s:name i:width i:height i:round i:winsTarget i:roundSeconds")) return false;
@@ -31,7 +31,7 @@ public static class PeerFrameRules
                 case "state":
                     if (!Fields(d,"i:round l:serverTime s:stageLighting l:presentationSeq i:phase n:timeLeft i:closedLeft i:closedRight s:hurryMode n:waterLevel n:waterStartsIn n:waterRiseRate n:hurryStartsIn s:softBlocks")) return false;
                     if (d.GetProperty("phase").GetInt32() is <0 or >3 || Convert.FromBase64String(d.GetProperty("softBlocks").GetString()!).Length>128) return false;
-                    return Array(d,"players",8,p=>Fields(p,
+                    return Array(d,"players",8,p=>OptionalTeam(p)&&Fields(p,
                         "i:slot i:appearance s:id s:name b:bot n:x n:y n:z n:fx n:fz b:alive b:ghost ?s:latchedTo b:carryFromPrimary b:aiming b:aimSet n:aimX n:aimZ n:aimRange n:primaryHoldProgress n:kickWindup n:kickRecovery b:stunned ?s:knockdownReason n:recoveryRemaining n:recoveryTotal ?s:carriedBy ?s:carryingPlayerId b:airborne b:falling ?s:carrying b:heart i:fire i:bombs i:activeBombs i:pickupSerial ?s:lastPickup i:pumpSerial s:bombType s:ability s:statusEffect n:statusRemaining n:statusScale i:maxFire i:maxBombs b:red b:remote i:wins ?l:ack")&&p.GetProperty("slot").GetInt32() is >=0 and <=7&&p.GetProperty("statusScale").GetSingle() is >0 and <=2) &&
                         Array(d,"bombs",64,b=>Fields(b,"s:id s:ownerId b:ownerCanExit ?s:carrierId i:effectiveLevel n:x n:y n:z i:level i:pumps s:mode i:bounces n:motionRate n:gravityScale n:charge b:charging b:red b:remote n:fuse i:state")) &&
                         (!d.TryGetProperty("coverWarnings", out _) || Array(d, "coverWarnings", 1024, warning =>
@@ -59,12 +59,17 @@ public static class PeerFrameRules
                                 eye.GetProperty("z").GetSingle() is >=0 and <32&&eye.GetProperty("y").GetSingle() is >=0 and <=12)) &&
                         Array(d,"hazards",1024,h=>Fields(h,"s:id n:x n:z n:y n:r n:age n:life b:red")) &&
                         Array(d,"items",512,i=>Fields(i,"s:id i:cx i:cz s:type n:life b:dropped n:y")) &&
-                        Array(d,"events",128,e=>Fields(e,"l:seq i:tick i:round s:kind ?s:entityId ?s:playerId n:x n:y n:z n:magnitude n:radius ?s:reason ?s:causedBy"));
+                        Array(d,"events",128,e=>OptionalTeam(e)&&
+                            (!e.TryGetProperty("matchWon",out var matchWon)||matchWon.ValueKind is JsonValueKind.True or JsonValueKind.False)&&Fields(e,"l:seq i:tick i:round s:kind ?s:entityId ?s:playerId n:x n:y n:z n:magnitude n:radius ?s:reason ?s:causedBy"));
                 default: return false;
             }
         }
         catch(Exception ex) when(ex is InvalidOperationException or KeyNotFoundException or FormatException or OverflowException){return false;}
     }
+    private static bool OptionalTeam(JsonElement data, string name = "team") =>
+        data.ValueKind == JsonValueKind.Object && (!data.TryGetProperty(name, out var team) ||
+            team.ValueKind == JsonValueKind.Number && team.TryGetInt32(out int value) && value is >= 0 and <= 4);
+
     private static bool CoverHeight(JsonElement stage)
     {
         if(!stage.TryGetProperty("coverHeight",out var value))return stage.GetProperty("id").GetString()!="blizzard-battle";

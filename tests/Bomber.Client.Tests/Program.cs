@@ -45,6 +45,10 @@ using(var stop=JsonDocument.Parse(NetworkSession.EncodeInput(new PlayerInput(0,0
 Check(InputPolicy.Resolve(default,new PlayerInput(0,0,Stop:true)).Stop,"Device policy retains stop input");
 var settings = new SessionSettings(Stage: "up-and-down", Bots: 2, Wins: 5, RoundSeconds: 90, SuddenDeath: false);
 var wire = settings.ToWireSettings();
+var teamSettings = settings with { Teams = new TeamRules { Enabled = true, TeamAttack = true }.WithSeat(3, BattleTeam.Yellow) };
+Check(teamSettings.ToCreationSettings().Count == 16 && !TeamRules.FromSettings(teamSettings.ToCreationSettings()).Enabled,
+    "room creation preserves the kernel's 16-setting limit");
+Check(SessionSettings.FromWire(teamSettings.ToWireSettings()) == teamSettings, "team format, friendly fire and optional seat picks survive a room edit");
 Check(wire["round-seconds"] == "90" && wire["bots"] == "2" && wire["sudden-death"] == "off" && wire["ghosts"] == "on", "Kernel uses string-valued, hyphenated lobby settings");
 Throws(() => new SessionSettings(Bots: 8).ToWireSettings(), "Reject excessive bots");
 Throws(() => new SessionSettings(Stage: "invalid").ToWireSettings(), "Reject unknown stage");

@@ -19,5 +19,11 @@ public sealed class BomberRealtimeGame : IRealtimeGame
         AllowJoinInProgress = true, ReconnectGrace = TimeSpan.FromSeconds(15),
         ResultsLinger = TimeSpan.FromSeconds(8), MaxInboundMessagesPerSecond = 90, MaxMessageBytes = 1024,
     };
-    public IGameSession CreateSession(GameSessionOptions options) => options.Settings.GetValueOrDefault("party") == "on" ? new PartySession(options) : new BlastSession(options);
+    public IGameSession CreateSession(GameSessionOptions options)
+    {
+        if (options.Settings.GetValueOrDefault("party") == "on") return new PartySession(options);
+        if (options.Settings.GetValueOrDefault(TeamRules.FormatKey) == "teams")
+            throw new ArgumentException("Team Battle needs a waiting room to validate its starting roster.", nameof(options));
+        return new BlastSession(options);
+    }
 }

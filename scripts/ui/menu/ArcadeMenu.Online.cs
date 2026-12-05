@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Game.Matches;
 using Bomber.Client.Sessions;
 using System.Text.Json;
 namespace BlastCircuit.UI.Menu;
@@ -93,6 +94,11 @@ public partial class ArcadeMenu
         var status=LobbyStatus.Parse(data);
         if(status.JoinCode is { } roomCode){_roomCode=roomCode;_joinCode.Text=roomCode;_copyCode.Disabled=false;_copyCode.FocusMode=FocusModeEnum.All;}
         foreach(var child in _roster.GetChildren()){_roster.RemoveChild(child);child.QueueFree();}_lobbyPreviews.Clear();
+        var rules = _party is { } partyData ? PartyStatus.Parse(partyData) : null;
+        var members = TeamMembers(_party);
+        var slots = members.Select(p => p.Slot).ToArray();
+        var teams = rules?.Settings is { } settings ? TeamRules.FromSettings(settings) : new();
+        var sides = teams.Assign(slots.Concat(TeamRules.BotSlots(slots, rules?.Bots ?? 0)));
         foreach(var member in status.Players)
         {
             var seatStyle=StudioTheme.Well(6);seatStyle.ContentMarginLeft=8;seatStyle.ContentMarginRight=16;
@@ -100,6 +106,8 @@ public partial class ArcadeMenu
             var row=StudioTheme.Row(panel,12);var preview=new CharacterPreview {CustomMinimumSize=new(60,66),Selected=member.Connected};row.AddChild(preview);preview.SetAppearance(_lobbyAppearances.TryGetValue(member.Id,out int appearance)?appearance:member.Slot%8);_lobbyPreviews[member.Id]=preview;
             var seat=StudioTheme.Text(row,$"P{member.Slot+1}",18,StudioTheme.Clay,true);seat.VerticalAlignment=VerticalAlignment.Center;
             var name=StudioTheme.Text(row,member.Name,18);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.ClipText=true;name.VerticalAlignment=VerticalAlignment.Center;
+            if (sides.GetValueOrDefault(member.Slot) is var side && side != BattleTeam.None)
+                StudioTheme.Text(row, TeamIdentity.Name(side), 15, TeamIdentity.Color(side)).VerticalAlignment=VerticalAlignment.Center;
             var state=StudioTheme.Text(row,member.Connected?"Connected":"Reconnecting",14,member.Connected?StudioTheme.Teal:StudioTheme.Clay);state.VerticalAlignment=VerticalAlignment.Center;
         }
         _countdown=_party is null?status.CountdownEndsAt:null;
@@ -168,6 +176,12 @@ public partial class ArcadeMenu
             "At least two players are needed. Player changes restart the one-minute countdown.":$"Room owner: {leaderName}  •  CPU rivals: {status.Bots}\n"+
             (status.Notice.Length>0?status.Notice:status.Adaptive?"The owner starts each match. Your hosting preference is checked before play.":status.Hosting=="peer"?"If the host leaves, the next player hosts and everyone returns here.":"The host starts each match. Leadership transfers if they leave.");
         if(status.PublicRoom&&status.Notice.Length>0)_partyHint.Text+="\n"+status.Notice;
+        if (!status.PublicRoom && status.Settings is { } settings && TeamRules.FromSettings(settings) is { Enabled: true } teams)
+        {
+            _partyHint.Text += teams.TeamAttack ? "\nTeam Battle · Team Attack On" : "\nTeam Battle · Team Attack Off";
+            if (!status.TeamsReady && status.Phase == "lobby") _lobbyStatus.Text = "Two occupied teams are needed to start.";
+        }
+        if (_screen=="Teams" && _teamReturn is ("HostSetup" or "RematchSetup")) RefreshTeams();
         if(status.PublicRoom)UpdateConnection("Connected");
     }
 }

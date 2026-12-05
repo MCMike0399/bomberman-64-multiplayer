@@ -80,6 +80,13 @@ public partial class ArcadeMenu : Control
     private readonly Dictionary<string,Control> _screens=[];
     private bool _practice;
     private AdvancedRules _advanced=new();
+    private TeamRules _teams = new();
+    private string _teamReturn = "Setup";
+    private Button _teamSettings = null!;
+    private ArcadeRuleDial _teamAttack = null!;
+    private readonly ArcadeRuleDial[] _teamSeats = new ArcadeRuleDial[8];
+    private Dictionary<int, BattleTeam> _teamPreview = [];
+    private Label _teamStatus = null!;
     private string _advancedReturn="Setup";
     private string _screen="Modes";
     private BindingsPanel _bindings=null!;
@@ -106,7 +113,7 @@ public partial class ArcadeMenu : Control
     public bool Practice=>_practice;
     public SessionSettings Settings => BuildSettings(_practice?0:_localPlayers.Roster.CpuPlayers);
     public SessionSettings OnlineSettings=>BuildSettings((int)_bots.Value);
-    private SessionSettings BuildSettings(int bots)=>new(StageIds[_stage.Selected],bots,(int)_wins.Value,(int)_rounds.Value,_sudden.ButtonPressed,_ghosts.ButtonPressed,new[]{"easy","normal","hard"}[_difficulty.Selected]){Advanced=_advanced,Hosting=new[]{"auto","server","peer"}[_hostingPreference]};
+    private SessionSettings BuildSettings(int bots)=>new(StageIds[_stage.Selected],bots,(int)_wins.Value,(int)_rounds.Value,_sudden.ButtonPressed,_ghosts.ButtonPressed,new[]{"easy","normal","hard"}[_difficulty.Selected]){Advanced=_advanced,Teams=_practice?new():_teams,Hosting=new[]{"auto","server","peer"}[_hostingPreference]};
     private static readonly string[] StageIds=["sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle","greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"];
     internal static IReadOnlyList<string> BattleStageIds=>StageIds;
     public override void _Ready()
@@ -114,7 +121,7 @@ public partial class ArcadeMenu : Control
         Theme=StudioTheme.Create();SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _background=new ArcadeBackdrop();AddChild(_background);_background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _content=new Control();AddChild(_content);_content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildUpdates();BuildBindings();BuildPause();BuildQuit();
+        BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildTeams();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildUpdates();BuildBindings();BuildPause();BuildQuit();
         var footer=new HBoxContainer {AnchorTop=1,AnchorBottom=1,AnchorRight=1,OffsetTop=-58,OffsetBottom=-14,OffsetLeft=58,OffsetRight=-58,Alignment=BoxContainer.AlignmentMode.Center};AddChild(footer);
         // Prompts sit on a soft charcoal pill so they read over any part of the diorama.
         var prompts=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore,SizeFlagsVertical=SizeFlags.ShrinkCenter};
@@ -157,10 +164,13 @@ public partial class ArcadeMenu : Control
         if(screen is not ("Quit" or "Updates"))_background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();
         _page=screen;
         _screen=screen is "Practice" or "HostSetup" or "RematchSetup"?"Setup":screen;
-        if(screen!="Advanced")_practice=screen=="Practice";
+        if(screen is not ("Advanced" or "Teams"))_practice=screen=="Practice";
         ((Button)_screens["Setup"].FindChild("SetupBack",true,false)).Text=screen=="RematchSetup"?"Leave room":"Back";
         _setupTitle.Text=screen=="RematchSetup"?"Choose the next arena":_practice?"Practice Setup":screen=="HostSetup"?"Private Room Settings":"Match Setup";
         _launch.Disabled=false;_stageDial.Disabled=false;
+        _teamSettings.Disabled=false;
+        _teamSettings.Visible=!_practice;
+        _teamSettings.Text = _teams.Enabled ? "Team Battle · On" : "Team Battle · Off";
         _stageDial.ConfirmValue=screen=="Setup"?()=>LocalRequested?.Invoke():null;
         ((Button)_screens["Setup"].FindChild("AdvancedSettings",true,false)).Disabled=false;
         _launch.Text=screen=="RematchSetup"?"Start Battle":screen=="HostSetup"?"Save Room Settings":_practice?"Start Practice":"Start Battle";
@@ -170,7 +180,7 @@ public partial class ArcadeMenu : Control
         int humans=_localPlayers.Roster.Humans,cpu=_localPlayers.Roster.CpuPlayers;
         _rosterSummary.Text=_practice?"One bomber, free training":screen is "HostSetup" or "RematchSetup"?"Online room: you plus CPU rivals":$"{_localPlayers.Roster.Participants} bombers: {humans} {(humans==1?"human":"humans")}, {cpu} CPU";
         if(_practice)_notice.Text="Collect the training power-ups. There is no timer and no win target.";
-        else if(screen=="Setup")_notice.Text="Your roster and suits carry into the battle. The last bomber standing takes the round.";
+        else if(screen=="Setup")_notice.Text=_teams.Enabled?"The last team standing takes the round.":"The last bomber standing takes the round.";
         else if(screen=="HostSetup")_notice.Text="These settings apply to the server. Each online player controls one bomber.";
         if(screen=="Roster"){_localPlayers.BotDifficulty=_difficulty.Selected+1;_localPlayers.Refresh();}
         foreach(var pair in _screens)pair.Value.Visible=pair.Key==_screen;
@@ -185,6 +195,7 @@ public partial class ArcadeMenu : Control
         "Tutorial"=>_lessonButtons[_selectedLesson.Id],
         "Roster"=>_screens["Roster"].FindChild("Slot0Role",true,false) as Control,
         "Setup"=>_stageDial,
+        "Teams"=>_screens["Teams"].FindChild("BattleFormat",true,false) as Control,
         "Results"=>_replay,
         "Settings"=>_volume,
         "Updates"=>_screens["Updates"].FindChild("UpdatesBack",true,false) as Control,

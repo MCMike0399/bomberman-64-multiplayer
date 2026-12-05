@@ -351,6 +351,15 @@ Online play continues while the viewer's bomber receives neutral input.
 Results or a room transition return the client to its standard view and
 navigation.
 
+## Team Battle setup
+
+The Team Battle link on Match Setup and private Room settings opens format,
+Team Attack and seat choices. Back/Done returns to the same setup and restores
+focus. Private rules remain leader-editable only, while lobby labels reflect
+accepted state. Team marks and colors identify allies independently of suits,
+and the arena announcement and Results use the authoritative winning team.
+[Rules and research](../team-battle-research.md).
+
 ## Post-match map selection (2026-10-27 source work)
 
 Local Results → Map Select opens Match Setup with the same roster, suits and

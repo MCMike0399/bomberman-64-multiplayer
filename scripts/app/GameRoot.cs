@@ -252,6 +252,9 @@ public partial class GameRoot : Node3D
     {
         switch(screen)
         {
+            case "Teams":
+                if(ScreenName!="Setup" || _menu.Practice || _editingRoom && _session is not NetworkSession {IsLeader:true,Party.Phase:"lobby",Party.PublicRoom:false})return;
+                _router.ShowOverlay("Teams");ScreenName="Teams";_menu.ShowTeams();return;
             case "Advanced":
                 if(ScreenName!="Setup")return;
                 _router.ShowOverlay("Advanced");ScreenName="Advanced";_menu.ShowAdvanced();return;
@@ -311,6 +314,7 @@ public partial class GameRoot : Node3D
         {CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
         if(_session is LocalSession&&_router.Top==new MenuRoute("Results",RouteLayer.Session)){ContinueAfterResults();return;}
         var step=_router.Back();
+        if(step.From.Screen=="Teams"){ScreenName="Setup";_menu.CloseTeams();if(_postMatchSetup)RefreshMapSelection();return;}
         if(step.From.Screen=="Advanced"){ScreenName="Setup";_menu.CloseAdvanced();if(_postMatchSetup)RefreshMapSelection();return;}
         if(step.From.Screen=="Pause")_session?.ReleaseInputs();
         if(step.To.Screen=="Quit"){_uiAudio.MenuConfirm();ShowOverlay("Quit",restoreFocus:false);return;}
@@ -331,6 +335,7 @@ public partial class GameRoot : Node3D
         {
             case RouteLayer.Overlay when route.Screen=="Pause":ShowPauseMenu(restoreFocus:true);return;
             case RouteLayer.Overlay when route.Screen=="HostSetup":ShowRoomEditor(restoreFocus:true);return;
+            case RouteLayer.Overlay when route.Screen=="Teams":ScreenName="Teams";_menu.ShowTeams();return;
             case RouteLayer.Overlay when route.Screen=="Advanced":ScreenName="Advanced";_menu.ShowAdvanced();return;
             // The quit prompt always opens on Keep playing, never on a remembered Quit to desktop.
             case RouteLayer.Overlay:ShowOverlay(route.Screen,restoreFocus:route.Screen!="Quit");return;

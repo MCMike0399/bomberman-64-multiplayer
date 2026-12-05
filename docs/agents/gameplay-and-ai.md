@@ -82,6 +82,17 @@ cause of individual eliminations ambiguous. Blast Circuit's per-block timing,
 lethal overlap and handling of embedded entities are project rules.
 [Earlier destruction](https://www.youtube.com/watch?v=TM25Xa0DgCI&t=89s) · [Warning and return](https://www.youtube.com/watch?v=TM25Xa0DgCI&t=133s)
 
+## Team Battle
+
+[Team Battle research and rules](../team-battle-research.md) describes the player
+flow. `TeamRules` resolves authority seats once per match. A lobby can save
+team settings before it has two occupied sides, but Start requires opponents
+among connected humans and available CPUs. The simulation retains shared points
+per team, and snapshots carry team identity separately from the player's suit.
+The same validation applies to a dedicated room and a player-hosted room.
+Do not turn temporary disconnects into forfeits. A permanent departure that
+leaves one side resolves the match without waiting for more rounds.
+
 ## Authority, transport and presentation
 
 Tutorial setup and progress belong to the local authority, with ordinary bomb, collision and recovery rules. [The tutorial contract](../tutorial.md) explains lesson fixtures, online exclusion, failure/retry and concurrent map integration.

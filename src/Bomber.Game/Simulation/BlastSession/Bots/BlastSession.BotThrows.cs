@@ -163,7 +163,7 @@ public sealed partial class BlastSession
         else
         {
             float nearest=float.PositiveInfinity;
-            foreach(var r in _players.Values)if(r.Id!=bot.Id&&r.Alive&&!r.Ghost)
+            foreach(var r in _players.Values)if(IsRival(bot.Id,r)&&r.Alive&&!r.Ghost)
             {float d=Dist2(r.X,r.Z,bot.X,bot.Z);if(d<nearest&&d>ThrowMinDistance*ThrowMinDistance){nearest=d;target=r;}}
             m.ThrowTarget=target?.Id;
         }

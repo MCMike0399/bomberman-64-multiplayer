@@ -54,6 +54,8 @@ public sealed partial class NetworkSession : ISession
     public int ConnectionGeneration => Volatile.Read(ref _connectionGeneration);
     private PartyStatus? _party;
     private byte[]? _pendingRules;
+    private sealed record InitialTeamRules(TeamRules Expected, TaskCompletionSource Accepted);
+    private InitialTeamRules? _initialTeamRules;
     public void SetRoomSettings(SessionSettings settings)
     {
         if(!IsLeader||Party is not {Phase:"lobby",PublicRoom:false})throw new InvalidOperationException("Only a waiting private room's owner can change the rules.");
@@ -114,14 +116,35 @@ public sealed partial class NetworkSession : ISession
                 try { await session._partyReady.Task.WaitAsync(TimeSpan.FromSeconds(10),cancellationToken).ConfigureAwait(false); }
                 catch(TimeoutException) { throw new InvalidOperationException("This server needs the party update before it can host leader-controlled rooms."); }
             }
+            if (mode is (NetworkMode.CreatePrivate or NetworkMode.CreatePeer) && settings.Teams != new TeamRules())
+                await session.ApplyInitialTeamRules(settings, cancellationToken).ConfigureAwait(false);
             return session;
         }
         catch { await session.DisposeAsync().ConfigureAwait(false); throw; }
     }
 
+    private async Task ApplyInitialTeamRules(SessionSettings settings, CancellationToken cancellationToken)
+    {
+        // The kernel's creation request has 16 setting slots. Keep that
+        // contract and use the room's authenticated edit for Team Battle.
+        // Do not hand out a join code until the room has accepted the setup.
+        var initial = new InitialTeamRules(settings.Teams, new(TaskCreationOptions.RunContinuationsAsynchronously));
+        Volatile.Write(ref _initialTeamRules, initial);
+        try
+        {
+            SetRoomSettings(settings);
+            await initial.Accepted.Task.WaitAsync(TimeSpan.FromSeconds(10), cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException ex)
+        {
+            throw new InvalidOperationException("The room did not accept the Team Battle setup.", ex);
+        }
+        finally { Volatile.Write(ref _initialTeamRules, null); }
+    }
+
     private async Task InitializeAsync(string name, SessionSettings settings, NetworkMode mode, string? code, CancellationToken ct)
     {
-        var wireSettings = settings.ToWireSettings();
+        var wireSettings = settings.ToCreationSettings();
         var guest = await RequestAsync(HttpMethod.Post, "guests", new { displayName = string.IsNullOrWhiteSpace(name)?PlayerNames.UnnamedGuest:name.Trim() }, ct);
         _token = guest.GetProperty("token").GetString()!;
         PlayerId = guest.GetProperty("playerId").GetString();
