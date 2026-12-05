@@ -33,16 +33,39 @@ internal static class VersionCompatibilityChecks
         using var guestResponse=await Request(HttpMethod.Post,"/realtime/v1/guests",[OnlineProtocol.WireRevision],new{displayName="Protocol verification"});
         Check(guestResponse.IsSuccessStatusCode&&guestResponse.Headers.TryGetValues(OnlineProtocol.HeaderName,out var protocolReply)&&OnlineProtocol.Accepts(protocolReply),"current guest admission echoes supported protocol");
         using var guest=JsonDocument.Parse(await guestResponse.Content.ReadAsStringAsync());string token=guest.RootElement.GetProperty("token").GetString()!;
-        using var queued=await Request(HttpMethod.Post,"/realtime/v1/queue",[OnlineProtocol.WireRevision],new{game="blast"},token);
-        Check(queued.IsSuccessStatusCode,"current legacy-classic queue accepts a ticket");
+        using var queued=await Request(HttpMethod.Post,"/realtime/v1/queue",[OnlineProtocol.WireRevision],new{game=LobbyGames.QuickPlay},token);
+        Check(queued.IsSuccessStatusCode,"current Quick Play accepts a ticket");
         using var ticket=JsonDocument.Parse(await queued.Content.ReadAsStringAsync());
         string ticketId=ticket.RootElement.GetProperty("ticketId").GetString()!;
-        using(var cancel=await Request(HttpMethod.Delete,"/realtime/v1/queue/"+Uri.EscapeDataString(ticketId),null,token:token))Check(cancel.IsSuccessStatusCode,"an actual authenticated ticket cancels without the protocol header");
+        using (var cancel = await Request(HttpMethod.Delete, "/realtime/v1/queue/" + Uri.EscapeDataString(ticketId), null, token: token))
+        {
+            // A singleton may be assigned before DELETE reaches the queue.
+            if (cancel.StatusCode == HttpStatusCode.NotFound)
+            {
+                using var meResponse = await Request(HttpMethod.Get, "/realtime/v1/me", null, token: token);
+                using var me = JsonDocument.Parse(await meResponse.Content.ReadAsStringAsync());
+                string? assigned = me.RootElement.GetProperty("lobbyId").GetString();
+                Check(assigned is not null, "the uncancellable ticket already assigned a seat");
+                using var release = await Request(HttpMethod.Post, $"/realtime/v1/lobbies/{assigned}/leave", null, new { }, token);
+                Check(release.IsSuccessStatusCode, "the matched Quick Play seat can be released without the protocol header");
+            }
+            else Check(cancel.IsSuccessStatusCode, "a queued Quick Play ticket cancels without the protocol header");
+        }
+            foreach (string retired in new[] { "blast", "blast-lobby", "blast-peer" })
+        foreach (string endpoint in new[] { "lobbies", "queue" })
+        {
+            using var rejected = await Request(HttpMethod.Post, $"/realtime/v1/{endpoint}", [OnlineProtocol.WireRevision],
+                new { game = retired, visibility = "private" }, token);
+            using var error = JsonDocument.Parse(await rejected.Content.ReadAsStringAsync());
+            Check(rejected.StatusCode == HttpStatusCode.NotFound &&
+                error.RootElement.GetProperty("error").GetProperty("code").GetString() == "unknown_game",
+                $"retired lobby '{retired}' cannot enter {endpoint} with a valid client token");
+        }
         string? roomId=null;
         try
         {
-            using var create=await Request(HttpMethod.Post,"/realtime/v1/lobbies",[OnlineProtocol.WireRevision],new{game="blast",visibility="private",settings=new{party="on",bots="0"}},token);
-            Check(create.IsSuccessStatusCode,"current classic room creation succeeds");
+            using var create=await Request(HttpMethod.Post,"/realtime/v1/lobbies",[OnlineProtocol.WireRevision],new{game=LobbyGames.PrivateRoom,visibility="private",settings=new{hosting="server",bots="0"}},token);
+            Check(create.IsSuccessStatusCode,"current private room creation succeeds");
             using var room=JsonDocument.Parse(await create.Content.ReadAsStringAsync());roomId=room.RootElement.GetProperty("lobby").GetProperty("lobbyId").GetString();
             var socketUri=NetworkSession.ResolveConnectUri(origin,room.RootElement.GetProperty("reservation").GetProperty("connectUrl").GetString()!);
             foreach(string? legacyProtocol in new string?[]{null,"3","4","5"})

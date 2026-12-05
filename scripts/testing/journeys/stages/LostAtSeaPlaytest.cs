@@ -469,56 +469,54 @@ public partial class PlaytestDriver
 
     private async Task LostAtSeaNetworkTour()
     {
-        foreach(var mode in new[]{NetworkMode.CreatePrivate,NetworkMode.CreatePeer})
+        foreach(var hosting in new[]{"server","peer"})
         {
             var settings=new SessionSettings(Stage:BlastStages.LostAtSea,Bots:0,RoundSeconds:80)
-                {Hosting=mode==NetworkMode.CreatePeer?"peer":"server",Advanced=new AdvancedRules{BlockPercent=0}};
-            await _root.StartOnlineAsync(new Uri(_server),"Sea host",settings,mode);
+                {Hosting=hosting,Advanced=new AdvancedRules{BlockPercent=0}};
+            await _root.StartOnlineAsync(new Uri(_server),"Sea host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
-            await using var observer=await NetworkSession.ConnectAsync(new Uri(_server),"Sea observer",settings,NetworkMode.JoinCode,host.JoinCode);
-            Action pump=()=>observer.Advance(1d/30);GetTree().ProcessFrame+=pump;
+            await using var observer=await JoinStageObserver(new Uri(_server),"Sea observer",settings,host);
+            bool stageSeen=false,coastSeen=false,surgeSeen=false,blastWarningSeen=false,blastSeen=false;
+            float? releasedX=null;
+            using var live=KeepFixtureLive(observer,frame=>
+            {
+                var kind=frame.GetProperty("t").GetString();
+                var data=frame.GetProperty("d");
+                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.LostAtSea;
+                if(kind!="state")return;
+                if(releasedX is { } x)coastSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>x+.3f);
+                var surge=data.GetProperty("seaSurge");
+                if(surge.ValueKind==System.Text.Json.JsonValueKind.Object)
+                {
+                    var brace=surge.GetProperty("brace").GetBoolean();
+                    surgeSeen|=brace;
+                    blastWarningSeen|=!brace&&surge.GetProperty("age").GetSingle()<LostAtSeaRules.WarningSeconds;
+                }
+                blastSeen|=data.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="sea-surge-blast");
+            });
             try
             {
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 while(host.Party?.CanStart!=true&&clock.Elapsed.TotalSeconds<20){await Frames(1);await Task.Delay(16);}
-                Check(host.Party?.CanStart==true,mode+" observation room admits two compatible humans");host.RequestStart();
-                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,mode+" starts the real glass authority",900);
-                Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.LostAtSea,mode+" renders the actual observation-deck stage");
+                Check(host.Party?.CanStart==true,hosting+" observation room admits two compatible humans");host.RequestStart();
+                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,hosting+" starts the real glass authority",900);
+                Check(_root.LatestStage!.Value.GetProperty("id").GetString()==BlastStages.LostAtSea,hosting+" renders the actual observation-deck stage");
                 await MoveTo(2.5f,8.5f,240);Input(0,new PlayerInput(1,0));
                 clock.Restart();
                 while(Player.GetProperty("x").GetSingle()<8&&clock.Elapsed.TotalSeconds<8){await Frames(1);await Task.Delay(16);}
-                Check(Player.GetProperty("x").GetSingle()>=8,mode+" ordinary input crosses the rim onto glass");
-                Input(0,default);float released=Player.GetProperty("x").GetSingle();clock.Restart();
+                Check(Player.GetProperty("x").GetSingle()>=8,hosting+" ordinary input crosses the rim onto glass");
+                Input(0,default);float released=Player.GetProperty("x").GetSingle();releasedX=released;clock.Restart();
                 while(Player.GetProperty("x").GetSingle()<released+.35f&&clock.Elapsed.TotalSeconds<3){await Frames(1);await Task.Delay(16);}
-                Check(Player.GetProperty("x").GetSingle()>released+.3f,mode+" authoritative glass inertia survives actual network input release");
-                bool stageSeen=false,coastSeen=false,surgeSeen=false,blastWarningSeen=false,blastSeen=false;clock.Restart();
+                Check(Player.GetProperty("x").GetSingle()>released+.3f,hosting+" authoritative glass inertia survives actual network input release");
+                clock.Restart();
                 while(clock.Elapsed.TotalSeconds<32&&!(stageSeen&&coastSeen&&surgeSeen&&blastWarningSeen&&blastSeen))
-                {
-                    await Frames(1);await Task.Delay(16);
-                    foreach(var frame in observer.DrainMessages())
-                    {
-                        var kind=frame.GetProperty("t").GetString();var data=frame.GetProperty("d");
-                        if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.LostAtSea;
-                        if(kind=="state")
-                        {
-                            coastSeen|=data.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("id").GetString()==host.PlayerId&&p.GetProperty("x").GetSingle()>released+.3f);
-                            var surge=data.GetProperty("seaSurge");
-                            if(surge.ValueKind==System.Text.Json.JsonValueKind.Object)
-                            {
-                                surgeSeen|=surge.GetProperty("brace").GetBoolean();
-                                blastWarningSeen|=!surge.GetProperty("brace").GetBoolean()&&
-                                    surge.GetProperty("age").GetSingle()<LostAtSeaRules.WarningSeconds;
-                            }
-                            blastSeen|=data.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="sea-surge-blast");
-                        }
-                    }
-                }
-                Check(stageSeen&&coastSeen,mode+" second client observes the real stage and inertial ground movement");
-                Check(surgeSeen,mode+" second client receives the ordinary beacon warning");
-                Check(blastWarningSeen&&blastSeen,mode+" second client receives the Hurry blast warning and accepted impact");
-                await Capture("lost-at-sea-network-"+mode.ToString().ToLowerInvariant());
+                {await Frames(1);await Task.Delay(16);}
+                Check(stageSeen&&coastSeen,hosting+" second client observes the real stage and inertial ground movement");
+                Check(surgeSeen,hosting+" second client receives the ordinary beacon warning");
+                Check(blastWarningSeen&&blastSeen,hosting+" second client receives the Hurry blast warning and accepted impact");
+                await Capture("lost-at-sea-network-"+hosting);
             }
-            finally{Input(0,default);GetTree().ProcessFrame-=pump;if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
+            finally{Input(0,default);if(_root.ActiveSession!=null){_root.Back();await Frames(3);}}
         }
     }
 }

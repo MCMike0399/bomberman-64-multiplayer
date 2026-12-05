@@ -4,15 +4,15 @@ using Bomber.Game.Online.Rooms;
 
 namespace Bomber.Game.Online;
 
-public sealed class PublicAdaptiveRoomGame : IRealtimeGame
+public sealed class PublicAdaptiveRoomGame(LobbyTrace? lobbyTrace = null) : IRealtimeGame
 {
-    public string Id => "blast-online";
+    public string Id => LobbyGames.QuickPlay;
     public string DisplayName => "Blast online battle";
-    public GameRules Rules { get; } = new PeerRoomGame().Rules;
+    public GameRules Rules => LobbyGames.Rules;
     public bool ReliableControlFrames => true;
     public bool UsesResourceReservations => true;
-    public IReadOnlyList<string> ReplaceableMessageTypes { get; } = ["state", "peer.state"];
+    public IReadOnlyList<string> ReplaceableMessageTypes => LobbyGames.ReplaceableMessages;
     public IMatchmakingStrategy Matchmaking { get; } = new WaitingRoomMatchmaker();
     public IGameSession CreateSession(GameSessionOptions options) => new AdaptiveRoomSession(options with
-    { Settings = new MatchOptions { HumanPlayers = 2, BotPlayers = 0 }.ToSettings() }, publicRoom: true);
+    { Settings = new MatchOptions { HumanPlayers = 2, BotPlayers = 0 }.ToSettings() }, publicRoom: true, lobbyTrace: lobbyTrace);
 }

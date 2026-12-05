@@ -44,6 +44,39 @@ Check(socket.Writes == 2 && socket.Disposed, "observability preserves writes and
 Check(logger.Lines.Any(x => x.Contains("snapshot_backlog") && x.Contains("room=lby-test") && x.Contains("player=guest-test")),
     "queued snapshot age is correlated by non-secret room/player IDs");
 Check(!logger.Lines.Any(x => x.Contains("PRIVATE-")), "headers, reservation tickets, join codes and payloads are absent from server diagnostics");
+var admissionLogger = new CaptureLogger<LobbyRequestLogging>();
+var admission = new LobbyRequestLogging(http =>
+{
+    http.Response.StatusCode = http.Request.Method == "DELETE" ? 204 : 409;
+    return Task.CompletedTask;
+}, admissionLogger);
+foreach (var (method, path, expected) in new[]
+{
+    ("POST", "/realtime/v1/lobbies", "create"),
+    ("POST", "/REALTIME/v1/LOBBIES/JOIN/", "join_code"),
+    ("POST", "/realtime/v1/lobbies/PRIVATE-ROOM/join", "reserve_seat"),
+    ("POST", "/realtime/v1/lobbies/PRIVATE-ROOM/leave", "leave"),
+    ("POST", "/realtime/v1/queue", "queue"),
+    ("DELETE", "/realtime/v1/queue/PRIVATE-QUEUE", "cancel_queue"),
+    ("GET", "/realtime/v1/queue/PRIVATE-POLL", ""),
+    ("GET", "/realtime/v1/games", ""),
+    ("GET", "/realtime/v1/connect", ""),
+})
+{
+    var http = new DefaultHttpContext();
+    http.Request.Method = method;
+    http.Request.Path = path;
+    http.Request.QueryString = new QueryString("?token=PRIVATE-TICKET");
+    http.Request.Headers.Authorization = "Bearer PRIVATE-AUTH";
+    int lines = admissionLogger.Lines.Count;
+    await admission.InvokeAsync(http);
+    if (expected == "") Check(admissionLogger.Lines.Count == lines, "polls, health and sockets do not emit HTTP lobby logs");
+    else Check(admissionLogger.Lines.Count == lines + 1 &&
+        admissionLogger.Lines[^1].Contains($"operation={expected} outcome=responded status={http.Response.StatusCode}"),
+        "lobby requests emit one fixed operation name with the actual response status");
+}
+Check(admissionLogger.Lines.All(line => !line.Contains("PRIVATE-")), "credentials, query values and dynamic path segments never enter admission logs");
+
 Console.WriteLine($"PASS {checks} server connection telemetry checks");
 
 sealed class CaptureLogger<T> : ILogger<T>

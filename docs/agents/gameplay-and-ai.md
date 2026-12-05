@@ -115,7 +115,7 @@ Tutorial setup and progress belong to the local authority, with ordinary bomb, c
   advances that same simulation through the engine-facing `ISession` interface.
 - [NetworkSession](../../src/Bomber.Client/Sessions/NetworkSession.cs) uses HTTP and WebSocket
   messages. The independent [Bomber.Server](../../src/Bomber.Server/Program.cs) registers
-  `BomberRealtimeGame` on Burbuja.Hosting. Online play uses the same product rules.
+  `blast-room` and `blast-online` on Burbuja.Hosting. Online play uses the same product rules.
 - Online admission requires the exact release token from `Release.props`, not
   just the peer schema number. [Release identity and delivery](../releases.md)
   owns invalidation, matching-server checks and rollout boundaries.
@@ -204,17 +204,18 @@ seats can reconnect. Preserve the fresh countdown after results and cancellation
 of expired capacity retries on roster changes. `PublicMatchmakingChecks` retains
 the original eight-second-start regression and the related lifecycle checks.
 
-## Legacy random lobbies and player-hosted rooms
+## Historical v0.27 random lobbies and player-hosted rooms
 
-[Peer hosting](../peer-hosting.md) owns the v0.27 connection and failure contract.
-`PublicLobbyGame` uses FIFO waiting-room admission and `PartySession` with a
-two-human start minimum. `PeerRoomSession` owns membership, election and epochs.
+[Peer hosting](../peer-hosting.md) owns the connection and failure contract.
+The original separate public and peer registrations retired. `PeerRoomSession`
+still owns signalling, relay and epochs inside an adaptive room.
 Kernel disconnect and
 reconnect-grace expiry are two notifications for the same seat loss: only the
 first connection transition affects a live match. Final removal still clears
 membership and publishes the roster, but cannot reset a new match already
 started by the survivors. Duplicate callbacks are idempotent; direct active
-host/guest departure keeps the ordinary/stable-roster policy. The deterministic
+guest departure preserves play and peer authority departure returns the room
+to its lobby. The deterministic
 `OnlineRoomChecks` grace-expiry regression retains old-fails/new-passes evidence;
 Windows native confirmation is still required for a shipping candidate.
 
@@ -239,10 +240,11 @@ The leader may send `party.settings` only while waiting in the lobby; edits are
 validated atomically, broadcast in `party.status.settings`, and used for the next
 match. The existing HostSetup editor stays in the same room when opened from its
 Room settings button. Guests and mid-match edits cannot change rules.
-Legacy `blast` private rooms opt in via `party=on`; the `blast` queue and old
-API rooms retain their previous lifecycle. Current Random lobby uses
-`blast-lobby` and always owns a persistent party with a two-human minimum.
-Kernel pin changes require the generic and consumer gates plus product validation.
+`AdaptiveRoomSession` selects match authority without changing the room or seat.
+The shared lobby registrations are `blast-room` for code-only private rooms and
+`blast-online` for Quick Play. Quick Play uses the `QuickPlayLobby` roster
+clock and starts only on a dedicated server. The old standalone registrations
+are retired. See [the lobby contract](../smart-multiplayer.md).
 
 `PartySessionChecks` and `PartyNetworkChecks` cover waiting, leader authorization,
 results, repeated matches, identity retention and leadership transfer. The

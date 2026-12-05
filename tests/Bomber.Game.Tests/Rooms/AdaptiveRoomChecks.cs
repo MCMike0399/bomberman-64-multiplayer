@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Bomber.Game.Matches;
 using Bomber.Game.Online;
+using Bomber.Game.Online.Rooms;
 using Burbuja.Realtime.Abstractions;
 
 internal static class AdaptiveRoomChecks
@@ -19,7 +20,8 @@ internal static class AdaptiveRoomChecks
         Check(context.Claims.GetValueOrDefault("simulation") == 1, "only the active dedicated match reserves simulation capacity");
         Check(context.Frames.Any(f => f.Type == "stage"), "dedicated start initializes the real shared simulation");
         var fallback = new RoomContext(); fallback.Limits["simulation"] = 0;
-        var adaptive = new AdaptiveRoomGame().CreateSession(new("fallback", "blast-room", fallback.Settings, 64));
+        var peerEvents = new List<LobbyEvent>();
+        var adaptive = new AdaptiveRoomGame(lobbyTrace: new(peerEvents.Add)).CreateSession(new("fallback", LobbyGames.PrivateRoom, fallback.Settings, 64));
         var a = fallback.Add("a", 0); var b = fallback.Add("b", 1); var d = fallback.Add("c", 2);
         foreach (var player in fallback.Players)
         { adaptive.OnPlayerJoined(fallback, player); Post(player, "peer.hello", new { version = OnlineProtocol.Revision }); }
@@ -37,6 +39,20 @@ internal static class AdaptiveRoomChecks
         Check(fallback.Status.GetProperty("hostId").GetString() == "b", "host selection protects the worst connection rather than choosing the oldest player");
         Check(fallback.Status.GetProperty("leaderId").GetString() == "a", "room leadership remains with its owner when another player hosts");
         Check(fallback.Claims.GetValueOrDefault("peer-relay") == 1 && !fallback.Claims.ContainsKey("simulation"), "peer match owns a fallback relay reservation instead of simulation capacity");
+        Check(peerEvents.Single(e => e.Event == "match_started") is { Kind: "private", Authority: "peer", Match: 1, Connected: 3, OwnerSlot: 0, AuthoritySlot: 1, WaitMilliseconds: 0 },
+            "the trace identifies player authority only after the admitted peer match starts");
+        fallback.Connected.Remove(b.PlayerId);
+        adaptive.OnPlayerConnectionChanged(fallback, b, false);
+        Check(peerEvents.Single(e => e.Event == "match_interrupted") is { Authority: "peer", Match: 1, OwnerSlot: 0, AuthoritySlot: 1, Reason: "peer_disconnected" } &&
+            peerEvents.All(e => e.Event != "match_completed"), "peer authority loss records an interruption but no match completion");
+        fallback.Connected.Add(b.PlayerId);
+        adaptive.OnPlayerConnectionChanged(fallback, b, true);
+        Check(peerEvents.Single(e => e.Event == "seat_reconnected") is { OwnerSlot: 0, AuthoritySlot: null, AffectedSlot: 1 },
+            "a returned seat is traced without assigning it authority");
+        fallback.Connected.Remove(a.PlayerId);
+        adaptive.OnPlayerConnectionChanged(fallback, a, false);
+        Check(peerEvents.Single(e => e.Event == "owner_changed") is { OwnerSlot: 1, AuthoritySlot: null },
+            "owner changes are visible independently of player authority");
         var privateServer = new RoomContext(); privateServer.Limits["simulation"] = 0;
         var privateSettings = privateServer.Settings.ToDictionary(); privateSettings["hosting"] = "server"; privateServer.Settings = privateSettings;
         var serverOnly = new AdaptiveRoomGame().CreateSession(new("private-server", "blast-room", privateServer.Settings, 64));
@@ -132,7 +148,7 @@ internal static class AdaptiveRoomChecks
     internal sealed class RoomContext : ISessionContext
     {
         public string LobbyId => "adaptive"; public string GameId => "blast-room";
-        public LobbyState State => LobbyState.Running;
+        public LobbyState State { get; set; } = LobbyState.Running;
         public IReadOnlyDictionary<string, string> Settings { get; set; } = new MatchOptions { HumanPlayers = 2, BotPlayers = 0 }.ToSettings();
         private readonly List<RealtimePlayer> _players = [];
         public IReadOnlyList<RealtimePlayer> Players => _players;

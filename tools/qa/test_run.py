@@ -328,7 +328,7 @@ class HarnessTests(unittest.TestCase):
         code = '''import http.server,json
 class Handler(http.server.BaseHTTPRequestHandler):
  def do_GET(self):
-  self.send_response(200);self.end_headers();self.wfile.write(b'{"value":[{"id":"blast"}]}')
+  self.send_response(200);self.end_headers();self.wfile.write(b'{"value":[{"id":"blast-room"}]}')
 server=http.server.HTTPServer(('127.0.0.1',0),Handler)
 print('Now listening on: http://127.0.0.1:'+str(server.server_port),flush=True)
 server.serve_forever()

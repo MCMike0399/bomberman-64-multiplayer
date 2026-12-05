@@ -7,18 +7,20 @@ internal static class PartySessionChecks
     public static int Run()
     {
         var alone = new Room(0);var loneHost=alone.Add("solo",0);
-        var waiting=new BomberRealtimeGame().CreateSession(new("empty-party","blast",alone.Settings,64));
-        waiting.OnPlayerJoined(alone,loneHost);alone.State=LobbyState.Running;waiting.OnMatchStarted(alone);
+        var waiting=new AdaptiveRoomGame().CreateSession(new("empty-party", LobbyGames.PrivateRoom, alone.Settings, 64));
+        waiting.OnPlayerJoined(alone,loneHost);
+        waiting.OnMessage(alone,loneHost,new("peer.hello",JsonSerializer.SerializeToElement(new{version=OnlineProtocol.Revision}),null,alone.Now));
+        alone.State=LobbyState.Running;waiting.OnMatchStarted(alone);
         waiting.OnMessage(alone,loneHost,new("party.start",JsonSerializer.SerializeToElement(new {}),null,alone.Now));
         for(int i=0;i<100;i++){alone.Tick++;waiting.OnTick(alone);}
         Check(!alone.Messages.Any(m=>m.Type=="state"),"one human without CPU cannot start an invalid match");
         var c = new Room();
-        var game = new BomberRealtimeGame().CreateSession(new("party", "blast", c.Settings, 64));
+        var game = new AdaptiveRoomGame().CreateSession(new("party", LobbyGames.PrivateRoom, c.Settings, 64));
         var host = c.Add("host", 0);
-        game.OnPlayerJoined(c, host);
+        game.OnPlayerJoined(c, host); Send(host,"peer.hello",new{version=OnlineProtocol.Revision});
         c.State = LobbyState.Running; game.OnMatchStarted(c); Tick(180);
         Check(!c.Messages.Any(m => m.Type == "state"), "private room waits for leader even with bots");
-        var peer = c.Add("peer", 1); game.OnPlayerJoined(c, peer);
+        var peer = c.Add("peer", 1); game.OnPlayerJoined(c, peer); Send(peer,"peer.hello",new{version=OnlineProtocol.Revision});
         Send(peer, "party.start", new {leaderId="host"}); Tick(4);
         Check(!c.Messages.Any(m => m.Type == "state"), "guest cannot spoof leader start");
         var changed=new Dictionary<string,string>{{"stage","up-and-down"},{"bots","0"},{"wins","1"},{"round-seconds","180"},{"ghosts","off"},{"sudden-death","off"},{"bot-difficulty","easy"}};
@@ -61,9 +63,9 @@ internal static class PartySessionChecks
     }
     private sealed class Room(int bots=1) : ISessionContext
     {
-        public string LobbyId=>"party";public string GameId=>"blast";
+        public string LobbyId=>"party";public string GameId=>LobbyGames.PrivateRoom;
         public LobbyState State{get;set;}=LobbyState.Open;
-        public IReadOnlyDictionary<string,string> Settings{get;}=new Dictionary<string,string>{{"party","on"},{"bots",bots.ToString()},{"wins","1"},{"stage","rock-garden"},{"round-seconds","60"}};
+        public IReadOnlyDictionary<string,string> Settings{get;}=new Dictionary<string,string>{{"hosting","server"},{"bots",bots.ToString()},{"wins","1"},{"stage","rock-garden"},{"round-seconds","60"}};
         private readonly List<RealtimePlayer> _players=[];
         public IReadOnlyList<RealtimePlayer> Players=>_players;
         public HashSet<string> Connected{get;}=[];
@@ -77,6 +79,7 @@ internal static class PartySessionChecks
         public void Broadcast<T>(string type,T data,string? exceptPlayerId=null)=>Send("",type,data);
         public void SendBinary(string id,string type,ReadOnlySpan<byte> data)=>throw new NotSupportedException();
         public void BroadcastBinary(string type,ReadOnlySpan<byte> data,string? exceptPlayerId=null)=>throw new NotSupportedException();
+        public bool TryReserveResource(string name, int units)=>true;
         public void EndMatch(MatchResult result)=>Result=result;public void Kick(string id,string reason)=>throw new NotSupportedException();
     }
 }

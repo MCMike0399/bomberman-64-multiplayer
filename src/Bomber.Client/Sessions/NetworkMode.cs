@@ -1,4 +1,4 @@
 
 namespace Bomber.Client.Sessions;
 
-public enum NetworkMode { CreatePrivate, JoinCode, QuickPlay, CreatePeer }
+public enum NetworkMode { CreatePrivate, JoinCode, QuickPlay }

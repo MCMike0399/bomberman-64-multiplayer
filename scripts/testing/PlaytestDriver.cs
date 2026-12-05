@@ -500,6 +500,11 @@ public partial class PlaytestDriver : Node
         public void Dispose(){if(_active){_tree.ProcessFrame-=Pump;_active=false;}}
     }
     private FixtureLive KeepFixtureLive(NetworkSession session,Action<JsonElement>? onMessage=null)=>new(GetTree(),session,onMessage);
+
+    private static Task<NetworkSession> JoinStageObserver(Uri server, string name, SessionSettings settings, NetworkSession host) =>
+        NetworkSession.ConnectAsync(server, name, settings, NetworkMode.JoinCode, host.JoinCode,
+            peerFactory: settings.Hosting == "peer" ? () => new GodotPeerLink(useStun: !server.IsLoopback) : null);
+
     private void Event(string type,object data) => _trace.WriteLine(JsonSerializer.Serialize(new {frame=_frame,type,data}));
     private async Task Capture(string label,int settleFrames=2)
     {

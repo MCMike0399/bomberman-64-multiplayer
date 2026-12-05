@@ -23,38 +23,22 @@ internal static class TeamBattleChecks
                 "Malformed team settings must leave the current rules untouched.");
         });
 
-        run("team settings are validated before legacy room creation completes", () =>
+        run("private lobby creation refuses malformed teams under every hosting policy", () =>
         {
-            IRealtimeGame[] games = [new BomberRealtimeGame(), new PeerRoomGame()];
-            var acceptedMalformed = new List<string>();
-            foreach (var game in games)
+            var game = new AdaptiveRoomGame();
+            foreach (string hosting in new[] { "auto", "server", "peer" })
             {
+                bool rejected = false;
                 try
                 {
                     game.CreateSession(new("fixture", game.Id, new Dictionary<string, string>
                     {
-                        ["party"] = "on", ["team-seats"] = "9",
+                        ["hosting"] = hosting, ["team-seats"] = "9",
                     }, 64));
-                    acceptedMalformed.Add(game.Id);
                 }
-                catch (FormatException) { }
+                catch (ArgumentException) { rejected = true; }
+                Assert(rejected, $"Private {hosting} lobby creation accepted invalid teams.");
             }
-            Assert(acceptedMalformed.Count == 0, "Room creation accepted invalid teams: " + string.Join(", ", acceptedMalformed));
-        });
-
-        run("legacy bare battles cannot bypass the Team Battle lobby gate", () =>
-        {
-            var game = new BomberRealtimeGame();
-            bool rejected = false;
-            try
-            {
-                game.CreateSession(new("fixture", game.Id, new Dictionary<string, string>
-                {
-                    ["battle-format"] = "teams", ["team-seats"] = "11111111",
-                }, 64));
-            }
-            catch (ArgumentException) { rejected = true; }
-            Assert(rejected, "A bare battle must not start Team Battle without validating occupied sides.");
         });
 
         run("peer team roster rejects an unknown seat without blocking a reconnect", () =>

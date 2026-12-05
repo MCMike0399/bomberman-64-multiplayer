@@ -43,7 +43,7 @@ services:
       Auth__ApiKeys__0__PrincipalId: blast-operator
       Auth__ApiKeys__0__Roles__0: Owner
     healthcheck:
-      test: ["CMD-SHELL", "curl --fail --silent --max-time 3 http://127.0.0.1:8080/realtime/v1/games | grep -q '\"blast\"'"]
+      test: ["CMD-SHELL", "curl --fail --silent --max-time 3 http://127.0.0.1:8080/realtime/v1/games | grep -q '\"blast-room\"'"]
       interval: 15s
       timeout: 5s
       retries: 3
