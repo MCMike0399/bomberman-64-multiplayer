@@ -87,7 +87,10 @@ public partial class PlaytestDriver
             Check(BlastEffects()==blastEffects+1&&Presentation.GetProperty("explosions").GetArrayLength()==1,"deciding bomb starts one visible blast for "+label);
             Check(_root.ScreenName=="Match","finish stays in the arena before "+label+" results");
             var finishedClock=_root.FindChildren("*","",true,false).OfType<FuseClock>().Single();
-            Check(finishedClock.Fuse>0&&!finishedClock.BurstVisible,"early finish keeps the remaining HUD fuse and does not detonate for "+label);
+            float remaining=State.GetProperty("timeLeft").GetSingle();
+            float roundDuration=_root.LatestStage!.Value.GetProperty("roundSeconds").GetSingle();
+            Check(remaining>0&&Math.Abs(finishedClock.Fuse-remaining/roundDuration)<.0001f&&!finishedClock.BurstVisible,
+                "early finish keeps the exact remaining HUD fuse and does not detonate for "+label);
             var winner=State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("alive").GetBoolean());
             var name=PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32());
             Check(Announcement().Text=="Game!"&&Detail().Text==$"{name} wins the {(final?"match":"round")}!","HUD names the accepted "+label+" winner");
@@ -97,6 +100,8 @@ public partial class PlaytestDriver
             await Frames(8);await Capture("finish-"+label+"-after-blast",0);
             await Frames(22);Input(1,default);
             Check(_root.ScreenName=="Match"&&State.GetProperty("phase").GetInt32()==3,"finish remains visible after 1.4 seconds for "+label);
+            Check(Math.Abs(finishedClock.Fuse-remaining/roundDuration)<.0001f&&!finishedClock.BurstVisible,
+                "the frozen HUD fuse stays unchanged through the finish announcement for "+label);
             var still=State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==winner.GetProperty("id").GetString());
             Check(still.GetProperty("x").GetSingle()==winner.GetProperty("x").GetSingle()&&State.GetProperty("bombs").GetArrayLength()==0,"movement and bomb inputs cannot alter finished "+label);
             Check(_root.BattleAudio.Counts.GetValueOrDefault("round-win")==cues+1,"repeated finish snapshots play one fanfare for "+label);

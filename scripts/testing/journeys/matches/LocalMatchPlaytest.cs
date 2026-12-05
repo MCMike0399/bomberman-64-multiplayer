@@ -2,6 +2,7 @@ using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
+using BlastCircuit.UI.Hud;
 using System.Text.Json;
 namespace BlastCircuit.Testing;
 
@@ -132,6 +133,10 @@ public partial class PlaytestDriver
         float initial=Visual.GetProperty("waterHeight").GetSingle();
         await MoveTo(12.5f,2.5f,200);
         Check(Player.GetProperty("y").GetSingle()>=4,"human climbs to flood-safe crown using inputs");
+        var clock=_root.FindChildren("*","",true,false).OfType<FuseClock>().Single();
+        float remaining=State.GetProperty("timeLeft").GetSingle();
+        Check(State.GetProperty("phase").GetInt32()==2&&remaining>0&&remaining<60&&
+            Math.Abs(clock.Fuse-remaining/60)<.0001f&&!clock.BurstVisible,"Hurry continues to consume the fuse in proportion to the same clock");
         await Capture("hurry-water-highground");
         await WaitState(s=>s.GetProperty("waterLevel").GetSingle()>=.25f,"rising water submerges lowest court",3000);
         Check(Visual.GetProperty("waterHeight").GetSingle()>initial+.5f,"rendered water plane rises with authority");
