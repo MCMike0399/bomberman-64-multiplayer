@@ -31,7 +31,7 @@ internal static class BlastHitboxChecks
             for(int i=0;i<pumps;i++)
             {
                 match.SetInput(0,new PlayerInput(0,0,A:true,B:true,Aim:true));Step(match,2);
-                match.SetInput(0,new PlayerInput(0,0,B:true,Aim:true));Step(match,15);
+                match.SetInput(0,new PlayerInput(0,0,B:true,Aim:true));Step(match,16);
             }
             Assert(Player(match).GetProperty("remote").GetBoolean(),"Thrower did not collect the remote.");
             match.SetInput(0,default);
@@ -176,7 +176,7 @@ internal static class BlastHitboxChecks
         for(int pump=0;pump<pumps;pump++)
         {
             match.SetInput(0,new PlayerInput(0,0,B:true));Step(match,2);
-            match.SetInput(0,new PlayerInput(0,0,A:true,B:true));Step(match,16);
+            match.SetInput(0,new PlayerInput(0,0,A:true,B:true));Step(match,18);
         }
         match.SetInput(0,new PlayerInput(0,0,B:true,AimTarget:new(8.5f,8.5f)));Step(match,2);
         match.SetInput(0,new PlayerInput(-1,0));Step(match,32);

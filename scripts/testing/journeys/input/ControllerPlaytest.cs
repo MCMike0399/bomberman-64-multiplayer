@@ -369,12 +369,12 @@ public partial class PlaytestDriver
         CtlButton(pad.RuntimeId,JoyButton.X,true);CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(4);
         Check(CtlPlayer(0).GetProperty("carrying").GetString()=="bomb"&&State.GetProperty("bombs").GetArrayLength()==1,
             "Switch printed Y readies one bomb and leaves it overhead");
-        CtlButton(pad.RuntimeId,JoyButton.X,true);await ControllerFrames(17);
+        CtlButton(pad.RuntimeId,JoyButton.X,true);await ControllerFrames(20);
         Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==1,"holding Switch Y pumps once without auto-repeat");
         CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(2);
-        CtlButton(pad.RuntimeId,JoyButton.X,true);CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(16);
+        CtlButton(pad.RuntimeId,JoyButton.X,true);CtlButton(pad.RuntimeId,JoyButton.X,false);await ControllerFrames(20);
         Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==2,"sub-frame Switch Y tap survives native buffering and pumps again");
-        CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,true);CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,false);await ControllerFrames(16);
+        CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,true);CtlButton(pad.RuntimeId,JoyButton.LeftShoulder,false);await ControllerFrames(20);
         Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==3,"Switch L is a pump alternative");
         CtlButton(pad.RuntimeId,JoyButton.Y,true);var intent=PlayerControls.Read(0,1);
         Check(intent.R&&!intent.A&&!intent.B,"Switch printed X remains remote while carrying the bomb");
@@ -400,7 +400,7 @@ public partial class PlaytestDriver
         Check(State.GetProperty("bombs").GetArrayLength()==1&&State.GetProperty("bombs")[0].GetProperty("id").GetString()==bombId,pad.Name+": primary hold carries the same bomb without another placement");
         CtlButton(pad.RuntimeId,primary,false);await ControllerFrames(2);
         Check(CtlPlayer(0).GetProperty("carrying").GetString()=="bomb",pad.Name+": releasing primary preserves the carried bomb");
-        CtlButton(pad.RuntimeId,carry,true);CtlButton(pad.RuntimeId,carry,false);await ControllerFrames(16);
+        CtlButton(pad.RuntimeId,carry,true);CtlButton(pad.RuntimeId,carry,false);await ControllerFrames(20);
         Check(State.GetProperty("bombs")[0].GetProperty("pumps").GetInt32()==1,pad.Name+": carry tap pumps the primary-lifted bomb once");
         CtlButton(pad.RuntimeId,primary,true);await ControllerFrames(2);
         Check(CtlPlayer(0).GetProperty("carrying").ValueKind==JsonValueKind.Null&&State.GetProperty("bombs")[0].GetProperty("state").GetInt32()==3,pad.Name+": primary throws the bomb picked up by holding it");

@@ -154,7 +154,7 @@ public sealed partial class BlastSession
             if (!b.IsRemote && !(b.State == BombState.Carried && b.RequestedPumps > 0))
             {
                 b.FuseTimer -= dt;
-                // A late throw never airbursts: it keeps a short fuse until it touches down.
+                // Keep a reaction window after the throw settles, not after the first rebound.
                 if (b.HoldFuseUntilLanding) b.FuseTimer = Math.Max(b.FuseTimer, BlastBomb.ThrownLandingFuseSeconds);
                 if (b.FuseTimer <= 0)
                 {
@@ -336,7 +336,7 @@ public sealed partial class BlastSession
             }
             else if(b.IsBouncy && b.Pumps>0 && BombThrowRules.CanBounce(b.Bounces,b.FlyVY))
             {
-                b.Bounces++; b.FlyVY=BombThrowRules.BounceVelocity(b.FlyVY); b.HoldFuseUntilLanding=false;
+                b.Bounces++; b.FlyVY=BombThrowRules.BounceVelocity(b.FlyVY);
                 PresentBomb("bounce",b,b.LastTouchedById);
             }
             else

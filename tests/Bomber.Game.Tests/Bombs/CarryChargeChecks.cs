@@ -95,7 +95,7 @@ internal static class CarryChargeChecks
         var m=new LocalMatch(new MatchOptions{HumanPlayers=2,BotPlayers=0,Practice=true},new StageLayout{Id="fixture",Width=21,Height=21,Cells=c,Spawns=[(6,6),victim?(6,9):elimination is not null?(18,6):(18,18)],SoftBlockDensity=0});Step(m,64);return m;
     }
     static void Lift(LocalMatch m){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,10);Assert(Player(m).GetProperty("carrying").GetString()=="bomb","Fixture did not lift.");m.SetInput(0,default);Step(m,2);}
-    static void Pump(LocalMatch m,int pumps){for(int i=0;i<pumps;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,14);}}
+    static void Pump(LocalMatch m,int pumps){for(int i=0;i<pumps;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,16);}}
     static void Step(LocalMatch m,int ticks){for(int i=0;i<ticks;i++)m.Tick();}
     static JsonElement State(LocalMatch m){using var d=JsonDocument.Parse(m.StateJson!);return d.RootElement.GetProperty("d").Clone();}
     static JsonElement Player(LocalMatch m,int index=0)=>State(m).GetProperty("players")[index];

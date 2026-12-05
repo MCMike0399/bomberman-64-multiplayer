@@ -297,7 +297,7 @@ public sealed partial class BlastSession
         _aiCandidate.CellX=(int)x;_aiCandidate.CellZ=(int)z;_aiCandidate.Tier=(int)MathF.Round(_stage.SurfaceAt(x,z,bot.Y));
         _aiCandidate.LandingY=_stage.SurfaceAt(x,z,bot.Y);
         _aiCandidate.FireLevel=bot.FireLevel;_aiCandidate.Pumps=0;_aiCandidate.Mode=bot.HasRemote?"normal":bot.BombType;
-        _aiCandidate.FuseTimer=(_aiCandidate.IsBouncy?3.5f:BlastBomb.FuseSeconds)-.25f;_aiCandidate.State=BombState.Resting;
+        _aiCandidate.FuseTimer=BlastBomb.FuseSeconds-.25f;_aiCandidate.State=BombState.Resting;
         _aiCandidateBombs.Clear();_aiCandidateBombs.AddRange(_bombs);_aiCandidateBombs.Add(_aiCandidate);
         _aiPlacementDanger.Build(_softBlocks,_aiCandidateBombs,_hazards,_meteors);BotAddKickLanes(_aiPlacementDanger,_aiCandidateBombs);
         AddCoverWarnings(_aiPlacementDanger);

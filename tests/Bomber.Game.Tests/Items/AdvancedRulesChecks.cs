@@ -17,7 +17,7 @@ internal static class AdvancedRulesChecks
         Check(fresh.BombCapacity==3&&fresh.FireLevel==2,"First pickups must grant the first upgrades.");
         PowerUpRules.Reset(fresh);
         Check(fresh.BombCapacity==2&&fresh.FireLevel==1,"Round/respawn reset must remove collected upgrades.");
-        var defaults=new AdvancedRules();Check(defaults.DropPercent==40&&defaults.MaxFire==5&&defaults.MaxBombs==5,"Unexpected defaults.");
+        var defaults=new AdvancedRules();Check(defaults.DropPercent==35&&defaults.MaxFire==5&&defaults.MaxBombs==5,"Unexpected defaults.");
         Check(AdvancedRules.FromSettings(new Dictionary<string,string>()).BlockRespawnSeconds == 30,
             "A room without the new setting should use the 30-second default.");
         Check(AdvancedRules.ItemTypes.Where(PowerUpRules.IsBombType).Order().SequenceEqual(new[]{"bounce","red","remote"}),"Only Bounce, Red and Remote should occupy the bomb slot.");

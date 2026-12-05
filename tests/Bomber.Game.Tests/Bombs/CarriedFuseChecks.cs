@@ -48,14 +48,14 @@ internal static class CarriedFuseChecks
             Assert(charging>before-3*Tick-.011f&&charging<=before,"Accepted charge changed the fuse before completing.");
             Step(m,4);
             Assert(Math.Abs(Number(Bomb(m),"fuse")-charging)<.001f,"Fuse burned during an incomplete charge.");
-            Step(m,10);
+            Step(m,12);
             Assert(Bomb(m).GetProperty("pumps").GetInt32()==1,"Fixture charge did not complete.");
             Assert(Number(Bomb(m),"fuse")>=BlastBomb.FuseSeconds-6*Tick,"Completed charge did not restart the fuse.");
         });
         Check("a charge pressed on the last tick still completes instead of exploding",()=>{
             var m=Match();Lift(m);var fuse=Number(Bomb(m),"fuse");Step(m,(int)MathF.Ceiling(fuse/Tick)-3);
             Assert(Bombs(m)==1,"Fixture exploded before the late charge.");
-            m.SetInput(0,new PlayerInput(0,0,A:true));m.Tick();m.SetInput(0,default);Step(m,16);
+            m.SetInput(0,new PlayerInput(0,0,A:true));m.Tick();m.SetInput(0,default);Step(m,18);
             Assert(Bombs(m)==1&&Bomb(m).GetProperty("pumps").GetInt32()==1,"Late charge exploded mid-charge.");
             Assert(Number(Bomb(m),"fuse")>BlastBomb.FuseSeconds-.2f,"Late charge did not restart the fuse.");
         });
@@ -64,10 +64,14 @@ internal static class CarriedFuseChecks
             Assert(Bomb(m).GetProperty("pumps").GetInt32()==3,"Fixture did not reach maximum charge.");
             var maxed=Number(Bomb(m),"fuse");
             Assert(maxed>BlastBomb.FuseSeconds-.5f,"Third level did not restart the fuse.");
-            var ticks=(int)MathF.Ceiling(maxed/Tick);
-            for(int i=0;i<ticks-2;i+=4){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,2);}
-            Assert(Bomb(m).GetProperty("pumps").GetInt32()==3&&Number(Bomb(m),"fuse")<.25f,"Presses after maximum charge reset the fuse.");
-            Step(m,8);
+            while(Bombs(m)>0&&Number(Bomb(m),"fuse")>.24f)
+            {
+                m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,2);
+                Assert(Bombs(m)>0&&Number(Bomb(m),"fuse")<maxed,"Presses after maximum charge reset or stopped the fuse.");
+                maxed=Number(Bomb(m),"fuse");
+            }
+            Assert(Bombs(m)==1&&Bomb(m).GetProperty("pumps").GetInt32()==3,"Maximum charge changed before the fuse ended.");
+            Step(m,10);
             Assert(Bombs(m)==0,"Maximum charged bomb never exploded in hand.");
         });
         Check("a throw keeps the remaining carried fuse instead of restarting it",()=>{
@@ -77,25 +81,45 @@ internal static class CarriedFuseChecks
             Assert(Bomb(m).GetProperty("state").GetInt32()==3,"Fixture did not throw.");
             Assert(thrown<held&&thrown>held-3*Tick-.011f,$"Throw changed the fuse: held={held}, thrown={thrown}.");
         });
-        Check("a late long throw lands before exploding and goes off shortly after touchdown",()=>{
-            // Carry-held creation throws on carry release; Aim plants the carrier while the range grows.
-            var m=Match();m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);m.SetInput(0,new PlayerInput(0,0,A:true,B:true));Step(m,2);
-            Assert(Player(m).GetProperty("carrying").GetString()=="bomb","Fixture did not create overhead.");
-            m.SetInput(0,new PlayerInput(0,1,B:true,Aim:true));Step(m,36);
-            Assert(Number(Player(m),"aimRange")>6,"Fixture did not aim a long lob.");
-            m.SetInput(0,new PlayerInput(0,0,B:true,Aim:true));Step(m,8);
-            var thrownWith=Number(Bomb(m),"fuse");
-            Assert(thrownWith<1.2f,"Fixture fuse was not nearly spent before the throw.");
-            m.SetInput(0,default);
-            int landedTick=-1,explodedTick=-1;
-            for(int tick=1;tick<=120;tick++){
-                m.Tick();if(tick%2==1)continue; // snapshots publish every second tick
-                if(Bombs(m)==0){explodedTick=tick;break;}
-                if(landedTick<0&&Bomb(m).GetProperty("state").GetInt32()==0)landedTick=tick;
+        foreach(var (mode,pumps) in new (string? Mode,int Pumps)[]{(null,0),("red",0),("bounce",0),("bounce",1)})
+        Check($"late {mode??"normal"} throw ({pumps} pumps) grants about .7 seconds after settling",()=>{
+            var m=Match(item:mode);ThrowLate(m,pumps);
+
+            int landed=-1,exploded=-1;
+            bool bounced=false;
+            for(int tick=1;tick<=150;tick++)
+            {
+                m.Tick();
+                if(Bombs(m)==0){exploded=tick;break;}
+                var bomb=Bomb(m);
+                bounced|=bomb.GetProperty("bounces").GetInt32()>0;
+                if(landed<0&&bomb.GetProperty("state").GetInt32()==(int)BombState.Resting)landed=tick;
             }
-            Assert(landedTick>0,$"Late throw exploded in the air instead of landing (fuse at throw {thrownWith}).");
-            Assert(explodedTick>landedTick&&(explodedTick-landedTick)*Tick<=BlastBomb.ThrownLandingFuseSeconds+.1f,
-                $"Late throw did not explode shortly after touchdown: landed={landedTick}, exploded={explodedTick}, fuse at throw={thrownWith}.");
+            Assert(bounced==(pumps>0),"The fixture did not exercise the intended rebound path.");
+            Assert(landed>0&&exploded>landed,$"Late throw did not settle before exploding (landed {landed}, removed {exploded}).");
+            float delay=(exploded-landed)*Tick;
+            Assert(delay is >=.63f and <=.77f,$"Expected about .7 seconds after settling, got {delay:F3}s.");
+            Assert(Events(m).Any(e=>e.GetProperty("kind").GetString()=="blast"),"Timed bomb disappeared without a blast.");
+        });
+        Check("a player beside the landing can run clear after a short reaction delay",()=>{
+            foreach(bool dodge in new[]{false,true})
+            {
+                var m=Match(nearLanding:true);ThrowLate(m,0);
+                for(int tick=0;tick<90&&Bombs(m)==1&&Bomb(m).GetProperty("state").GetInt32()!=(int)BombState.Resting;tick++)m.Tick();
+                Assert(Bombs(m)==1&&Bomb(m).GetProperty("state").GetInt32()==(int)BombState.Resting,"Fixture never reached touchdown.");
+                Assert(!Player(m,1).GetProperty("stunned").GetBoolean(),"Fixture was hit by the bomb instead of just threatened by its blast.");
+                Step(m,13);
+                var victim=Player(m,1).GetProperty("id").GetString();
+                bool hit=false,blasted=false;
+                if(dodge)m.SetInput(1,new PlayerInput(1,0));
+                for(int tick=0;tick<40&&!blasted;tick++)
+                {
+                    m.Tick();
+                    blasted=Events(m).Any(e=>e.GetProperty("kind").GetString()=="blast");
+                    hit|=Events(m).Any(e=>e.GetProperty("kind").GetString()=="death"&&e.GetProperty("playerId").GetString()==victim);
+                }
+                Assert(blasted&&hit!=dodge,"Standing still should take the blast, while running away after touchdown should escape.");
+            }
         });
         Check("creating a bomb overhead starts its spawn fuse burning",()=>{
             var m=Match();m.SetInput(0,new PlayerInput(0,0,B:true));m.Tick();m.SetInput(0,new PlayerInput(0,0,A:true,B:true));Step(m,2);
@@ -103,16 +127,18 @@ internal static class CarriedFuseChecks
             var start=Number(Bomb(m),"fuse");Step(m,15);
             Assert(start>BlastBomb.FuseSeconds-.1f&&Number(Bomb(m),"fuse")<start-.45f,"Overhead creation did not burn the spawn fuse.");
         });
-        Check("bouncing bombs restart their own 3.5-second fuse when lifted",()=>{
-            var m=Match(item:"bounce");Assert(Player(m).GetProperty("bombType").GetString()=="bounce","Fixture missing bounce equipment.");
-            Plant(m);Step(m,30);m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);
-            Assert(Number(Bomb(m),"fuse")>3.4f,"Bouncing lift did not restart its 3.5-second fuse.");
-            Step(m,(int)(3.5f/Tick)+4);
-            Assert(Bombs(m)==0,"Carried bouncing bomb outlived its fuse.");
-        });
-        Check("red bombs follow the carried fuse",()=>{
-            var m=Match(item:"red");Lift(m);var fuse=Number(Bomb(m),"fuse");Step(m,(int)MathF.Ceiling(fuse/Tick)+2);
-            Assert(Bombs(m)==0,"Carried red bomb outlived its spawn fuse.");
+        foreach(string mode in new[]{"red","bounce"})
+        Check($"{mode} uses the ordinary 2.5-second planted and carried fuses",()=>{
+            var m=Match(item:mode);
+            Assert(Player(m).GetProperty("bombType").GetString()==mode,"Fixture missing equipment.");
+            Plant(m);
+            Assert(Number(Bomb(m),"fuse") is >2.39f and <=2.5f,"Planted fuse differs from a normal bomb.");
+            Step(m,30);m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);
+            Assert(Number(Bomb(m),"fuse") is >2.39f and <=2.5f,"Lift did not restart the ordinary fuse.");
+            m.SetInput(0,default);Step(m,68);
+            Assert(Bombs(m)==1,"Carried bomb exploded early.");
+            Step(m,10);
+            Assert(Bombs(m)==0&&Events(m).Any(e=>e.GetProperty("kind").GetString()=="blast"),"Carried bomb outlived the ordinary fuse.");
         });
         Check("remote bombs are excluded and still wait while carried and charged",()=>{
             var m=Match(item:"remote");Assert(Player(m).GetProperty("bombType").GetString()=="remote","Fixture missing remote equipment.");
@@ -121,19 +147,37 @@ internal static class CarriedFuseChecks
             Assert(Bombs(m)==1&&Player(m).GetProperty("carrying").GetString()=="bomb","Carried remote exploded on a fuse.");
             Assert(Number(Bomb(m),"fuse")==fuse,"Carried remote fuse changed.");
         });
+        foreach(var (ability,early,late) in new (string? Ability,int Early,int Late)[]{(null,14,18),("focus",5,8)})
+        Check($"{ability??"ordinary"} charge has a deliberate wind-up",()=>{
+            var m=Match(item:ability);Lift(m);
+            if(ability is not null)m.Tick(); // Observe Focus on the fifth charge tick, not the preceding snapshot.
+            m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);
+            Step(m,early-2);
+            Assert(Bomb(m).GetProperty("pumps").GetInt32()==0,"Charge finished too early.");
+            Step(m,late-early);
+            Assert(Bomb(m).GetProperty("pumps").GetInt32()==1,"Charge did not finish within the intended wind-up.");
+        });
         return count;
     }
 
-    static LocalMatch Match(string? item=null)
+    static LocalMatch Match(string? item=null,bool nearLanding=false)
     {
         var c=new CellDef[21,21];for(int x=0;x<21;x++)for(int z=0;z<21;z++)c[x,z]=CellDef.Floor0;
         var m=new LocalMatch(new MatchOptions{HumanPlayers=2,BotPlayers=0,Practice=true},new StageLayout{Id="fixture",Width=21,Height=21,Cells=c,
-            Spawns=[(6,6),(18,18)],SoftBlockDensity=0,InitialItems=item is null?[]:[(6,6,item)]});
+            Spawns=[(6,6),nearLanding?(7,13):(18,18)],SoftBlockDensity=0,InitialItems=item is null?[]:[(6,6,item)]});
         Step(m,64);return m;
+    }
+    static void ThrowLate(LocalMatch m,int pumps)
+    {
+        Lift(m);Pump(m,pumps);
+        while(Bombs(m)==1&&Number(Bomb(m),"fuse")>.20f)m.Tick();
+        Assert(Bombs(m)==1,"Fixture ran out of fuse before the throw.");
+        m.SetInput(0,new PlayerInput(0,0,B:true,AimTarget:new(6.5f,pumps>0?10.5f:13.5f)));m.Tick();
+        m.SetInput(0,default);
     }
     static void Plant(LocalMatch m){m.SetInput(0,new PlayerInput(0,0,A:true));m.Tick();m.SetInput(0,default);m.Tick();Assert(Bombs(m)==1,"Fixture did not plant.");}
     static void Lift(LocalMatch m){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,10);Assert(Player(m).GetProperty("carrying").GetString()=="bomb","Fixture did not lift.");m.SetInput(0,default);Step(m,2);}
-    static void Pump(LocalMatch m,int pumps){for(int i=0;i<pumps;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,14);}}
+    static void Pump(LocalMatch m,int pumps){for(int i=0;i<pumps;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,16);}}
     static void Step(LocalMatch m,int ticks){for(int i=0;i<ticks;i++)m.Tick();}
     static JsonElement State(LocalMatch m){using var d=JsonDocument.Parse(m.StateJson!);return d.RootElement.GetProperty("d").Clone();}
     static JsonElement Player(LocalMatch m,int index=0)=>State(m).GetProperty("players")[index];

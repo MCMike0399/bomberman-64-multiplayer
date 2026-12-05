@@ -610,7 +610,7 @@ edit. The windowed `network` journey saves the dial through the room editor.
 `AdvancedRulesChecks` covers validation, empty/filtered pools, custom caps and real
 status pickup/movement/expiry; `ItemExpirationChecks` retains the formerly
 unlimited map/training item regression. Actual crate-destruction sampling in
-`LootAvailabilityChecks` checks the independent 40% default and category priority across 32 seeds per
+`LootAvailabilityChecks` checks the independent 35% default and category priority across 32 seeds per
 map. `advanced-settings` is the graphical menu/status/expiration journey;
 `network` also edits the advanced page in a live room and checks peer settings.
 

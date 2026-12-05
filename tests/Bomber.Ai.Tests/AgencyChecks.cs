@@ -1,3 +1,4 @@
+using Bomber.Game.Simulation.Ai;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.State;
 
@@ -9,6 +10,20 @@ static class AgencyChecks
     {
         int checks=0;
         void Check(bool passed,string name){if(!passed)throw new Exception(name);checks++;Console.WriteLine("PASS "+name);}
+
+        var flat=Fixture.Flat();var graph=NavigationGraph.For(flat);
+        var soft=new SoftBlockGrid(flat.Width,flat.Height);var danger=new TimedDangerField(graph,flat);
+        var throwOrigin=new System.Numerics.Vector3(3.5f,BombThrowRules.LaunchHeight,6.5f);
+        var throwVelocity=BombThrowRules.AimedVelocity(1,0,6);
+        var shortFuseLob=new BlastBomb { Id="late-throw",State=BombState.Flying,HoldFuseUntilLanding=true,FuseTimer=.70f,
+            X=throwOrigin.X,Z=throwOrigin.Z,FlyY=throwOrigin.Y,FlyVX=throwVelocity.X,FlyVY=throwVelocity.Y,FlyVZ=throwVelocity.Z };
+        var lobPath=BombThrowRules.Project(throwOrigin,throwVelocity,(x,z)=>0,_=>false);
+        int touchdown=graph.Cell(lobPath.Last.X,lobPath.Last.Z);
+        float touchdownTime=(lobPath.Points.Count-1)*BombThrowRules.SimulationStep;
+        danger.Build(soft,new[]{shortFuseLob},Array.Empty<BlastHazard>());
+        Check(lobPath.End==ThrowProjectionEnd.Landing&&touchdown>=0&&
+            !danger.Safe(touchdown,touchdownTime+1.02f,touchdownTime+1.02f),
+            "CPU landing forecast still covers a late timed throw during its post-touchdown blast");
 
         var easyPatrol=AgencyDiagnostics.PressureSweep("easy",true,startingBombs:3);
         Check(easyPatrol.Deaths==0,$"Easy CPU survives all 24 patrol variants after kick recovery (deaths={easyPatrol.Deaths})");
@@ -29,7 +44,7 @@ static class AgencyChecks
             target.InvincibleTimer=2;target.Input=default;bounce.Step();
             foreach(var bomb in bounce.Session.AiTestBombs)if(bomb.OwnerId=="cpu-0"&&seenBombs.Add(bomb.Id))bounced++;
         }
-        Check(bounced>=2&&bouncer.Alive,$"Easy escape planning covers a longer Bouncing fuse ({bounced} bombs in 15 seconds)");
+        Check(bounced>=2&&bouncer.Alive,$"Easy escape planning works with Bouncing bombs ({bounced} bombs in 15 seconds)");
 
         // Easy/Medium steering slowed while aligning to a turn and settled just outside
         // the alignment tolerance against a gust: 10-24% of gust time moving, versus

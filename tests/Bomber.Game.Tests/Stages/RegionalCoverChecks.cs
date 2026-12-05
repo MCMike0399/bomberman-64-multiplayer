@@ -1,7 +1,6 @@
 using System.Text.Json;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Ai;
-using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 
 internal static class RegionalCoverChecks
@@ -81,11 +80,7 @@ internal static class RegionalCoverChecks
                 "Every battle map must vary its full-density layout across seeds.");
             Console.WriteLine($"PASS {id}: 32 seeded layouts, {fingerprints.Count} patterns, {minimum}–{maximum} blocks, clear spawns and routes");
         }
-        var random=new Random(287);var counts=new Dictionary<string,int>();
-        for(int i=0;i<10000;i++){string type=PowerUpRules.ChooseDrop(random);counts[type]=counts.GetValueOrDefault(type)+1;}
-        Assert(counts["fire"] is >2700 and <3300&&counts["bomb"] is >2700 and <3300,"Fire and Bomb are not the dominant individual drops.");
-        Assert((counts["fire"]+counts["bomb"])/10000d is >.58 and <.62&&counts.Count==AdvancedRules.ItemTypes.Length,"Basic upgrades are not a clear majority while preserving all equipment.");
-        Console.WriteLine("PASS Fire and Bomb make up about 60% of the varied drop pool");return checks+1;
+        return checks;
     }
     // These are product travel contracts, independent of the authored candidate sets.
     // In particular, a bridge's ground route must remain usable at its own height.

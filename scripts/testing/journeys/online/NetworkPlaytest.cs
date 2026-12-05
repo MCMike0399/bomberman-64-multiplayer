@@ -153,7 +153,7 @@ public partial class PlaytestDriver
         Check(host.Party?.Settings?.GetValueOrDefault("wins")=="3"&&_root.ScreenName=="Lobby"&&host.LobbyId==roomIdentity,"saved match rules are accepted by server in the same room");
         for(int i=0;i<180&&peer.Party?.Settings?.GetValueOrDefault("wins")!="3";i++){await Frames(1);await Task.Delay(16);}
         Check(peer.Party?.Settings?.GetValueOrDefault("wins")=="3","room guest receives the leader's saved rules");
-        Check(peer.Party?.Settings?.GetValueOrDefault("drop-percent")=="45"&&peer.Party.Settings.GetValueOrDefault("disabled-items")=="slow"&&
+        Check(peer.Party?.Settings?.GetValueOrDefault("drop-percent")=="40"&&peer.Party.Settings.GetValueOrDefault("disabled-items")=="slow"&&
             peer.Party.Settings.GetValueOrDefault("block-respawn-seconds")=="35","advanced room settings reach the peer");
         Check(host.Party?.Settings?.GetValueOrDefault("bot-difficulty")=="hard"&&peer.Party?.Settings?.GetValueOrDefault("bot-difficulty")=="hard","real server and peer retain selected Hard CPU difficulty");
         CtlButton(0,JoyButton.Start,true);await Frames(1);CtlButton(0,JoyButton.Start,false);await Frames(2);

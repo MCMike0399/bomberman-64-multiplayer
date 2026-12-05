@@ -31,7 +31,7 @@ public partial class PlaytestDriver
             for(int pump=0;pump<pumps;pump++)
             {
                 Input(0,new PlayerInput(0,0,A:true,B:true,Aim:true));await Frames(2);
-                Input(0,new PlayerInput(0,0,B:true,Aim:true));await Frames(15);
+                Input(0,new PlayerInput(0,0,B:true,Aim:true));await Frames(18);
             }
             Check(HandlingBomb.GetProperty("pumps").GetInt32()==pumps,"real pump presses set the requested bomb size");
             await Capture($"blast-hitbox-{pumps}-held");
@@ -156,7 +156,7 @@ public partial class PlaytestDriver
             for(int pump=0;pump<pumps;pump++)
             {
                 Input(0,new PlayerInput(0,0,B:true));await Frames(2);
-                Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(16);
+                Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(20);
             }
             Input(0,new PlayerInput(0,0,B:true,AimTarget:target));await Frames(2);
             Input(0,new PlayerInput(-1,0));await Frames(32);

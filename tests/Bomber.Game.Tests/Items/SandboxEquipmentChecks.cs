@@ -33,14 +33,14 @@ internal static class SandboxEquipmentChecks
             m.SetInput(0,new PlayerInput(0,1));Step(m,18);m.SetInput(0,default);Step(m,610);
             Assert(!S(m).GetProperty("items").EnumerateArray().Any(i=>i.GetProperty("type").GetString()=="remote"),"Swap drop never expired.");
         });
-        Check("normal charging is deliberate and focus completes each level three times faster",()=>{
+        Check("normal charging is deliberate and Focus still completes a level sooner",()=>{
             foreach(bool focus in new[]{false,true}){
                 var m=Match(focus?[(5,5,"focus")]:[]);Lift(m);
                 m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);
                 Assert(B(m).GetProperty("pumps").GetInt32()==0&&B(m).GetProperty("charging").GetBoolean(),"Charge completed instantly.");
                 m.SetInput(0,default);Step(m,4);
                 Assert(B(m).GetProperty("pumps").GetInt32()==(focus?1:0),"Focus timing did not create an advantage.");
-                Step(m,10);Assert(B(m).GetProperty("pumps").GetInt32()==1,"Normal charge did not complete.");
+                Step(m,12);Assert(B(m).GetProperty("pumps").GetInt32()==1,"Normal charge did not complete.");
                 Step(m,40);Assert(B(m).GetProperty("pumps").GetInt32()==1,"A held/released tap auto-repeated.");
             }
         });
@@ -105,8 +105,8 @@ internal static class SandboxEquipmentChecks
         Check("ground bounces require a charged throw and agree with the advisory",()=>{
             foreach(int pumps in new[]{0,1}){
                 var m=Match([(5,5,"bounce")]);Lift(m);
-                if(pumps>0){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,14);}
-                var p=P(m);var projection=BombThrowRules.Project(new(F(p,"x"),F(p,"y")+BombThrowRules.LaunchHeight,F(p,"z")),BombThrowRules.Velocity(0,1,0,pumps),(x,z)=>0,_=>false,3.5f,bounce:true,gravityScale:BombThrowRules.Weight(pumps),pumps:pumps);
+                if(pumps>0){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,16);}
+                var p=P(m);var projection=BombThrowRules.Project(new(F(p,"x"),F(p,"y")+BombThrowRules.LaunchHeight,F(p,"z")),BombThrowRules.Velocity(0,1,0,pumps),(x,z)=>0,_=>false,bounce:true,gravityScale:BombThrowRules.Weight(pumps),pumps:pumps);
                 m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);m.SetInput(0,default);
                 for(int i=0;i<44&&B(m).GetProperty("state").GetInt32()!=0;i++)Step(m,2);
                 Assert(B(m).GetProperty("bounces").GetInt32()==(pumps>0?3:0),"Charged throw bounce limit or uncharged landing is incorrect.");
@@ -130,7 +130,7 @@ internal static class SandboxEquipmentChecks
             var heavy=BombThrowRules.Project(origin,BombThrowRules.AimedVelocity(0,1,7,pumps:3),(x,z)=>0,_=>false,gravityScale:BombThrowRules.Weight(3));
             Assert(heavy.Points.Count<light.Points.Count*.8f,"Large bomb still floats as long as the small one.");
             var m=Match([],victim:true);Lift(m);
-            for(int i=0;i<3;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,14);}
+            for(int i=0;i<3;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,16);}
             m.SetInput(0,new PlayerInput(0,0,Aim:true));Step(m,2);
             m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);m.SetInput(0,default);
             bool hit=false;float peak=0,after=0;
