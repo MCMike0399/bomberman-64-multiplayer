@@ -22,8 +22,8 @@ ROOT = Path(__file__).resolve().parents[2]
 NATIVE_BENCHMARKS = {'graphics-benchmark', 'stage-entry-benchmark'}
 
 
-def engine_timing_args(scenario):
-    if scenario == 'peer-capacity':
+def engine_timing_args(scenario, *, fixed_peer_capacity=False):
+    if scenario == 'peer-capacity' and not fixed_peer_capacity:
         return ['--max-fps', '30', '--disable-vsync']
     if scenario == 'graphics-benchmark':
         return ['--max-fps', '0', '--disable-vsync']
@@ -144,6 +144,8 @@ def main():
     parser.add_argument('--desktop', choices=('isolated', 'shared'), default='isolated' if platform.system() == 'Darwin' else 'shared', help='Graphical macOS QA uses a private VM by default; shared explicitly uses your desktop')
     parser.add_argument('--vm', default=os.environ.get('BLAST_QA_VM', 'blast-circuit-qa'), help='Stopped dedicated Tart VM for isolated graphical QA')
     parser.add_argument('--headless', action='store_true', help='Explicitly disable screenshot capture')
+    parser.add_argument('--fixed-peer-capacity', action='store_true',
+                        help='Use fixed-step engine timing for the headless eight-player functional check')
     parser.add_argument('--engine-verbose', action='store_true', help='Retain native engine lifecycle details for diagnosis')
     display = parser.add_mutually_exclusive_group()
     display.add_argument('--windowed', action='store_true', help='Use windowed testing (the default)')
@@ -191,6 +193,8 @@ def main():
         parser.error('--scenario script requires --script')
     if args.scenario == 'fullscreen' and (args.windowed or args.headless):
         parser.error('--scenario fullscreen requires a graphical fullscreen launch')
+    if args.fixed_peer_capacity and (args.scenario != 'peer-capacity' or not args.headless):
+        parser.error('--fixed-peer-capacity requires --scenario peer-capacity --headless')
     if args.record and args.headless:
         parser.error('--record requires graphical rendering')
     benchmark_error = native_benchmark_error(args.scenario, args.desktop, args.headless, args.record)
@@ -275,11 +279,11 @@ def main():
             if args.engine_verbose: command.append('--verbose')
             if args.rendering_driver:
                 command += ['--rendering-driver', args.rendering_driver]
-            command += engine_timing_args(args.scenario)
-            result['timingMode'] = {'peer-capacity': 'realtime-30',
-                                    'graphics-benchmark': 'realtime-uncapped',
-                                    'stage-entry-benchmark': 'realtime-60',
-                                    'controller-aim-observe': 'realtime-60'}.get(args.scenario, 'fixed-step-30')
+            timing = engine_timing_args(args.scenario, fixed_peer_capacity=args.fixed_peer_capacity)
+            command += timing
+            fps = timing[timing.index('--max-fps') + 1]
+            result['timingMode'] = ('fixed-step-' + fps if '--fixed-fps' in timing else
+                                    'realtime-uncapped' if fps == '0' else 'realtime-' + fps)
             if args.record:
                 command += ['--write-movie', str(folder / 'gameplay.avi')]
             if windowed:

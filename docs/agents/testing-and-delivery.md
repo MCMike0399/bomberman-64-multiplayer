@@ -419,7 +419,8 @@ read the whole run once and fix every red lane in one push instead of one per
 cycle. Before calling a red job a flake, check whether it has ever passed on that
 branch; a job that an earlier failure used to skip has no history. The Mac job
 runs the installed functional/menu cases plus a rendered shoreline blast and Team Battle through the rematch. The
-standalone eight-player room runs at real 30 FPS. Add the `ci:tours` label to any pull request
+standalone eight-player room uses a real 30 FPS cap on Windows and Linux.
+The hosted Mac uses the fixed-step functional case. Add the `ci:tours` label to any pull request
 that changes stages, scenery, menus, tour scripts or scenario checks, then push
 (the label is read when a run starts; closing and reopening also works). All 25
 tours then run in two parts, queued after `other-cases`. Feature PRs run one Mac regression part at a time. Release identity PRs can

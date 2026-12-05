@@ -61,7 +61,9 @@ packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, installed Mac functional and graphical menu cases, and the real three-OS
 staged match. All three installed clients play local and private Team Battle through the result
 and rematch. The short Mac part finishes with Team Battle and the rendered shoreline blast. The standalone
-eight-player peer capacity case uses a real 30 FPS cap on each desktop.
+eight-player case uses a real 30 FPS cap on Windows and Linux. The hosted Mac
+uses fixed-step engine timing for this functional check. All eight clients must
+qualify a host under the normal connection limits and exchange gameplay snapshots.
 The Metal shoreline launch allows 240 seconds for engine startup, then
 120 seconds for the scenario after the playtest driver attaches.
 A release identity change, unknown diff or the `ci:tours` label selects all

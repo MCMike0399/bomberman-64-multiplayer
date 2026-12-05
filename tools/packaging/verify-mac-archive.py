@@ -71,6 +71,8 @@ def main():
                     command = [sys.executable, str(ROOT / 'tools/playtest/run.py'), '--app', str(app),
                                '--scenario', scenario, '--server', origin, '--desktop', 'shared', '--output', str(output)]
                     command += ['--rendering-driver', 'metal'] if graphical else ['--headless']
+                    if args.ci_part and scenario == 'peer-capacity':
+                        command.append('--fixed-peer-capacity')
                     if scenario == 'shore-blast':
                         # Cold hosted Metal has taken 127 s to attach. Keep the full 120 s
                         # shoreline deadline for gameplay once the driver opens its trace.
