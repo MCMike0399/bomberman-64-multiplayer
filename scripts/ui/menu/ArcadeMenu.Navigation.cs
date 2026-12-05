@@ -122,6 +122,7 @@ public partial class ArcadeMenu
         {
             "Roster"=>_screens["Roster"].FindChild("RosterContinue",true,false) as Control,
             "Setup"=>_launch,
+            "Teams"=>_screens["Teams"].FindChild("TeamRulesDone",true,false) as Control,
             "Advanced"=>_screens["Advanced"].FindChild("AdvancedBack",true,false) as Control,
             "Tutorial"=>_lessonStart,
             "Online"=>OnlinePrimary(),

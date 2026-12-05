@@ -78,7 +78,8 @@ public partial class BattleHud : Control
             bool held=p.TryGetProperty("carriedBy",out var carrier)&&carrier.ValueKind==JsonValueKind.String;
             int appearance=p.TryGetProperty("appearance",out var suit)?suit.GetInt32():slot;
             token.Suit=BlastCircuit.Rendering.ArtMaterials.PlayerColors[Math.Clamp(appearance,0,7)];
-            token.Tag=Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),slot);
+            token.Team=TeamIdentity.Read(p);
+            token.Tag=PlayerNames.Display(p.GetProperty("name").GetString(),slot);
             token.PlayerName=p.GetProperty("bot").GetBoolean()?"CPU":"";
             if(p.TryGetProperty("statusEffect",out var status)&&status.GetString() is {} effect&&effect!="none")token.PlayerName=$"{effect} {Math.Ceiling(p.GetProperty("statusRemaining").GetSingle())}s";
             token.Status=ghost?TokenStatus.Ghost:!alive?TokenStatus.Out:held?TokenStatus.Held:p.GetProperty("stunned").GetBoolean()?TokenStatus.Dizzy:TokenStatus.Alive;
@@ -109,13 +110,18 @@ public partial class BattleHud : Control
         string? winnerId=ending.ValueKind==JsonValueKind.Object?ending.GetProperty("playerId").GetString():null;
         string? reason=ending.ValueKind==JsonValueKind.Object?ending.GetProperty("reason").GetString():null;
         var winner=players.FirstOrDefault(p=>p.GetProperty("id").GetString()==winnerId);
-        string banner=phase switch{0=>"Get Ready!",2 when _hurryAge<3=>"Hurry Up!",3 when reason=="time_up"=>"Time's Up!",3 when winnerId is null=>"Draw!",3=>"Game!",_=>""};
+        var winningTeam=TeamIdentity.Read(ending);
+        string banner=phase switch{0=>"Get Ready!",2 when _hurryAge<3=>"Hurry Up!",3 when reason=="time_up"=>"Time's Up!",3 when winnerId is null&&winningTeam==BattleTeam.None=>"Draw!",3=>"Game!",_=>""};
         _phase.Text=banner;_phase.AddThemeColorOverride("font_color",phase==2?ArcadeTheme.Red:ArcadeTheme.Gold);
         _phaseDetail.Text=phase==2&&_hurryAge<3&&flood?"Get to high ground":phase==2&&_hurryAge<3&&avalanche?"Move away from the side walls":"";
         if(phase==3)
-            _phaseDetail.Text=winner.ValueKind==JsonValueKind.Object
+            _phaseDetail.Text=winningTeam != BattleTeam.None
+                ? $"{winningTeam} Team wins the {(ending.TryGetProperty("matchWon",out var matchWon) && matchWon.ValueKind==JsonValueKind.True?"match":"round")}!"
+                : winner.ValueKind==JsonValueKind.Object
                 ? $"{PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32())} wins the {(winner.GetProperty("wins").GetInt32()>=_winsTarget?"match":"round")}!"
                 : reason=="time_up"?"Draw · No point awarded":"No survivors · No point awarded";
+        if (phase == 3 && winningTeam != BattleTeam.None) _phaseDetail.AddThemeColorOverride("font_color", TeamIdentity.Color(winningTeam));
+        else _phaseDetail.RemoveThemeColorOverride("font_color");
         _recovery.Text=phase==3?"":Hint(state,players,onlinePlayerId);_hint.Visible=_recovery.Text.Length>0;
     }
     private static string Hint(JsonElement state,JsonElement[] players,string? onlinePlayerId)

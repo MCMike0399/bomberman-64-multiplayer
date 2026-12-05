@@ -8,6 +8,7 @@ public sealed record PartyStatus(string? LeaderId, string Phase, int Match, bool
     public string? AuthorityId => HostId ?? LeaderId;
     public bool Adaptive { get; init; }
     public bool PublicRoom { get; init; }
+    public bool TeamsReady { get; init; } = true;
     public string HostingPolicy { get; init; } = "auto";
     public long? StartAt { get; init; }
     public static PartyStatus Parse(JsonElement data) => new(
@@ -20,6 +21,7 @@ public sealed record PartyStatus(string? LeaderId, string Phase, int Match, bool
     {
         HostId = data.TryGetProperty("hostId", out var host) && host.ValueKind == JsonValueKind.String ? host.GetString() : null,
         Adaptive = data.TryGetProperty("adaptive", out var adaptive) && adaptive.ValueKind == JsonValueKind.True,
+        TeamsReady = !data.TryGetProperty("teamsReady", out var ready) || ready.ValueKind != JsonValueKind.False,
         PublicRoom = data.TryGetProperty("publicRoom", out var pub) && pub.ValueKind == JsonValueKind.True,
         HostingPolicy = data.TryGetProperty("hostingPolicy", out var policy) && policy.ValueKind == JsonValueKind.String ? policy.GetString()! : "auto",
         StartAt = data.TryGetProperty("startAt", out var start) && start.ValueKind == JsonValueKind.Number && start.TryGetInt64(out long at) ? at : null,

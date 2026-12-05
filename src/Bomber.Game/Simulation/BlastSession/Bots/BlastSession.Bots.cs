@@ -252,7 +252,7 @@ public sealed partial class BlastSession
     private float BotZoneScore(BlastPlayer bot,float x,float y,float z,float radius)
     {
         float score=0;
-        foreach(var enemy in _players.Values)if(enemy.Id!=bot.Id&&enemy.Alive&&!enemy.Ghost)
+        foreach(var enemy in _players.Values)if(IsRival(bot.Id,enemy)&&enemy.Alive&&!enemy.Ghost)
         {
             float distance=Math.Abs(enemy.X-x)+Math.Abs(enemy.Z-z)+Math.Abs(enemy.Y-y)*2;
             if(distance<=radius||distance>=radius+1.5f)continue;
@@ -272,7 +272,7 @@ public sealed partial class BlastSession
     private bool BotCutsAnyApproach(BlastPlayer bot,float x,float y,float z,float radius)
     {
         if(!BotAttackDue(bot))return false;
-        foreach(var enemy in _players.Values)if(enemy.Id!=bot.Id&&enemy.Alive&&!enemy.Ghost)
+        foreach(var enemy in _players.Values)if(IsRival(bot.Id,enemy)&&enemy.Alive&&!enemy.Ghost)
         {
             float distance=Math.Abs(enemy.X-x)+Math.Abs(enemy.Z-z)+Math.Abs(enemy.Y-y)*2;
             if(distance>radius&&distance<radius+1.5f&&BotCutsApproach(enemy,x,y,z))return true;
@@ -449,7 +449,14 @@ public sealed partial class BlastSession
             score+=(_aiPursuitStart-_aiPursuit[cell])*2.5f*_aiProfile.PressureWeight;
         if(BotAdjacentCover(cell))score+=3;
         float x=_aiGraph.X(cell)+.5f,z=_aiGraph.Z(cell)+.5f,y=_aiGraph.Height[cell];
-        float nearest=_aiNearestOwner[cell]==bot.Id?_aiSecondNearest[cell]:_aiNearest[cell];
+        float nearest = _aiNearestOwner[cell]==bot.Id ? _aiSecondNearest[cell] : _aiNearest[cell];
+        if (_teamRules.Enabled)
+        {
+            nearest = float.PositiveInfinity;
+            foreach (var rival in _aiRivalLeads)
+                if (_players.TryGetValue(rival.Id, out var target) && IsRival(bot.Id, target))
+                    nearest = Math.Min(nearest, Math.Abs(rival.X-x)+Math.Abs(rival.Z-z)+Math.Abs(rival.Y-y)*2);
+        }
         if(float.IsFinite(nearest))
         {
             // Easy leaves room to breathe; Hard contests bomb range and closes routes.
@@ -477,7 +484,7 @@ public sealed partial class BlastSession
     private bool BotAdjacentCover(int cell) => cell>=0&&_aiCover[cell];
     private bool BotEnemyInRange(float x,float y,float z,float radius,string owner,bool red)
     {
-        foreach(var p in _players.Values)if(p.Id!=owner&&p.Alive&&!p.Ghost&&BlastGeometry.IncludesPlayerCenterline(_stage,_softBlocks,x,y,z,radius,p.X,p.Y,p.Z,red))return true;
+        foreach(var p in _players.Values)if(IsRival(owner,p)&&p.Alive&&!p.Ghost&&BlastGeometry.IncludesPlayerCenterline(_stage,_softBlocks,x,y,z,radius,p.X,p.Y,p.Z,red))return true;
         return false;
     }
     private BlastBomb? BotRemoteWorthFiring(BlastPlayer bot)

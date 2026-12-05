@@ -1,10 +1,13 @@
 using Godot;
+using Bomber.Game.Matches;
 using System.Text.Json;
 namespace BlastCircuit.UI.Menu;
 
 /// <summary>Results standings board, medals and winner preview.</summary>
 public partial class ArcadeMenu
 {
+    private Label _championCaption = null!;
+
     private void BuildResults()
     {
         var screen=Screen("Results");
@@ -17,7 +20,8 @@ public partial class ArcadeMenu
         var body=StudioTheme.Row(_results,55);body.SizeFlagsVertical=SizeFlags.ExpandFill;
         var champion=StudioTheme.Column(body,0);champion.CustomMinimumSize=new(475,0);
         _winnerPreview=new CharacterPreview {Name="WinnerPreview",Platform=false,ResultsPresentation=true,UseTheatreLighting=true,CustomMinimumSize=new(475,440),SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill};champion.AddChild(_winnerPreview);
-        StudioTheme.Text(champion,"Last one standing",19,StudioTheme.Clay).HorizontalAlignment=HorizontalAlignment.Center;
+        _championCaption=StudioTheme.Text(champion,"Last one standing",19,StudioTheme.Clay);
+        _championCaption.HorizontalAlignment=HorizontalAlignment.Center;
         // The standings are printed onto the 3D board: FitStandings keeps them inside its projected face.
         _standingsBoard=StudioTheme.Column(screen,6);_standingsBoard.Name="StandingsBoard";_standingsBoard.Position=new(660,200);_standingsBoard.Size=new(600,400);
         var heading=StudioTheme.Row(_standingsBoard);StudioTheme.Heading(heading,"Final standings",28).SizeFlagsHorizontal=SizeFlags.ExpandFill;
@@ -68,21 +72,34 @@ public partial class ArcadeMenu
         _replay.Disabled=party;
         var text="The battle has ended.";
         JsonElement? rows=null;
-        if(result is { } final && final.TryGetProperty("details",out var details) && details.ValueKind==JsonValueKind.Object && details.TryGetProperty("scoreboard",out var scoreboard)) rows=scoreboard;
+        BattleTeam winnerTeam = BattleTeam.None;
+        if(result is { } final && final.TryGetProperty("details",out var details) && details.ValueKind==JsonValueKind.Object && details.TryGetProperty("scoreboard",out var scoreboard))
+        { rows=scoreboard; winnerTeam=TeamIdentity.Read(details,"winningTeam"); }
         else if(state is { } data && data.TryGetProperty("players",out var players)) rows=players;
         _winnerPreview.Visible=false;_resultTitle.Text="Battle Complete!";
+        _championCaption.Text=winnerTeam==BattleTeam.None?"Last one standing":TeamIdentity.Name(winnerTeam);
         if(rows is { } scores)
         {
-            var ordered=scores.EnumerateArray().OrderByDescending(p=>p.GetProperty("wins").GetInt32()).ToArray();
+            var ordered=scores.EnumerateArray().OrderByDescending(p=>winnerTeam!=BattleTeam.None&&TeamIdentity.Read(p)==winnerTeam)
+                .ThenByDescending(p=>p.GetProperty("wins").GetInt32()).ThenBy(p=>TeamIdentity.Read(p)).ToArray();
             foreach(var child in _resultRows.GetChildren()){_resultRows.RemoveChild(child);child.QueueFree();}
             _background.SetResultCount(ordered.Length);_standingsRowHeight=0;
-            foreach(var (player,rank) in ordered.Select((p,i)=>(p,i)))AddResultRow(player,rank);
+            int teamRank=-1;
+            var lastTeam=BattleTeam.None;
+            foreach(var (player,rank) in ordered.Select((p,i)=>(p,i)))
+            {
+                var side=TeamIdentity.Read(player);
+                bool first=side==BattleTeam.None||side!=lastTeam;
+                if(first)teamRank++;
+                AddResultRow(player,side==BattleTeam.None?rank:teamRank,first);
+                lastTeam=side;
+            }
             text=string.Join("\n",ordered.Select((p,i)=>$"{i+1:00}    {p.GetProperty("name").GetString()}     {p.GetProperty("wins").GetInt32()} "+(p.GetProperty("wins").GetInt32()==1?"WIN":"WINS")));
             if(ordered.Length>0&&result is {} completed&&completed.TryGetProperty("reason",out var won)&&won.GetString() is "won" or "bot_won")
             {
                 var leader=ordered[0];int appearance=leader.TryGetProperty("appearance",out var suit)?suit.GetInt32():leader.GetProperty("slot").GetInt32();
                 _winnerPreview.SetAppearance(appearance);_winnerPreview.Celebrate();_winnerPreview.Visible=true;
-                _resultTitle.Text=(leader.GetProperty("name").GetString()??"Player")+" Wins!";
+                _resultTitle.Text=(winnerTeam==BattleTeam.None?leader.GetProperty("name").GetString()??"Player":$"{winnerTeam} Team")+" Wins!";
             }
         }
         if(result is { } r && r.TryGetProperty("reason",out var reason))
@@ -94,19 +111,22 @@ public partial class ArcadeMenu
         _results.GetNode<Label>("Standings").Text=text;ShowScreen("Results");
     }
 
-    private void AddResultRow(JsonElement player,int rank)
+    private void AddResultRow(JsonElement player,int rank,bool showScore)
     {
         int slot=player.GetProperty("slot").GetInt32();
         int appearance=player.TryGetProperty("appearance",out var suit)?suit.GetInt32():slot;
         var row=StudioTheme.Row(_resultRows,12);
         row.AddChild(new RankBadge {Rank=rank+1,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         var character=new BomberPortrait {Suit=ArcadeTheme.Players[Math.Clamp(appearance,0,7)],SizeFlagsVertical=SizeFlags.ShrinkCenter};row.AddChild(character);
-        var name=StudioTheme.Text(row,player.GetProperty("name").GetString()??"Player",22,rank==0?StudioTheme.Butter:StudioTheme.Cream);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.VerticalAlignment=VerticalAlignment.Center;
+        var team = TeamIdentity.Read(player);
+        var display = player.GetProperty("name").GetString() ?? "Player";
+        var name=StudioTheme.Text(row,team==BattleTeam.None?display:$"{TeamIdentity.Mark(team)} {display}",22,
+            team==BattleTeam.None?(rank==0?StudioTheme.Butter:StudioTheme.Cream):TeamIdentity.Color(team));name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.VerticalAlignment=VerticalAlignment.Center;
         name.ClipText=true;name.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         int wins=player.GetProperty("wins").GetInt32();
-        row.AddChild(new ResultMedals {Wins=wins,SizeFlagsVertical=SizeFlags.ShrinkCenter});
+        row.AddChild(new ResultMedals {Visible=showScore,Wins=wins,SizeFlagsVertical=SizeFlags.ShrinkCenter});
         // A zero recedes so the eye lands on actual round wins.
-        var count=StudioTheme.Text(row,wins.ToString(),26,wins>0?StudioTheme.Clay:StudioTheme.Muted,true);count.CustomMinimumSize=new(38,0);count.HorizontalAlignment=HorizontalAlignment.Right;count.VerticalAlignment=VerticalAlignment.Center;
+        var count=StudioTheme.Text(row,showScore?wins.ToString():"",26,wins>0?StudioTheme.Clay:StudioTheme.Muted,true);count.CustomMinimumSize=new(38,0);count.HorizontalAlignment=HorizontalAlignment.Right;count.VerticalAlignment=VerticalAlignment.Center;
         SizeResultRow(row,_standingsRowHeight>0?_standingsRowHeight:48);
     }
 }

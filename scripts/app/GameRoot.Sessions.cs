@@ -38,7 +38,10 @@ public partial class GameRoot
         int humans=_menu.HumanCount;
         if(humans>LocalControllerLayout.Capacity(ControllerHub.Current.PlayableCount))
         {_menu.Notice($"Connect more gamepads for {humans} human players. Two keyboard seats are available.");return;}
-        StartLocal(_menu.Settings,humans,_menu.Practice,_menu.PlayerAppearances);
+        var settings = _menu.Settings;
+        if (!settings.Teams.HasOpponents(Enumerable.Range(0, humans), settings.Bots))
+        { _menu.Notice("Choose at least two occupied teams in Team Battle settings."); return; }
+        StartLocal(settings,humans,_menu.Practice,_menu.PlayerAppearances);
     }
 
     public void StartLocal(SessionSettings settings,int humans=1,bool practice=false,IReadOnlyList<int>? playerAppearances=null,int? seed=null)

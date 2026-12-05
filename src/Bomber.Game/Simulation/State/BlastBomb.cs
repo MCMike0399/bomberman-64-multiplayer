@@ -2,6 +2,8 @@
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
 using Bomber.Game.Simulation.Rules;
 
+using Bomber.Game.Matches;
+
 namespace Bomber.Game.Simulation.State;
 
 /// <summary>One bomb in the simulation.</summary>
@@ -9,6 +11,8 @@ public sealed class BlastBomb
 {
     public string Id { get; init; } = "";
 
+    internal BattleTeam OwnerTeam { get; init; }
+    internal BattleTeam LastTouchedTeam { get; set; }
     public string? OwnerId { get; set; }
     public string? LastTouchedById { get; set; }
     public bool OwnerMayLeave { get; set; } // one-way permission to leave a new near-foot placement

@@ -12,7 +12,7 @@ namespace Bomber.Game.Simulation;
 /// Server-authoritative Blast session. Runs at 30 Hz; broadcasts snapshots at 15 Hz (every other tick).
 ///
 /// Round flow: Ready (2 s frozen) → Fight → optional Hurry (sudden death at 60 s left) → Over (3 s).
-/// The first player to reach the configured <c>wins</c> count ends the match. The session ends the match
+/// The first player or team to reach the configured <c>wins</c> count ends the match. The session ends the match
 /// itself via <see cref="ISessionContext.EndMatch"/>; the kernel never hits the MaxMatchDuration for a
 /// normal game.
 ///
@@ -34,6 +34,9 @@ public sealed partial class BlastSession : GameSession
     private bool _tutorialFailed, _tutorialComplete, _tutorialStarted;
     private string _tutorialFeedback = "";
     private readonly AdvancedRules _advanced;
+    private readonly TeamRules _teamRules;
+    private Dictionary<int, BattleTeam> _seatTeams = [];
+    private readonly Dictionary<BattleTeam, int> _teamWins = [];
     private readonly int _winsTarget;
     private readonly int _roundSeconds;
     private readonly bool _suddenDeath;
@@ -49,6 +52,7 @@ public sealed partial class BlastSession : GameSession
 
     /// <summary>CPU players fill the arena, so a lobby with bots starts with one human, as in the original.</summary>
     public override int? MinPlayersToStart => _botCount > 0 ? 1 : null;
+    public override bool AcceptsNewPlayers => !_teamRules.Enabled || _roundNum == 0;
     private readonly StageLayout _stage;
 
     // ─── round state ─────────────────────────────────────────────────────────
@@ -98,6 +102,7 @@ public sealed partial class BlastSession : GameSession
         _practice = practice;
         _tutorialLesson = practice && tutorialLesson is not null ? TutorialCourse.Get(tutorialLesson) : null;
         _advanced=AdvancedRules.FromSettings(options.Settings);
+        _teamRules = practice ? new() : TeamRules.FromSettings(options.Settings);
         // Cosmetic selection must not consume gameplay RNG (cover, loot or bots).
         _lightingOffset=(int)((uint)options.Seed%4);
         _weatherSeed=options.Seed;
@@ -116,6 +121,11 @@ public sealed partial class BlastSession : GameSession
 
     public override void OnPlayerJoined(ISessionContext context, RealtimePlayer player)
     {
+        if (!AcceptsNewPlayers)
+        {
+            if (!_players.ContainsKey(player.PlayerId)) context.Kick(player.PlayerId, "This Team Battle has started.");
+            return;
+        }
         // Bots fill slots outside the kernel's human-seat table. A late human owns
         // their kernel slot and replaces its bot, keeping the eight-player limit.
         foreach (var bot in _players.Values.Where(p => p.IsBot && p.Slot == player.Slot).ToArray())
@@ -176,17 +186,18 @@ public sealed partial class BlastSession : GameSession
     public override void OnMatchStarted(ISessionContext context)
     {
         // Add CPU bots into the player table.
-        for (var i = 0; i < _botCount && _players.Count < 8; i++)
+        int i = 0;
+        foreach (int slot in TeamRules.BotSlots(_players.Values.Select(p => p.Slot), _botCount))
         {
-            var slot = FindFreeSlot();
             var botId = $"bot-{i}";
             _players[botId] = new BlastPlayer
             {
                 Id = botId, Slot = slot, IsBot = true, Appearance = DefaultAppearance(slot),
-                DisplayName = $"Bot {i + 1}",
+                DisplayName = $"Bot {++i}",
             };
         }
 
+        if (_teamRules.Enabled) _seatTeams = _teamRules.Assign(_players.Values.Select(p => p.Slot));
         StartRound(context, 1);
     }
 
@@ -328,13 +339,14 @@ public sealed partial class BlastSession : GameSession
         }
     }
 
-    private int FindFreeSlot()
-    {
-        var used = _players.Values.Select(p => p.Slot).ToHashSet();
-        for (var i = 0; i < 256; i++)
-            if (!used.Contains(i)) return i;
-        return 0;
-    }
+    private BattleTeam TeamOf(BlastPlayer player) => _seatTeams.GetValueOrDefault(player.Slot);
+    private bool IsAlly(BlastPlayer player, BlastPlayer other) =>
+        TeamOf(player) is var team && team != BattleTeam.None && team == TeamOf(other);
+    private bool IsRival(string id, BlastPlayer other) => id != other.Id &&
+        (!_teamRules.Enabled || !_players.TryGetValue(id, out var player) || !IsAlly(player, other));
+    private bool CanAffect(BlastPlayer victim, string? attackerId, BattleTeam attackerTeam) =>
+        _teamRules.TeamAttack || attackerTeam == BattleTeam.None || attackerTeam != TeamOf(victim) || attackerId == victim.Id;
+    private int RoundWins(BlastPlayer player) => _teamRules.Enabled ? _teamWins.GetValueOrDefault(TeamOf(player)) : player.Wins;
 
     private static int TryInt(GameSessionOptions opts, string key, int def, int min, int max) =>
         opts.Settings.TryGetValue(key, out var s) && int.TryParse(s, out var v)

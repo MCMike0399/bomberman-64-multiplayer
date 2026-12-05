@@ -18,7 +18,7 @@ public sealed partial class BlastSession
 
     private bool CanTargetHost(BlastPlayer ghost, BlastPlayer host)
     {
-        if (!host.Alive || host.Ghost || host.PendingRoundStart || host.Airborne ||
+        if ((ghost.IsBot && IsAlly(ghost, host)) || !CanAffect(host, ghost.Id, TeamOf(ghost)) || !host.Alive || host.Ghost || host.PendingRoundStart || host.Airborne ||
             host.CarriedById is not null || host.Id == ghost.ReleasedHostId) return false;
         foreach (var rider in _players.Values)
             if (rider.Alive && rider.Ghost && rider.LatchedToId == host.Id) return false;

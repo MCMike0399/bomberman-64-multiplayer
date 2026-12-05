@@ -103,10 +103,14 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
             PrepareLinks(playerId == party.AuthorityId ? _players.Where(id => id != playerId) : [party.AuthorityId], preflight: false);
             if (playerId == party.AuthorityId)
             {
-                var active = roster.Where(p => p.GetProperty("connected").GetBoolean()).ToArray();
+                var rules = party.Settings!;
+                // Team assignment uses the room's reserved seats on either authority.
+                var active = TeamRules.FromSettings(rules).Enabled ? roster :
+                    roster.Where(p => p.GetProperty("connected").GetBoolean()).ToArray();
                 var players = active.Select(p => new RealtimePlayer(p.GetProperty("playerId").GetString()!, p.GetProperty("displayName").GetString()!, p.GetProperty("slot").GetInt32(), new Dictionary<string, string>())).ToArray();
                 var appearances = active.ToDictionary(p => p.GetProperty("playerId").GetString()!, p => p.GetProperty("appearance").GetInt32());
-                _authority = new PeerMatch(lobbyId, party.Settings!, data.GetProperty("seed").GetInt32() + party.Match, players, appearances, Publish);
+                _authority = new PeerMatch(lobbyId, rules, data.GetProperty("seed").GetInt32() + party.Match, players, appearances, Publish);
+                foreach (var player in players.Where(p => !connected.Contains(p.PlayerId))) _authority.ReleaseInput(player.PlayerId);
             }
             return true;
         }

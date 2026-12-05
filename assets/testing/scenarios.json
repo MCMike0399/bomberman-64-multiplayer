@@ -531,6 +531,18 @@
       "manual": false
     },
     {
+      "id": "team-battle",
+      "method": "TeamBattleJourney",
+      "domains": [
+        "ui",
+        "gameplay",
+        "network"
+      ],
+      "headless": true,
+      "timeout": 240,
+      "manual": false
+    },
+    {
       "id": "post-match",
       "method": "PostMatch",
       "domains": [
@@ -976,6 +988,7 @@
         "round-ending",
         "results",
         "post-match",
+        "team-battle",
         "free-camera-online",
         "network"
       ],
@@ -988,7 +1001,7 @@
         "ui"
       ],
       "headless": false,
-      "timeout": 1140,
+      "timeout": 1380,
       "manual": false
     },
     {

@@ -27,12 +27,12 @@ public sealed partial class BlastSession
             Id = NextHazardId(),
             X = bomb.X, Z = bomb.Z, Tier = bomb.Tier, Y = y,
             Radius = r, IsRed = bomb.IsRed,
-            OwnerId = bomb.OwnerId, CoverAtIgnition = _softBlocks.Copy(),
+            OwnerId = bomb.OwnerId, OwnerTeam = bomb.OwnerTeam, CoverAtIgnition = _softBlocks.Copy(),
         });
 
         // Resolve visibility before destroying cover: the same explosion cannot remove a shield and
         // retroactively hit a player behind it. Chain candidates obey hard terrain/cover too.
-        var victims = _players.Values.Where(p => p.InvincibleTimer <= 0 &&
+        var victims = _players.Values.Where(p => p.InvincibleTimer <= 0 && CanAffect(p, bomb.OwnerId, bomb.OwnerTeam) &&
             BlastGeometry.HitsPlayer(_stage, _softBlocks, bomb.X, y, bomb.Z, r, p.X, p.Y, p.Z, bomb.IsRed)).ToArray();
         var chains = _bombs.Where(other => !other.Exploded && other.State != BombState.Carried &&
             InBlast(bomb.X, bomb.Z, y, r + .5f, other.X, other.Z, BombY(other), bomb.IsRed)).ToArray();
@@ -80,7 +80,7 @@ public sealed partial class BlastSession
             // The visible bloom remains hazardous, including to players who enter after ignition.
             // Keep the original cover instead of allowing destroyed shields to expose their occupants.
             foreach (var player in _players.Values)
-                if (BlastGeometry.HitsPlayer(_stage, hazard.CoverAtIgnition,
+                if (CanAffect(player, hazard.OwnerId, hazard.OwnerTeam) && BlastGeometry.HitsPlayer(_stage, hazard.CoverAtIgnition,
                     hazard.X, hazard.Y, hazard.Z, hazard.Radius, player.X, player.Y, player.Z, hazard.IsRed))
                     HitPlayer(context, player, "explosion", hazard.OwnerId);
         }

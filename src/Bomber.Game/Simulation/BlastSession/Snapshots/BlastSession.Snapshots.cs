@@ -1,6 +1,7 @@
 // Adapted from burbuja-kernel Example.Blast, MIT (copyright 2026 MCMike0399).
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
 using Burbuja.Realtime.Abstractions;
+using Bomber.Game.Matches;
 using System.Text.Json.Nodes;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
@@ -84,7 +85,8 @@ public sealed partial class BlastSession
             statusEffect=p.StatusEffect,statusRemaining=p.StatusRemaining,statusScale=p.StatusScale,maxFire=p.MaxFire,maxBombs=p.MaxBombs,
             red = p.HasRed,
             remote = p.HasRemote,
-            wins = p.Wins,
+            team = (int)TeamOf(p),
+            wins = RoundWins(p),
             ack = context.LastSequence(p.Id),
         });
 
@@ -167,18 +169,19 @@ public sealed partial class BlastSession
 
     // ─── scoreboard ───────────────────────────────────────────────────────────
 
-    private JsonObject BuildScoreboard(string reason)
+    private JsonObject BuildScoreboard(string reason, BattleTeam winningTeam = BattleTeam.None)
     {
-        var rows = new JsonArray(_players.Values.OrderByDescending(p => p.Wins)
+        var rows = new JsonArray(_players.Values.OrderByDescending(p => RoundWins(p))
             .Select(p => (JsonNode)new JsonObject
             {
                 ["id"] = p.Id,
                 ["slot"] = p.Slot,
                 ["appearance"] = p.Appearance,
                 ["name"] = p.DisplayName,
-                ["wins"] = p.Wins,
+                ["wins"] = RoundWins(p),
+                ["team"] = (int)TeamOf(p),
                 ["bot"] = p.IsBot,
             }).ToArray());
-        return new JsonObject { ["reason"] = reason, ["scoreboard"] = rows };
+        return new JsonObject { ["reason"] = reason, ["scoreboard"] = rows, ["winningTeam"] = (int)winningTeam };
     }
 }

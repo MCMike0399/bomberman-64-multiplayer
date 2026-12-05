@@ -1,10 +1,12 @@
 using Godot;
+using Bomber.Game.Matches;
 namespace BlastCircuit.UI.Hud;
 
 /// <summary>One participant: helmet portrait, number, wins, current upgrades and condition.</summary>
 public partial class PlayerToken : Control
 {
     public Color Suit {get;set;}=Colors.White;
+    public BattleTeam Team {get;set;}
     public string Tag {get;set;}="P1";
     public string PlayerName {get;set;}="";
     public int Bombs {get;set;}
@@ -20,7 +22,7 @@ public partial class PlayerToken : Control
     private float _pop;
     private BomberPortrait _portrait=null!;
     private DisplayState? _displayed;
-    private readonly record struct DisplayState(Color Suit,string Tag,string Name,int Bombs,int Fire,bool Red,bool Remote,
+    private readonly record struct DisplayState(Color Suit,BattleTeam Team,string Tag,string Name,int Bombs,int Fire,bool Red,bool Remote,
         bool Heart,string BombType,bool Focus,int WinTarget,TokenStatus Status,int Wins);
     public int Wins {get=>Math.Max(0,_wins);set{if(_wins>=0&&value>_wins){_pop=1;SetProcess(true);}_wins=value;}}
     public override void _Ready()
@@ -31,7 +33,7 @@ public partial class PlayerToken : Control
     }
     public void Refresh()
     {
-        var state=new DisplayState(Suit,Tag,PlayerName,Bombs,Fire,Red,Remote,Heart,BombType,Focus,WinTarget,Status,Wins);
+        var state=new DisplayState(Suit,Team,Tag,PlayerName,Bombs,Fire,Red,Remote,Heart,BombType,Focus,WinTarget,Status,Wins);
         if(_displayed==state)return;
         _displayed=state;
         if(_portrait!=null)
@@ -47,11 +49,13 @@ public partial class PlayerToken : Control
     public override void _Draw()
     {
         var ink=ArcadeTheme.Ink;bool outOfRound=Status==TokenStatus.Out;
-        var plate=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,outOfRound?.55f:.86f),Status==TokenStatus.Ghost?ArcadeTheme.Aqua:new Color("4a403c"),Status==TokenStatus.Ghost?3:2,16,0);
+        var plate=ArcadeTheme.Panel(new Color(ArcadeTheme.Night,outOfRound?.55f:.86f),Team!=BattleTeam.None?TeamIdentity.Color(Team):Status==TokenStatus.Ghost?ArcadeTheme.Aqua:new Color("4a403c"),Status==TokenStatus.Ghost?3:2,16,0);
         plate.ShadowColor=new Color(ink,.8f);plate.ShadowSize=1;plate.ShadowOffset=new(0,4);
         DrawStyleBox(plate,new Rect2(2,16,Size.X-4,Size.Y-20));
         var display=ArcadeTheme.Display;var body=ArcadeTheme.Body;
-        Outlined(display,new(8,61),Fit(display,Tag,13,Size.X-16),13,outOfRound?ArcadeTheme.Muted:ArcadeTheme.Gold,5);
+        string tag=Team==BattleTeam.None?Tag:$"{TeamIdentity.Mark(Team)} {Tag}";
+        Color tagColor=Team==BattleTeam.None?(outOfRound?ArcadeTheme.Muted:ArcadeTheme.Gold):TeamIdentity.Color(Team);
+        Outlined(display,new(8,61),Fit(display,tag,13,Size.X-16),13,tagColor,5);
         // Wins: one star per point toward the target; the newest star pops when earned.
         // Win stars are pinned along the plate's top edge, clear of the number and name.
         int stars=Math.Clamp(Math.Max(WinTarget,Wins),1,5);const float step=13;

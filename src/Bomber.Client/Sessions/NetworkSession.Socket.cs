@@ -170,6 +170,9 @@ public sealed partial class NetworkSession
                 if (Volatile.Read(ref _deadlineObservation)?.StartAt != party.StartAt)
                     Volatile.Write(ref _deadlineObservation, new DeadlineObservation(party.StartAt, DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), sequence));
                 Volatile.Write(ref _party, party);_partyReady.TrySetResult();
+                if (Volatile.Read(ref _initialTeamRules) is { } initial && party.Phase=="lobby" &&
+                    party.Settings is { } settings && TeamRules.FromSettings(settings)==initial.Expected)
+                    initial.Accepted.TrySetResult();
             }
             _wireMessages.Add(message);
             if (_wireMessages.Overflowed)

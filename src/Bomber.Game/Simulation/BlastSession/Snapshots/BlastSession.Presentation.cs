@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.State;
 
@@ -30,11 +31,11 @@ public sealed partial class BlastSession
 
     private void Present(string kind, string? entityId = null, string? playerId = null,
         float x = 0, float y = 0, float z = 0, float magnitude = 0, float radius = 0,
-        string? reason = null, string? causedBy = null)
+        string? reason = null, string? causedBy = null, BattleTeam team = BattleTeam.None, bool matchWon = false)
     {
         TutorialEvent(kind,entityId,playerId,causedBy,reason);
         _presentationEvents.Enqueue(new PresentationEvent(++_presentationSeq, _tickCount, _roundNum,
-            kind, entityId, playerId, x, y, z, magnitude, radius, reason, causedBy));
+            kind, entityId, playerId, x, y, z, magnitude, radius, reason, causedBy, (int)team, matchWon));
         if (_presentationEvents.Count > PresentationHistoryLimit) _presentationEvents.Dequeue();
         _presentationDirty = true;
     }
@@ -54,5 +55,7 @@ public sealed partial class BlastSession
     // Public serialization properties use the shared realtime camelCase JSON policy.
     private sealed record PresentationEvent(long Seq, int Tick, int Round, string Kind,
         string? EntityId, string? PlayerId, float X, float Y, float Z, float Magnitude,
-        float Radius, string? Reason, string? CausedBy);
+        float Radius, string? Reason, string? CausedBy,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] int Team,
+        [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool MatchWon);
 }

@@ -1,6 +1,7 @@
 // Adapted from burbuja-kernel Example.Blast, MIT (copyright 2026 MCMike0399).
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
 using Burbuja.Realtime.Abstractions;
+using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
@@ -80,9 +81,10 @@ public sealed partial class BlastSession
             ThrowCarried(context,p,input);
     }
 
-    private static void LaunchKickedBomb(BlastBomb bomb,float vx,float vz,string? touchedBy)
+    private void LaunchKickedBomb(BlastBomb bomb,float vx,float vz,string? touchedBy, BattleTeam? touchingTeam = null)
     {
         bomb.LandingY=null;
+        bomb.LastTouchedTeam = touchingTeam ?? (touchedBy is not null && _players.TryGetValue(touchedBy, out var kicker) ? TeamOf(kicker) : BattleTeam.None);
         bomb.State=BombState.Rolling;bomb.LastTouchedById=touchedBy;bomb.ResumeRollingAfterFall=false;bomb.OwnerMayLeave=false;
         bomb.VX=vx;bomb.VZ=vz;bomb.KickHopRemaining=bomb.IsBouncy?0:BlastBomb.KickHopSeconds;
     }
@@ -158,7 +160,7 @@ public sealed partial class BlastSession
         var bomb = new BlastBomb
         {
             Id = NextBombId(),
-            OwnerId = p.Id,
+            OwnerId = p.Id, OwnerTeam = TeamOf(p),
             OwnerMayLeave = !hold,
             X = x, Z = z,
             CellX = cx, CellZ = cz, Tier = (int)MathF.Round(_stage.SurfaceAt(x, z,p.Y)), LandingY = _stage.SurfaceAt(x,z,p.Y),
@@ -184,7 +186,7 @@ public sealed partial class BlastSession
         if (!p.Ghost)
         {
             var victim = _players.Values
-                .Where(v => v.Id != p.Id && v.Alive && !v.Ghost && v.StunTimer > 0 && v.CarriedById is null && !v.Airborne && Math.Abs(v.Y - p.Y) < .6f)
+                .Where(v => v.Id != p.Id && CanAffect(v, p.Id, TeamOf(p)) && v.Alive && !v.Ghost && v.StunTimer > 0 && v.CarriedById is null && !v.Airborne && Math.Abs(v.Y - p.Y) < .6f)
                 .OrderBy(v => Dist2(v.X, v.Z, p.X, p.Z))
                 .FirstOrDefault(v => Dist2(v.X, v.Z, p.X, p.Z) <= (PlayerRadius * 2 + 0.3f) * (PlayerRadius * 2 + 0.3f));
             if (victim is not null)
@@ -236,6 +238,7 @@ public sealed partial class BlastSession
         bomb.HoldFuseUntilLanding=!bomb.IsRemote;
         bomb.LandingY=null;
         bomb.LastTouchedById=p.Id;
+        bomb.LastTouchedTeam=TeamOf(p);
         bomb.X = p.X;
         bomb.Z = p.Z;
         bomb.FlyVX = velocity.X;

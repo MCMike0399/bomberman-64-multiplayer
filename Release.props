@@ -3,6 +3,6 @@
   <PropertyGroup>
     <BlastVersion>0.53.1</BlastVersion>
     <BlastBuild>69</BlastBuild>
-    <BlastProtocolRevision>9</BlastProtocolRevision>
+    <BlastProtocolRevision>10</BlastProtocolRevision>
   </PropertyGroup>
 </Project>

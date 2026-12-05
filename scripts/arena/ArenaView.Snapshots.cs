@@ -1,4 +1,5 @@
 using Godot;
+using BlastCircuit.UI;
 using System.Text.Json;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
@@ -76,8 +77,13 @@ public partial class ArenaView
             var color=Colors[Math.Clamp(appearance,0,Colors.Length-1)];
             if(!_entities.TryGetValue(id,out var node))
             {
-                node=new BomberModel(_art,color,Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),slot));_dynamic.AddChild(node);_entities[id]=node;node.Position=PositionOf(p);
-                foreach(var label in node.GetChildren().OfType<Label3D>())label.Layers=BattleAnnotationLayer;
+                node=new BomberModel(_art,color,PlayerNames.Display(p.GetProperty("name").GetString(),slot));_dynamic.AddChild(node);_entities[id]=node;node.Position=PositionOf(p);
+                var team = TeamIdentity.Read(p);
+                foreach (var label in node.GetChildren().OfType<Label3D>())
+                {
+                    label.Layers = BattleAnnotationLayer;
+                    if (team != BattleTeam.None) label.Modulate = TeamIdentity.Color(team);
+                }
             }
             if (!ghost) _livingBombers.Add((BomberModel)node);
             ((BomberModel)node).SetSuitColor(color);
