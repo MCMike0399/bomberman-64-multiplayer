@@ -127,6 +127,27 @@ class GitHubOperationBudgetTests(unittest.TestCase):
             self.assertLessEqual(run.call_args.kwargs['timeout'], 900)
 
 
+class PlayerChangelogTests(unittest.TestCase):
+    def test_reads_notes_for_the_candidate_version_only(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            directory = root / 'docs' / 'release-notes'
+            directory.mkdir(parents=True)
+            screenshot = '![Team Battle](https://example.com/team-battle.png)'
+            (directory / 'v0.15.0.md').write_text(f'## What’s new\\n\\n{screenshot}\\n', encoding='utf-8')
+            (directory / 'v0.15.1.md').write_text('Wrong version', encoding='utf-8')
+            notes = promotion.player_changelog(REPO, '0.15.0', '0.14.9', root)
+            self.assertIn(screenshot, notes)
+            self.assertNotIn('Wrong version', notes)
+            self.assertIn(f'https://github.com/{REPO}/compare/v0.14.9...v0.15.0', notes)
+
+    def test_older_source_can_fall_back_to_a_comparison(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            notes = promotion.player_changelog(REPO, '0.15.0', '0.14.9', Path(temporary))
+            self.assertTrue(notes.startswith('[Full change list]('))
+            self.assertEqual(promotion.player_changelog(REPO, '0.15.0', None, Path(temporary)), '')
+
+
 class PromotionTests(unittest.TestCase):
     def setUp(self):
         fixture = patch.object(promotion, 'check_exports', return_value=RELEASE)

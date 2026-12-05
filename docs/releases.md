@@ -53,6 +53,18 @@ engine errors, missing captures and incorrect applied settings still fail.
    actionlint .github/workflows/*.yml
    ```
 
+   Write the player-facing changelog before pushing a release identity. Put it
+   in `docs/release-notes/v<VERSION>.md` and group changes by what players will
+   notice: new features, balance changes and fixes. Explain how to find new modes
+   and whether online players need to update. For visual changes, include
+   reviewed, redaction-free game viewport captures when available. Keep selected
+   images under `docs/images/release-<version>/` with provenance in the
+   [screenshot guide](screenshots.md), and use public, tag-pinned raw URLs in
+   the changelog so the images render on GitHub Releases.
+   Both manual and automatic publication insert these notes above the build
+   details and append the exact previous-release comparison. Screenshots are
+   documentation, not installer or updater assets.
+
 3. Complete the changed area's gates in the [delivery guide](agents/testing-and-delivery.md).
    Merge/push through the project's authorized review process. Trusted main
    Verification builds and tests the client, portable server and cluster plugins,

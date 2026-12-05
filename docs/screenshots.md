@@ -92,3 +92,16 @@ image dimensions, SHA-256 hashes, renderer and source revision.
 
 The capture journey also retains arena action frames and additional effect
 phases in its local receipt for selection and comparison.
+
+## v0.54.0 release screenshots
+
+The [v0.54.0 changelog](release-notes/v0.54.0.md) uses unedited windowed
+Vulkan viewport captures from the R11 feature playtests. These illustrate the
+merged features. They are not captures from the signed desktop installers.
+
+| Public image | Captured journey and frame |
+| --- | --- |
+| [Team Battle](images/release-054/team-battle.png) | PR #190, `team-battle` / `local-team-hud.png` |
+| [Lost at Sea](images/release-054/lost-at-sea.png) | PR #188, `lost-at-sea` / `lost-at-sea-swell-set-impact.png` |
+| [Up & Down](images/release-054/up-and-down.png) | PR #191, `up-and-down` / `up-and-down-battle-camera.png` |
+| [Returning cover](images/release-054/returning-cover.png) | PR #187, `cover-layout` / `block-respawn-pop-teeter.png` |

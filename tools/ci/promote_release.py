@@ -13,7 +13,7 @@ import tempfile
 import time
 import zipfile
 import sys
-from release_identity import check_exports
+from release_identity import ROOT, check_exports
 import release_gates
 import desktop_packages
 import download_formats
@@ -277,6 +277,16 @@ def inspect_server(directory, revision, version, release=None, *, expected_proje
     return archive
 
 
+def player_changelog(repository, version, previous, root=ROOT):
+    """Read player notes from the same source revision as the release tooling."""
+    path = root / 'docs' / 'release-notes' / f'v{version}.md'
+    notes = path.read_text(encoding='utf-8').strip() if path.is_file() else ''
+    if previous:
+        url = f'https://github.com/{repository}/compare/v{previous}...v{version}'
+        notes = (notes + '\n\n' if notes else '') + f'[Full change list]({url})'
+    return notes + '\n\n' if notes else ''
+
+
 def stage_draft(repository, run_id, version, revision, directory, existing_draft, signed=True):
     """Upload already inspected/signed artifacts before changing the live fleet."""
     policy=release_gpu_policy.bind(directory,repository,version,revision,run_id,gh)
@@ -287,7 +297,9 @@ def stage_draft(repository, run_id, version, revision, directory, existing_draft
     if 'linux-x64' in desktop_packages.TARGETS:
         downloads.insert(1, ('Linux AppImage', download_formats.FILES['linux-x64']))
     links = ' · '.join(f'[{label}](https://github.com/{repository}/releases/download/v{version}/{name})' for label, name in downloads)
-    notes.write_text(f'{links}\n\nClient and matching portable .NET 10 server from {revision}.\n\n'
+    changelog = player_changelog(repository, version, policy['previousVersion'])
+    notes.write_text(f'{links}\n\n{changelog}## Build and compatibility\n\n'
+                     f'Client and matching portable .NET 10 server from {revision}.\n\n'
                      f'Verification: https://github.com/{repository}/actions/runs/{run_id}\n\n'
                      'Managed, network, headless and export checks passed. The archived app also passed saved-settings startup on every '
                      'graphics preset/display mode and an actual signed update from the latest published release. '
