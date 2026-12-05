@@ -330,6 +330,17 @@ Returning cover uses small rising white particles for the last three seconds.
 The [warning effect](../../scripts/arena/effects/CoverRespawnWarning.cs) follows
 the remaining time in accepted snapshots and uses the same arena transform as
 the restored block. First-use warmup draws its shared sphere material.
+Only a cell that showed that warning animates when its cover returns:
+[CoverRiseEffect](../../scripts/arena/effects/CoverRiseEffect.cs) grows it from
+the floor past full height and settles it in 0.5 s while the motes scatter.
+Initial and round-start cover still appears at once. Authority makes the cell
+solid on the first frame; the rise is presentation only.
+A player caught by returning cover gets
+[CoverPopEffect](../../scripts/arena/effects/CoverPopEffect.cs) (added
+2026-12-04): the stand-in rides the rising cover with squeezed eyes, windmills
+wide-eyed on top, crouches, is corked off spinning with dizzy eyes and
+vanishes as a glinting star. The ride reads the rise's age, so both share
+`CoverRiseEffect.Lift`. `cover-layout` checks both effects and captures each beat.
 
 Circuit Garden has its own grass, range marks, banners and low-terrace composition; its camera leaves room for tutorial instructions. [Tutorial visuals and ownership](../tutorial.md) keep this local training arena separate from the battle-map rebuilds.
 

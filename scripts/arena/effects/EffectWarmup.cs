@@ -138,6 +138,7 @@ public static class EffectWarmup
             var crush=new CrushEffect(art,ArtMaterials.PlayerColors[0],true);Add(crush,new(6,0,8));
             var dust=new CrushEffect(art,ArtMaterials.PlayerColors[0],false);Add(dust,new(-6,0,8));
             dust._Process(CrushEffect.PuffAt+.2f);
+            Add(new CoverPopEffect(art,ArtMaterials.PlayerColors[0],0,Vector3.Zero,.8f,CoverPopEffect.TwinkleAt+.1f),new(0,0,-8));
             var actor=new BomberModel(art,ArtMaterials.PlayerColors[0],"");actor.ShowName(false);actor.Pose(false,true,false);
             Add(actor,new(6,0,4));
             for(int i=0;i<6;i++)ArtGeometry.Box(world,new(-5+i*2,.4f,6),Vector3.One*(.12f+i*.008f),art.Color(new("d5b472")),.02f);

@@ -38,6 +38,9 @@ public partial class ArenaView
                     var block=_terrain.CreateCover(i);
                     // Keep the authored label while prior-match nodes await deletion.
                     _dynamic.AddChild(block,true);_blocks[i]=block;
+                    // Warned cover returns mid-round; it grows out of its cell rather than popping in.
+                    if(_entities.ContainsKey($"cover-warning:{i%_terrain.Width}:{i/_terrain.Width}"))
+                        _effects.AddChild(new CoverRiseEffect(_art,block){Position=block.Position});
                 }
                 if(!exists&&_blocks.Remove(i,out var old)){Debris(old.Position);old.QueueFree();}
             }

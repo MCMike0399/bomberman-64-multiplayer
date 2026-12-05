@@ -42,7 +42,7 @@
     {
       "id": "scripts/arena/ArenaView.Presentation.cs:Box:1",
       "file": "scripts/arena/ArenaView.Presentation.cs",
-      "line": 112,
+      "line": 120,
       "call": "Box(root,new(0,.4f,0),Vector3.One*(.12f+i*.008f),material,.02f)",
       "callSha256": "0178c6207261d6c8a388d29a0a255a49ceaab857fac0ed6fee0cb7efcf39fd15",
       "domain": "owned-generator-or-helper"
@@ -159,10 +159,42 @@
       "domain": "owned-generator-or-helper"
     },
     {
+      "id": "scripts/arena/effects/CoverPopEffect.cs:Sphere:1",
+      "file": "scripts/arena/effects/CoverPopEffect.cs",
+      "line": 40,
+      "call": "Sphere(this,Vector3.Zero,Vector3.One,white)",
+      "callSha256": "55b349f3f0950239d22c22b6aa1d759188fac5e7c298acbf6a14fca849c9e91b",
+      "domain": "owned-generator-or-helper"
+    },
+    {
+      "id": "scripts/arena/effects/CoverPopEffect.cs:Sphere:2",
+      "file": "scripts/arena/effects/CoverPopEffect.cs",
+      "line": 53,
+      "call": "Sphere(_star,Vector3.Zero,shape,_starMaterial)",
+      "callSha256": "ef16545d19283c404724ac6b94b0fbaf373da3f2239302fa5a036dd95b24e915",
+      "domain": "owned-generator-or-helper"
+    },
+    {
+      "id": "scripts/arena/effects/CoverPopEffect.cs:Sphere:3",
+      "file": "scripts/arena/effects/CoverPopEffect.cs",
+      "line": 59,
+      "call": "Sphere(this,Vector3.Zero,Vector3.One,_starMaterial)",
+      "callSha256": "36dd7f113a81105fe5bed24fa4bc56476c1da219f84c9af717be3546b68c5813",
+      "domain": "owned-generator-or-helper"
+    },
+    {
       "id": "scripts/arena/effects/CoverRespawnWarning.cs:Sphere:1",
       "file": "scripts/arena/effects/CoverRespawnWarning.cs",
       "line": 18,
       "call": "Sphere(this, Vector3.Zero, Vector3.One, white)",
+      "callSha256": "55b349f3f0950239d22c22b6aa1d759188fac5e7c298acbf6a14fca849c9e91b",
+      "domain": "owned-generator-or-helper"
+    },
+    {
+      "id": "scripts/arena/effects/CoverRiseEffect.cs:Sphere:1",
+      "file": "scripts/arena/effects/CoverRiseEffect.cs",
+      "line": 38,
+      "call": "Sphere(this,Vector3.Zero,Vector3.One,white)",
       "callSha256": "55b349f3f0950239d22c22b6aa1d759188fac5e7c298acbf6a14fca849c9e91b",
       "domain": "owned-generator-or-helper"
     },
@@ -201,7 +233,7 @@
     {
       "id": "scripts/arena/effects/EffectWarmup.cs:Box:1",
       "file": "scripts/arena/effects/EffectWarmup.cs",
-      "line": 143,
+      "line": 144,
       "call": "Box(world,new(-5+i*2,.4f,6),Vector3.One*(.12f+i*.008f),art.Color(new(\"d5b472\")),.02f)",
       "callSha256": "ad937d27bbfee02b03959ae264e61dbeb06cb6708669e24eb54486963b03c3b3",
       "domain": "owned-generator-or-helper"
@@ -13037,15 +13069,17 @@
   },
   "domainSources": {
     "scripts/arena/ArenaView.Closure.cs": "b5cbb051aeca0ffd4619a78added7af87bdd6707b52a37c07135dfe5cb8f3c21",
-    "scripts/arena/ArenaView.Presentation.cs": "e7a1e0c7ba4667d922f17691f58bb80bdffa3779e42817c5ccb2991c6bb06bdb",
+    "scripts/arena/ArenaView.Presentation.cs": "ba31f702eb74f9f3dec4da7f1e04d8223a698c31a527defcfb4909e808e9d12d",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
     "scripts/arena/ArenaView.cs": "cf59d055c81710f14ce6f859ee04a2a335b0b888ed1d60278f9bf854eca9d595",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
+    "scripts/arena/effects/CoverPopEffect.cs": "818cb2f3628058c5dcb6bc970b6171836b7707ac7f14be96c99574b5e132c766",
     "scripts/arena/effects/CoverRespawnWarning.cs": "010156d1558e5f85b9568939a612cddaf3710a9e63282a927a04953e449a89ab",
+    "scripts/arena/effects/CoverRiseEffect.cs": "3f72e104ba88066a44261c695b1e4168fe562cd317b83bf7c8b183ce1a65dc5b",
     "scripts/arena/effects/CrushEffect.cs": "66dde113dd78783597b6d39750ca9a78f3562be929dc3fb1f3ec21675a013d49",
-    "scripts/arena/effects/EffectWarmup.cs": "f5aec1cb7242046522dcc3b3bbb188dee317925b64eb4630d2b6a280f95aaa08",
+    "scripts/arena/effects/EffectWarmup.cs": "2b18450c827fa5be25075c8f16eb241524ec204820a39609031ecd132aa37e86",
     "scripts/arena/effects/ExitEffect.cs": "4b00bdaed054f06f96c1ae33eeca6f74d5fa36eca89f843d3702bac7e4cbb1a7",
     "scripts/arena/effects/ExplosionView.cs": "cf5947b2ccc2e018433abe7fcdb8a090e5c7bbe1fa460dd4e97d2d70f1a1580b",
     "scripts/arena/effects/KickBurst.cs": "a98fb15ff94479816f966f655c7ae317abda3b1e29fcdc5e0cc33f81d4b5b5c4",

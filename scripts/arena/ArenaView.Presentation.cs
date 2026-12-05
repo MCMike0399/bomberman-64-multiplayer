@@ -75,7 +75,15 @@ public partial class ArenaView
                     }
                     else if (reason == "block-respawn")
                     {
-                        _effects.AddChild(new ExitEffect(_art,false){Position=pos+Vector3.Up*.55f});
+                        var look=player!=null&&_lastLooks.TryGetValue("p:"+player,out var popped)?popped:(Suit:Colors[0],Facing:0f);
+                        // Ride the cover that is rising under the accepted death point.
+                        var rising=_effects.GetChildren().OfType<CoverRiseEffect>()
+                            .OrderBy(cover=>new Vector2(cover.Position.X-pos.X,cover.Position.Z-pos.Z).LengthSquared()).FirstOrDefault();
+                        float top=_terrain!.Layout.SoftBlockHeight*TempleStageView.HeightScale;
+                        var origin=rising!=null&&new Vector2(rising.Position.X-pos.X,rising.Position.Z-pos.Z).Length()<1.2f?rising.Position:
+                            new Vector3(Mathf.Floor(pos.X)+.5f,_terrain.Surface(Mathf.Floor(pos.X)+.5f,Mathf.Floor(pos.Z)+.5f),Mathf.Floor(pos.Z)+.5f);
+                        float age=rising!=null&&rising.Position==origin?rising.Age:CoverRiseEffect.Duration;
+                        _effects.AddChild(new CoverPopEffect(_art,look.Suit,look.Facing,pos-origin,top,age){Position=origin});
                         CountEffect("crush");
                     }
                     else
