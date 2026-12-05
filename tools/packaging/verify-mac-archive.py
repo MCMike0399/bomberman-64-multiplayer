@@ -71,6 +71,10 @@ def main():
                     command = [sys.executable, str(ROOT / 'tools/playtest/run.py'), '--app', str(app),
                                '--scenario', scenario, '--server', origin, '--desktop', 'shared', '--output', str(output)]
                     command += ['--rendering-driver', 'metal'] if graphical else ['--headless']
+                    if scenario == 'shore-blast':
+                        # Cold hosted Metal has taken 127 s to attach. Keep the full 120 s
+                        # shoreline deadline for gameplay once the driver opens its trace.
+                        command += ['--startup-timeout', '240']
                     if scenario == 'peer-rooms': command.append('--engine-verbose')
                     # The old 21-tour roster took 2182 s on hosted Metal; the
                     # expanded roster has 25 tours plus more per-stage checks.

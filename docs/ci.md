@@ -62,6 +62,8 @@ cases, installed Mac functional and graphical menu cases, and the real three-OS
 staged match. The short Mac part checks the rendered shoreline blast and plays local
 and private Team Battle through the result and rematch. The standalone
 eight-player peer capacity case uses a real 30 FPS cap on each desktop.
+The first Metal shoreline launch allows 240 seconds for engine startup, then
+120 seconds for the scenario after the playtest driver attaches.
 A release identity change, unknown diff or the `ci:tours` label selects all
 Mac parts and joins their exact-source receipts on the PR. The Mac
 regression matrix queues `other-cases` first on PRs and runs one part at a time
