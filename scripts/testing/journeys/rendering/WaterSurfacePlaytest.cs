@@ -63,18 +63,19 @@ public partial class PlaytestDriver
                             using var image=Image.LoadFromFile(_screenshots[^1]);
                             Check(image.GetWidth()==1600&&image.GetHeight()==1000,"water probes use the expected output composition");
 
-                            // Both patches sample open water between the piers and crown.
-                            var samples=new[]{655,905}.Select(left=>new Rect2I(left,410,55,45))
+                            // Keep both samples in the open channels. The wider crown link
+                            // leaves a narrower east channel, so sample it along its length.
+                            var samples=new[]{new Rect2I(655,410,55,45),new Rect2I(939,378,23,108)}
                                 .Select(patch=>(Patch:patch,Raw:WaterSpeckles(image,patch))).ToArray();
-                            bool columnProbe=high&&time==StageTime.Night&&clock==4;
-                            bool softwareColumnProbe=columnProbe&&SoftwareRenderer;
+                            bool reflectionProbe=high&&time==StageTime.Night&&clock==4;
+                            bool softwareReflectionProbe=reflectionProbe&&SoftwareRenderer;
                             // The Midday phase named in the retained Metal failure always
                             // gets a control. A raw count already at or below the limit
                             // cannot exceed it after subtracting the baseline contrast.
                             bool needsControl=high&&(time==StageTime.Midday&&clock==9||
-                                samples.Any(sample=>sample.Raw>5)||columnProbe&&!softwareColumnProbe);
+                                samples.Any(sample=>sample.Raw>5)||reflectionProbe&&!softwareReflectionProbe);
                             using var control=needsControl?await CaptureWithoutReflections(
-                                columnProbe&&!softwareColumnProbe?"water-reflection-control":label+"-no-reflections"):null;
+                                reflectionProbe&&!softwareReflectionProbe?"water-reflection-control":label+"-no-reflections"):null;
                             foreach(var (patch,raw) in samples)
                             {
                                 int speckles=control is null?raw:WaterSpeckles(image,patch,control);
@@ -83,7 +84,7 @@ public partial class PlaytestDriver
                                 if(high&&speckles>5)defects.Add($"{label} patch {patch.Position.X}: {speckles} isolated reflection pixels");
                             }
 
-                            if(softwareColumnProbe)
+                            if(softwareReflectionProbe)
                             {
                                 // llvmpipe can lose the mirror with resolved MSAA depth.
                                 // The MSAA-off pair is diagnostic evidence on software only.
@@ -95,11 +96,11 @@ public partial class PlaytestDriver
                                     Event("water-reflection-software-msaa",new{adapter=RenderingServer.GetVideoAdapterName(),msaa=msaa.ToString()});
                                     using var on=Image.LoadFromFile(_screenshots[^1]);
                                     using var off=await CaptureWithoutReflections("water-reflection-control");
-                                    CheckColumnReflection(on,off);
+                                    CheckSceneReflections(on,off);
                                 }
                                 finally {viewport.Msaa3D=msaa;await Frames(3);}
                             }
-                            else if(columnProbe)CheckColumnReflection(image,control!);
+                            else if(reflectionProbe)CheckSceneReflections(image,control!);
                         }
                     }
                 }
@@ -120,16 +121,23 @@ public partial class PlaytestDriver
                 }
             }
 
-            void CheckColumnReflection(Image on,Image off)
+            void CheckSceneReflections(Image on,Image off)
             {
-                int mirrored=0;
-                for(int y=650;y<915;y++)for(int x=550;x<1050;x++)
+                // The widened foreground rails occlude the old pier reflection
+                // region. Use the open sea below two static exterior silhouettes.
+                foreach(var (feature,patch) in new[]{
+                    ("lighthouse",new Rect2I(225,370,100,56)),
+                    ("east sea stack",new Rect2I(1320,407,70,49))})
                 {
-                    var delta=on.GetPixel(x,y)-off.GetPixel(x,y);
-                    if(Math.Max(Math.Abs(delta.R),Math.Max(Math.Abs(delta.G),Math.Abs(delta.B)))>.04f)mirrored++;
+                    int mirrored=0;
+                    for(int y=patch.Position.Y;y<patch.End.Y;y++)for(int x=patch.Position.X;x<patch.End.X;x++)
+                    {
+                        var delta=on.GetPixel(x,y)-off.GetPixel(x,y);
+                        if(Math.Max(Math.Abs(delta.R),Math.Max(Math.Abs(delta.G),Math.Abs(delta.B)))>.04f)mirrored++;
+                    }
+                    Event("water-scene-reflection",new{feature,mirrored});
+                    if(mirrored<250)defects.Add($"High lost its visible scene reflection below the {feature}: {mirrored} pixels");
                 }
-                Event("water-scene-reflection",new{mirrored});
-                if(mirrored<250)defects.Add($"High lost its visible scene reflection: {mirrored} pixels");
             }
 
             Check(defects.Count==0,"open water stays free of white reflection particles while High retains scene reflections"+

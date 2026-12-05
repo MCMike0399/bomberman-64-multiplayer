@@ -236,7 +236,9 @@ public partial class ArcadeBackdrop : RenderSurface
     {
         var layout=BlastStages.Get(id);
         var data=TempleStageView.LayoutData(layout);
-        float scale=(id==BlastStages.SeaSick?8.0f:8.1f)/(id==BlastStages.SeaSick?29f:(Math.Max(layout.Width,layout.Height)+(id==BlastStages.InTheGutter?9.6f:0)));
+        // Keep the widened Up & Down ring corners inside the round display sea.
+        float span=id switch {BlastStages.SeaSick=>8.0f,BlastStages.UpAndDown=>7.7f,_=>8.1f};
+        float scale=span/(id==BlastStages.SeaSick?29f:(Math.Max(layout.Width,layout.Height)+(id==BlastStages.InTheGutter?9.6f:0)));
         var miniature=new TempleStageView(new ArtMaterials()) {IncludeScenery=false,Scale=Vector3.One*scale,
             Position=new(id==BlastStages.SeaSick?-12.2f*scale:-layout.Width*scale/2,id==BlastStages.SeaSick?-.30f+2.1f*scale:0,-layout.Height*scale/2)};
         _arenaMount.AddChild(miniature);miniature.Build(data);
@@ -259,7 +261,7 @@ public partial class ArcadeBackdrop : RenderSurface
             else if(id!=BlastStages.SeaSick&&child is MeshInstance3D {Mesh:not null} terrain&&terrain.Mesh.GetAabb().Position.Y< -3.5f)terrain.Visible=false;
         }
         if(id==BlastStages.SeaSick)miniature.FitSeaSickMiniature(4.55f/scale);
-        if(id==BlastStages.UpAndDown)miniature.FitUpAndDownMiniature(4.45f/scale,-.31f/scale);
+        if(id==BlastStages.UpAndDown)miniature.FitUpAndDownMiniature(scale);
         return miniature;
     }
     public LineupPose Pose(int slot)=>slot<_rosterModels.Count?new(_clock,_rosterModels[slot].WalkPose,_rosterModels[slot].Position.Y,_renderedAppearances[slot],_rosterModels[slot].IsVisibleInTree()):default;

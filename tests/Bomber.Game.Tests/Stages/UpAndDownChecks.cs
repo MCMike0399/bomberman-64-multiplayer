@@ -18,8 +18,30 @@ internal static class UpAndDownChecks
             Assert(stage.At(2, stage.Spawns[0].Z).Tier == 4, "Outer ring must be level with the crown.");
             Assert(stage.At(4, 10).Tier == 2, "Side piers must sit below the ring.");
             Assert(stage.At(10, 15).Tier == 0, "Central reward deck must be the lowest level.");
-            Assert(stage.At(8, 4).Kind == CellKind.Water, "The filled terrace still closes the sea gap.");
+            Assert(stage.At(8, 3).Kind == CellKind.Water, "The filled terrace still closes the sea gap.");
             Assert(stage.Spawns.Length == 8 && stage.Spawns.All(s => stage.At(s.X, s.Z).Tier == 4), "All eight spawns belong on the upper ring.");
+        });
+        run("Up & Down ordinary movement uses the added lanes on every rail, link and flight", () =>
+        {
+            var match = new LocalMatch(new MatchOptions { Stage = BlastStages.UpAndDown, HumanPlayers = 1, BotPlayers = 0, Practice = true });
+            Fight(match);
+            void Go(float x, float z, float y)
+            {
+                Walk(match, x, z);
+                var player = Player(match);
+                Assert(player.GetProperty("alive").GetBoolean() && !player.GetProperty("airborne").GetBoolean() &&
+                    Math.Abs(player.GetProperty("y").GetSingle() - y) < .04f &&
+                    !Events(match).Any(e => Kind(e) == "death" || Kind(e) == "respawn"),
+                    $"New lane is not safely walkable at {x},{z}, elevation {y}: {player}");
+            }
+
+            Go(1.5f, 5.5f, 4); Go(1.5f, 22.5f, 4); Go(22.5f, 22.5f, 4);
+            Go(22.5f, 4.5f, 4); Go(1.5f, 4.5f, 4); Go(12.5f, 4.5f, 4);
+            Go(12.5f, 8.5f, 4); Go(5.5f, 8.5f, 2);
+            Go(5.5f, 15.5f, 2); Go(11.5f, 15.5f, 0); Go(18.5f, 15.5f, 2);
+            Go(18.5f, 20.5f, 2); Go(11.5f, 20.5f, 0); Go(5.5f, 20.5f, 2);
+            Go(5.5f, 8.5f, 2); Go(18.5f, 8.5f, 2); Go(12.5f, 8.5f, 4);
+            Go(12.5f, 10.5f, 4); Go(14.5f, 10.5f, 4); Go(14.5f, 22.5f, 4);
         });
         run("Up & Down inputs traverse all six flights and both real underpasses", () =>
         {
@@ -95,13 +117,41 @@ internal static class UpAndDownChecks
                     $"Inward end-rail drop missed the middle pier: x={pier}, row={row}, water={waterContact}, player={landed}");
             }
         });
+        run("Up & Down front flight extensions catch inward drops from the ring", () =>
+        {
+            foreach(float x in new[]{8.5f,15.5f})
+            {
+                var match = new LocalMatch(new MatchOptions { Stage = BlastStages.UpAndDown, HumanPlayers = 1, BotPlayers = 0, Practice = true });
+                Fight(match);
+                Walk(match, 2.5f, 21.5f);
+                Walk(match, x, 21.5f);
+                match.SetInput(0, new PlayerInput(0, -1));
+                bool fell = false;
+                for (int tick = 0; tick < 45; tick++)
+                {
+                    match.Tick();
+                    var player = Player(match);
+                    if (player.GetProperty("falling").GetBoolean())
+                    {
+                        fell = true;
+                        match.SetInput(0, default);
+                    }
+                    if (fell && !player.GetProperty("airborne").GetBoolean()) break;
+                }
+                var landed = Player(match);
+                Assert(fell && landed.GetProperty("alive").GetBoolean() &&
+                    !landed.GetProperty("airborne").GetBoolean() && landed.GetProperty("y").GetSingle() is >.67f and <1.33f &&
+                    landed.GetProperty("z").GetSingle() is >=20 and <21,
+                    $"Inward drop missed the widened front flight at x={x}: {landed}");
+            }
+        });
         run("Up & Down middle channels stay open and living players can leave all four outer rails", () =>
         {
             var stage=BlastStages.Get(BlastStages.UpAndDown);
             foreach(int z in new[]{17,18})
             foreach(int x in new[]{7,8,9,14,15,16})
-                Assert(stage.At(x,z).Kind==CellKind.Water,"Added lower decking fills an open water gap between the piers.");
-            foreach(var (x,z,dx,dz) in new[]{(2.5f,12.5f,-1,0),(21.5f,12.5f,1,0),(7.5f,rearRail,0,-1),(7.5f,21.5f,0,1)})
+                Assert(stage.AtHeight(x,z,2).Kind==CellKind.Water,"Added lower decking fills an open water gap between the piers.");
+            foreach(var (x,z,dx,dz) in new[]{(1.5f,12.5f,-1,0),(22.5f,12.5f,1,0),(7.5f,rearRail-1,0,-1),(7.5f,22.5f,0,1)})
             {
                 var edge=new LocalMatch(new MatchOptions{Stage=BlastStages.UpAndDown,HumanPlayers=1,BotPlayers=0,Practice=true});
                 Fight(edge);
@@ -113,7 +163,11 @@ internal static class UpAndDownChecks
                 for(int tick=0;tick<45;tick++)
                 {
                     edge.Tick();
-                    leftRail|=Player(edge).GetProperty("falling").GetBoolean();
+                    if (Player(edge).GetProperty("falling").GetBoolean())
+                    {
+                        leftRail = true;
+                        edge.SetInput(0, default);
+                    }
                     reachedWater|=Events(edge).Any(e=>Kind(e)=="respawn"&&e.GetProperty("reason").GetString()=="water");
                     if(reachedWater)break;
                 }
