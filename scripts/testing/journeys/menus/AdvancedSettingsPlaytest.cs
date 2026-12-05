@@ -12,8 +12,8 @@ public partial class PlaytestDriver
         _root.Navigate("Setup");await Frames(3);await ActivateNamed("AdvancedSettings");
         Check(_root.ScreenName=="Advanced","match configuration opens the dedicated advanced page");
         var menu=_root.FindChildren("*","",true,false).OfType<ArcadeMenu>().Single();
-        Check(menu.Settings.Advanced.DropPercent==35,"advanced default drop chance is 35 percent");
-        await ActivateNamed("Itemdropchance");Check(menu.Settings.Advanced.DropPercent==40,"native dial changes independent drop chance");
+        Check(menu.Settings.Advanced.DropPercent==40,"advanced default drop chance is 40 percent");
+        await ActivateNamed("Itemdropchance");Check(menu.Settings.Advanced.DropPercent==45,"native dial changes independent drop chance");
         Check(menu.Settings.Advanced.BlockRespawnSeconds == 30, "block respawn defaults to 30 seconds");
         await ActivateNamed("Blockrespawn");
         Check(menu.Settings.Advanced.BlockRespawnSeconds == 35, "native cooldown dial adds five seconds");
@@ -21,7 +21,7 @@ public partial class PlaytestDriver
         await ActivateNamed("Allow_big");Check(!menu.Settings.Advanced.Allows("big"),"native toggle disables a debuff item");
         await Capture("advanced-match-settings");
         await KeyPress(Key.Escape);Check(_root.ScreenName=="Setup","Escape returns to match setup");
-        await ActivateNamed("AdvancedSettings");Check(menu.Settings.Advanced.DropPercent==40&&
+        await ActivateNamed("AdvancedSettings");Check(menu.Settings.Advanced.DropPercent==45&&
             menu.Settings.Advanced.BlockRespawnSeconds==35&&!menu.Settings.Advanced.Allows("big"),"advanced edits survive back navigation");
         await ActivateNamed("ResetAdvanced");Check(menu.Settings.Advanced==new AdvancedRules(),"restore defaults resets every advanced option");
         await ActivateNamed("AdvancedBack");

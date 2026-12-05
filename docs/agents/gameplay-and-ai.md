@@ -542,17 +542,17 @@ focused authority/AI checks. Online revision 5 gates the newly supported arena.
   Rock Garden has 64 boulders with clear center routes, a perimeter loop and
   connecting spawn avenues. Up & Down has 36 lower/middle blocks, keeping its
   ring, summit, bridges and flights clear.
-- Advanced match settings default to a uniform independent 35% chance per
-  destroyed block. Fire and Bomb each account for 38% of drops (13.3% per
+- Advanced match settings default to a uniform independent 40% chance per
+  destroyed block. Fire and Bomb each account for 38% of drops (15.2% per
   destroyed block, up from 12%). Big and Slow each account for 1% of drops
-  (0.35% per destroyed block, down from 2%). The pool remains ordered by
+  (0.4% per destroyed block, down from 2%). The pool remains ordered by
   category (76% upgrades, 15% buffs/debuffs, 9% bomb types).
   Disabled types are removed before drawing and remaining weights are
   renormalized. An empty pool yields nothing. Death/swap/training items also
   respect the enabled pool.
 - `AdvancedRules` owns drop chance (0–100%), block amount (0–100% of the authored
   regional budget), item lifetime (5–60s), blast cap (1–5), bomb cap (1–8), effect
-  duration (5–30s) and per-item exclusions. Defaults: 35%, 100%, 20s, 5, 5, 10s.
+  duration (5–30s) and per-item exclusions. Defaults: 40%, 100%, 20s, 5, 5, 10s.
   Starting bomb capacity is min(2, configured cap) and blast strength is one
   (zero collected upgrades).
   The HUD shows upgrade counts above that base; three
@@ -609,7 +609,7 @@ screenshots, plus the existing stage journeys for real movement/bomb/loot checks
 
 ### Item density tuning (2026-10-25)
 
-The 2026-12-05 balance pass supersedes the rate and weights measured below.
+The 2026-12-05 balance pass revises the weights and keeps the 40% default.
 The authored practice cache is unchanged.
 
 The requested priority means relative appearance frequency: capacity/blast upgrades,
@@ -701,6 +701,9 @@ and full-type assertions when integrating that change.
   Easy has occasional attack intent so cautious spacing cannot suppress every attack.
 - A body backed against stone needs body-aware route checks. Off-center diagonal
   contact needs ordinary axis-separated motion probes and brief alternate steering.
+  Repeated sidestep reversals toward the same blocked waypoint cause a brief route
+  replan when the current cell is safe. The Up & Down Medium four-CPU seed 9876
+  fixture retains the in-cell loop that periodic displacement missed.
 - Measure zero-input idle as well as blocked requested movement. Neutral score optima
   can freeze without issuing movement. Bounded safe exploration and expiring failed
   waypoints recover without teleporting, increasing speed or bypassing collision.

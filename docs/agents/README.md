@@ -241,7 +241,7 @@ update the current guide rather than silently reviving old behavior.
   This source work is separate from the published v0.25.0 release; see verification
   for the subsequently requested local preview installation.
 
-- Battle balance (2026-12-05): 35% independent crate drops, with more Fire and
+- Battle balance (2026-12-05): 40% independent crate drops, with more Fire and
   Bomb upgrades per broken crate and rarer Big and Slow pickups. Practice keeps its
   six-item default caches. Timed bomb types share the same fuse and escape window.
   See [gameplay and AI](gameplay-and-ai.md).

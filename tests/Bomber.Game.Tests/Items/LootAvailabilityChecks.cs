@@ -48,7 +48,7 @@ internal static class LootAvailabilityChecks
             {string kind=item.GetProperty("type").GetString()!;kinds[kind]=kinds.GetValueOrDefault(kind)+1;drops++;}
         }
         double ordinaryDropRate=(double)drops/covers;
-        Assert(ordinaryDropRate is >.30 and <.40,$"Ordinary cover drop rate {ordinaryDropRate:P1} should stay near 35% to limit item clutter.");
+        Assert(ordinaryDropRate is >.35 and <.45,$"Ordinary cover drop rate {ordinaryDropRate:P1} should stay near 40% to limit item clutter.");
         // Exhaustive rare-type coverage belongs to the large ItemDensityChecks sample.
         // A sparse arena can legitimately omit a rare type across 32 seeds.
         int upgrades=kinds.Where(p=>p.Key is "fire" or "bomb").Sum(p=>p.Value);

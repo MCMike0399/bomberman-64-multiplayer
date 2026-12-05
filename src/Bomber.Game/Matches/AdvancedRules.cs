@@ -4,7 +4,7 @@ namespace Bomber.Game.Matches;
 /// <summary>Shared, validated match tuning for local games and authoritative rooms.</summary>
 public sealed record AdvancedRules
 {
-    public const int DefaultDropPercent=35;
+    public const int DefaultDropPercent=40;
     public const int DefaultBlockRespawnSeconds = 30;
     public const int MaxBlockRespawnSeconds = 60;
     public const int BlockRespawnStepSeconds = 5;

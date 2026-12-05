@@ -29,10 +29,10 @@ internal static class ItemDensityChecks
         Assert(upgrades>effects&&effects>modes,"Drop priority must be stack upgrades, then buffs/debuffs, then bomb types.");
         var defaults=new AdvancedRules();
         foreach(string type in new[]{"fire","bomb"})
-            Assert(counts[type]/100000d*defaults.DropPercent is >12.9 and <13.7,$"{type} must drop from about 13.3% of all broken blocks, not just gain pool share.");
+            Assert(counts[type]/100000d*defaults.DropPercent is >14.8 and <15.6,$"{type} must drop from about 15.2% of all broken blocks, not just gain pool share.");
         foreach(string type in new[]{"slow","big"})
-            Assert(counts[type]/100000d*defaults.DropPercent is >.25 and <.45,$"{type} should drop from about .35% of all broken blocks.");
-        Assert(defaults.DropPercent==35&&AdvancedRules.FromSettings(new Dictionary<string,string>()).DropPercent==35,"Local and omitted online defaults must both use 35% drops.");
+            Assert(counts[type]/100000d*defaults.DropPercent is >.30 and <.50,$"{type} should drop from about .4% of all broken blocks.");
+        Assert(defaults.DropPercent==40&&AdvancedRules.FromSettings(new Dictionary<string,string>()).DropPercent==40,"Local and omitted online defaults must both use 40% drops.");
         foreach(string stage in new[]{BlastStages.SunkenTemple,BlastStages.CircuitGarden})
         {
             var seen=new HashSet<string>();

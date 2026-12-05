@@ -11,6 +11,10 @@ static class PlayQualityChecks
         int checks=0;
         void Check(bool passed,string name){if(!passed)throw new Exception(name);checks++;Console.WriteLine("PASS "+name);}
 
+        var blockedTurn=PlayQualityDiagnostics.Run("up-and-down","medium",9876,4,2400);
+        Check(blockedTurn.LongestDitherStreak<=150,
+            $"CPU abandons a blocked Up & Down turn instead of alternating sidesteps ({blockedTurn.LongestDitherStreak} reversals)");
+
         // All-CPU matches on every arena: CPUs walked a step forward and a step back
         // about 35 times a bot-minute (main a96bfd13), one bot for 314 reversals in a row,
         // and killed themselves more often than each other.

@@ -16,7 +16,7 @@ public static class PowerUpRules
     public static string? ChooseDrop(Random random,AdvancedRules? rules)
     {
         rules??=new();
-        // Keep Fire and Bomb more common per broken block even at the lower default drop chance.
+        // Fire and Bomb are the common upgrades. Big and Slow are rare even within the effect pool.
         var pool=new (string Type,int Weight)[]{("fire",152),("bomb",152),("heart",13),("focus",13),("tiny",13),("big",4),("haste",13),("slow",4),("remote",12),("red",12),("bounce",12)}.Where(item=>rules.Allows(item.Type)).ToArray();
         int total=pool.Sum(item=>item.Weight);if(total==0)return null;
         int roll=random.Next(total);

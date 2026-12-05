@@ -8,7 +8,7 @@ public sealed partial class BlastSession
     private sealed class BotMotion
     {
         public float X,Z,Elapsed,IdleX,IdleZ,IdleElapsed,RecoveryX,RecoveryZ;
-        public int Waypoint=-1,Avoid=-1,AvoidUntil,Roam=-1,RoamUntil,RoamSequence,RecoveryUntil;
+        public int Waypoint=-1,Avoid=-1,AvoidUntil,Roam=-1,RoamUntil,RoamSequence,RecoveryUntil,RecoveryReversals;
         public int StepFrom=-1,StepTo=-1,StepUntil;
         public int LastCell=-1,PreviousCell=-1,Reversals,BoredA=-1,BoredB=-1,BoredUntil;
         // Lobbed attack in progress (see BotThrows).
@@ -25,7 +25,12 @@ public sealed partial class BlastSession
             _botMotion[bot.Id]=motion=new BotMotion {X=bot.X,Z=bot.Z,IdleX=bot.X,IdleZ=bot.Z};
         return motion;
     }
-    private void BotTrackWaypoint(BlastPlayer bot,int waypoint)=>BotMotionFor(bot).Waypoint=waypoint;
+    private void BotTrackWaypoint(BlastPlayer bot,int waypoint)
+    {
+        var motion=BotMotionFor(bot);
+        if(motion.Waypoint!=waypoint)motion.RecoveryReversals=0;
+        motion.Waypoint=waypoint;
+    }
     private bool BotAvoidsCell(BlastPlayer bot,int cell)
     {
         var motion=BotMotionFor(bot);
@@ -48,11 +53,14 @@ public sealed partial class BlastSession
         {
             // Forget only the failed next waypoint, for a finite interval. The usual
             // timed-danger search chooses an alternate legal edge or waits safely.
-            motion.Avoid=motion.Waypoint;motion.AvoidUntil=_tickCount+45;
-            bot.BotThinkTimer=0;
-            bot.BotPlacingBomb=false;
+            BotRejectWaypoint(bot,motion);
         }
         motion.X=bot.X;motion.Z=bot.Z;motion.Elapsed=0;
+    }
+    private void BotRejectWaypoint(BlastPlayer bot,BotMotion motion)
+    {
+        motion.Avoid=motion.Waypoint;motion.AvoidUntil=_tickCount+45;
+        bot.BotThinkTimer=0;bot.BotPlacingBomb=false;
     }
     /// <summary>Finish a started one-cell step while it stays open and safe. Danger
     /// still preempts it through the urgent escape branch, which bypasses this.</summary>
@@ -196,7 +204,8 @@ public sealed partial class BlastSession
         if(_tickCount<motion.RecoveryUntil&&motion.RecoveryX*desired.X+motion.RecoveryZ*desired.Z>=0&&
             BotDirectionMoves(bot,start,motion.RecoveryX,motion.RecoveryZ))
             return new InputState(motion.RecoveryX,motion.RecoveryZ,false,false,false);
-        if(desired.Length<.001f||BotDirectionMoves(bot,start,desired.X,desired.Z))return desired;
+        if(desired.Length<.001f||BotDirectionMoves(bot,start,desired.X,desired.Z))
+        {motion.RecoveryReversals=0;return desired;}
         float best=float.NegativeInfinity,bx=0,bz=0;
         for(int d=0;d<8;d++)
         {
@@ -206,6 +215,16 @@ public sealed partial class BlastSession
             if(score>best){best=score;bx=x;bz=z;}
         }
         if(!float.IsFinite(best))return default;
+        // A blocked turn can alternate between movable diagonals inside one cell.
+        // Periodic displacement samples alone do not recognize that loop.
+        if(_tickCount>=motion.RecoveryUntil)motion.RecoveryReversals=0;
+        else if(motion.RecoveryX*bx+motion.RecoveryZ*bz<-.5f&&++motion.RecoveryReversals>=ReversalLimit&&
+            motion.Waypoint>=0&&motion.Waypoint!=start&&BotSafe(_aiDanger,start,0,RestHorizon))
+        {
+            BotRejectWaypoint(bot,motion);
+            motion.RecoveryUntil=motion.RecoveryReversals=0;
+            return default;
+        }
         motion.RecoveryX=bx;motion.RecoveryZ=bz;motion.RecoveryUntil=_tickCount+12;
         return new InputState(bx,bz,false,false,false);
     }
