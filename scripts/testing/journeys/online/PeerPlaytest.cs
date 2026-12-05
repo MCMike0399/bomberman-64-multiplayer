@@ -111,11 +111,9 @@ public partial class PlaytestDriver
             var player=state.GetProperty("players").EnumerateArray().FirstOrDefault(p=>p.GetProperty("id").GetString()==peer.PlayerId);
             return player.ValueKind==JsonValueKind.Object?player.GetProperty("slot").GetInt32():null;
         }
-        // Hardware staggers seven guests one per frame so their native polls cannot
-        // delay the real host's six-second lease. With ~1 s software or stalled
-        // frames that stagger polls each guest every ~7 s and WebRTC never leaves
-        // the relay; there each guest gets its own per-frame owner (QA lease applies).
-        bool slowFrames=SoftwareRenderer||_frameStallMs>0;
+        // A private room qualifies its authority from measured connection quality.
+        // A seven-frame rotation makes a 30 FPS fixture report artificial latency.
+        // Give each guest one paced poll/drain owner, including during joins.
         var live=new List<FixtureLive>();
         try
         {
@@ -125,11 +123,11 @@ public partial class PlaytestDriver
                 var joining=NetworkSession.ConnectAsync(new Uri(_server),$"Peer {i+1}",new SessionSettings(Bots:0),NetworkMode.JoinCode,host.JoinCode,peerFactory:()=>forceThis?(IPeerLink)new FaultablePeerLink(()=>true,useStun:!new Uri(_server).IsLoopback):new GodotPeerLink(useStun:!new Uri(_server).IsLoopback));
                 while(!joining.IsCompleted)
                 {
-                    await PumpGuests();
+                    await Frames(1);
                     await Task.Delay(16);
                 }
                 var joined=await joining;guests.Add(joined);actorIndices[joined.PlayerId!]=i;
-                if(slowFrames)live.Add(KeepFixtureLive(joined,m=>Record(joined,m)));
+                live.Add(KeepFixtureLive(joined,m=>Record(joined,m)));
                 await Frames(1);
             }
             // CanStart means the two-human minimum, not that every pending
@@ -154,29 +152,23 @@ public partial class PlaytestDriver
             if(directFailure is not null)System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(directFailure).Throw();
         }
         finally{foreach(var owner in live)owner.Dispose();foreach(var peer in guests)await peer.DisposeAsync();_root.Back();}
-        async Task PumpGuests()
+        static object? Quality(NetworkSession session)
         {
-            if(slowFrames||guests.Count==0){await Frames(1);return;}
-            foreach(var peer in guests)
-            {
-                peer.Advance(1d/30);
-                foreach(var message in peer.DrainMessages())Record(peer,message);
-                // GameRoot advances the host on each frame, including during joins.
-                await Frames(1);
-            }
+            if(session.ConnectionQuality is not { } quality)return null;
+            var links=quality.GetProperty("links").EnumerateArray().ToArray();
+            return new{frameGap=quality.GetProperty("frameGap").GetDouble(),links=links.Length,
+                worstRtt=links.Length==0?0:links.Max(link=>link.GetProperty("rtt").GetDouble()),
+                worstLoss=links.Length==0?0:links.Max(link=>link.GetProperty("loss").GetDouble()),
+                fewestSamples=links.Length==0?0:links.Min(link=>link.GetProperty("samples").GetInt32())};
         }
         async Task Until(Func<bool> predicate,string description)
         {
             var clock=Stopwatch.StartNew();ulong startFrame=Godot.Engine.GetProcessFrames();
-            while(!predicate()&&Waiting(clock,20,startFrame))
-            {
-                await PumpGuests();
-                if(!slowFrames)await Task.Delay(16);
-            }
+            while(!predicate()&&Waiting(clock,20,startFrame))await Frames(1);
             long checkpointUtc=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();bool passed=predicate();
-            var diagnostic=new{description,passed,actionPlayer,host=host.PeerTransport,hostStatus=host.Status,hostParty=host.Party,
+            var diagnostic=new{description,passed,actionPlayer,host=host.PeerTransport,hostStatus=host.Status,hostParty=host.Party,hostQuality=Quality(host),
                 guests=guests.Select((p,index)=>new{p.PlayerId,actorIndex=actorIndices[p.PlayerId!],joinOrdinal=index+1,slot=ActorSlot(p),
-                    p.PeerTransport,p.DirectPacketsSent,p.DirectPacketsReceived,p.Status,notice=p.Party?.Notice,
+                    p.PeerTransport,p.DirectPacketsSent,p.DirectPacketsReceived,p.Status,quality=Quality(p),notice=p.Party?.Notice,
                     members=rosters.GetValueOrDefault(p.PlayerId!),phase=p.Party?.Phase,epoch=p.Party?.Epoch,
                     state=states.TryGetValue(p.PlayerId!,out var state)?state.GetProperty("players").GetArrayLength():0,
                     statePhase=states.TryGetValue(p.PlayerId!,out var phaseState)?phaseState.GetProperty("phase").GetInt32():-1,
@@ -186,7 +178,7 @@ public partial class PlaytestDriver
             observations.Add(observation);
             if(!passed){failedCheckpoints++;firstFailureSnapshot??=observation;}
             Event("peer-capacity-observation",diagnostic);
-            File.WriteAllText(Path.Combine(_output,"peer-capacity-diagnostics.json"),JsonSerializer.Serialize(new{room=diagnostic,slowFrames,
+            File.WriteAllText(Path.Combine(_output,"peer-capacity-diagnostics.json"),JsonSerializer.Serialize(new{room=diagnostic,
                 joinOrder,forceRelayFirst,orderScope="Logical actor labels; each process creates new guest identities and ephemeral ports.",cadence,
                 host=hostInfo,guests=guestInfo,failedCheckpoints,firstFailure=firstFailureSnapshot,history=observations.ToArray()},new JsonSerializerOptions{WriteIndented=true,NewLine="\n"}));
             Check(passed,description);

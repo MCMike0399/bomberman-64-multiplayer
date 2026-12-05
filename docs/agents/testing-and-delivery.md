@@ -744,13 +744,14 @@ QA forwards that deadline and retains outer cleanup/VM startup headroom. Online
 settings checks compare rendering with the latest accepted server lighting,
 since a real round can advance while graphics pipelines prepare.
 
-The eight-peer native capacity fixture must poll and drain live sessions while
-later guests connect and wait for eight connected members in each accepted
-roster. The graphical main tour recorded a six-second host lease expiry
-before start while guests were still joining. On hardware, the fixture yields
-an engine frame to the real host between guest polls during joins as well as
-subsequent checks. All eight clients share one engine thread in QA. Keep the
-policy intact rather than weakening it to accommodate the fixture.
+The eight-peer native capacity fixture gives each guest one paced
+`KeepFixtureLive` owner from join to teardown. It waits for eight connected
+members in each accepted roster. Polling one of seven guests per 30 FPS frame
+made the private-room path report roughly 267 ms of loopback latency and
+left the room waiting for a qualified host despite seven direct links.
+The fixture must represent independent client cadence even though the
+eight clients share one engine thread in QA. It records the guest cadence
+and the latest reported RTT, sample count, loss and frame gap on failure.
 Production and every hardware or headless gate keep six seconds. By user
 decision on 2026-10-28, the owned QA server for verified software-renderer
 graphical parts only uses `--Blast:PeerHostLeaseSeconds=120`. On WARP, frames
