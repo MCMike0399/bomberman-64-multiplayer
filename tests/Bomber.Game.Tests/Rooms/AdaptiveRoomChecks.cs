@@ -147,7 +147,7 @@ internal static class AdaptiveRoomChecks
         Check(context.Status.GetProperty("hosting").GetString() == "cluster", "malformed quality generation cannot fault an active room");
         var paused = new RoomContext();
         bool drainWaiting = false;
-        var drain = new LobbyServerDrain(_ => drainWaiting);
+        var drain = new LobbyServerDrain(_ => drainWaiting, noticeSeconds: 5);
         var waiting = new AdaptiveRoomGame(drain: drain).CreateSession(new("waiting", LobbyGames.PrivateRoom, paused.Settings, 64));
         var owner = paused.Add("owner", 0); var visitor = paused.Add("visitor", 1);
         waiting.OnPlayerJoined(paused, owner); waiting.OnPlayerJoined(paused, visitor);
@@ -182,6 +182,23 @@ internal static class AdaptiveRoomChecks
         Check(quickPlay.AcceptsNewPlayers && !queued.Status.TryGetProperty("alert", out _) &&
             queued.Status.GetProperty("startAt").GetInt64() == queued.Now.AddMinutes(1).ToUnixTimeMilliseconds(),
             "Quick Play restarts the full countdown after activation");
+        drainWaiting = true;
+        paused.Tick += 31; waiting.OnTick(paused);
+        var warning = paused.Frames.Last(f => f.Type == "room.message").Data;
+        Check(warning.GetProperty("kind").ValueEquals("system") && warning.GetProperty("code").ValueEquals("server-restart") &&
+            warning.GetProperty("args").GetProperty("remainingMs").GetInt64() == 5000,
+            "the broker sends a typed server message with the full restart countdown");
+        paused.Tick += 60;
+        waiting.OnPlayerConnectionChanged(paused, visitor, true);
+        var catchUp = paused.Frames.Last(f => f.Type == "room.messages").Data.GetProperty("messages");
+        Check(catchUp.EnumerateArray().Last().GetProperty("id").GetInt64() == warning.GetProperty("id").GetInt64() &&
+            catchUp.EnumerateArray().Last().GetProperty("args").GetProperty("remainingMs").GetInt64() <= 3000,
+            "a reconnect gets the same message ID and the remaining time, not another full countdown");
+        paused.Tick += 60; waiting.OnTick(paused);
+        Check(paused.Ended is null, "the warning leaves the room open before its deadline");
+        paused.Tick += 31; waiting.OnTick(paused);
+        Check(paused.Ended?.Reason == "server_restart" && paused.Connected.Count == 2,
+            "the room ends on its own deadline while both players are still present");
         Console.WriteLine($"PASS {passed} adaptive room checks");
         return passed;
         void Send(RealtimePlayer player, string type, object data) => room.OnMessage(context, player,
@@ -219,7 +236,8 @@ internal static class AdaptiveRoomChecks
         public void Broadcast<T>(string type, T data, string? exceptPlayerId = null) => Send("*", type, data);
         public void SendBinary(string id, string type, ReadOnlySpan<byte> data) => throw new NotSupportedException();
         public void BroadcastBinary(string type, ReadOnlySpan<byte> data, string? exceptPlayerId = null) => throw new NotSupportedException();
-        public void EndMatch(MatchResult result) => throw new NotSupportedException();
+        public MatchResult? Ended { get; private set; }
+        public void EndMatch(MatchResult result) => Ended = result;
         public List<string> Kicked { get; } = [];
         public void Kick(string id, string reason) => Kicked.Add(id);
     }

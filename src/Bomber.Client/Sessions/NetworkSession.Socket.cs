@@ -159,6 +159,11 @@ public sealed partial class NetworkSession
                 if (elapsed is >= 0 and <= 5000) { Volatile.Write(ref _serverRtt, elapsed); Interlocked.Increment(ref _pingCount); }
                 continue;
             }
+            if (type.GetString() is "room.message" or "room.messages")
+            {
+                if (message.TryGetProperty("d", out var roomData)) RecordRoomMessage(type.ValueEquals("room.messages"), roomData);
+                continue;
+            }
             if (type.GetString() == "party.status")
             {
                 var party = PartyStatus.Parse(message.GetProperty("d"));
@@ -177,6 +182,21 @@ public sealed partial class NetworkSession
             _wireMessages.Add(message);
             if (_wireMessages.Overflowed)
             { Fail("The connection cannot keep up with room control messages."); _lifetime.Cancel(); return; }
+        }
+    }
+
+    private void RecordRoomMessage(bool history, JsonElement data)
+    {
+        if (!history) { Accept(data); return; }
+        if (data.ValueKind != JsonValueKind.Object || !data.TryGetProperty("messages", out var messages) ||
+            messages.ValueKind != JsonValueKind.Array || messages.GetArrayLength() > 32) return;
+        foreach (var item in messages.EnumerateArray()) Accept(item);
+
+        void Accept(JsonElement item)
+        {
+            if (RoomMessage.Parse(item) is not { } next) return;
+            if (_roomMessage is { } prior && (next.Id < prior.Id || next.Id == prior.Id && !history)) return;
+            Volatile.Write(ref _roomMessage, next);
         }
     }
 

@@ -421,7 +421,7 @@ idempotent; use shorter bounded sub-operation timeouts and private operator logs
 
 | Phase | Required behavior |
 | --- | --- |
-| `drain` | Save previous state/runtime/config/plugin inventories. Drain **all** fleet servers through authenticated operator APIs before replacing any node. Wait for all public/private/waiting rooms to empty. Missing/unavailable fleet data fails closed. Return only the JSON evidence below on stdout. |
+| `drain` | Save previous state/runtime/config/plugin inventories. Drain **all** fleet servers through authenticated operator APIs before replacing any node. Keep admission fenced for the maintenance notice. Close any remaining public/private/waiting rooms through the authenticated operator API after the notice plus a 30-second allowance. Re-read the fleet and require zero rooms. Missing/unavailable fleet data fails closed. Return only the JSON evidence below on stdout. |
 | `apply` | Verify the archive inventory while extracting safely into new versioned directories. Install the exact server **and both packaged plugins**. Preserve host secrets, mounts, resource limits and supervisor configuration. Replace/restart only the game services; retain previous runtimes. Do not rebuild on hosts or fetch another artifact. Keep the fleet drained until verification. |
 | `rollback` | Drain any partially resumed nodes. Restore the saved runtime, plugins, configuration and service state on every changed target. Verify prior hashes and readiness before returning zero. A failed rollback must return nonzero and keep admission drained for operator recovery. |
 | `resume` | Restore each target's original admission state, preserving any pre-existing operator drains. Must handle a partial drain or partially successful resume. |

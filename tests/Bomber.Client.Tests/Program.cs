@@ -46,6 +46,13 @@ foreach (var (alert, expected) in new (object?, string?)[]
     Check(PartyStatus.Parse(party).Alert == expected, "room alert recognizes only supported server codes");
 }
 
+foreach (var (kind, duration, accepted) in new[] { ("system", 5000, true), ("player", 5000, false), ("system", -1, false) })
+{
+    var message = System.Text.Json.JsonSerializer.SerializeToElement(
+        new { id = 1, at = 0, kind, code = "server-restart", args = new { remainingMs = duration } });
+    Check((RoomMessage.Parse(message) is not null) == accepted, "the countdown requires a bounded server message");
+}
+
 void Check(bool condition, string name) { if (!condition) throw new Exception(name); checks++; }
 void Throws(Action action, string name) { try { action(); } catch (ArgumentException) { checks++; return; } throw new Exception(name); }
 Check(new SessionSettings().Wins==2&&new MatchOptions().Wins==2&&new SessionSettings().RoundSeconds==120,"Defaults give first to two and one minute normal plus one minute sudden death");

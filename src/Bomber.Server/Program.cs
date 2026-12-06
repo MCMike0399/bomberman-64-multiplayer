@@ -26,13 +26,14 @@ await using var app = BurbujaApplication.CreateApp(new WebApplicationOptions
                     e.Event, e.RoomId, e.Kind, e.Policy, e.Authority, e.Match, e.Connected,
                     e.OwnerSlot, e.AuthoritySlot, e.AffectedSlot, e.Reason, e.WaitMilliseconds));
         });
+        int maintenanceNoticeSeconds = builder.Configuration.GetValue<int?>("Blast:MaintenanceNoticeSeconds") ?? 120;
         builder.Services.AddSingleton(services => new LobbyServerDrain(lobbyId =>
         {
             // Resolve after startup because the manager itself depends on the game registrations.
             var lobbies = services.GetRequiredService<LobbyManager>();
             return lobbies.Find(lobbyId) is { } lobby &&
                 lobbies.Server(lobby.ServerId)?.State == LobbyServerState.Draining;
-        }));
+        }, maintenanceNoticeSeconds));
         builder.Services.AddSingleton<IRealtimeGame, AdaptiveRoomGame>();
         builder.Services.AddSingleton<IRealtimeGame, PublicAdaptiveRoomGame>();
         builder.Services.AddHostedService<Bomber.Server.PerformanceReporter>();

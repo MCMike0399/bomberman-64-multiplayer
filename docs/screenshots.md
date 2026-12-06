@@ -105,13 +105,3 @@ merged features. They are not captures from the signed desktop installers.
 | [Lost at Sea](images/release-054/lost-at-sea.png) | PR #188, `lost-at-sea` / `lost-at-sea-swell-set-impact.png` |
 | [Up & Down](images/release-054/up-and-down.png) | PR #191, `up-and-down` / `up-and-down-battle-camera.png` |
 | [Returning cover](images/release-054/returning-cover.png) | PR #187, `cover-layout` / `block-respawn-pop-teeter.png` |
-
-## v0.55.0 release screenshot
-
-The [server restart warning on Results](images/release-055/server-restart-results.png)
-is the unedited `maintenance-results.png` viewport from the v0.55.0 build 71
-`room-maintenance` journey. It used the windowed Linux source build on R11
-with Vulkan Forward+ and an owned server. The test drained the server over its
-operator API while a real private battle was in progress. The match reached
-Results and the renderer reported zero runtime errors. The capture is
-illustrative and the packaged platform checks run independently.

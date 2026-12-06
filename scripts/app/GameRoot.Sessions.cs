@@ -184,7 +184,7 @@ public partial class GameRoot
 
     private void ReleaseSession()
     {
-        UpdateRoomAlert(null);
+        UpdateRoomMessages(null);
         var old=_session;_session=null;_fixtureInputPublication.Invalidate();_injected.Clear();_postMatchSetup=false;_startAfterSettings=null;
         _tutorialLessonId=null;_trainingSession=false;if(_tutorialHud!=null)_tutorialHud.Visible=false;
         ControllerHub.Current.EndMatch();

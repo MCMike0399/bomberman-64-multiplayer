@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Game.Online;
 using Bomber.Game.Matches;
 using System.Text.Json;
 namespace BlastCircuit.UI.Menu;
@@ -106,6 +107,20 @@ public partial class ArcadeMenu
         {
             string? cause=reason.GetString();
             if(cause?.Contains("Connection lost",StringComparison.Ordinal)==true)_resultTitle.Text="Connection lost";
+            if (cause == RoomAlerts.RestartResult)
+            {
+                _resultTitle.Text = "Server restarting";
+                _championCaption.Text = "";
+                _replay.Disabled = true;
+                cause = "The room closed for a server update. Return to Online after the update.";
+            }
+            else if (cause is "closed_by_operator" or "Ended: closed_by_operator")
+            {
+                _resultTitle.Text = "Room closed";
+                _championCaption.Text = "";
+                _replay.Disabled = true;
+                cause = "The server closed this room.";
+            }
             text+="\n\n"+(cause switch {"bot_won"=>"A CPU rival takes the match!","won"=>"Thanks for playing!",_=>cause});
         }
         _results.GetNode<Label>("Standings").Text=text;ShowScreen("Results");

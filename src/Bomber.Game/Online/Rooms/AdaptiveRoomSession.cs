@@ -14,6 +14,8 @@ public sealed class AdaptiveRoomSession : GameSession
     private readonly LobbyTrace? _trace;
     private readonly LobbyServerDrain? _drain;
     private bool _draining;
+    private DateTimeOffset? _restartAt;
+    private readonly RoomMessageBroker _messages = new();
     private DateTimeOffset _nextDrainCheck;
     private bool _opened;
     private int? _peerAuthoritySlot;
@@ -52,9 +54,9 @@ public sealed class AdaptiveRoomSession : GameSession
         _peer = new PeerRoomSession(options, lease, trace);
     }
     public override int? MinPlayersToStart => 1;
-    public override bool AcceptsNewPlayers => IsPublic
-        ? !_draining && _active is null && _phase == "lobby"
-        : _active == Authority.Player ? _peer.AcceptsNewPlayers : _server.AcceptsNewPlayers;
+    public override bool AcceptsNewPlayers => !_draining && (IsPublic
+        ? _active is null && _phase == "lobby"
+        : _active == Authority.Player ? _peer.AcceptsNewPlayers : _server.AcceptsNewPlayers);
 
     public override void OnPlayerJoined(ISessionContext c, RealtimePlayer p)
     {
@@ -62,9 +64,9 @@ public sealed class AdaptiveRoomSession : GameSession
         // A reservation made during the countdown can be claimed after gameplay starts.
         if (!AcceptsNewPlayers && !_members.ContainsKey(p.PlayerId))
         {
-            bool maintenance = IsPublic && _draining;
+            bool maintenance = _draining;
             Trace(c, "seat_rejected", maintenance ? "server_draining" : "match_in_progress", affectedSlot: p.Slot);
-            c.Kick(p.PlayerId, maintenance ? "This room is paused for server maintenance. Use Play online to find another lobby."
+            c.Kick(p.PlayerId, maintenance ? "This room is closing for a server restart. Try another room."
                 : IsPublic ? "This Quick Play match has started. Use Play online to find another lobby."
                 : "This match has started. Join again when the room returns to its lobby.");
             return;
@@ -78,6 +80,7 @@ public sealed class AdaptiveRoomSession : GameSession
         RefreshPublicCountdown(c);
         _server.OnPlayerJoined(Wrap(c, false), p); _peer.OnPlayerJoined(Wrap(c, true), p);
         Publish(c);
+        _messages.SendHistory(c, p.PlayerId);
     }
     public override void OnPlayerLeft(ISessionContext c, RealtimePlayer p, LeaveReason reason)
     {
@@ -105,6 +108,7 @@ public sealed class AdaptiveRoomSession : GameSession
         _server.OnPlayerConnectionChanged(Wrap(c, false), p, connected);
         _peer.OnPlayerConnectionChanged(Wrap(c, true), p, connected);
         Publish(c);
+        if (connected) _messages.SendHistory(c, p.PlayerId);
     }
     public override void OnMatchStarted(ISessionContext c)
     { _server.OnMatchStarted(Wrap(c, false)); _peer.OnMatchStarted(Wrap(c, true)); }
@@ -112,7 +116,14 @@ public sealed class AdaptiveRoomSession : GameSession
     { _server.OnMatchEnded(Wrap(c, false), result); _peer.OnMatchEnded(Wrap(c, true), result); Release(c); }
     public override void OnTick(ISessionContext c)
     {
-        if (_drain is not null && c.Now >= _nextDrainCheck) ObserveDrain(c);
+        if (_drain is not null && (c.Now >= _nextDrainCheck || c.Now >= _restartAt)) ObserveDrain(c);
+        if (_restartAt is { } restartAt && c.Now >= restartAt)
+        {
+            _restartAt = null;
+            _messages.Post(c, RoomAlerts.Restarting);
+            c.EndMatch(MatchResult.Without(RoomAlerts.RestartResult));
+            return;
+        }
         if (_active != Authority.Player) _server.OnTick(Wrap(c, false));
         if (_active != Authority.Dedicated) _peer.OnTick(Wrap(c, true));
         if (_active is null && _startRequested && c.Now >= _retryAt)
@@ -174,10 +185,14 @@ public sealed class AdaptiveRoomSession : GameSession
             _startRequested = false;
             CancelStartTrace(c, "server_draining");
             _quickPlay?.SuspendForMaintenance(c.Now);
+            _restartAt = c.Now + _drain!.Notice;
+            _messages.Post(c, RoomAlerts.ServerRestart, _restartAt);
             _notice = "";
         }
         else
         {
+            _restartAt = null;
+            _messages.Post(c, RoomAlerts.RestartCancelled);
             RefreshPublicCountdown(c);
         }
         Publish(c);

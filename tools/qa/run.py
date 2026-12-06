@@ -158,7 +158,7 @@ class Suite:
         self.require('build-' + name, ['dotnet', 'build', project, '-c', configuration, '--nologo', '-m:1'])
 
     @contextlib.contextmanager
-    def server(self, dll=None, simulation_capacity=None, peer_host_lease=None, *, operator_key=None):
+    def server(self, dll=None, simulation_capacity=None, peer_host_lease=None, *, operator_key=None, maintenance_notice_seconds=None):
         if simulation_capacity is not None and (type(simulation_capacity) is not int or not 0 <= simulation_capacity <= 32):
             raise ValueError('simulation capacity must be an integer from 0 to 32')
         if peer_host_lease is not None and (type(peer_host_lease) is not int or not 6 <= peer_host_lease <= 600):
@@ -179,6 +179,8 @@ class Suite:
                 if peer_host_lease is not None:
                     overrides.append(f'--Blast:PeerHostLeaseSeconds={peer_host_lease}')
                 record['peerHostLeaseSeconds'] = peer_host_lease
+                if maintenance_notice_seconds is not None:
+                    overrides.append(f'--Blast:MaintenanceNoticeSeconds={maintenance_notice_seconds}')
                 environment = os.environ.copy()
                 if operator_key is not None:
                     environment.update(Auth__ApiKeys__0__Key=operator_key, Auth__ApiKeys__0__PrincipalId='fixture',
@@ -460,7 +462,7 @@ def execute(suite, app=None, server_archive=None):
     elif suite.profile == 'headless':
         suite.playtest('core-headless', headless=True, app=app)
         key = secrets.token_hex(24)
-        with suite.server(operator_key=key) as origin:
+        with suite.server(operator_key=key, maintenance_notice_seconds=12) as origin:
             suite.playtest('room-maintenance', origin=origin, headless=True, app=app,
                            environment={**os.environ, 'BLAST_QA_OPERATOR_KEY': key})
             suite.playtest('peer-rooms', origin=origin, headless=True, app=app)

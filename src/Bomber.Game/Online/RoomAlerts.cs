@@ -4,4 +4,7 @@ namespace Bomber.Game.Online;
 public static class RoomAlerts
 {
     public const string ServerRestart = "server-restart";
+    public const string RestartCancelled = "server-restart-cancelled";
+    public const string Restarting = "server-restarting";
+    public const string RestartResult = "server_restart";
 }

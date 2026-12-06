@@ -393,9 +393,11 @@ inside the existing room and code. Only the room owner can edit rules or start;
 guests see accepted settings and wait there. Ownership changes update these
 permissions. Public rooms keep their authoritative automatic countdown.
 Online Back leaves the room. Mode Select remains available on Results.
-The room's server can announce a pending restart on the lobby and through
-play, pause, Results and map selection. The banner leaves controls available
-and clears when the room is left or the server resumes admission.
+The lower-left room message box shows server notices in the lobby and
+through play, pause, Results and map selection. During maintenance it
+counts down to server-controlled room closure. The box leaves controls
+available. It shows a cancellation on activation and clears when the
+player leaves the room.
 Tutorial retry/next and Practice reset retain their existing behavior.
 
 Bomb and flame HUD counters show collected upgrades, starting at 0/0. Base play
