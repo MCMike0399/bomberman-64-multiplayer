@@ -374,6 +374,13 @@ requires Pyramid to occupy at least 67% of the view width. Recheck
 `graphics-settings` after camera edits because blur/haze bounds follow the fit.
 [Earlier framing comparison](../images/pyramid-framing/README.md).
 
+Pyramid's battle lagoon extends its existing mesh outward without resampling
+the shoreline grid. The battle camera uses a farther clip for that stage only.
+The `presentation` journey checks the water underneath all four view corners
+at every fixed resolution plus portrait and ultrawide ratios. This geometry
+check runs headlessly and does not replace day and night image review. The
+menu miniature still trims the original water mesh to its stand.
+
 Temple stair backing must end below the pale .036-unit tread, whose top retains
 its authored step height. Full-height backing shares the tread's top plane and
 causes dark depth-fighting patches as the camera moves. The `visual-glitches`

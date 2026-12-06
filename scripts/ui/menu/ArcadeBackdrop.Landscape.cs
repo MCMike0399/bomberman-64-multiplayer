@@ -126,14 +126,17 @@ public partial class ArcadeBackdrop
     private void Windmill(Vector3 at)
     {
         var mill=new Node3D {Position=at};_landscape.AddChild(mill);
-        Shaped(mill,Tower,new(0,1.6f,0),new(.85f/.95f,3.2f/2.6f,.85f/.95f),Surface("4a4250",.8f));
+        var timber=Surface("4a4250",.8f);
+        Shaped(mill,Tower,new(0,1.6f,0),new(.85f/.95f,3.2f/2.6f,.85f/.95f),timber);
         Cone(mill,new(0,3.6f,0),.72f,.9f,Surface("d96f4b",.7f));
-        var hub=new Node3D {Position=new(0,3.05f,.7f)};mill.AddChild(hub);
+        // The rotor spins entirely in front of the roof and the raised window.
+        Disc(mill,new(0,3.05f,.75f),.11f,.36f,timber).RotationDegrees=new(90,0,0);
+        var hub=new Node3D {Position=new(0,3.05f,.93f)};mill.AddChild(hub);
         var sail=Surface("cfc2b0",.85f);
         for(int i=0;i<4;i++)
         {
             var arm=new Node3D {Rotation=new(0,0,i*Mathf.Pi/2)};hub.AddChild(arm);
-            Box(arm,new(0,1.05f,0),new(.42f,1.7f,.04f),sail).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            Box(arm,new(0,1,0),new(.42f,1.8f,.04f),sail).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         }
         Sphere(hub,Vector3.Zero,Vector3.One*.22f,Surface("f2c158",.4f));
         Box(mill,new(0,2.1f,.8f),new(.3f,.42f,.02f),Unshaded("ffc46b")).CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;

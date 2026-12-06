@@ -19,7 +19,7 @@ public partial class ArenaView
         {
             _freeCamera = new Camera3D
             {
-                Name = "FreeCamera", Fov = _camera.Fov, Near = _camera.Near, Far = _camera.Far,
+                Name = "FreeCamera", Fov = _camera.Fov, Near = _camera.Near,
                 CullMask = _camera.CullMask & ~BattleAnnotationLayer
             };
             AddChild(_freeCamera);
@@ -37,6 +37,7 @@ public partial class ArenaView
     public void ResetFreeCamera()
     {
         _freeCameraTarget = null;
+        _freeCamera.Far = _camera.Far;
         var view = _camera.GetCameraTransform();
         var center = _stageAssembly.ToGlobal(new Vector3(_terrain!.Width / 2f, 2, _terrain.Depth / 2f));
         _freeCameraDistance = (view.Origin - center).Dot(view.Basis.Z);

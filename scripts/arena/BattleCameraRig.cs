@@ -29,6 +29,9 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         _castle=stage.GetProperty("id").GetString() is "top-rules" or "greedy-trap" or "field-of-grass" or "in-the-gutter" or "lost-at-sea";
         _training=stage.GetProperty("id").GetString()=="circuit-garden";
         _pyramid=stage.GetProperty("id").GetString()=="sunken-temple";
+        // The shallow top rays need more depth to reach Pyramid's lagoon.
+        // Keep the normal far clip for every other arena.
+        camera.Far=_pyramid?512:180;
         int width=stage.GetProperty("width").GetInt32(),depth=stage.GetProperty("height").GetInt32();
         _center=new(width*.5f,2,depth*.5f);
         int i=0;
