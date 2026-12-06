@@ -197,6 +197,9 @@ public partial class TempleStageView
         beam.Basis=new(along,up,across);return beam;
     }
 
+    // The brass cap owns the top plane at 1.795; the underlying timber
+    // ends below it and meets the teal rail without sharing a surface.
+    private const float GalleryBulwarkTop=1.72f;
     private static ArrayMesh TubbyGalleryBulwarks()
     {
         const string key="tubby-gallery-bulwarks";if(ShipMeshes.TryGetValue(key,out var cached))return cached;
@@ -216,11 +219,11 @@ public partial class TempleStageView
             for(int i=0;i<16;i++)
             {
                 float x=Mathf.Lerp(from,to,i/16f),next=Mathf.Lerp(from,to,(i+1)/16f),bottom=TubbySection(x).Sheer,other=TubbySection(next).Sheer;
-                Quad(new(x,bottom,z+sign*.10f),new(next,other,z+sign*.10f),new(next,1.795f,z+sign*.10f),new(x,1.795f,z+sign*.10f),new(0,0,sign));
-                Quad(new(x,bottom,z-sign*.10f),new(next,other,z-sign*.10f),new(next,1.795f,z-sign*.10f),new(x,1.795f,z-sign*.10f),new(0,0,-sign));
-                Quad(new(x,1.795f,z-.10f),new(next,1.795f,z-.10f),new(next,1.795f,z+.10f),new(x,1.795f,z+.10f),Vector3.Up);
+                Quad(new(x,bottom,z+sign*.10f),new(next,other,z+sign*.10f),new(next,GalleryBulwarkTop,z+sign*.10f),new(x,GalleryBulwarkTop,z+sign*.10f),new(0,0,sign));
+                Quad(new(x,bottom,z-sign*.10f),new(next,other,z-sign*.10f),new(next,GalleryBulwarkTop,z-sign*.10f),new(x,GalleryBulwarkTop,z-sign*.10f),new(0,0,-sign));
+                Quad(new(x,GalleryBulwarkTop,z-.10f),new(next,GalleryBulwarkTop,z-.10f),new(next,GalleryBulwarkTop,z+.10f),new(x,GalleryBulwarkTop,z+.10f),Vector3.Up);
             }
-            foreach(float x in new[]{from,to})Quad(new(x,TubbySection(x).Sheer,z-.1f),new(x,TubbySection(x).Sheer,z+.1f),new(x,1.795f,z+.1f),new(x,1.795f,z-.1f),x==from?Vector3.Left:Vector3.Right);
+            foreach(float x in new[]{from,to})Quad(new(x,TubbySection(x).Sheer,z-.1f),new(x,TubbySection(x).Sheer,z+.1f),new(x,GalleryBulwarkTop,z+.1f),new(x,GalleryBulwarkTop,z-.1f),x==from?Vector3.Left:Vector3.Right);
         }
         surface.Index();return ShipMeshes[key]=surface.Commit();
     }

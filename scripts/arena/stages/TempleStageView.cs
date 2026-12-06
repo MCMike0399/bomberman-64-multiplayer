@@ -90,6 +90,7 @@ public partial class TempleStageView : Node3D
     public int Width {get;private set;}
     public int Depth {get;private set;}
     private ShaderMaterial _stone=null!,_cobble=null!,_masonry=null!,_bedrock=null!;
+    private static ArrayMesh? _pyramidLagoonMesh;
     private MeshInstance3D _water=null!;
     private float _targetWater=-.53f;
     private bool _waterInitialized;
@@ -245,6 +246,28 @@ public partial class TempleStageView : Node3D
         BuildTerrain(data);
         BuildScenery();
     }
+    private static Mesh WaterGrid()=>PrimitiveTemplates.Get("PlaneMesh",("size",new Vector2(160,160)),
+        ("subdivide_width",180),("subdivide_depth",180));
+
+    private static ArrayMesh ExtendLagoon(Mesh source)
+    {
+        // Preserve the original wave spacing around the temple and islands.
+        // Stretch only the outer rows, with no join or second transparent draw.
+        var arrays=source.SurfaceGetArrays(0);
+        var vertices=arrays[(int)Mesh.ArrayType.Vertex].AsVector3Array();
+        static float Extend(float value)
+        {
+            float outer=Math.Max(Math.Abs(value)-64,0)/16;
+            return value+MathF.CopySign(560*outer*outer,value);
+        }
+        for(int i=0;i<vertices.Length;i++)
+            vertices[i]=vertices[i] with {X=Extend(vertices[i].X),Z=Extend(vertices[i].Z)};
+        arrays[(int)Mesh.ArrayType.Vertex]=vertices;
+        var lagoon=new ArrayMesh();
+        lagoon.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
+        return lagoon;
+    }
+
     private void BuildTerrain(JsonElement data)
     {
         Width=data.GetProperty("width").GetInt32();Depth=data.GetProperty("height").GetInt32();_cells=data.GetProperty("cells").Clone();
@@ -271,7 +294,11 @@ public partial class TempleStageView : Node3D
         _masonry=_art.Masonry();_bedrock=_art.Bedrock();var wall=_masonry;var cap=_art.Color(new("e8cc82"));
         _garden=data.GetProperty("id").GetString()=="rock-garden";
         if(_garden){BuildRockGarden();return;}
-        _water=new MeshInstance3D {Mesh=PrimitiveTemplates.Get("PlaneMesh",("size",new Vector2(160,160)),("subdivide_width",180),("subdivide_depth",180)),MaterialOverride=_art.Water(),Position=new Vector3(Width/2f,-.53f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
+        bool openLagoon=Layout.Id==BlastStages.SunkenTemple&&IncludeScenery;
+        Mesh waterMesh=openLagoon
+            ?_pyramidLagoonMesh??=ExtendLagoon(WaterGrid())
+            :WaterGrid();
+        _water=new MeshInstance3D {Mesh=waterMesh,MaterialOverride=_art.Water(),Position=new Vector3(Width/2f,-.53f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
         // Never visible (the water shader keeps open sea opaque above it). It gives depth of
         // field and the shoreline depth reconstruction a real surface instead of the sky.
         AddChild(new MeshInstance3D {Name="Seabed",Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),MaterialOverride=_art.Color(new("0f3a46"),.95f),
