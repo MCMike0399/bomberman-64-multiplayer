@@ -40,6 +40,13 @@ internal sealed class QuickPlayLobby
     public void BeginCapacityWait(DateTimeOffset now) => _capacityWaitSince ??= now;
     public void ClearDeadline() => Deadline = null;
 
+    public void SuspendForMaintenance(DateTimeOffset now)
+    {
+        ClearDeadline();
+        EndCapacityWait(now, "server_draining");
+        _waiting.Clear();
+    }
+
     public void AcceptStart(DateTimeOffset now, Func<string, bool> isConnected)
     {
         foreach (var (id, since) in _waiting)

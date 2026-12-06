@@ -1,5 +1,6 @@
 using Godot;
 using Bomber.Game.Matches;
+using Bomber.Game.Online;
 using Bomber.Client.Sessions;
 using System.Text.Json;
 namespace BlastCircuit.UI.Menu;
@@ -181,6 +182,8 @@ public partial class ArcadeMenu
             _partyHint.Text += teams.TeamAttack ? "\nTeam Battle · Team Attack On" : "\nTeam Battle · Team Attack Off";
             if (!status.TeamsReady && status.Phase == "lobby") _lobbyStatus.Text = "Two occupied teams are needed to start.";
         }
+        if (status.Alert == RoomAlerts.ServerRestart && status.Phase == "lobby")
+            _lobbyStatus.Text = "New battles are paused for server maintenance.";
         if (_screen=="Teams" && _teamReturn is ("HostSetup" or "RematchSetup")) RefreshTeams();
         if(status.PublicRoom)UpdateConnection("Connected");
     }

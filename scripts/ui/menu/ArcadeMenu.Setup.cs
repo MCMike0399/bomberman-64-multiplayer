@@ -1,6 +1,7 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Online;
 using Bomber.Game.Tutorial;
 namespace BlastCircuit.UI.Menu;
 
@@ -134,6 +135,11 @@ public partial class ArcadeMenu
         _rosterSummary.Text=$"Same room • {party.Bots} CPU rivals";
         _teamSettings.Text=(_teams.Enabled ? "Team Battle · On" : "Team Battle · Off");
         _notice.Text=party.PublicRoom?"The next battle starts automatically when the room is ready.":leader?"Choose an arena and start the next battle with this room.":"The room host chooses the next arena. You stay in the same room.";
+        if (party.Alert == RoomAlerts.ServerRestart)
+        {
+            _launch.Text = "Battle paused";
+            _notice.Text = "New battles are paused for server maintenance.";
+        }
         RefreshNavigation();
     }
 

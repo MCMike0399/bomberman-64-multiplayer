@@ -1529,3 +1529,14 @@ rendered snapshot's sequence. Quick Play requires the actual carry and blast
 of the same bomb in the original live round and connection generation.
 These local regressions do not qualify a three-platform native action witness
 or justify retrying unchanged failed CI until lucky.
+
+## Planned server restart
+
+The headless profile runs `room-maintenance` against its disposable loopback
+server with a generated operator key. The journey drains a waiting room, cancels
+the drain, starts a battle, drains again during live play, and checks the lower-left message box
+through Pause and Results. Neither player leaves before the deadline. The test
+requires both clients to see closure and the operator fleet to report zero rooms. Read the playtest summary and captures under
+`artifacts/qa`. The managed fleet check uses the authenticated drain API on the
+other worker and checks both affected client sockets, the live match and a room
+on the unaffected worker. Both owned servers exit at the end of the checks.

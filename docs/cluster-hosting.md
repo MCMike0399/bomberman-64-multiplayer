@@ -89,6 +89,18 @@ tailnet addresses when a service needs an explicit bind or container host mappin
 Before a restart, query the authenticated local `/realtime/v1/servers`
 fleet view, drain the target, and wait for its hosted rooms to empty. The
 authenticated view includes the private rooms that also prevent a restart.
+Starting in v0.55.0, a drain sends a countdown to each connected room,
+including player-hosted matches. The server ends any room still occupied
+when its warning elapses. The default notice is 120 seconds.
+`Blast:MaintenanceNoticeSeconds` can shorten the interval on owned test
+servers. The deploy adapter always allows the full 120-second warning. A drain pauses new
+starts and admission into its rooms. Existing members can reconnect and
+receive the current countdown. New Quick Play tickets use active servers.
+Activating before the deadline cancels closure and resumes admission.
+The protected adapter closes stragglers after the warning budget and
+verifies that all affected workers are still drained and report zero rooms.
+The first cutover from v0.54.0 uses the same bounded wait and operator close.
+Existing v0.54.0 clients cannot display the in-room countdown.
 For a release that changes the admission token, the single deployment
 coordinator drains both workers before applying the verified runtime.
 It verifies mounted hashes and the live release on both workers before

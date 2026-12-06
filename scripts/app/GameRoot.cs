@@ -3,6 +3,7 @@ using Bomber.Client.Navigation;
 using Bomber.Client.Startup;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Online;
 using System.Text.Json;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Effects;
@@ -19,6 +20,8 @@ public partial class GameRoot : Node3D
     private ArenaView _arena=null!;
     private ArcadeMenu _menu=null!;
     private BattleHud _hud=null!;
+    private PanelContainer _roomMessages=null!;
+    private Label _roomMessageText=null!;
     private PerformanceBar _performanceBar=null!;
     private TutorialHud _tutorialHud=null!;
     private string? _tutorialLessonId;
@@ -119,6 +122,7 @@ public partial class GameRoot : Node3D
         _hud=new BattleHud {Visible=false};layer.AddChild(_hud);
         BuildTutorialHud(layer);
         BuildFreeCameraGuide(layer);
+        BuildRoomMessages();
         var metricsLayer=new CanvasLayer {Layer=90};AddChild(metricsLayer);
         _performanceBar=new PerformanceBar {Name="PerformanceBar",Visible=false};metricsLayer.AddChild(_performanceBar);
         _menu.AppearanceChanged+=index=>{if(_session is NetworkSession network)network.SetAppearance(index);};
@@ -605,12 +609,55 @@ public partial class GameRoot : Node3D
         }
         string connection=session is NetworkSession {Party.Hosting:"peer"} peerSession && session.Status=="Connected" ? peerSession.PeerTransport : session.Status;
         if(session is NetworkSession networkHealth&&networkHealth.ConnectionNotice is {} notice)connection=notice;
+        var roomMessage = (session as NetworkSession)?.LatestRoomMessage;
+        UpdateRoomMessages(!session.IsEnded || roomMessage?.Code == RoomAlerts.Restarting ? roomMessage : null);
         _hud.Connection(connection,session.JoinCode,_practice);_menu.UpdateConnection(session.Status);
         if(session.IsEnded&&session.Status.StartsWith("Error",StringComparison.Ordinal)&&ScreenName!="Results")
         {_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,JsonSerializer.SerializeToElement(new {reason=session.Status}));}
         if(ScreenName==FreeCameraScreen)UpdateFreeCamera((float)delta);
         if(ScreenName=="Pause")_menu.PauseFreeCameraAvailable=CanOpenFreeCamera;
     }
+    private void BuildRoomMessages()
+    {
+        var layer = new CanvasLayer { Layer = 20 };
+        AddChild(layer);
+        _roomMessages = new PanelContainer
+        {
+            Name = "RoomMessages", AnchorTop = 1, AnchorBottom = 1,
+            OffsetLeft = 24, OffsetRight = 448,
+            Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _roomMessages.AddThemeStyleboxOverride("panel", ArcadeTheme.Panel(ArcadeTheme.Night, ArcadeTheme.Gold, 2, 12, 10));
+        layer.AddChild(_roomMessages);
+        var lines = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
+        _roomMessages.AddChild(lines);
+        ArcadeTheme.Text(lines, "Server", 15, ArcadeTheme.Gold).MouseFilter = Control.MouseFilterEnum.Ignore;
+        _roomMessageText = ArcadeTheme.Text(lines, "", 17, ArcadeTheme.Cream);
+        _roomMessageText.Name = "RoomMessageText";
+        _roomMessageText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _roomMessageText.MouseFilter = Control.MouseFilterEnum.Ignore;
+    }
+
+    private void UpdateRoomMessages(RoomMessage? message)
+    {
+        if (_roomMessages is null) return;
+        string? text = message?.Code switch
+        {
+            RoomAlerts.ServerRestart => message.SecondsRemaining > 0
+                ? $"Server restart scheduled. This room closes in {message.SecondsRemaining / 60}:{message.SecondsRemaining % 60:00}."
+                : "Server restarting. This room is closing.",
+            RoomAlerts.RestartCancelled when message.AgeSeconds < 8 => "Server restart cancelled.",
+            RoomAlerts.Restarting => "Server restarting. Return to Online after the update.",
+            _ => null,
+        };
+        _roomMessages.Visible = text is not null;
+        if (text is null) return;
+        int bottom = _hud.Visible ? -124 : -72;
+        _roomMessages.OffsetTop = bottom - 86;
+        _roomMessages.OffsetBottom = bottom;
+        _roomMessageText.Text = text;
+    }
+
     public void RequestQuit(int exitCode=0)=>ApplicationShutdown.Current.RequestQuit(exitCode);
     public override void _ExitTree(){DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}
 }

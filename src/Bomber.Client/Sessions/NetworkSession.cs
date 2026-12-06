@@ -54,6 +54,7 @@ public sealed partial class NetworkSession : ISession
     private int _connectionGeneration, _peerResetPending;
     public int ConnectionGeneration => Volatile.Read(ref _connectionGeneration);
     private PartyStatus? _party;
+    private RoomMessage? _roomMessage;
     private byte[]? _pendingRules;
     private sealed record InitialTeamRules(TeamRules Expected, TaskCompletionSource Accepted);
     private InitialTeamRules? _initialTeamRules;
@@ -64,6 +65,7 @@ public sealed partial class NetworkSession : ISession
     }
     private readonly TaskCompletionSource _partyReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public PartyStatus? Party => Volatile.Read(ref _party);
+    public RoomMessage? LatestRoomMessage => Volatile.Read(ref _roomMessage);
     public bool IsLeader => Party is { LeaderId: not null } party && party.LeaderId == PlayerId;
     public void RequestStart() { if (IsLeader && Party is {CanStart:true,PublicRoom:false}) Interlocked.Exchange(ref _startPending, 1); }
     public void ReleaseInputs() { lock (_inputGate) { _input = default; _buttons.Clear(); } }

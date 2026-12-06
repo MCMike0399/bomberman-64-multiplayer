@@ -20,8 +20,9 @@ internal static class AdaptiveRoomChecks
         Check(context.Claims.GetValueOrDefault("simulation") == 1, "only the active dedicated match reserves simulation capacity");
         Check(context.Frames.Any(f => f.Type == "stage"), "dedicated start initializes the real shared simulation");
         var fallback = new RoomContext(); fallback.Limits["simulation"] = 0;
+        bool draining = false;
         var peerEvents = new List<LobbyEvent>();
-        var adaptive = new AdaptiveRoomGame(lobbyTrace: new(peerEvents.Add)).CreateSession(new("fallback", LobbyGames.PrivateRoom, fallback.Settings, 64));
+        var adaptive = new AdaptiveRoomGame(lobbyTrace: new(peerEvents.Add), drain: new(_ => draining)).CreateSession(new("fallback", LobbyGames.PrivateRoom, fallback.Settings, 64));
         var a = fallback.Add("a", 0); var b = fallback.Add("b", 1); var d = fallback.Add("c", 2);
         foreach (var player in fallback.Players)
         { adaptive.OnPlayerJoined(fallback, player); Post(player, "peer.hello", new { version = OnlineProtocol.Revision }); }
@@ -41,6 +42,13 @@ internal static class AdaptiveRoomChecks
         Check(fallback.Claims.GetValueOrDefault("peer-relay") == 1 && !fallback.Claims.ContainsKey("simulation"), "peer match owns a fallback relay reservation instead of simulation capacity");
         Check(peerEvents.Single(e => e.Event == "match_started") is { Kind: "private", Authority: "peer", Match: 1, Connected: 3, OwnerSlot: 0, AuthoritySlot: 1, WaitMilliseconds: 0 },
             "the trace identifies player authority only after the admitted peer match starts");
+        draining = true;
+        fallback.Tick += 31;
+        adaptive.OnTick(fallback);
+        Check(fallback.Status.TryGetProperty("alert", out var peerAlert) && peerAlert.GetString() == "server-restart" &&
+            fallback.Status.GetProperty("phase").GetString() == "playing" &&
+            fallback.Claims.GetValueOrDefault("peer-relay") == 1,
+            "a drain warns the player-hosted room and preserves its active relay");
         fallback.Connected.Remove(b.PlayerId);
         adaptive.OnPlayerConnectionChanged(fallback, b, false);
         Check(peerEvents.Single(e => e.Event == "match_interrupted") is { Authority: "peer", Match: 1, OwnerSlot: 0, AuthoritySlot: 1, Reason: "peer_disconnected" } &&
@@ -53,6 +61,8 @@ internal static class AdaptiveRoomChecks
         adaptive.OnPlayerConnectionChanged(fallback, a, false);
         Check(peerEvents.Single(e => e.Event == "owner_changed") is { OwnerSlot: 1, AuthoritySlot: null },
             "owner changes are visible independently of player authority");
+        draining = false;
+
         var privateServer = new RoomContext(); privateServer.Limits["simulation"] = 0;
         var privateSettings = privateServer.Settings.ToDictionary(); privateSettings["hosting"] = "server"; privateServer.Settings = privateSettings;
         var serverOnly = new AdaptiveRoomGame().CreateSession(new("private-server", "blast-room", privateServer.Settings, 64));
@@ -135,6 +145,60 @@ internal static class AdaptiveRoomChecks
         void Relay(RealtimePlayer p,string type,object data)=>relayRoom.OnMessage(relay,p,new(type,JsonSerializer.SerializeToElement(data),null,relay.Now));
         Send(host, "peer.quality", new { epoch = "invalid", links = new object[0] });
         Check(context.Status.GetProperty("hosting").GetString() == "cluster", "malformed quality generation cannot fault an active room");
+        var paused = new RoomContext();
+        bool drainWaiting = false;
+        var drain = new LobbyServerDrain(_ => drainWaiting, noticeSeconds: 5);
+        var waiting = new AdaptiveRoomGame(drain: drain).CreateSession(new("waiting", LobbyGames.PrivateRoom, paused.Settings, 64));
+        var owner = paused.Add("owner", 0); var visitor = paused.Add("visitor", 1);
+        waiting.OnPlayerJoined(paused, owner); waiting.OnPlayerJoined(paused, visitor);
+        Check(paused.Status.GetProperty("canStart").GetBoolean() && !paused.Status.TryGetProperty("alert", out _),
+            "a ready private room starts normally before a server drain");
+        drainWaiting = true;
+        waiting.OnMessage(paused, owner, new("party.start", JsonSerializer.SerializeToElement(new { }), null, paused.Now));
+        Check(!paused.Status.GetProperty("canStart").GetBoolean() && paused.Claims.Count == 0 &&
+            paused.Status.GetProperty("alert").GetString() == "server-restart",
+            "a start arriving before the next tick observes the drain and reserves no capacity");
+        drainWaiting = false;
+        paused.Tick += 31; waiting.OnTick(paused);
+        Check(paused.Status.GetProperty("canStart").GetBoolean() && !paused.Status.TryGetProperty("alert", out _) && paused.Claims.Count == 0,
+            "activation clears the private warning and restores Start without replaying a declined request");
+
+        var queued = new RoomContext();
+        var quickPlay = new PublicAdaptiveRoomGame(drain: drain).CreateSession(new("queue", LobbyGames.QuickPlay, queued.Settings, 64));
+        quickPlay.OnPlayerJoined(queued, queued.Add("one", 0));
+        quickPlay.OnPlayerJoined(queued, queued.Add("two", 1));
+        Check(queued.Status.GetProperty("startAt").GetInt64() > 0, "Quick Play publishes an automatic countdown");
+        drainWaiting = true;
+        queued.Tick += 30 * 61; quickPlay.OnTick(queued);
+        Check(queued.Status.GetProperty("alert").GetString() == "server-restart" &&
+            queued.Status.GetProperty("startAt").ValueKind == JsonValueKind.Null && queued.Claims.Count == 0 && !quickPlay.AcceptsNewPlayers,
+            "a draining Quick Play room clears its countdown and stops taking queue players");
+        var reserved = queued.Add("stale reservation", 2);
+        quickPlay.OnPlayerJoined(queued, reserved);
+        Check(queued.Kicked.Contains(reserved.PlayerId), "a ticket reserved before the drain cannot backfill the room afterward");
+        queued.Remove(reserved);
+        drainWaiting = false;
+        queued.Tick += 31; quickPlay.OnTick(queued);
+        Check(quickPlay.AcceptsNewPlayers && !queued.Status.TryGetProperty("alert", out _) &&
+            queued.Status.GetProperty("startAt").GetInt64() == queued.Now.AddMinutes(1).ToUnixTimeMilliseconds(),
+            "Quick Play restarts the full countdown after activation");
+        drainWaiting = true;
+        paused.Tick += 31; waiting.OnTick(paused);
+        var warning = paused.Frames.Last(f => f.Type == "room.message").Data;
+        Check(warning.GetProperty("kind").ValueEquals("system") && warning.GetProperty("code").ValueEquals("server-restart") &&
+            warning.GetProperty("args").GetProperty("remainingMs").GetInt64() == 5000,
+            "the broker sends a typed server message with the full restart countdown");
+        paused.Tick += 60;
+        waiting.OnPlayerConnectionChanged(paused, visitor, true);
+        var catchUp = paused.Frames.Last(f => f.Type == "room.messages").Data.GetProperty("messages");
+        Check(catchUp.EnumerateArray().Last().GetProperty("id").GetInt64() == warning.GetProperty("id").GetInt64() &&
+            catchUp.EnumerateArray().Last().GetProperty("args").GetProperty("remainingMs").GetInt64() <= 3000,
+            "a reconnect gets the same message ID and the remaining time, not another full countdown");
+        paused.Tick += 60; waiting.OnTick(paused);
+        Check(paused.Ended is null, "the warning leaves the room open before its deadline");
+        paused.Tick += 31; waiting.OnTick(paused);
+        Check(paused.Ended?.Reason == "server_restart" && paused.Connected.Count == 2,
+            "the room ends on its own deadline while both players are still present");
         Console.WriteLine($"PASS {passed} adaptive room checks");
         return passed;
         void Send(RealtimePlayer player, string type, object data) => room.OnMessage(context, player,
@@ -172,7 +236,8 @@ internal static class AdaptiveRoomChecks
         public void Broadcast<T>(string type, T data, string? exceptPlayerId = null) => Send("*", type, data);
         public void SendBinary(string id, string type, ReadOnlySpan<byte> data) => throw new NotSupportedException();
         public void BroadcastBinary(string type, ReadOnlySpan<byte> data, string? exceptPlayerId = null) => throw new NotSupportedException();
-        public void EndMatch(MatchResult result) => throw new NotSupportedException();
+        public MatchResult? Ended { get; private set; }
+        public void EndMatch(MatchResult result) => Ended = result;
         public List<string> Kicked { get; } = [];
         public void Kick(string id, string reason) => Kicked.Add(id);
     }

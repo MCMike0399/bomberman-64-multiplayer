@@ -97,6 +97,42 @@ internal static class AdaptiveFleetChecks
             Check(Used(await Fleet(primary.Origin), "primary", "simulation") == 2 && Used(await Fleet(primary.Origin), "primary", "peer-relay") == 1,
                 "dedicated and peer fallback budgets remain separate");
 
+            Advice(["fallback"]); await PumpFor(1.5);
+            await using var waitingPublic = await NetworkSession.ConnectAsync(primary.Origin, "Before maintenance",
+                new SessionSettings(Bots: 0), NetworkMode.QuickPlay, cancellationToken: ct);
+            clients.Add(waitingPublic);
+            await Wait(() => placements.GetValueOrDefault(waitingPublic) == "primary", "an existing Quick Play room is waiting on primary");
+            Advice([]); await PumpFor(1.5);
+
+            var beforeDrain = ticks[second.Owner];
+            var peerBeforeDrain = ticks[peer.Owner];
+            // Send the operator request through the other node, as a gateway can do.
+            await SetDrain(fallback.Origin, "primary", "drain");
+            await Wait(() => second.Owner.Party?.Alert == "server-restart" &&
+                second.Guest.Party?.Alert == "server-restart" && ticks[second.Owner] > beforeDrain + 10,
+                "both players see the primary drain while their dedicated match advances");
+            await Wait(() => peer.Owner.Party is { Alert: "server-restart", Hosting: "peer", Phase: "playing" } &&
+                peer.Guest.Party?.Alert == "server-restart" && ticks[peer.Owner] > peerBeforeDrain + 10,
+                "both players see the same warning while the player-hosted match advances");
+            Check(Used(await Fleet(fallback.Origin), "primary", "peer-relay") == 1,
+                "the primary keeps relay capacity for its existing match");
+            await Wait(() => waitingPublic.Party is { Alert: "server-restart", StartAt: null },
+                "the waiting Quick Play room sees the drain");
+            await using var newPublic = await NetworkSession.ConnectAsync(fallback.Origin, "During maintenance",
+                new SessionSettings(Bots: 0), NetworkMode.QuickPlay, cancellationToken: ct);
+            clients.Add(newPublic);
+            await Wait(() => placements.ContainsKey(newPublic), "the new Quick Play socket reports its worker");
+            Check(newPublic.LobbyId != waitingPublic.LobbyId && placements[newPublic] == "fallback" && newPublic.Party?.Alert is null,
+                "a new Quick Play ticket goes to the available worker instead of filling the drained room");
+            Check(pressure.Owner.Party is { Alert: null, Phase: "playing" } &&
+                pressure.Guest.Party?.Alert is null, "a live fallback room is unaffected by the primary drain");
+            await SetDrain(fallback.Origin, "primary", "activate");
+            await Wait(() => new[] { second.Owner, second.Guest, peer.Owner, peer.Guest, waitingPublic }
+                    .All(client => client.Party is { Alert: null }),
+                "activating primary clears the warning on its existing sockets");
+            await waitingPublic.DisposeAsync(); await newPublic.DisposeAsync();
+            clients.Remove(waitingPublic); clients.Remove(newPublic);
+
             runningTick = ticks[pressure.Owner];
             await primary.Stop();
             await Until(async () => (await Fleet(fallback.Origin)).GetProperty("value").EnumerateArray().All(s => s.GetProperty("nodeId").GetString() != "primary"),
@@ -207,6 +243,11 @@ internal static class AdaptiveFleetChecks
         }
         async Task Leave(Room room)
         { await room.Guest.DisposeAsync(); await room.Owner.DisposeAsync(); clients.Remove(room.Guest); clients.Remove(room.Owner); }
+        async Task SetDrain(Uri origin, string serverId, string action)
+        {
+            using var response = await http.PostAsync(new Uri(origin, $"/realtime/v1/servers/{serverId}/{action}"), null, ct);
+            response.EnsureSuccessStatusCode();
+        }
         async Task<JsonElement> Fleet(Uri origin)
         {
             using var response = await http.GetAsync(new Uri(origin, "/realtime/v1/servers"), ct); response.EnsureSuccessStatusCode();
