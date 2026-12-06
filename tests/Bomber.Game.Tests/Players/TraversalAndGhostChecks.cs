@@ -166,24 +166,60 @@ internal static class TraversalAndGhostChecks
             Assert(!P(m).GetProperty("alive").GetBoolean()&&State(m).GetProperty("waterLevel").GetSingle()>=0,"Flood contact stopped being lethal.");
             Assert(P(m,1).GetProperty("alive").GetBoolean(),"Flood incorrectly drowned the higher terrace.");
         });
-        Check("latched ghost cannot replace victim movement and follows the final position",()=>{
-            var m=Ghost();float x=F(P(m,1),"x");m.SetInput(0,new PlayerInput(-1,0));m.SetInput(1,new PlayerInput(1,0));Step(m,6);
-            Assert(F(P(m,1),"x")>x+.4f,"Ghost completely overrode the victim's own movement.");
+        Check("a fully opposed host keeps 75% of normal movement and the ghost follows",()=>{
+            var control=Match();
+            float start=F(P(control,1),"x");
+            control.SetInput(1,new PlayerInput(1,0));Step(control,6);
+            float normal=F(P(control,1),"x")-start;
+            var m=Ghost();
+            start=F(P(m,1),"x");m.SetInput(0,new PlayerInput(-1,0));m.SetInput(1,new PlayerInput(1,0));Step(m,6);
+            float opposed=F(P(m,1),"x")-start;
+            Assert(Math.Abs(opposed/normal-.75f)<.02f,$"The host retained {opposed/normal:P0} of normal movement under a full opposing tug.");
             Assert(Math.Abs(F(P(m),"x")-F(P(m,1),"x"))<.02f&&Math.Abs(F(P(m),"z")-F(P(m,1),"z"))<.02f,"Latched ghost moved independently instead of following victim.");
-            m.SetInput(0,default);m.SetInput(1,default);Step(m,125);
-            Assert(P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"Ghost latch never expired.");
-            Assert(State(m).GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="ghost-detach"),"Ghost detach lacked an authoritative event.");
+        });
+        Check("ghosts pass through a stage item and leave it for living players",()=>{
+            var m=Match(withPickup:true);
+            MakeGhost(m);
+            Assert(State(m).GetProperty("items").GetArrayLength()==1,"The fixture pickup did not survive the blast.");
+            int ghostFire=P(m).GetProperty("fire").GetInt32();
+            m.SetInput(0,new PlayerInput(0,1));Step(m,24);m.SetInput(0,default);
+            Assert(F(P(m),"z")>6.5f&&P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"The free ghost did not walk across the pickup.");
+            Assert(State(m).GetProperty("items").GetArrayLength()==1&&P(m).GetProperty("fire").GetInt32()==ghostFire,
+                "Ghost contact removed or collected the fire pickup.");
+
+            int livingFire=P(m,1).GetProperty("fire").GetInt32();
+            m.SetInput(1,new PlayerInput(0,1));Step(m,20);
+            m.SetInput(1,new PlayerInput(-1,0));Step(m,14);
+            Assert(State(m).GetProperty("items").GetArrayLength()==0&&P(m,1).GetProperty("fire").GetInt32()==livingFire+1,
+                "A living player could not collect the fire pickup left by the ghost.");
+        });
+        Check("a ghost automatically releases after 2.5 seconds and cannot immediately reattach",()=>{
+            var m=Ghost();
+            var latch=GameFixtures.Events(m).Single(e=>GameFixtures.Kind(e)=="ghost-latch");
+            m.SetInput(0,default);
+            Step(m,73);
+            Assert(P(m).GetProperty("latchedTo").GetString()=="local-1","The grip expired before 2.5 seconds.");
+            Step(m,4);
+            Assert(P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"The grip did not expire after 2.5 seconds.");
+            var detach=GameFixtures.Events(m).Single(e=>GameFixtures.Kind(e)=="ghost-detach");
+            int duration=detach.GetProperty("tick").GetInt32()-latch.GetProperty("tick").GetInt32();
+            Assert(detach.GetProperty("reason").GetString()=="expired"&&duration==75,
+                $"Expected automatic release at 2.5 seconds, got {duration} ticks.");
+            Step(m,24);
+            Assert(P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"An expired ghost grabbed the same host without a new approach.");
         });
         Check("victim direction reversals shake off the ghost before timeout",()=>{
             var m=Ghost();m.SetInput(0,default);
             for(int i=0;i<7;i++){m.SetInput(1,new PlayerInput(i%2==0?1:-1,0));Step(m,6);}
-            Assert(P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null,"Victim reversals failed to shake off the ghost.");
+            Assert(P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null&&
+                GameFixtures.Events(m).Any(e=>GameFixtures.Kind(e)=="ghost-detach"&&e.GetProperty("reason").GetString()=="shaken-off"),
+                "Victim reversals failed to shake off the ghost.");
         });
         Check("a ghost can pull sideways and release its grip without immediately reattaching",()=>{
             var m=Ghost();
             float x=F(P(m,1),"x"),z=F(P(m,1),"z");
             m.SetInput(0,new PlayerInput(0,1));m.SetInput(1,new PlayerInput(1,0,Aim:true));Step(m,8);
-            Assert(F(P(m,1),"x")>x+.9f&&F(P(m,1),"z")>z+.5f,"The ghost could not pull a moving host sideways.");
+            Assert(F(P(m,1),"x")>x+1.1f&&F(P(m,1),"z")>z+.25f,"The ghost could not gently pull a moving host sideways.");
 
             m.SetInput(0,new PlayerInput(0,0,A:true));m.SetInput(1,default);Step(m,2);
             Assert(GameFixtures.Events(m).Any(e=>GameFixtures.Kind(e)=="ghost-detach"&&e.GetProperty("reason").GetString()=="released"),
@@ -197,18 +233,22 @@ internal static class TraversalAndGhostChecks
         });
         return n;
     }
-    static LocalMatch Match(bool ledge=false,bool water=false,bool stone=false,bool corner=false,bool voidEdge=false)
+    static LocalMatch Match(bool ledge=false,bool water=false,bool stone=false,bool corner=false,bool voidEdge=false,bool withPickup=false)
     {
         var cells=new CellDef[11,11];for(int x=0;x<11;x++)for(int z=0;z<11;z++)cells[x,z]=ledge&&x>=4?CellDef.Floor2:CellDef.Floor0;
         if(water)for(int x=0;x<11;x++)for(int z=0;z<11;z++)
             if(x<(ledge?4:2)||corner&&z<2)cells[x,z]=voidEdge?CellDef.Void:CellDef.Water;
         if(stone)cells[2,3]=CellDef.Pillar;
-        var m=new LocalMatch(new MatchOptions {HumanPlayers=3,BotPlayers=0},new StageLayout {Id="fixture",Width=11,Height=11,Cells=cells,Spawns=ledge?[(4,3),(8,7),(9,9)]:[(2,3),(4,3),(9,9)],SoftBlockDensity=0});Step(m,64);return m;
+        var m=new LocalMatch(new MatchOptions {HumanPlayers=3,BotPlayers=0},new StageLayout {Id="fixture",Width=11,Height=11,Cells=cells,Spawns=ledge?[(4,3),(8,7),(9,9)]:[(2,3),(4,3),(9,9)],SoftBlockDensity=0,InitialItems=withPickup?[(2,6,"fire")]:[]});Step(m,64);return m;
+    }
+    static void MakeGhost(LocalMatch m)
+    {
+        m.SetInput(0,new PlayerInput(0,0,true));Step(m,2);m.SetInput(0,default);Step(m,90);
+        Assert(P(m).GetProperty("ghost").GetBoolean(),"Fixture failed to create a real ghost through explosion.");
     }
     static LocalMatch Ghost()
     {
-        var m=Match();m.SetInput(0,new PlayerInput(0,0,true));Step(m,2);m.SetInput(0,default);Step(m,90);
-        Assert(P(m).GetProperty("ghost").GetBoolean(),"Fixture failed to create a real ghost through explosion.");
+        var m=Match();MakeGhost(m);
         m.SetInput(0,new PlayerInput(1,0));
         for(int i=0;i<20&&P(m).GetProperty("latchedTo").ValueKind==JsonValueKind.Null;i++)m.Tick();
         Assert(P(m).GetProperty("latchedTo").GetString()=="local-1","Fixture failed to latch a living player.");return m;

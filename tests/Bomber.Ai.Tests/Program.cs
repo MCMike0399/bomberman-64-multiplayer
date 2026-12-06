@@ -227,7 +227,7 @@ static void GhostChecks(Action<bool,string> Check)
     float hostX=ghostHost.X,hostZ=ghostHost.Z;
     ghostMatch.Session.AiTestAddBomb(new BlastBomb { Id="bait",X=hostX,Z=hostZ-2,FuseTimer=2 });
     ghostMatch.Step(12);
-    Check(ghostHost.Z<hostZ-.75f&&Math.Abs(ghostHost.X-hostX)<.1f,"the ghost CPU drags an idle host toward a visible lit bomb");
+    Check(ghostHost.Z<hostZ-.35f&&Math.Abs(ghostHost.X-hostX)<.1f,"the ghost CPU tugs an idle host toward a visible lit bomb");
     ghostHost.Input=new InputState(0,1,false,false,false);
     ghostMatch.Step(52);
     ghostHost.Input=default;
