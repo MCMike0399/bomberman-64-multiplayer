@@ -98,7 +98,7 @@ internal static class AdaptiveFleetChecks
                 "dedicated and peer fallback budgets remain separate");
 
             Advice(["fallback"]); await PumpFor(1.5);
-            await using var waitingPublic = await NetworkSession.ConnectAsync(primary.Origin, "Quick Play before maintenance",
+            await using var waitingPublic = await NetworkSession.ConnectAsync(primary.Origin, "Before maintenance",
                 new SessionSettings(Bots: 0), NetworkMode.QuickPlay, cancellationToken: ct);
             clients.Add(waitingPublic);
             await Wait(() => placements.GetValueOrDefault(waitingPublic) == "primary", "an existing Quick Play room is waiting on primary");
@@ -118,7 +118,7 @@ internal static class AdaptiveFleetChecks
                 "the primary keeps relay capacity for its existing match");
             await Wait(() => waitingPublic.Party is { Alert: "server-restart", StartAt: null },
                 "the waiting Quick Play room sees the drain");
-            await using var newPublic = await NetworkSession.ConnectAsync(fallback.Origin, "Quick Play during maintenance",
+            await using var newPublic = await NetworkSession.ConnectAsync(fallback.Origin, "During maintenance",
                 new SessionSettings(Bots: 0), NetworkMode.QuickPlay, cancellationToken: ct);
             clients.Add(newPublic);
             await Wait(() => placements.ContainsKey(newPublic), "the new Quick Play socket reports its worker");
