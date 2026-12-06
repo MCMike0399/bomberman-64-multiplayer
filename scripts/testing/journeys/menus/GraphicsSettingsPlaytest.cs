@@ -361,7 +361,11 @@ public partial class PlaytestDriver
                     Check(materials.Length>0&&materials.All(m=>m.GetShaderParameter("quality_detail").AsSingle()==(preset==GraphicsPreset.Low?0:1)),"live terrain shader detail follows preset on "+stage);
                     var premium=materials.Where(m=>m.Shader.Code.Contains("uniform float quality_premium")).ToArray();
                     Check(premium.Length>0&&premium.All(m=>m.GetShaderParameter("quality_premium").AsSingle()==(preset==GraphicsPreset.High?1:0)),"High-only stage embellishments follow preset on "+stage);
-                    var water=terrain.GetChildren().OfType<MeshInstance3D>().Where(n=>PrimitiveTemplates.Is(n.Mesh,"PlaneMesh")||n.Name=="GutterShallowWater"||n.Name=="ObservationSea").ToArray();
+                    // The lock has several water draws; its court is the one this checks.
+                    // The sea stages need one main water draw regardless of mesh generator.
+                    var water=terrain.GetChildren().OfType<MeshInstance3D>()
+                        .Where(n=>stage==BlastStages.InTheGutter?n.Name=="GutterShallowWater":
+                            n.MaterialOverride is ShaderMaterial {RenderPriority:-16}).ToArray();
                     if(stage is "rock-garden" or "blizzard-battle" or "field-of-grass")Check(water.Length==0,"garden preserves its dry grass setting at "+preset);
                     else if(stage is not ("top-rules" or "greedy-trap"))
                     {
