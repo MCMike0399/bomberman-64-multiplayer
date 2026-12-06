@@ -1019,6 +1019,12 @@ never runs faster in uncapped headless frames, and it is scope-bound
 `DrainMessages` alongside it. The owner records its cadence for diagnostics. Otherwise a slow software-rendered
 journey overflows its 128-message control queue or misses the 6-second peer
 host lease. Both failures appeared on WARP/llvmpipe on 2026-10-28.
+After an elected host leaves, wait for both survivors to read the accepted
+roster without the departed seat before sending the next Start. Disconnect
+can reopen the lobby before the queued leave removes the seat. In v0.55.1
+Linux archive verification the later removal cancelled a Start already waiting
+for peer qualification. The test still requires a single Start and direct
+WebRTC gameplay from the replacement authority.
 Graphical `peer-rooms` runs draw each test arena in local practice before
 opening its network room. A fresh hosted Metal `tour-18` hit the six-second
 host lease on the first Top Rules match with a 9.8-second frame gap. Direct
