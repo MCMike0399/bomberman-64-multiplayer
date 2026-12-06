@@ -24,9 +24,15 @@ public partial class PlaytestDriver
         await using var third=await NetworkSession.ConnectAsync(new Uri(_server),"Peer third",new SessionSettings(Bots:0),NetworkMode.JoinCode,host.JoinCode,peerFactory:()=>new GodotPeerLink(useStun:!new Uri(_server).IsLoopback));
         var peers=new[]{second,third};
         var states=new Dictionary<string,JsonElement>();
+        var parties=new Dictionary<string,JsonElement>();
         // Real clients advance every engine frame, including between waits; a
         // fixture that becomes host must keep renewing its lease.
-        void Record(NetworkSession peer,JsonElement message){if(message.GetProperty("t").GetString()=="state")states[peer.PlayerId!]=message.GetProperty("d").Clone();}
+        void Record(NetworkSession peer,JsonElement message)
+        {
+            string? type=message.GetProperty("t").GetString();
+            if(type=="state")states[peer.PlayerId!]=message.GetProperty("d").Clone();
+            if(type=="party.status")parties[peer.PlayerId!]=message.GetProperty("d").Clone();
+        }
         using var liveSecond=KeepFixtureLive(second,m=>Record(second,m));
         using var liveThird=KeepFixtureLive(third,m=>Record(third,m));
         await Until(()=>host.Party?.CanStart==true&&peers.All(p=>p.Party?.CanStart==true)&&NamedButton("StartRoom").IsVisibleInTree()&&!NamedButton("StartRoom").Disabled,"three peers join lobby and the rendered start control is ready");
@@ -54,8 +60,11 @@ public partial class PlaytestDriver
         if(outgoing==second)liveSecond.Dispose();
         if(outgoing==third)liveThird.Dispose();
         await outgoing.DisposeAsync();
-        await Until(()=>survivors[0].IsLeader&&survivors.All(p=>p.Party is {Phase:"lobby"} party&&party.Epoch>epoch),
-            "leaving the elected authority reopens the same lobby for the remaining players");
+        // Disconnect reopens the lobby before the queued leave retires the seat.
+        // A start issued between those transitions can be cancelled by the roster change.
+        await Until(()=>survivors[0].IsLeader&&survivors.All(p=>p.Party is {Phase:"lobby",CanStart:true} party&&
+            party.Epoch>epoch&&HasSurvivingRoster(p,party.Epoch)),
+            "leaving the elected authority reopens the same lobby and removes its seat for both survivors");
         states.Clear();survivors[0].RequestStart();
         await Until(()=>survivors.All(p=>p.PeerTransport=="Direct P2P"&&p.Party?.Phase=="playing"&&
             (p==host?_root.LatestState is {} state&&state.GetProperty("players").GetArrayLength()==2:
@@ -67,6 +76,16 @@ public partial class PlaytestDriver
         liveSecond.Dispose();liveThird.Dispose();await second.DisposeAsync();await third.DisposeAsync();
         if(outgoing!=host){_root.Back();await host.DisposeAsync();}
         await PeerFullRoom();
+
+        bool HasSurvivingRoster(NetworkSession session,int acceptedEpoch)
+        {
+            JsonElement? observed=session==host?_root.LatestParty:parties.GetValueOrDefault(session.PlayerId!);
+            if(observed is not {ValueKind:JsonValueKind.Object} data||data.GetProperty("epoch").GetInt32()!=acceptedEpoch)
+                return false;
+            var seats=data.GetProperty("players").EnumerateArray().ToArray();
+            return seats.Length==survivors.Length&&survivors.All(p=>seats.Any(seat=>
+                seat.GetProperty("playerId").GetString()==p.PlayerId&&seat.GetProperty("connected").GetBoolean()));
+        }
 
         async Task Until(Func<bool> predicate,string description)
         {
