@@ -1,3 +1,28 @@
+# v0.55.1 delivered
+
+Blast Circuit v0.55.1, build 72, was published at 2026-12-06T23:40:50Z.
+The release token is `10/0.55.1/72` and the signed source is
+`d3f030b883ee18af14a9911d72d8c6b8105ddfc7`.
+[Downloads and player changelog](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.55.1)
+
+- PRs #197, #198 and #199 ship the menu and arena seam fixes, the In the
+  Gutter songbird and current cues, and the ghost possession and pickup changes.
+  The lobby changes from #192 remain included from v0.54.0.
+- The first integrated Mac verification retained an eight-peer host lease
+  timeout during tour 18. The same build passed the shard on rerun. The first
+  main run then exposed a separate Linux fixture race: the queued seat removal
+  cancelled the replacement host's pending Start. PR #201 waits for both
+  survivors to see the final roster and preserves the direct gameplay check.
+- Exact-main Verification passed all 25 Mac tours, the Windows and Linux
+  native checks, cross-platform Quick Play, nine Mac saved-settings startups,
+  and the signed update from v0.55.0.
+  [Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47712186255)
+- The rollout verified connection, match progression and cleanup through the
+  public gateway, R11 primary and R13 fallback. Anonymous verification checked
+  all 39 assets, both signatures, the latest stable tag and byte equality with
+  the qualified downloads. This patch used the standard patch graphics policy.
+  [Deployment and published verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47717036539)
+
 # v0.55.0 delivered
 
 Blast Circuit v0.55.0, build 71, was published at 2026-12-06T03:47:52Z.
