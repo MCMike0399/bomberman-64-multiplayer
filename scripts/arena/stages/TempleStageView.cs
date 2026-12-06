@@ -30,8 +30,6 @@ public partial class TempleStageView : Node3D
     private bool _gutter;
     private float _gutterClock,_gutterFlow;
     private ShaderMaterial? _gutterWater,_gutterOceanWater,_gutterWakeMaterial;
-    private float _gutterGearPose;
-    private readonly List<(Node3D Gear,float Phase)> _gutterGears=[];
     private readonly List<(Node3D Leaf,float Phase)> _gutterLeaves=[];
     private readonly List<Node3D> _gutterGates=[];
     private readonly List<ShaderMaterial> _gutterMaterials=[];
@@ -112,6 +110,10 @@ public partial class TempleStageView : Node3D
             lighting.ApplyWater(_gutterWater);
             _gutterWater.SetShaderParameter("wind_strength",.2f);
         }
+        if (_gutterStreamMaterial != null)
+            _gutterStreamMaterial.SetShaderParameter("ripple_tint", lighting.Label == "Night"
+                ? lighting.ShallowWater.Lerp(lighting.Foam, .72f)
+                : lighting.Foam.Lightened(.60f));
         if(_gutterOceanWater!=null)ApplyGutterOceanLighting();
         foreach(var frozen in _frozenMaterials)
         {

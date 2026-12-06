@@ -27,14 +27,11 @@ public partial class TempleStageView
             _gutterClock+=delta;
             ProcessGutterIris(delta);
             _gutterTravelDistance+=_gutterFlow*delta;
-            _gutterGearPose = Mathf.Wrap(_gutterGearPose + flow * 1.55f * delta, 0, Mathf.Tau);
             if(_gutterDialNeedle!=null)
             {
-                _gutterDialAngle=Mathf.Lerp(_gutterDialAngle,flow*.75f,1-Mathf.Exp(-4*delta));
+                _gutterDialAngle=Mathf.Lerp(_gutterDialAngle,Mathf.Min(flow,0)*.75f,1-Mathf.Exp(-4*delta));
                 _gutterDialNeedle.Basis=PresentationMath.Rotation(new(0,0,_gutterDialAngle));
             }
-            foreach(var (gear,phase) in _gutterGears)
-                gear.Basis=PresentationMath.Rotation(new(0,0,_gutterGearPose+phase));
             foreach(var (leaf,phase) in _gutterLeaves)
             {
                 float x=leaf.Position.X+_gutterFlow*delta*.65f;
@@ -55,16 +52,17 @@ public partial class TempleStageView
                 GraphicsQuality.ApplyShaderDetail(_gutterOceanWater);ApplyGutterOceanLighting();
             }
             foreach(var material in _gutterMaterials)GraphicsQuality.ApplyShaderDetail(material);
-            foreach(var (_,_,light) in _gutterWorkLights)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
+            foreach(var (_,_,_,light) in _gutterDrives)light.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
             _graphicsRevision=GraphicsQuality.Revision;
         }
-        // The upstream lantern points downstream, in the direction of the push.
-        foreach (var (side, lens, light) in _gutterWorkLights)
+        foreach (var (side, gear, signal, light) in _gutterDrives)
         {
-            float driving = Mathf.Max(0, -side * flow);
-            lens.AlbedoColor = new Color("503625").Lerp(new Color("ffd477"), driving);
-            lens.EmissionEnergyMultiplier = driving * 1.65f;
-            light.LightEnergy = driving * 1.2f;
+            float power = Mathf.Max(0, side * flow);
+            if (WeatherActive && power > 0)
+                gear.Rotation = new(0, 0, Mathf.Wrap(gear.Rotation.Z + side * power * 2.7f * delta, -Mathf.Pi, Mathf.Pi));
+            signal.AlbedoColor = GutterDriveIdle.Lerp(GutterDriveLit, power);
+            signal.EmissionEnergyMultiplier = power * 1.55f;
+            light.LightEnergy = power * .85f;
         }
         _gutterStreamMaterial?.SetShaderParameter("distance_travelled",_gutterTravelDistance);
         _gutterStreamMaterial?.SetShaderParameter("flow",flow);
@@ -107,10 +105,8 @@ public partial class TempleStageView
         }
         GutterGantry(this,-1,verdigris,brass,cream);
         GutterGantry(this,1,verdigris,brass,cream);
-        GutterWorkLantern(new(.24f,2.35f,Depth+.42f),verdigris,brass);
-        GutterWorkLantern(new(Width-.24f,2.35f,Depth+.42f),verdigris,brass);
         foreach(var (x,z) in GutterRules.SpawnCaps)GutterBollard(x,z,brick,cream,brass,algae);
-        BuildGutterIris(brick,cream,brass,dark);
+        BuildGutterIris(brick,cream,brass);
         BuildCopperLockEnds(brick,cream,verdigris,brass,dark,mosaic);
         BuildGutterLeaves();
         if(IncludeScenery)BuildCopperLockCoreWater();

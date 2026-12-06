@@ -20,7 +20,7 @@ public partial class PlaytestDriver
         (BlastStages.BlizzardBattle,["PineTree","GlacierPeak","WinterTree","ExteriorSnowfall"]),
         (BlastStages.GreedyTrap,["GreedyWestRowboat","GreedyEastRowboat","Sailboat","Gull"]),
         (BlastStages.FieldOfGrass,["HayRick"]),
-        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockIrisEye","CopperLockOuterWater","LockkeeperServiceBank"]),
+        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockSongbirdHead","CopperLockOuterWater","LockkeeperServiceBank"]),
         (BlastStages.SeaSick,["Gull"]),
         (BlastStages.LostAtSea,["SunkenWreck","SurfacingSeaTurtle","DriftingBottle","GiantClam"]),
         (BlastStages.CircuitGarden,["Jetty","Buoy","Gull"]),
