@@ -12,6 +12,9 @@ public sealed class AdaptiveRoomSession : GameSession
     private readonly PeerRoomSession _peer;
     private readonly RoomHostQuality _quality = new();
     private readonly LobbyTrace? _trace;
+    private readonly LobbyServerDrain? _drain;
+    private bool _draining;
+    private DateTimeOffset _nextDrainCheck;
     private bool _opened;
     private int? _peerAuthoritySlot;
     private DateTimeOffset? _startWaitSince;
@@ -35,12 +38,13 @@ public sealed class AdaptiveRoomSession : GameSession
     private DateTimeOffset _retryAt;
     private int PeerEpoch => _peerStatus?["epoch"]?.GetValue<int>() ?? 0;
 
-    public AdaptiveRoomSession(GameSessionOptions options, bool publicRoom = false, PeerHostLease? lease = null, PeerRoomTrace? trace = null, LobbyTrace? lobbyTrace = null)
+    public AdaptiveRoomSession(GameSessionOptions options, bool publicRoom = false, PeerHostLease? lease = null, PeerRoomTrace? trace = null, LobbyTrace? lobbyTrace = null, LobbyServerDrain? drain = null)
     {
         if (!RoomRules.TryUpdate(new MatchOptions().ToSettings(), JsonSerializer.SerializeToElement(options.Settings), out var validated))
             throw new ArgumentException("Invalid room settings.", nameof(options));
         options = options with { Settings = validated };
         _trace = lobbyTrace;
+        _drain = drain;
         _quickPlay = publicRoom ? new QuickPlayLobby() : null;
         _policy = publicRoom ? "server" : options.Settings.GetValueOrDefault("hosting", "auto");
         if (_policy is not ("auto" or "server" or "peer")) throw new ArgumentException("Unknown hosting preference.");
@@ -54,6 +58,7 @@ public sealed class AdaptiveRoomSession : GameSession
 
     public override void OnPlayerJoined(ISessionContext c, RealtimePlayer p)
     {
+        if (_drain is not null) ObserveDrain(c);
         // A reservation made during the countdown can be claimed after gameplay starts.
         if (!AcceptsNewPlayers && !_members.ContainsKey(p.PlayerId))
         {
@@ -105,6 +110,7 @@ public sealed class AdaptiveRoomSession : GameSession
     { _server.OnMatchEnded(Wrap(c, false), result); _peer.OnMatchEnded(Wrap(c, true), result); Release(c); }
     public override void OnTick(ISessionContext c)
     {
+        if (_drain is not null && c.Now >= _nextDrainCheck) ObserveDrain(c);
         if (_active != Authority.Player) _server.OnTick(Wrap(c, false));
         if (_active != Authority.Dedicated) _peer.OnTick(Wrap(c, true));
         if (_active is null && _startRequested && c.Now >= _retryAt)
@@ -155,8 +161,30 @@ public sealed class AdaptiveRoomSession : GameSession
         if (_active == Authority.Dedicated) _server.OnMessage(Wrap(c, false), p, message);
     }
 
+    private void ObserveDrain(ISessionContext c)
+    {
+        _nextDrainCheck = c.Now.AddSeconds(1);
+        bool draining = _drain?.IsDraining(c.LobbyId) is true;
+        if (draining == _draining) return;
+        _draining = draining;
+        if (draining)
+        {
+            _startRequested = false;
+            CancelStartTrace(c, "server_draining");
+            _quickPlay?.ClearDeadline();
+            _notice = "";
+        }
+        else
+        {
+            RefreshPublicCountdown(c);
+        }
+        Publish(c);
+    }
+
     private void Start(ISessionContext c)
     {
+        if (_drain is not null) ObserveDrain(c);
+        if (_draining) { _startRequested = false; return; }
         if (_active is not null || _phase != "lobby" || _leader is null || !Enough(c))
         { _startRequested = false; CancelStartTrace(c, "not_ready"); return; }
         var players = Connected(c);
@@ -210,7 +238,7 @@ public sealed class AdaptiveRoomSession : GameSession
     private List<string> Connected(ISessionContext c) => _members.Keys.Where(c.IsConnected).OrderBy(id => _joined[id]).ToList();
     private bool RefreshPublicCountdown(ISessionContext c, bool reconnect = false)
     {
-        if (_quickPlay is null || _active is not null || _phase != "lobby" ||
+        if (_quickPlay is null || _draining || _active is not null || _phase != "lobby" ||
             !_quickPlay.Refresh(Connected(c), c.Now, reconnect)) return false;
         CancelStartTrace(c, "roster_changed");
         _retryAt = default;
@@ -279,12 +307,13 @@ public sealed class AdaptiveRoomSession : GameSession
         data["epoch"] = PeerEpoch;
         data["phase"] = _phase;
         data["match"] = _matchSerial;
-        data["canStart"] = !IsPublic && _active is null && _phase == "lobby" && Enough(c);
+        data["canStart"] = !_draining && !IsPublic && _active is null && _phase == "lobby" && Enough(c);
         data["teamsReady"] = _server.TeamsReady(c);
         data["minimumHumans"] = IsPublic || _policy == "peer" ? 2 : 1;
         data["publicRoom"] = IsPublic;
         data["startAt"] = _quickPlay?.Deadline?.ToUnixTimeMilliseconds();
         data["notice"] = _notice;
+        if (_draining) data["alert"] = RoomAlerts.ServerRestart;
         var appearances = (_peerStatus?["players"] as JsonArray)?.OfType<JsonObject>()
             .ToDictionary(p => p["playerId"]!.GetValue<string>(), p => p["appearance"]!.GetValue<int>()) ?? [];
         data["players"] = JsonSerializer.SerializeToNode(_members.Values.OrderBy(p => p.Slot).Select(p => new

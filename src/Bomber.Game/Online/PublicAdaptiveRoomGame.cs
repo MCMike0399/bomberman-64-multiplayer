@@ -4,7 +4,7 @@ using Bomber.Game.Online.Rooms;
 
 namespace Bomber.Game.Online;
 
-public sealed class PublicAdaptiveRoomGame(LobbyTrace? lobbyTrace = null) : IRealtimeGame
+public sealed class PublicAdaptiveRoomGame(LobbyTrace? lobbyTrace = null, LobbyServerDrain? drain = null) : IRealtimeGame
 {
     public string Id => LobbyGames.QuickPlay;
     public string DisplayName => "Blast online battle";
@@ -14,5 +14,5 @@ public sealed class PublicAdaptiveRoomGame(LobbyTrace? lobbyTrace = null) : IRea
     public IReadOnlyList<string> ReplaceableMessageTypes => LobbyGames.ReplaceableMessages;
     public IMatchmakingStrategy Matchmaking { get; } = new WaitingRoomMatchmaker();
     public IGameSession CreateSession(GameSessionOptions options) => new AdaptiveRoomSession(options with
-    { Settings = new MatchOptions { HumanPlayers = 2, BotPlayers = 0 }.ToSettings() }, publicRoom: true, lobbyTrace: lobbyTrace);
+    { Settings = new MatchOptions { HumanPlayers = 2, BotPlayers = 0 }.ToSettings() }, publicRoom: true, lobbyTrace: lobbyTrace, drain: drain);
 }

@@ -2,6 +2,8 @@ using Bomber.Game.Matches;
 using Bomber.Game.Online;
 using Burbuja.Hosting;
 using Burbuja.Realtime.Abstractions;
+using Burbuja.Realtime.Lobbies;
+using Bomber.Game.Online.Rooms;
 
 await using var app = BurbujaApplication.CreateApp(new WebApplicationOptions
 {
@@ -24,6 +26,13 @@ await using var app = BurbujaApplication.CreateApp(new WebApplicationOptions
                     e.Event, e.RoomId, e.Kind, e.Policy, e.Authority, e.Match, e.Connected,
                     e.OwnerSlot, e.AuthoritySlot, e.AffectedSlot, e.Reason, e.WaitMilliseconds));
         });
+        builder.Services.AddSingleton(services => new LobbyServerDrain(lobbyId =>
+        {
+            // Resolve after startup because the manager itself depends on the game registrations.
+            var lobbies = services.GetRequiredService<LobbyManager>();
+            return lobbies.Find(lobbyId) is { } lobby &&
+                lobbies.Server(lobby.ServerId)?.State == LobbyServerState.Draining;
+        }));
         builder.Services.AddSingleton<IRealtimeGame, AdaptiveRoomGame>();
         builder.Services.AddSingleton<IRealtimeGame, PublicAdaptiveRoomGame>();
         builder.Services.AddHostedService<Bomber.Server.PerformanceReporter>();

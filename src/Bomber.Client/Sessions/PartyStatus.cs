@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Bomber.Game.Online;
 namespace Bomber.Client.Sessions;
 
 public sealed record PartyStatus(string? LeaderId, string Phase, int Match, bool CanStart, int Bots, IReadOnlyDictionary<string,string>? Settings = null,
@@ -11,6 +12,7 @@ public sealed record PartyStatus(string? LeaderId, string Phase, int Match, bool
     public bool TeamsReady { get; init; } = true;
     public string HostingPolicy { get; init; } = "auto";
     public long? StartAt { get; init; }
+    public string? Alert { get; init; }
     public static PartyStatus Parse(JsonElement data) => new(
         data.GetProperty("leaderId").GetString(), data.GetProperty("phase").GetString()!,
         data.GetProperty("match").GetInt32(), data.GetProperty("canStart").GetBoolean(), data.GetProperty("bots").GetInt32(), data.TryGetProperty("settings",out var settings)?settings.Deserialize<Dictionary<string,string>>():null,
@@ -19,6 +21,8 @@ public sealed record PartyStatus(string? LeaderId, string Phase, int Match, bool
         data.TryGetProperty("epoch", out var epoch) ? epoch.GetInt32() : 0,
         data.TryGetProperty("notice", out var notice) ? notice.GetString() ?? "" : "")
     {
+        Alert = data.TryGetProperty("alert", out var alert) && alert.ValueKind == JsonValueKind.String &&
+            alert.GetString() == RoomAlerts.ServerRestart ? RoomAlerts.ServerRestart : null,
         HostId = data.TryGetProperty("hostId", out var host) && host.ValueKind == JsonValueKind.String ? host.GetString() : null,
         Adaptive = data.TryGetProperty("adaptive", out var adaptive) && adaptive.ValueKind == JsonValueKind.True,
         TeamsReady = !data.TryGetProperty("teamsReady", out var ready) || ready.ValueKind != JsonValueKind.False,

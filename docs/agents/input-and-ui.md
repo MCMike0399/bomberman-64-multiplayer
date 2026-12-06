@@ -392,7 +392,10 @@ Online results keep their standings interval, then open the same map/rule picker
 inside the existing room and code. Only the room owner can edit rules or start;
 guests see accepted settings and wait there. Ownership changes update these
 permissions. Public rooms keep their authoritative automatic countdown.
-Online Back leaves the room; explicit Mode Select remains available on Results.
+Online Back leaves the room. Mode Select remains available on Results.
+The room's server can announce a pending restart on the lobby and through
+play, pause, Results and map selection. The banner leaves controls available
+and clears when the room is left or the server resumes admission.
 Tutorial retry/next and Practice reset retain their existing behavior.
 
 Bomb and flame HUD counters show collected upgrades, starting at 0/0. Base play

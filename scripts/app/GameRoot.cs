@@ -3,6 +3,7 @@ using Bomber.Client.Navigation;
 using Bomber.Client.Startup;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Online;
 using System.Text.Json;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Effects;
@@ -19,6 +20,8 @@ public partial class GameRoot : Node3D
     private ArenaView _arena=null!;
     private ArcadeMenu _menu=null!;
     private BattleHud _hud=null!;
+    private PanelContainer _roomAlert=null!;
+    private Label _roomAlertText=null!;
     private PerformanceBar _performanceBar=null!;
     private TutorialHud _tutorialHud=null!;
     private string? _tutorialLessonId;
@@ -119,6 +122,7 @@ public partial class GameRoot : Node3D
         _hud=new BattleHud {Visible=false};layer.AddChild(_hud);
         BuildTutorialHud(layer);
         BuildFreeCameraGuide(layer);
+        BuildRoomAlert();
         var metricsLayer=new CanvasLayer {Layer=90};AddChild(metricsLayer);
         _performanceBar=new PerformanceBar {Name="PerformanceBar",Visible=false};metricsLayer.AddChild(_performanceBar);
         _menu.AppearanceChanged+=index=>{if(_session is NetworkSession network)network.SetAppearance(index);};
@@ -605,12 +609,43 @@ public partial class GameRoot : Node3D
         }
         string connection=session is NetworkSession {Party.Hosting:"peer"} peerSession && session.Status=="Connected" ? peerSession.PeerTransport : session.Status;
         if(session is NetworkSession networkHealth&&networkHealth.ConnectionNotice is {} notice)connection=notice;
+        UpdateRoomAlert(session is NetworkSession { IsEnded: false } online ? online.Party : null);
         _hud.Connection(connection,session.JoinCode,_practice);_menu.UpdateConnection(session.Status);
         if(session.IsEnded&&session.Status.StartsWith("Error",StringComparison.Ordinal)&&ScreenName!="Results")
         {_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,JsonSerializer.SerializeToElement(new {reason=session.Status}));}
         if(ScreenName==FreeCameraScreen)UpdateFreeCamera((float)delta);
         if(ScreenName=="Pause")_menu.PauseFreeCameraAvailable=CanOpenFreeCamera;
     }
+    private void BuildRoomAlert()
+    {
+        var layer = new CanvasLayer { Layer = 20 };
+        AddChild(layer);
+        _roomAlert = new PanelContainer
+        {
+            Name = "RoomAlert", AnchorLeft = .5f, AnchorRight = .5f,
+            OffsetLeft = -320, OffsetRight = 320,
+            Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
+        };
+        _roomAlert.AddThemeStyleboxOverride("panel", ArcadeTheme.Panel(ArcadeTheme.Night, ArcadeTheme.Gold, 2, 12, 10));
+        layer.AddChild(_roomAlert);
+        _roomAlertText = ArcadeTheme.Text(_roomAlert, "", 17, ArcadeTheme.Gold);
+        _roomAlertText.Name = "RoomAlertText";
+        _roomAlertText.HorizontalAlignment = HorizontalAlignment.Center;
+        _roomAlertText.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _roomAlertText.MouseFilter = Control.MouseFilterEnum.Ignore;
+    }
+
+    private void UpdateRoomAlert(PartyStatus? party)
+    {
+        if (_roomAlert is null) return;
+        _roomAlert.Visible = party?.Alert == RoomAlerts.ServerRestart;
+        if (!_roomAlert.Visible) return;
+        _roomAlert.OffsetTop = _hud.Visible ? 112 : 12;
+        _roomAlertText.Text = party!.Phase is "starting" or "playing"
+            ? "Server restart pending. Finish this battle, then leave the room."
+            : "Server restart pending. Please leave this room so the server can update.";
+    }
+
     public void RequestQuit(int exitCode=0)=>ApplicationShutdown.Current.RequestQuit(exitCode);
     public override void _ExitTree(){DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}
 }

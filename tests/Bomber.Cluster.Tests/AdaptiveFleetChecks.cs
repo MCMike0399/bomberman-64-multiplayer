@@ -97,6 +97,18 @@ internal static class AdaptiveFleetChecks
             Check(Used(await Fleet(primary.Origin), "primary", "simulation") == 2 && Used(await Fleet(primary.Origin), "primary", "peer-relay") == 1,
                 "dedicated and peer fallback budgets remain separate");
 
+            var beforeDrain = ticks[second.Owner];
+            // Send the operator request through the other node, as a gateway can do.
+            await SetDrain(fallback.Origin, "primary", "drain");
+            await Wait(() => second.Owner.Party?.Alert == "server-restart" &&
+                second.Guest.Party?.Alert == "server-restart" && ticks[second.Owner] > beforeDrain + 10,
+                "both players see the primary drain while their dedicated match advances");
+            Check(pressure.Owner.Party is { Alert: null, Phase: "playing" } &&
+                pressure.Guest.Party?.Alert is null, "a live fallback room is unaffected by the primary drain");
+            await SetDrain(fallback.Origin, "primary", "activate");
+            await Wait(() => second.Owner.Party?.Alert is null && second.Guest.Party?.Alert is null,
+                "activating the primary clears the warning on both existing sockets");
+
             runningTick = ticks[pressure.Owner];
             await primary.Stop();
             await Until(async () => (await Fleet(fallback.Origin)).GetProperty("value").EnumerateArray().All(s => s.GetProperty("nodeId").GetString() != "primary"),
@@ -207,6 +219,11 @@ internal static class AdaptiveFleetChecks
         }
         async Task Leave(Room room)
         { await room.Guest.DisposeAsync(); await room.Owner.DisposeAsync(); clients.Remove(room.Guest); clients.Remove(room.Owner); }
+        async Task SetDrain(Uri origin, string serverId, string action)
+        {
+            using var response = await http.PostAsync(new Uri(origin, $"/realtime/v1/servers/{serverId}/{action}"), null, ct);
+            response.EnsureSuccessStatusCode();
+        }
         async Task<JsonElement> Fleet(Uri origin)
         {
             using var response = await http.GetAsync(new Uri(origin, "/realtime/v1/servers"), ct); response.EnsureSuccessStatusCode();

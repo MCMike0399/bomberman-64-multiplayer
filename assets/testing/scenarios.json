@@ -531,6 +531,18 @@
       "manual": false
     },
     {
+      "id": "room-maintenance",
+      "method": "RoomMaintenance",
+      "domains": [
+        "ui",
+        "gameplay",
+        "network"
+      ],
+      "headless": true,
+      "timeout": 180,
+      "manual": false
+    },
+    {
       "id": "team-battle",
       "method": "TeamBattleJourney",
       "domains": [

@@ -89,6 +89,13 @@ tailnet addresses when a service needs an explicit bind or container host mappin
 Before a restart, query the authenticated local `/realtime/v1/servers`
 fleet view, drain the target, and wait for its hosted rooms to empty. The
 authenticated view includes the private rooms that also prevent a restart.
+Starting in v0.55.0, a server's drain announces a pending restart to its
+connected rooms, including player-hosted matches. Current battles can finish.
+Players should then leave so the room can empty. Draining pauses new battle
+starts in those rooms. Activating the server clears the warning and restores a
+fresh Quick Play countdown when enough players are present.
+During rollout from v0.54.0, existing rooms still run the old code and must
+empty before the first installation of this feature.
 For a release that changes the admission token, the single deployment
 coordinator drains both workers before applying the verified runtime.
 It verifies mounted hashes and the live release on both workers before

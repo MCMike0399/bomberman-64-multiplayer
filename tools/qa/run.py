@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import secrets
 import signal
 import subprocess
 import sys
@@ -105,7 +106,7 @@ class Suite:
         if profile in ('headless', 'graphical', 'package', 'package-export'):
             self.provenance['godot'] = version([godot, '--version'])
 
-    def step(self, name, command, timeout=300, validate=None, engine_log=False, footer=None):
+    def step(self, name, command, timeout=300, validate=None, engine_log=False, footer=None, environment=None):
         record = {'name': name, 'command': [str(item) for item in command], 'passed': False,
                   'log': str(self.output / f'{len(self.steps):02}-{name}.log')}
         self.steps.append(record)
@@ -115,7 +116,7 @@ class Suite:
         try:
             with open(record['log'], 'w') as log:
                 process = subprocess.Popen(record['command'], cwd=ROOT, stdout=log,
-                                           stderr=subprocess.STDOUT, start_new_session=os.name == 'posix')
+                                           stderr=subprocess.STDOUT, start_new_session=os.name == 'posix', env=environment)
                 record['pid'] = process.pid
                 record['exitCode'] = process.wait(timeout=timeout)
             if record['exitCode'] != 0:
@@ -157,7 +158,7 @@ class Suite:
         self.require('build-' + name, ['dotnet', 'build', project, '-c', configuration, '--nologo', '-m:1'])
 
     @contextlib.contextmanager
-    def server(self, dll=None, simulation_capacity=None, peer_host_lease=None):
+    def server(self, dll=None, simulation_capacity=None, peer_host_lease=None, *, operator_key=None):
         if simulation_capacity is not None and (type(simulation_capacity) is not int or not 0 <= simulation_capacity <= 32):
             raise ValueError('simulation capacity must be an integer from 0 to 32')
         if peer_host_lease is not None and (type(peer_host_lease) is not int or not 6 <= peer_host_lease <= 600):
@@ -178,9 +179,13 @@ class Suite:
                 if peer_host_lease is not None:
                     overrides.append(f'--Blast:PeerHostLeaseSeconds={peer_host_lease}')
                 record['peerHostLeaseSeconds'] = peer_host_lease
+                environment = os.environ.copy()
+                if operator_key is not None:
+                    environment.update(Auth__ApiKeys__0__Key=operator_key, Auth__ApiKeys__0__PrincipalId='fixture',
+                                       Auth__ApiKeys__0__Roles__0='Owner')
                 process = subprocess.Popen(['dotnet', str(executable), *overrides,
                                             '--urls', 'http://127.0.0.1:0'], cwd=ROOT, stdout=log,
-                                           stderr=subprocess.STDOUT, start_new_session=os.name == 'posix')
+                                           stderr=subprocess.STDOUT, start_new_session=os.name == 'posix', env=environment)
                 deadline = time.monotonic() + 30
                 origin = None
                 while time.monotonic() < deadline:
@@ -212,7 +217,7 @@ class Suite:
                 stop(process)
             record['seconds'] = round(time.monotonic() - started, 3)
 
-    def playtest(self, scenario, origin=None, app=None, headless=False):
+    def playtest(self, scenario, origin=None, app=None, headless=False, *, environment=None):
         destination = self.output / 'playtest' / scenario
         catalog = json.loads((ROOT / 'assets/testing/scenarios.json').read_text())
         entry = next(item for item in catalog['scenarios'] if item['id'] == scenario)
@@ -227,7 +232,7 @@ class Suite:
         if headless:
             command += ['--headless']
         outer_deadline = max(1800, deadline + 60) if self.desktop == 'isolated' and not headless else deadline + 60
-        self.require('playtest-' + scenario, command, timeout=outer_deadline,
+        self.require('playtest-' + scenario, command, timeout=outer_deadline, environment=environment,
                      validate=lambda: validate_playtest(destination, headless))
 
     def finish(self, fatal=None):
@@ -454,7 +459,10 @@ def execute(suite, app=None, server_archive=None):
             suite.playtest('adaptive-slow-poll', origin=origin, app=app, headless=True)
     elif suite.profile == 'headless':
         suite.playtest('core-headless', headless=True, app=app)
-        with suite.server() as origin:
+        key = secrets.token_hex(24)
+        with suite.server(operator_key=key) as origin:
+            suite.playtest('room-maintenance', origin=origin, headless=True, app=app,
+                           environment={**os.environ, 'BLAST_QA_OPERATOR_KEY': key})
             suite.playtest('peer-rooms', origin=origin, headless=True, app=app)
             suite.playtest('adaptive-rooms', origin=origin, headless=True, app=app)
             suite.playtest('adaptive-slow-poll', origin=origin, headless=True, app=app)

@@ -36,6 +36,16 @@ checks += LocalMovementPreviewChecks.Run();
 checks += FixtureInputPublicationChecks.Run();
 checks += FeedbackSteeringChecks.Run();
 checks += MenuRouterChecks.Run();
+foreach (var (alert, expected) in new (object?, string?)[]
+{
+    (null, null), ("server-restart", "server-restart"), ("new-alert-code", null), (7, null),
+})
+{
+    var party = System.Text.Json.JsonSerializer.SerializeToElement(new
+    { leaderId = "host", phase = "lobby", match = 0, canStart = false, bots = 0, alert });
+    Check(PartyStatus.Parse(party).Alert == expected, "room alert recognizes only supported server codes");
+}
+
 void Check(bool condition, string name) { if (!condition) throw new Exception(name); checks++; }
 void Throws(Action action, string name) { try { action(); } catch (ArgumentException) { checks++; return; } throw new Exception(name); }
 Check(new SessionSettings().Wins==2&&new MatchOptions().Wins==2&&new SessionSettings().RoundSeconds==120,"Defaults give first to two and one minute normal plus one minute sudden death");
