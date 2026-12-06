@@ -92,7 +92,8 @@ authenticated view includes the private rooms that also prevent a restart.
 Starting in v0.55.0, a server's drain announces a pending restart to its
 connected rooms, including player-hosted matches. Current battles can finish.
 Players should then leave so the room can empty. Draining pauses new battle
-starts in those rooms. Activating the server clears the warning and restores a
+starts in those rooms. New Quick Play tickets go to an available server.
+Activating the server clears the warning and restores a
 fresh Quick Play countdown when enough players are present.
 During rollout from v0.54.0, existing rooms still run the old code and must
 empty before the first installation of this feature.

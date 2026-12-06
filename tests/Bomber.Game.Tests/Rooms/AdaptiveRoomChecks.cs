@@ -171,11 +171,15 @@ internal static class AdaptiveRoomChecks
         drainWaiting = true;
         queued.Tick += 30 * 61; quickPlay.OnTick(queued);
         Check(queued.Status.GetProperty("alert").GetString() == "server-restart" &&
-            queued.Status.GetProperty("startAt").ValueKind == JsonValueKind.Null && queued.Claims.Count == 0,
-            "a draining Quick Play room clears its countdown without starting an overdue match");
+            queued.Status.GetProperty("startAt").ValueKind == JsonValueKind.Null && queued.Claims.Count == 0 && !quickPlay.AcceptsNewPlayers,
+            "a draining Quick Play room clears its countdown and stops taking queue players");
+        var reserved = queued.Add("stale reservation", 2);
+        quickPlay.OnPlayerJoined(queued, reserved);
+        Check(queued.Kicked.Contains(reserved.PlayerId), "a ticket reserved before the drain cannot backfill the room afterward");
+        queued.Remove(reserved);
         drainWaiting = false;
         queued.Tick += 31; quickPlay.OnTick(queued);
-        Check(!queued.Status.TryGetProperty("alert", out _) &&
+        Check(quickPlay.AcceptsNewPlayers && !queued.Status.TryGetProperty("alert", out _) &&
             queued.Status.GetProperty("startAt").GetInt64() == queued.Now.AddMinutes(1).ToUnixTimeMilliseconds(),
             "Quick Play restarts the full countdown after activation");
         Console.WriteLine($"PASS {passed} adaptive room checks");

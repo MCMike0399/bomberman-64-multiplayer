@@ -53,7 +53,7 @@ public sealed class AdaptiveRoomSession : GameSession
     }
     public override int? MinPlayersToStart => 1;
     public override bool AcceptsNewPlayers => IsPublic
-        ? _active is null && _phase == "lobby"
+        ? !_draining && _active is null && _phase == "lobby"
         : _active == Authority.Player ? _peer.AcceptsNewPlayers : _server.AcceptsNewPlayers;
 
     public override void OnPlayerJoined(ISessionContext c, RealtimePlayer p)
@@ -62,9 +62,11 @@ public sealed class AdaptiveRoomSession : GameSession
         // A reservation made during the countdown can be claimed after gameplay starts.
         if (!AcceptsNewPlayers && !_members.ContainsKey(p.PlayerId))
         {
-            Trace(c, "seat_rejected", "match_in_progress", affectedSlot: p.Slot);
-            c.Kick(p.PlayerId, IsPublic ? "This Quick Play match has started. Use Play online to find another lobby." :
-                "This match has started. Join again when the room returns to its lobby.");
+            bool maintenance = IsPublic && _draining;
+            Trace(c, "seat_rejected", maintenance ? "server_draining" : "match_in_progress", affectedSlot: p.Slot);
+            c.Kick(p.PlayerId, maintenance ? "This room is paused for server maintenance. Use Play online to find another lobby."
+                : IsPublic ? "This Quick Play match has started. Use Play online to find another lobby."
+                : "This match has started. Join again when the room returns to its lobby.");
             return;
         }
         CancelPendingStart(c);
@@ -72,7 +74,7 @@ public sealed class AdaptiveRoomSession : GameSession
         _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
         if (!_opened) { _opened = true; Trace(c, "room_opened"); }
         Trace(c, "seat_joined", affectedSlot: p.Slot);
-        if (_active is null && _phase == "lobby") _quickPlay?.ObserveArrival(p.PlayerId, c.Now);
+        if (!_draining && _active is null && _phase == "lobby") _quickPlay?.ObserveArrival(p.PlayerId, c.Now);
         RefreshPublicCountdown(c);
         _server.OnPlayerJoined(Wrap(c, false), p); _peer.OnPlayerJoined(Wrap(c, true), p);
         Publish(c);
@@ -97,7 +99,7 @@ public sealed class AdaptiveRoomSession : GameSession
         CancelPendingStart(c);
         if (connected) _connections[p.PlayerId] = _connections.GetValueOrDefault(p.PlayerId) + 1;
         Trace(c, connected ? "seat_reconnected" : "seat_disconnected", affectedSlot: p.Slot);
-        if (connected && _active is null && _phase == "lobby") _quickPlay?.ObserveArrival(p.PlayerId, c.Now);
+        if (connected && !_draining && _active is null && _phase == "lobby") _quickPlay?.ObserveArrival(p.PlayerId, c.Now);
         _quality.Remove(p.PlayerId); ElectLeader(c);
         RefreshPublicCountdown(c, reconnect: connected);
         _server.OnPlayerConnectionChanged(Wrap(c, false), p, connected);
@@ -171,7 +173,7 @@ public sealed class AdaptiveRoomSession : GameSession
         {
             _startRequested = false;
             CancelStartTrace(c, "server_draining");
-            _quickPlay?.ClearDeadline();
+            _quickPlay?.SuspendForMaintenance(c.Now);
             _notice = "";
         }
         else

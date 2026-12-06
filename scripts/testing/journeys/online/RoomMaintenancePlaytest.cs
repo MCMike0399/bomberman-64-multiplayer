@@ -46,6 +46,11 @@ public partial class PlaytestDriver
                 guest.Party?.Alert == "server-restart" && VisibleText(_root).Contains("Finish this battle"),
                 "both players are warned while the same live match continues");
             await Capture("maintenance-battle");
+            await KeyPress(Godot.Key.Escape);
+            await Until(() => _root.ScreenName == "Pause" && VisibleText(_root).Contains("Finish this battle"),
+                "the game menu keeps the live restart warning visible");
+            await Capture("maintenance-pause");
+            await ActivateNamed("ResumeGame");
             await NetworkPulse(host, new PlayerInput(0, 0, A: true));
             await Until(() => _root.ScreenName == "Results" && VisibleText(_root).Contains("Please leave this room"),
                 "the warning is still visible after the match reaches Results");
