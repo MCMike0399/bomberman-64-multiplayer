@@ -1,3 +1,34 @@
+# v0.55.0 delivered
+
+Blast Circuit v0.55.0, build 71, was published at 2026-12-06T03:47:52Z.
+The release token is `10/0.55.0/71` and the signed source is
+`899bd34c65fbfb5bddd505e9d25726e5ba192859`.
+[Downloads and player changelog](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.55.0)
+
+- PR #196 adds a server-controlled maintenance countdown to the lower-left
+  room message box. At the deadline the server ends the match. The warning
+  can be cancelled before then, and reconnecting clients receive the time
+  that remains. The old v0.54.0 clients could not display the warning during
+  this first rollout.
+- Exact-main Verification passed. Its 10-check maintenance journey kept a
+  player on Pause through the deadline, confirmed that both sessions ended
+  and read back zero rooms while the worker remained drained. All 25 Mac
+  tours, Windows and Linux native packages, saved settings, the signed update
+  from v0.54.0 and a shared three-platform Quick Play match passed.
+  [Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47597692408)
+- Both physical Vulkan campaigns passed 28 cases and their host receipts
+  bound to that same Verification. Windows used an RTX 2080 SUPER on R11,
+  and Linux used an RTX 3090 on R13.
+  [GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47598231674)
+- Automatic promotion completed on its first attempt. The protected launch
+  verified connection, match progression and room cleanup through the public
+  gateway, the R11 primary and the R13 fallback. All three reported the same
+  signed identity. Anonymous verification checked all 44 assets, both signatures,
+  the latest stable tag and byte equality with the qualified downloads. The
+  public release screenshot matched the tagged source.
+  [Deployment and published verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47601179974)
+  [Signed asset inventory](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.55.0/Blast-Circuit-release.json)
+
 # v0.54.0 delivered
 
 Blast Circuit v0.54.0, build 70, was published at 2026-12-05T21:55:04Z.
