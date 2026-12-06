@@ -217,7 +217,7 @@ def main():
                 repeat(directory / (item['root'] + '-repeat-' + repeat_case), repeat_case, repeat_count, scenario_command,
                        directory / (item['root'] + '-repeat-' + repeat_case + '.json'), revision)
                 return
-            scenarios = [case for case in validation.SHARDED_GRAPHICAL if case in owned] if args.graphical else validation.HEADLESS
+            scenarios = [case for case in validation.SHARDED_GRAPHICAL if case in owned] if args.graphical else validation.DESKTOP_HEADLESS
             if args.claim_dir:
                 budgets = validation.catalog()
                 scenarios = sorted(scenarios, key=lambda case: -budgets[case]['timeout'])

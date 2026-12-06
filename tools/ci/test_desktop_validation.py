@@ -80,9 +80,21 @@ class DesktopValidationTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 validation.inspect_receipt(receipt, settings, SHA, RELEASE)
 
+    def test_missing_team_result_and_rematch_only_accepted_for_historical_smoke(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write_desktop(root)
+            for target, settings in desktop.TARGETS.items():
+                receipt = json.loads((root / desktop.names(target)['smoke']).read_text())
+                receipt['cases'] = [case for case in receipt['cases'] if case['scenario'] != 'team-battle']
+                with self.subTest(target=target):
+                    with self.assertRaisesRegex(RuntimeError, 'missing required'):
+                        validation.inspect_receipt(receipt, settings, SHA, RELEASE)
+                    validation.inspect_receipt(receipt, settings, SHA, RELEASE, allow_historical_smoke=True)
+
     def test_headless_suite_can_only_include_headless_capable_journeys(self):
         scenarios = validation.catalog()
-        for scenario in validation.HEADLESS:
+        for scenario in validation.DESKTOP_HEADLESS:
             self.assertTrue(scenarios[scenario]['headless'], scenario)
         self.assertIn('all', validation.GRAPHICAL)
         self.assertEqual(['controller-popups', 'menu-preview', 'water-surface'],

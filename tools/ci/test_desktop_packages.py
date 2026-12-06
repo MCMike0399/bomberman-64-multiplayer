@@ -55,7 +55,7 @@ def write_desktop(directory, revision=SHA, release=None, linux_invariant=True):
             'schemaVersion': 1, 'target': target, 'revision': revision, 'release': release, 'driver': settings['driver'],
             'automaticUpdates': True, 'files': {name: hashlib.sha256(data).hexdigest() for name, data in files.items()}}))
         cases = []
-        for scenario in validation.HEADLESS:
+        for scenario in validation.DESKTOP_HEADLESS:
             cases.append({'passed': True, 'platform': settings['os'], 'release': dict(release, revision=revision),
                           'scenario': scenario, 'catalogSha256': validation.catalog_digest(),
                           'completedScenarios': validation.expanded(scenario, validation.catalog()),

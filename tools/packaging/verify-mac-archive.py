@@ -24,7 +24,7 @@ def main():
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--functional-only',action='store_true',help='Installed headless/native network journeys only; never graphical qualification')
-    modes.add_argument('--ci-part', choices=validation.MAC_CI_PARTS, help='One part of the CI archive regression')
+    modes.add_argument('--ci-part', choices=(*validation.MAC_CI_PARTS, 'pr-smoke'), help='One part of the CI archive regression')
     modes.add_argument('--merge-ci-parts', action='store_true', help='Validate and join all exact-source main CI receipts')
     parser.add_argument('--peer-room-repeats', type=int, choices=range(1, 4), default=3, help='Three fresh native peer processes are required for qualification; lower counts cannot produce an accepted receipt')
     args = parser.parse_args()
@@ -40,6 +40,8 @@ def main():
         raise RuntimeError('Complete Mac archive verification requires the Apple Silicon test desktop')
     metadata = json.loads((directory / 'build-metadata.json').read_text())
     revision, release = metadata['revision'], metadata['release']
+    if args.ci_part and os.environ.get('GITHUB_ACTIONS') == 'true':
+        revision, release = os.environ['GITHUB_SHA'], check_exports()
     inspect_package(directory, revision, release['version'], release)
     inspect_server(directory, revision, release['version'], release)
     output = directory / 'Blast-Circuit-macos-arm64-regression-details'
@@ -50,8 +52,12 @@ def main():
     verifier_spec = importlib.util.spec_from_file_location('verifier', ROOT / 'tools/packaging/verify-desktop.py')
     verifier = importlib.util.module_from_spec(verifier_spec); verifier_spec.loader.exec_module(verifier)
     cases = []; native_repeats = []
-    scenarios = (validation.MAC_CI_PARTS[args.ci_part] if args.ci_part else
-                 validation.HEADLESS if args.functional_only else (*validation.HEADLESS, *validation.GRAPHICAL))
+    if args.ci_part == 'pr-smoke':
+        scenarios = (*validation.MAC_CI_PARTS['other-cases'], 'team-battle', 'shore-blast')
+    elif args.ci_part:
+        scenarios = validation.MAC_CI_PARTS[args.ci_part]
+    else:
+        scenarios = validation.HEADLESS if args.functional_only else (*validation.HEADLESS, *validation.GRAPHICAL)
     try:
         executable = crossplay_runtime.install(directory, 'macos-arm64', output)
         app = executable.parents[2]
@@ -61,10 +67,16 @@ def main():
             for scenario in scenarios:
                 for repeat in range(args.peer_room_repeats if scenario == 'peer-rooms' else 1):
                     previous = set(output.iterdir())
-                    graphical = scenario in validation.GRAPHICAL or scenario in validation.TOURS
+                    graphical = scenario == 'shore-blast' or scenario in validation.GRAPHICAL or scenario in validation.TOURS
                     command = [sys.executable, str(ROOT / 'tools/playtest/run.py'), '--app', str(app),
                                '--scenario', scenario, '--server', origin, '--desktop', 'shared', '--output', str(output)]
                     command += ['--rendering-driver', 'metal'] if graphical else ['--headless']
+                    if args.ci_part and scenario == 'peer-capacity':
+                        command.append('--fixed-peer-capacity')
+                    if scenario == 'shore-blast':
+                        # Cold hosted Metal has taken 127 s to attach. Keep the full 120 s
+                        # shoreline deadline for gameplay once the driver opens its trace.
+                        command += ['--startup-timeout', '240']
                     if scenario == 'peer-rooms': command.append('--engine-verbose')
                     # The old 21-tour roster took 2182 s on hosted Metal; the
                     # expanded roster has 25 tours plus more per-stage checks.

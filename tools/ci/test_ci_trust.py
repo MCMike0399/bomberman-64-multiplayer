@@ -76,13 +76,20 @@ class FunctionalWorkflowTrust(unittest.TestCase):
 
     def test_mac_update_waits_for_startup_but_regression_does_not(self):
         self.assertEqual({'package','startup-gate'},self.needs('update-gate'))
-        self.assertEqual({'package','server'},self.needs('mac-regression-parts'))
+        self.assertEqual({'scope','package','server'},self.needs('mac-regression-parts'))
 
-    def test_ready_pr_mac_regression_queues_one_part_at_a_time(self):
+    def test_mac_regression_uses_selected_parts_and_runner_limit(self):
         regression=self.job('mac-regression-parts')
-        self.assertIn("max-parallel: ${{ github.event_name == 'pull_request' && 1 || 3 }}",regression)
-        self.assertIn("""github.event_name != 'pull_request' && '["tours-1","tours-2","other-cases"]'""",regression)
-        self.assertIn("""contains(github.event.pull_request.labels.*.name, 'ci:tours') && '["other-cases","tours-1","tours-2"]' || '["other-cases"]'""",regression)
+        self.assertIn("max-parallel: ${{ fromJSON(needs.scope.outputs.mac-slots) }}",regression)
+        self.assertIn('fromJSON(needs.scope.outputs.mac-parts)', regression)
+        scope = self.job('scope')
+        self.assertIn('github.event.pull_request.base.sha || github.event.before', scope)
+        self.assertIn("contains(github.event.pull_request.labels.*.name, 'ci:tours')", scope)
+
+    def test_network_fault_campaign_exercises_the_same_pr_merge_as_verification(self):
+        network = WORKFLOW.with_name('network-interruption.yml').read_text()
+        self.assertNotIn('github.event.pull_request.head.sha', network)
+        self.assertNotIn('pull_request_target', network)
 
     def test_all_private_functional_builds_allow_only_main_or_same_repo_prs(self):
         text=WORKFLOW.read_text()
@@ -113,8 +120,8 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         for part in ('tours-1', 'tours-2', 'other-cases'):
             self.assertIn(f'name: Blast-Circuit-macos-arm64-regression-{part}\n          path: artifacts/{part}', text)
         self.assertNotIn('--functional-only', text)
-        self.assertRegex(text, r"if: github.event_name != 'pull_request'\n +run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts")
-        self.assertIn('needs: mac-regression-parts', text)
+        self.assertRegex(text, r"if: needs.scope.outputs.full-mac == 'true'\n +run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts")
+        self.assertIn('mac-regression-parts', self.needs('mac-regression'))
         self.assertIn('--merge-ci-parts', text)
         self.assertIn("needs.mac-regression-parts.result != 'skipped'", text)
         self.assertIn("needs.mac-regression-parts.result != 'success'", text)

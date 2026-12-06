@@ -76,7 +76,7 @@ class DeploymentVerificationTests(unittest.TestCase):
         if path == '/game':
             return 200, header, {'release': dict(RELEASE, revision=SHA)}
         if path.endswith('/games'):
-            return 200, header, {'value': [{'id': 'blast-room'}]}
+            return 200, header, {'value': [{'id': 'blast-room'}, {'id': 'blast-online'}]}
         if token == RELEASE['admissionToken']:
             return 201, header, {'playerId': 'test', 'token': 'fixture-private-token'}
         return 409, header, {'error': {'code': 'client_update_required'}}
@@ -87,6 +87,17 @@ class DeploymentVerificationTests(unittest.TestCase):
         self.assertEqual(10, request.call_count)
         self.assertEqual(set(TARGETS), {item['node'] for item in receipts})
         self.assertNotIn('fixture-private-token', json.dumps(receipts))
+
+    def test_discovery_rejects_missing_and_retired_games_on_a_single_worker(self):
+        for ids in (['blast-room'], ['blast-online'], ['blast-room', 'blast-online', 'blast']):
+            def reply(origin, path, *args):
+                status, headers, data = self.reply(origin, path, *args)
+                if origin == TARGETS['fallback'] and path.endswith('/games'):
+                    data = {'value': [{'id': value} for value in ids]}
+                return status, headers, data
+            with self.subTest(ids=ids), patch.object(verify_deployment, 'request', side_effect=reply):
+                with self.assertRaisesRegex(RuntimeError, 'discovery.*fallback'):
+                    verify_deployment.verify(TARGETS, RELEASE, SHA)
 
     def test_stale_fallback_wrong_commit_missing_echo_and_disabled_admission_fail(self):
         for fault in ('release', 'revision', 'echo', 'legacy', 'current'):
