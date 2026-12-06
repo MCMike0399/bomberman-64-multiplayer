@@ -105,3 +105,12 @@ merged features. They are not captures from the signed desktop installers.
 | [Lost at Sea](images/release-054/lost-at-sea.png) | PR #188, `lost-at-sea` / `lost-at-sea-swell-set-impact.png` |
 | [Up & Down](images/release-054/up-and-down.png) | PR #191, `up-and-down` / `up-and-down-battle-camera.png` |
 | [Returning cover](images/release-054/returning-cover.png) | PR #187, `cover-layout` / `block-respawn-pop-teeter.png` |
+
+## v0.55.0 release screenshot
+
+The [server message box on Results](images/release-055/server-restart-results.png)
+is the unedited `maintenance-results.png` viewport from the `room-maintenance`
+journey on v0.55.0 build 71 at b2aa732. The windowed R11 source build used
+Vulkan Forward+. The owned server ended an active private battle when the
+operator's test countdown expired with both clients still connected. The
+journey passed 12 assertions with zero runtime errors.

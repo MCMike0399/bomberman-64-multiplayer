@@ -51,9 +51,8 @@ public partial class PlaytestDriver
             await Until(() => _root.ScreenName == "Pause" && VisibleText(_root).Contains("This room closes in"),
                 "the game menu keeps the live countdown visible");
             await Capture("maintenance-pause");
-            await ActivateNamed("ResumeGame");
 
-            // Neither player leaves. The server closes the room on its own deadline.
+            // Neither player leaves. The server closes the room on its own deadline, including while paused.
             await Until(() => host.IsEnded && guest.IsEnded && _root.ScreenName == "Results" &&
                 VisibleText(_root).Contains("Server restarting"),
                 "the server ends both live sessions at the deadline and explains why");

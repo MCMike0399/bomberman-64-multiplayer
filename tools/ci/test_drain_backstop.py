@@ -41,7 +41,7 @@ class DrainBackstopChecks(unittest.TestCase):
 
         self.assertEqual(1, self.check(read))
         self.close.assert_called_once_with("busy")
-        self.assertEqual(36, self.now)
+        self.assertEqual(35, self.now)
 
     def test_cancelled_fence_or_missing_worker_blocks_any_close(self):
         for listing in (fleet("busy", state="active"), {"value": fleet("busy")["value"][:1]},
@@ -59,6 +59,11 @@ class DrainBackstopChecks(unittest.TestCase):
         self.close.return_value = 204
         with self.assertRaisesRegex(RuntimeError, "zero rooms"):
             self.check(lambda: fleet("busy"))
+        self.close.assert_called_once_with("busy")
+
+    def test_activation_between_closes_protects_the_remaining_room(self):
+        with self.assertRaisesRegex(RuntimeError, "no longer drained"):
+            self.check(lambda: fleet("busy", "other", state="active" if self.close.called else "draining"))
         self.close.assert_called_once_with("busy")
 
     def test_failed_authenticated_close_blocks_progress(self):

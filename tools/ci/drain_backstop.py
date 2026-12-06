@@ -65,13 +65,13 @@ def finish_draining(read_fleet, close_room, server_ids, *, notice_seconds=120, c
         now = clock()
         if now >= settle_by:
             raise RuntimeError("Deployment workers did not confirm zero rooms after the maintenance deadline")
-        if now >= force_at:
-            for room_id in sorted(set().union(*(ids for _, ids in snapshot.values())) - submitted):
-                if clock() >= settle_by:
-                    raise RuntimeError("Deployment room close exhausted its deadline")
-                status = close_room(room_id)
-                if status not in (200, 202, 204, 404):
-                    raise RuntimeError("Authenticated maintenance room close failed")
-                evicted += status != 404
-                submitted.add(room_id)
+        remaining = set().union(*(ids for _, ids in snapshot.values())) - submitted
+        if now >= force_at and remaining:
+            room_id = min(remaining)
+            status = close_room(room_id)
+            if status not in (200, 202, 204, 404):
+                raise RuntimeError("Authenticated maintenance room close failed")
+            evicted += status != 404
+            submitted.add(room_id)
+            continue
         sleep(min(1, (force_at if now < force_at else settle_by) - now))
