@@ -64,10 +64,11 @@ public partial class PlaytestDriver
                 {Advanced=new AdvancedRules{BlockPercent=0}},4,seed:64);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"current witness starts an ordinary seeded match",180);
             var terrain = AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
-            (Node3D Gear, MeshInstance3D Rail, MeshInstance3D Link, MeshInstance3D Lens) Drive(string end)
+            (Node3D Gear, MeshInstance3D Axle, MeshInstance3D Rail, MeshInstance3D Link, MeshInstance3D Lens) Drive(string end)
             {
                 var machine = terrain.GetNode<Node3D>("CopperLock" + end + "Machine");
-                return (machine.GetNode<Node3D>("CopperLockDriveGear"),
+                var gear = machine.GetNode<Node3D>("CopperLockDriveGear");
+                return (gear, gear.GetNode<MeshInstance3D>("CopperLockRoundAxleCap"),
                     machine.GetNode<MeshInstance3D>("CopperLockSignalRail"),
                     machine.GetNode<MeshInstance3D>("CopperLockEngineLink"),
                     machine.GetNode<MeshInstance3D>("CopperLockWorkLantern/CopperLockWorkLampLens"));
@@ -94,10 +95,11 @@ public partial class PlaytestDriver
                 await WaitState(s => direction * s.GetProperty("gutter").GetProperty("x").GetSingle() > 2f,
                     "actual water begins pushing " + end, 315);
                 await Frames(3);
-                var (gear, rail, link, lens) = direction < 0 ? west : east;
-                var (idleGear, idleRail, idleLink, idleLens) = direction < 0 ? east : west;
-                Check(Lit(rail) && Lit(link) && Lit(lens) && Dark(idleRail) && Dark(idleLink) && Dark(idleLens),
-                    "only the " + end + " drive lights its gantry rail, engine link and work lamp");
+                var (gear, axle, rail, link, lens) = direction < 0 ? west : east;
+                var (idleGear, idleAxle, idleRail, idleLink, idleLens) = direction < 0 ? east : west;
+                Check(Lit(axle) && Lit(rail) && Lit(link) && Lit(lens) &&
+                    Dark(idleAxle) && Dark(idleRail) && Dark(idleLink) && Dark(idleLens),
+                    "only the " + end + " drive lights its axle, gantry rail, engine link and work lamp");
                 var pose = gear.Basis;
                 var idlePose = idleGear.Basis;
                 float streamStart = StreamDistance();
@@ -157,7 +159,7 @@ public partial class PlaytestDriver
             float calmDistance = StreamDistance();
             await Frames(12);
             Check(AcceptedFlow() == 0 && Dark(east.Rail) && Dark(west.Rail) && Dark(east.Link) && Dark(west.Link) &&
-                Dark(east.Lens) && Dark(west.Lens) &&
+                Dark(east.Lens) && Dark(west.Lens) && Dark(east.Axle) && Dark(west.Axle) &&
                 stream.GetShaderParameter("flow").AsSingle() == 0 && StreamDistance() == calmDistance &&
                 gears.Select((gear, index) => gear.Basis.IsEqualApprox(calmGears[index])).All(stopped => stopped),
                 "calm extinguishes both drives, clears the directional ripples and stops both wheels");

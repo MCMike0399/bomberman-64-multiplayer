@@ -32,9 +32,10 @@ public partial class TempleStageView
         var blush = _art.Toy(new Color("f09a83"), .84f);
         var eyePaint = _art.Toy(new Color("392f39"), .54f);
         var pedestal = _art.Toy(new Color("39756f"), .72f);
-        RoundedBox(post, new(0, top + .23f, 0), new(.63f, .49f, .63f), pedestal, .56f);
-        Sphere(post, new(0, top + .48f, 0), new(.77f, .22f, .77f), brass);
-        _gutterIris = Prop(post, "CopperLockIrisGimbal", new(0, top + 1.01f, 0), scale: GutterIrisScale);
+        RoundedBox(post, new(0, top + .35f, 0), new(.63f, .73f, .63f), pedestal, .56f);
+        Sphere(post, new(0, top + .72f, 0), new(.77f, .22f, .77f), brass);
+        // The round body and wings overhang the pillar but clear standing players.
+        _gutterIris = Prop(post, "CopperLockIrisGimbal", new(0, top + 1.25f, 0), scale: GutterIrisScale);
         Sphere(_gutterIris, new(0, -.23f, -.20f), new(1.12f, .91f, 1.23f), plumage);
         Sphere(_gutterIris, new(0, .23f, .035f), new(1.39f, 1.21f, 1.30f), plumage)
             .Name = "CopperLockSongbirdHead";

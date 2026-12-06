@@ -81,7 +81,7 @@ the core envelope and eight-player HUD clearance. Miniatures scale that silhouet
 
 Surface ripples, wakes at posts and cover, and drifting leaves follow the
 accepted current without arrows. Westward current turns only the west drive
-wheel and lights its gantry rail, engine link and work lamp. Eastward current
+wheel and lights its axle, gantry rail, engine link and work lamp. Eastward current
 mirrors that behavior. The painted wheel marks and emissive inlays remain
 visible on Low. Calm stops both wheels and extinguishes both sets of lights
 and the directional ripples. Pause freezes cue motion and the songbird.

@@ -118,7 +118,7 @@ public partial class TempleStageView
         surface.Index();var mesh=surface.Commit();SceneryMeshes[key]=mesh;return mesh;
     }
 
-    private Node3D GutterGear(Node3D parent,Vector3 position,float phase,Material verdigris,Material brass)
+    private Node3D GutterGear(Node3D parent,Vector3 position,float phase,Material signal,Material brass)
     {
         var gear=Prop(parent,"CopperLockDriveGear",position);
         gear.AddChild(new MeshInstance3D{Name="CopperLockSolidGearDisc",Mesh=GutterGearDisc(),MaterialOverride=brass});
@@ -129,8 +129,8 @@ public partial class TempleStageView
             tip.Basis=PresentationMath.Rotation(new(0,0,angle));
         }
         RoundedBox(gear,Vector3.Zero,new(.43f,.43f,.57f),brass,.8f);
-        Sphere(gear,new(0,0,.36f),new(.66f,.66f,.25f),verdigris).Name="CopperLockRoundAxleCap";
-        RoundedBox(gear, new(1f, 0, .24f), new(.33f, .23f, .06f), _art.Toy(new Color("385d60"), .7f), .35f)
+        Sphere(gear,new(0,0,.36f),new(.78f,.78f,.29f),signal).Name="CopperLockRoundAxleCap";
+        RoundedBox(gear, new(1f, 0, .24f), new(.37f, .25f, .06f), _art.Toy(new Color("385d60"), .7f), .35f)
             .Name = "CopperLockDriveGearMarker";
         gear.Rotation = new(0, 0, phase);
         return gear;
@@ -216,7 +216,7 @@ public partial class TempleStageView
         }
         // Offset mechanisms form an asymmetric pair in the side margins, below HUD.
         float gearZ=Depth*.5f,outerX=side*4f;
-        var gear = GutterGear(machine,new(outerX,2.05f,gearZ),side<0?.14f:.7f,verdigris,brass);
+        var gear = GutterGear(machine,new(outerX,2.05f,gearZ),side<0?.14f:.7f,signal,brass);
         var light = GutterWorkLantern(machine, new(side * .26f, 2.35f, Depth + .42f), verdigris, brass, signal);
         _gutterDrives.Add((side, gear, signal, light));
         Box(machine,new(outerX,2.05f,gearZ-.31f),new(2.1f,.4f,.55f),verdigris,.11f);
