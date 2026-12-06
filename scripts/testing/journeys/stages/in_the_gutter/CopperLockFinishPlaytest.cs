@@ -64,40 +64,52 @@ public partial class PlaytestDriver
                 {Advanced=new AdvancedRules{BlockPercent=0}},4,seed:64);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"current witness starts an ordinary seeded match",180);
             var terrain = AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
-            var gears = AuditDescendants(terrain).OfType<Node3D>().Where(n => n.Name == "CopperLockDriveGear").ToArray();
-            Check(gears.Length == 2 && gears.All(gear => gear.HasNode("CopperLockDriveGearMarker")),
+            (Node3D Gear, MeshInstance3D Rail, MeshInstance3D Link, MeshInstance3D Lens) Drive(string end)
+            {
+                var machine = terrain.GetNode<Node3D>("CopperLock" + end + "Machine");
+                return (machine.GetNode<Node3D>("CopperLockDriveGear"),
+                    machine.GetNode<MeshInstance3D>("CopperLockSignalRail"),
+                    machine.GetNode<MeshInstance3D>("CopperLockEngineLink"),
+                    machine.GetNode<MeshInstance3D>("CopperLockWorkLantern/CopperLockWorkLampLens"));
+            }
+            var west = Drive("West");
+            var east = Drive("East");
+            var gears = new[] { west.Gear, east.Gear };
+            Check(gears.All(gear => gear.HasNode("CopperLockDriveGearMarker")),
                 "both drive wheels have a visible mark to follow through rotation");
-            Check(terrain.FindChildren("CopperLockPressureDial", "", true, false).Count == 1,
-                "one gantry owns the large round pressure dial");
+            Check(terrain.FindChildren("CopperLockTravelLens", "", true, false).Count == 0,
+                "the end lamps no longer have direction glyphs");
             var leaves = AuditDescendants(terrain).OfType<Node3D>()
                 .Where(node => node.Name.ToString().StartsWith("CopperLockDriftingLeaf")).ToArray();
-            MeshInstance3D Arrow(string end) => (MeshInstance3D)terrain.FindChild("CopperLock" + end + "Lantern", true, false)!
-                .FindChild("CopperLockTravelLens", true, false)!;
-            var east = Arrow("East");
-            var west = Arrow("West");
             var stream = (ShaderMaterial)terrain.GetNode<MeshInstance3D>("CopperLockSurfaceStream").MaterialOverride;
-            float Brightness(MeshInstance3D arrow) => ((StandardMaterial3D)arrow.MaterialOverride).EmissionEnergyMultiplier;
+            static bool Lit(MeshInstance3D node) => node.IsVisibleInTree() &&
+                ((StandardMaterial3D)node.MaterialOverride).EmissionEnergyMultiplier > 1.25f;
+            static bool Dark(MeshInstance3D node) => node.IsVisibleInTree() &&
+                ((StandardMaterial3D)node.MaterialOverride).EmissionEnergyMultiplier == 0;
             float AcceptedFlow() => State.GetProperty("gutter").GetProperty("x").GetSingle();
             float StreamDistance() => stream.GetShaderParameter("distance_travelled").AsSingle();
 
-            async Task CheckCurrent(int direction, MeshInstance3D active, MeshInstance3D idle, string end, string captureSuffix = "")
+            async Task CheckCurrent(int direction, string end, string captureSuffix = "")
             {
                 await WaitState(s => direction * s.GetProperty("gutter").GetProperty("x").GetSingle() > 2f,
                     "actual water begins pushing " + end, 315);
                 await Frames(3);
-                Check(active.IsVisibleInTree() && direction * active.GlobalBasis.X.X > .9f &&
-                    Brightness(active) > 1.25f && Brightness(idle) == 0,
-                    "the lit arrow points " + end + " along the accepted push");
-                var gearPoses = gears.Select(gear => gear.Basis).ToArray();
+                var (gear, rail, link, lens) = direction < 0 ? west : east;
+                var (idleGear, idleRail, idleLink, idleLens) = direction < 0 ? east : west;
+                Check(Lit(rail) && Lit(link) && Lit(lens) && Dark(idleRail) && Dark(idleLink) && Dark(idleLens),
+                    "only the " + end + " drive lights its gantry rail, engine link and work lamp");
+                var pose = gear.Basis;
+                var idlePose = idleGear.Basis;
                 float streamStart = StreamDistance();
                 var leaf = leaves.OrderBy(node => Mathf.Abs(node.Position.X - terrain.Width / 2f)).First();
                 float leafStart = leaf.Position.X;
+                await Capture("copper-lock-current-" + end + captureSuffix + "-start", 0);
                 await Frames(12);
-                Check(gears.Select((gear, index) => direction * gearPoses[index].X.Cross(gear.Basis.X).Z)
-                    .All(motion => motion > .18f), "marked wheels turn visibly with the " + end + " current");
+                Check(direction * pose.X.Cross(gear.Basis.X).Z > .18f && idleGear.Basis.IsEqualApprox(idlePose),
+                    "only the " + end + " marked drive wheel spins");
                 Check(direction * (StreamDistance() - streamStart) > .3f &&
                     Mathf.IsEqualApprox(stream.GetShaderParameter("flow").AsSingle(), AcceptedFlow() / GutterRules.CurrentSpeed),
-                    "surface foam moves and points " + end + " with the accepted current");
+                    "surface ripples travel " + end + " with the accepted current");
                 Check(direction * (leaf.Position.X - leafStart) > .15f &&
                     Mathf.IsEqualApprox(terrain.GutterWakeMaterial!.GetShaderParameter("current").AsSingle(),
                         AcceptedFlow() / GutterRules.CurrentSpeed),
@@ -128,26 +140,27 @@ public partial class PlaytestDriver
                 }
             }
 
-            await CheckCurrent(-1, east, west, "west");
+            await CheckCurrent(-1, "west");
             await KeyPress(Key.Escape);
             var pausedGears = gears.Select(gear => gear.Basis).ToArray();
             float pausedDistance = StreamDistance();
             await Frames(12);
             Check(StreamDistance() == pausedDistance &&
                 gears.Select((gear, index) => gear.Basis.IsEqualApprox(pausedGears[index])).All(frozen => frozen),
-                "pausing holds moving foam and both wheels in place");
+                "pausing holds water motion and both wheels in place");
             await ActivateNamed("ResumeGame");
-            await CheckCurrent(1, west, east, "east");
+            await CheckCurrent(1, "east");
 
             await WaitState(s => s.GetProperty("gutter").GetProperty("time").GetSingle() > 2 * GutterRules.CycleSeconds + .1f,
                 "the real cycle reaches calm after both directions", 315);
             var calmGears = gears.Select(gear => gear.Basis).ToArray();
             float calmDistance = StreamDistance();
             await Frames(12);
-            Check(AcceptedFlow() == 0 && Brightness(east) == 0 && Brightness(west) == 0 &&
+            Check(AcceptedFlow() == 0 && Dark(east.Rail) && Dark(west.Rail) && Dark(east.Link) && Dark(west.Link) &&
+                Dark(east.Lens) && Dark(west.Lens) &&
                 stream.GetShaderParameter("flow").AsSingle() == 0 && StreamDistance() == calmDistance &&
                 gears.Select((gear, index) => gear.Basis.IsEqualApprox(calmGears[index])).All(stopped => stopped),
-                "calm extinguishes both arrows, clears the moving foam and stops the wheels");
+                "calm extinguishes both drives, clears the directional ripples and stops both wheels");
             await Capture("copper-lock-current-calm");
 
             if (!_headless)
@@ -155,7 +168,7 @@ public partial class PlaytestDriver
                 await SelectGraphics(GraphicsPreset.Low);
                 await SelectLocalLighting(StageTime.Night);
             }
-            await CheckCurrent(-1, east, west, "west", "-restart");
+            await CheckCurrent(-1, "west", "-restart");
         }
         finally
         {

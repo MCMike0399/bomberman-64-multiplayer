@@ -8,6 +8,9 @@ public partial class TempleStageView
 {
     private Node3D? _gutterDialNeedle;
     private float _gutterDialAngle;
+    private static readonly Color GutterDriveIdle = new("52675a"), GutterDriveLit = new("ffd08a");
+    private readonly List<(int Side, Node3D Gear, StandardMaterial3D Signal, OmniLight3D Light)> _gutterDrives = [];
+
     // Every owned triangle is emitted clockwise against its declared outward
     // normal. The shape journey audits the actual packed arrays after indexing.
     private static void GutterTriangle(SurfaceTool surface,Vector3 a,Vector3 b,Vector3 c,Vector3 na,Vector3 nb,Vector3 nc)
@@ -129,7 +132,7 @@ public partial class TempleStageView
         Sphere(gear,new(0,0,.36f),new(.66f,.66f,.25f),verdigris).Name="CopperLockRoundAxleCap";
         RoundedBox(gear, new(1f, 0, .24f), new(.33f, .23f, .06f), _art.Toy(new Color("385d60"), .7f), .35f)
             .Name = "CopperLockDriveGearMarker";
-        _gutterGears.Add((gear,phase));
+        gear.Rotation = new(0, 0, phase);
         return gear;
     }
 
@@ -169,6 +172,33 @@ public partial class TempleStageView
                 GutterFlatTriangle(beam,a,b,c,top?Vector3.Up:Vector3.Down);GutterFlatTriangle(beam,a,c,d,top?Vector3.Up:Vector3.Down);
             }
         }
+        var signal = new StandardMaterial3D
+        {
+            AlbedoColor = GutterDriveIdle, Roughness = .73f, EmissionEnabled = true,
+            Emission = GutterDriveLit, EmissionEnergyMultiplier = 0
+        };
+        var rail = new SurfaceTool();
+        rail.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 RailEdge(int step, float x)
+        {
+            var p = Point(step, true, false);
+            return new(x, p.Y + .012f, p.Z);
+        }
+        for (int i = 0; i < segments; i++)
+        {
+            var a = RailEdge(i, -.095f);
+            var b = RailEdge(i + 1, -.095f);
+            var c = RailEdge(i + 1, .095f);
+            var d = RailEdge(i, .095f);
+            GutterFlatTriangle(rail,a,b,c,Vector3.Up);
+            GutterFlatTriangle(rail,a,c,d,Vector3.Up);
+        }
+        rail.Index();
+        machine.AddChild(new MeshInstance3D
+        {
+            Name = "CopperLockSignalRail", Mesh = rail.Commit(), MaterialOverride = signal,
+            CastShadow = GeometryInstance3D.ShadowCastingSetting.Off
+        });
         foreach(int i in new[]{0,segments})
         {
             var a=Point(i,false,false);var b=Point(i,false,true);var c=Point(i,true,true);var d=Point(i,true,false);
@@ -186,9 +216,15 @@ public partial class TempleStageView
         }
         // Offset mechanisms form an asymmetric pair in the side margins, below HUD.
         float gearZ=Depth*.5f,outerX=side*4f;
-        GutterGear(machine,new(outerX,2.05f,gearZ),side<0?.14f:.7f,verdigris,brass);
+        var gear = GutterGear(machine,new(outerX,2.05f,gearZ),side<0?.14f:.7f,verdigris,brass);
+        var light = GutterWorkLantern(machine, new(side * .26f, 2.35f, Depth + .42f), verdigris, brass, signal);
+        _gutterDrives.Add((side, gear, signal, light));
         Box(machine,new(outerX,2.05f,gearZ-.31f),new(2.1f,.4f,.55f),verdigris,.11f);
         Box(machine,new(side*2f,2.05f,gearZ),new(4f,.38f,.38f),brass,.1f);
+        RoundedBox(machine, new(side * 1.90f, 2.25f, gearZ), new(2.75f, .065f, .17f), signal, .60f)
+            .Name = "CopperLockEngineLink";
+        RoundedBox(machine, new(0, 2.60f, gearZ), new(.22f, .75f, .24f), brass, .58f);
+        RoundedBox(machine, new(0, 2.62f, gearZ + .12f), new(.115f, .70f, .052f), signal, .54f);
         float counterZ=gearZ-2.6f; // Both weights hang behind the gear faces.
         RoundedBox(machine,new(outerX,2.63f,gearZ),new(.3f,1.2f,.3f),verdigris,.5f);
         Box(machine,new(outerX,3.19f,(gearZ+counterZ)/2),new(.3f,.3f,Math.Abs(counterZ-gearZ)+.3f),verdigris,.09f);
@@ -250,20 +286,15 @@ public partial class TempleStageView
         AddGutterFoam(post,new(0,.074f,0),2.15f);
     }
 
-    private void GutterWorkLantern(Vector3 position,Material verdigris,Material brass)
+    private OmniLight3D GutterWorkLantern(Node3D machine, Vector3 position, Material verdigris, Material brass,
+        Material signal)
     {
-        int side = position.X < Width / 2f ? -1 : 1;
-        var lamp = Prop(this, side < 0 ? "CopperLockWestLantern" : "CopperLockEastLantern", position);
+        var lamp = Prop(machine, "CopperLockWorkLantern", position);
         lamp.Rotation = new(-.32f, 0, 0);
         RoundedBox(lamp, Vector3.Zero, new(1.52f, .86f, .52f), verdigris, .32f);
         RoundedBox(lamp, new(0, 0, .26f), new(1.31f, .63f, .08f), _art.Color(new Color("223937"), .84f), .28f);
-        var lens = (StandardMaterial3D)Glow(new Color("ffd477"), 0).Duplicate();
-        lens.AlbedoColor = new Color("503625");
-        var arrow = Plate(lamp, new(0, 0, .32f),
-            [new(-.47f, -.21f), new(.09f, -.21f), new(.53f, 0), new(.09f, .21f), new(-.47f, .21f)],
-            .035f, lens);
-        arrow.Name = "CopperLockTravelLens";
-        arrow.Rotation = new(0, 0, side > 0 ? Mathf.Pi : 0);
+        RoundedBox(lamp, new(0, 0, .32f), new(1.05f, .36f, .13f), signal, .78f)
+            .Name = "CopperLockWorkLampLens";
         RoundedBox(lamp, new(0, .44f, 0), new(1.61f, .14f, .64f), brass, .6f);
         var light = new OmniLight3D
         {
@@ -272,7 +303,7 @@ public partial class TempleStageView
             Visible = GraphicsQuality.Current != GraphicsPreset.Low
         };
         lamp.AddChild(light);
-        _gutterWorkLights.Add((side, lens, light));
+        return light;
     }
 
     public void SetGutterCompression(float left,float right)

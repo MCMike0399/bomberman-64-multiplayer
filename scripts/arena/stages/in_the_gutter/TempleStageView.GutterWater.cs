@@ -7,7 +7,6 @@ namespace BlastCircuit.Arena.Stages;
 public partial class TempleStageView
 {
     private ShaderMaterial? _gutterFoamMaterial;
-    private readonly List<(int Side,StandardMaterial3D Lens,OmniLight3D Light)> _gutterWorkLights=[];
     private ShaderMaterial? _gutterStreamMaterial;
     private float _gutterTravelDistance;
 
@@ -24,29 +23,38 @@ render_mode unshaded, blend_mix, depth_draw_never;
 uniform float distance_travelled=0.0;
 uniform float flow=0.0;
 uniform vec2 court_size;
+uniform vec4 ripple_tint : source_color = vec4(.70, .87, .82, 1.0);
 
-float segment_distance(vec2 p, vec2 a, vec2 b) {
-    vec2 span = b - a;
-    return length(p - a - span * clamp(dot(p - a, span) / dot(span, span), 0.0, 1.0));
+float ripple_hash(vec2 cell) {
+    vec3 p = fract(vec3(cell.xyx) * .1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+}
+
+float ripple_noise(vec2 p) {
+    vec2 cell = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(ripple_hash(cell), ripple_hash(cell + vec2(1.0, 0.0)), f.x),
+        mix(ripple_hash(cell + vec2(0.0, 1.0)), ripple_hash(cell + 1.0), f.x), f.y);
 }
 
 void fragment() {
+    if (abs(flow) < .001) { discard; }
     vec2 court = UV * court_size;
-    const vec2 spacing = vec2(5.7, 2.65);
-    float row = floor(court.y / spacing.y);
-    float offset = fract(row * .618) * spacing.x;
-    vec2 p = mod(vec2(court.x - distance_travelled * 1.2 + offset, court.y), spacing) - spacing * .5;
-    p.x *= sign(flow);
-    vec2 tip = vec2(.64, 0.0);
-    float wake_length = mix(.62, 1.05, fract(row * .413));
-    float wake = segment_distance(p, vec2(-wake_length, 0.0), tip);
-    float fins = segment_distance(vec2(p.x, abs(p.y)), vec2(.22, .30), tip);
-    float stroke = 1.0 - smoothstep(.045, .12, min(wake, fins));
-    float tail = smoothstep(-1.02, .12, p.x);
+    vec2 drift = court - vec2(distance_travelled, 0.0);
+    // Stretch the water highlights along the current. Their position stays
+    // continuous through a reversal instead of flipping a directional icon.
+    float bend = ripple_noise(drift * vec2(.37, .54)) - .5;
+    vec2 p = vec2(drift.x, drift.y + bend * .7);
+    float wave = ripple_noise(p * vec2(.57, 4.6));
+    float patches = ripple_noise((p + 17.0) * vec2(.29, 1.3));
+    float crest = smoothstep(.60, .93, wave) * smoothstep(.18, .81, patches);
+    float sheen = smoothstep(.49, .92, ripple_noise(p * vec2(.36, 2.1)));
     vec2 margin = min(court, court_size - court);
-    float edge = smoothstep(0.0, 1.0, min(margin.x, margin.y));
-    ALBEDO = vec3(.71, .96, .89);
-    ALPHA = stroke * mix(.14, .63, tail) * edge * abs(flow);
+    float edge = smoothstep(0.0, .85, min(margin.x, margin.y));
+    ALBEDO = ripple_tint.rgb;
+    ALPHA = (crest * .36 + sheen * .11) * edge * abs(flow);
 }
 """;
 
