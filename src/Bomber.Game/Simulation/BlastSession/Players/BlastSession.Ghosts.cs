@@ -8,7 +8,8 @@ namespace Bomber.Game.Simulation;
 /// <summary>Ghost latches that ride and steer a living victim.</summary>
 public sealed partial class BlastSession
 {
-    private const float GhostSteering = .55f;
+    private const float GhostSteering = .25f;
+    private const float GhostLatchSeconds = 2.5f;
     private const float GripRadius = PlayerRadius * 2;
     private const float GripHeight = .45f;
     private const float RegripDistance = GripRadius + .15f;
@@ -41,7 +42,7 @@ public sealed partial class BlastSession
         if (host is null) return;
 
         ghost.LatchedToId = host.Id;
-        ghost.LatchTimer = 4f;
+        ghost.LatchTimer = GhostLatchSeconds;
         ghost.LatchReverseCount = 0;
         ghost.LatchReverseCooldown = 0;
         ghost.LatchPrevDX = host.FacingX;
@@ -88,7 +89,8 @@ public sealed partial class BlastSession
         }
 
         if (ghost.LatchReverseCount >= 6) DetachGhost(ghost, "shaken-off");
-        else if (ghost.LatchTimer <= 0) DetachGhost(ghost);
+        // Rounding over 75 ticks must not extend the grip to the following tick.
+        else if (ghost.LatchTimer <= .00001f) DetachGhost(ghost);
     }
 
     private void DetachGhost(BlastPlayer ghost, string reason = "expired")

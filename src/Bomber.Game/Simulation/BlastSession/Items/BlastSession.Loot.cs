@@ -114,21 +114,10 @@ public sealed partial class BlastSession
             var item = _items[i];
             if(item.LifeRemaining>=0){item.LifeRemaining-=(float)context.TickDelta.TotalSeconds;if(item.LifeRemaining<=0){_items.RemoveAt(i);continue;}}
             item.OwnerLockRemaining=Math.Max(0,item.OwnerLockRemaining-(float)context.TickDelta.TotalSeconds);
-            // Check if any player (or ghost) walks over it.
             foreach (var p in _players.Values)
             {
-                if (!p.Alive || p.PendingRoundStart) continue;
-                if (p.Ghost)
-                {
-                    // Ghost touching an item destroys it without effect.
-                    if (p.Tier == item.Tier && Dist2(p.X, p.Z, item.X, item.Z) < PlayerRadius * PlayerRadius)
-                    {
-                        _items.RemoveAt(i);
-                        goto nextItem;
-                    }
-                    continue;
-                }
-                if (!p.Alive || p.Tier != item.Tier || !PowerUpRules.CanCollect(p,item.Type) || item.DroppedBy==p.Id&&item.OwnerLockRemaining>0) continue;
+                if (!p.Alive || p.Ghost || p.PendingRoundStart || p.Tier != item.Tier ||
+                    !PowerUpRules.CanCollect(p,item.Type) || item.DroppedBy==p.Id&&item.OwnerLockRemaining>0) continue;
                 if (Dist2(p.X, p.Z, item.X, item.Z) < (PlayerRadius + 0.4f) * (PlayerRadius + 0.4f))
                 {
                     var replaced=PowerUpRules.Exchange(p,item.Type);
