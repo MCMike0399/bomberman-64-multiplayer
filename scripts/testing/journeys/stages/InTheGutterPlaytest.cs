@@ -204,11 +204,11 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             var core=AuditDescendants(terrain).OfType<Node3D>().Where(n=>n.Name.ToString().StartsWith("CopperLock")).ToArray();
             Check(core.Count(n=>n.Name.ToString().StartsWith("CopperLockFatGateBar"))==12,"two portcullises have six chunky bars each");
-            Check(core.Count(n=>n.Name.ToString().StartsWith("CopperLockDriveGear"))==2,"both core sluice machines have one large drive gear");
+            Check(core.Count(n=>n.Name=="CopperLockDriveGear")==2,"both core sluice machines have one large drive gear");
             Check(core.Count(n=>n.Name.ToString().StartsWith("CopperLockBollardCap"))==4,"four original-relative posts have rounded bollard caps");
             Check(!AuditDescendants(terrain).Any(n=>n.Name=="GutterFlowTracers"||n.Name=="GutterLockHouse"),"scanline traces and cloned houses are removed");
             foreach(var node in core.OfType<MeshInstance3D>().Where(n=>n.Name.ToString().StartsWith("CopperLockRing")||
-                n.Name.ToString().StartsWith("CopperLockBowedGantry")||n.Name=="CopperLockCulvertArch"||n.Name=="CopperLockSolidGearDisc"||n.Name=="CopperLockHalfRoundCoping"||n.Name=="CopperLockCurvedWeirWater"))
+                n.Name.ToString().StartsWith("CopperLockBowedGantry")||n.Name=="CopperLockSignalRail"||n.Name=="CopperLockCulvertArch"||n.Name=="CopperLockSolidGearDisc"||n.Name=="CopperLockHalfRoundCoping"||n.Name=="CopperLockCurvedWeirWater"))
             {
                 bool clockwise=true;int triangles=0;
                 for(int surface=0;surface<node.Mesh.GetSurfaceCount();surface++)

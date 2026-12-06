@@ -12,7 +12,7 @@ public partial class TempleStageView
         foreach(var(from,to) in new[]{(0f,3f),(16f,19f)})foreach(bool near in new[]{true,false})
             for(int i=0;i<3;i++)
             {
-                float x=Mathf.Lerp(from,to,(i+.5f)/3),baseY=TubbySection(x).Sheer+.13f,height=1.795f-.13f-baseY;
+                float x=Mathf.Lerp(from,to,(i+.5f)/3),baseY=TubbySection(x).Sheer+.13f,height=GalleryBulwarkTop-.055f-baseY;
                 var root=new Node3D{Name="CastleInset",Position=new(x,baseY+height/2,near?18.61f:.39f),
                     Basis=PresentationMath.Rotation(new(0,near?0:Mathf.Pi,0))};AddChild(root);
                 ShipInset(root,.80f,height,frame,panel);

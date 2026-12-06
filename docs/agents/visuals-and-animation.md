@@ -38,7 +38,7 @@ judging how much of it survives play.
 | Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
-| In the Gutter | The lit lantern points against the flowing water. The eye outlines an occupied cap before a fast shot clears it into the shallow court. |
+| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird outlines an occupied cap before its bill fires. |
 | Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
@@ -373,6 +373,13 @@ camera directions. The graphical `framing` journey checks 16:9 and 16:10 and
 requires Pyramid to occupy at least 67% of the view width. Recheck
 `graphics-settings` after camera edits because blur/haze bounds follow the fit.
 [Earlier framing comparison](../images/pyramid-framing/README.md).
+
+Pyramid's battle lagoon extends its existing mesh outward without resampling
+the shoreline grid. The battle camera uses a farther clip for that stage only.
+The `presentation` journey checks the water underneath all four view corners
+at every fixed resolution plus portrait and ultrawide ratios. This geometry
+check runs headlessly and does not replace day and night image review. The
+menu miniature still trims the original water mesh to its stand.
 
 Temple stair backing must end below the pale .036-unit tread, whose top retains
 its authored step height. Full-height backing shares the tread's top plane and
@@ -1077,10 +1084,10 @@ actual end-of-round closure and meteor paths with templates enforced.
 [Stage and evidence contract](../in-the-gutter.md): original brick posts,
 brass-edged opaque grates, shallow shared-preset water and a current marker
 form the playable lock. Owned packed water grids and portable boxes avoid new
-primitive-template domains. Current tracers/arrow follow accepted state; canal
-quays, houses, shrubs and sluice wheels stay outside play and miniatures omit
-them. Ordinary battle captures, preset/Night views, an explicitly labeled
-oblique inspection and actual closing grates are required for visual review.
+primitive-template domains. Current cues and centerpiece art follow the latest
+[Copper Lock presentation](../in-the-gutter.md#copper-lock-presentation).
+Ordinary battle captures, preset/Night views, an explicitly labeled oblique
+inspection and actual closing grates are required for visual review.
 
 Gutter's shallow contact exception retains High's real scene reflections,
 Fresnel and existing twelve-step/three-refinement march while using coherent

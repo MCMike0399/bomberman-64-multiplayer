@@ -114,3 +114,14 @@ journey on v0.55.0 build 71 at b2aa732. The windowed R11 source build used
 Vulkan Forward+. The owned server ended an active private battle when the
 operator's test countdown expired with both clients still connected. The
 journey passed 12 assertions with zero runtime errors.
+
+## v0.55.1 release screenshots
+
+The [v0.55.1 changelog](release-notes/v0.55.1.md) uses unedited 1280×800
+windowed Vulkan Forward+ captures from PR #198 at `9f9a2dd`. These images
+show the source playtest on R11, not the signed desktop packages.
+
+| Public image | Captured journey and frame |
+| --- | --- |
+| [Enamel songbird](images/release-0551/gutter-songbird.png) | `copper-lock-current` / `copper-lock-eye-inspection.png` |
+| [Current during battle](images/release-0551/gutter-current.png) | `in-the-gutter` / `in-the-gutter-eight-player-battle.png` |

@@ -434,11 +434,12 @@ and the input guide; older iteration tables are historical.
   escape, expiry, death, disconnect and reset must detach both sides safely.
   Recovery consumes its action edges even on the get-up tick.
 - Ghosts grab the nearest available living player in reach after movement resolves.
-  Their input adds up to 55% stick strength to the host's movement. A full stick
-  can push back and the host keeps their action buttons. A grip ends after four
-  seconds, six quick host reversals, or a fresh ghost primary press. The ghost
-  must separate before grabbing the same host again. Authority owns the grip
-  and ghost contact can destroy a pickup.
+  Their input adds up to 25% stick strength to the host's movement, so a host
+  pushing directly against a full tug keeps 75% of normal movement. The host
+  keeps their action buttons. A grip ends after 2.5 seconds, six quick host
+  reversals, or a fresh ghost primary press. The ghost must separate before
+  grabbing the same host again. Ghosts neither collect nor destroy pickups by
+  touching them.
   Unlatched ghosts use ordinary gravity, air correction and unstunned landings
   when leaving dry ledges; they cannot latch during the fall. Their water/void
   boundary remains solid, including while airborne.

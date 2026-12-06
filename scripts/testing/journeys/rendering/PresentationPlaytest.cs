@@ -2,12 +2,54 @@ using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using System.Text.Json;
+using BlastCircuit.App;
+using BlastCircuit.Arena;
+using BlastCircuit.Arena.Stages;
 namespace BlastCircuit.Testing;
 
 public partial class PlaytestDriver
 {
     private JsonElement Presentation=>JsonSerializer.SerializeToElement(_root.PresentationState);
     private int Cue(string name)=>_root.BattleAudio.Counts.GetValueOrDefault(name);
+    private async Task CheckPyramidLagoon()
+    {
+        var arena=LightingArena;
+        var terrain=AuditDescendants(arena).OfType<TempleStageView>().Single();
+        var water=terrain.GetChildren().OfType<MeshInstance3D>().Single(m=>m.MaterialOverride is ShaderMaterial {RenderPriority:-16});
+        var bounds=water.GlobalTransform*water.Mesh.GetAabb();
+        var view=new SubViewport{OwnWorld3D=true,RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled};
+        AddChild(view);
+        try
+        {
+            var actualCamera=GetViewport().GetCamera3D()!;
+            var camera=new Camera3D{Fov=actualCamera.Fov,Near=actualCamera.Near,Far=actualCamera.Far,
+                KeepAspect=actualCamera.KeepAspect,Current=true};
+            view.AddChild(camera);
+            var rig=new BattleCameraRig(camera);
+            var sizes=DisplayModeController.Resolutions.Where(s=>s!=Vector2I.Zero)
+                .Concat(new[]{new Vector2I(800,1000),new Vector2I(2560,1080),new Vector2I(3840,1080)});
+            foreach(var size in sizes)
+            {
+                view.Size=size;await Frames(1);
+                rig.SetStage(_root.LatestStage!.Value);
+                // The lowest resting wave is the hardest one to reach. The
+                // footprint of the flat surface is convex, so test the corners.
+                float trough=arena.WaterHeight-.15f;
+                var origin=camera.GetCameraTransform().Origin;
+                var inverse=camera.GetCameraTransform().AffineInverse();
+                foreach(var corner in new[]{Vector2.Zero,new Vector2(size.X,0),new Vector2(0,size.Y),new Vector2(size.X,size.Y)})
+                {
+                    var ray=camera.ProjectRayNormal(corner);
+                    float distance=(trough-origin.Y)/ray.Y;
+                    var hit=origin+ray*distance;float depth=-(inverse*hit).Z;
+                    Check(distance>0&&depth<camera.Far&&hit.X>bounds.Position.X&&hit.X<bounds.End.X&&hit.Z>bounds.Position.Z&&hit.Z<bounds.End.Z,
+                        $"Pyramid lagoon covers {size} corner {corner} at wave trough (hit {hit}, depth {depth:F1})");
+                }
+            }
+        }
+        finally{view.QueueFree();}
+    }
+
     private async Task PresentationEffects()
     {
         AudioEffectCapture? capture=null;int effectIndex=-1;
@@ -18,6 +60,7 @@ public partial class PlaytestDriver
             {
                 _root.StartLocal(new SessionSettings(Stage:"sunken-temple",Bots:0),1,practice:true);
                 await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"effect practice reaches fight",150);
+                if(pumps==0)await CheckPyramidLagoon();
                 int before=Cue("blast"),pumpBefore=Cue("pump"),throwBefore=Cue("throw");
                 if(pumps==0){Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);}
                 else

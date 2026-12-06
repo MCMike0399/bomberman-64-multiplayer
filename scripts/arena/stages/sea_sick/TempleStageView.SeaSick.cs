@@ -125,9 +125,11 @@ public partial class TempleStageView
             if(cell.Kind==CellKind.Ramp||InnerPost(x)){x++;continue;}
             int run=1,limit=3+(x+z*7)%4;
             while(run<limit&&x+run<Width&&Layout.At(x+run,z).Tier==cell.Tier&&Layout.At(x+run,z).Kind!=CellKind.Ramp&&!InnerPost(x+run))run++;
-            Box(this,new(x+run/2f,cell.Tier*HeightScale-.07f,z==0?.70f:z==18?18.30f:z+.5f),new(run-.015f,.14f,z is 0 or 18?.60f:.985f),
+            // The end planks enter the rail but stop short of its outer face.
+            // At .40 / 18.60 the plank edge shared the timber bulwark's plane.
+            float zz=z==0?.725f:z==18?18.275f:z+.5f;
+            Box(this,new(x+run/2f,cell.Tier*HeightScale-.07f,zz),new(run-.015f,.14f,z is 0 or 18?.55f:.985f),
                 (x*7+z*13)%4==0?pale:oak,.014f).Name=$"DeckPlank{x}_{z}";
-            float zz=z==0?.70f:z==18?18.30f:z+.5f;
             foreach(float xx in new[]{x+.19f,x+run-.19f})foreach(float dz in new[]{-.25f,.25f})
                 pegs.Add(new Transform3D(Basis.Identity.Scaled(new(.18f,.025f,.18f)),new(xx,cell.Tier*HeightScale+.006f,zz+dz)));
             x+=run;

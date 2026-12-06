@@ -28,7 +28,7 @@ public partial class TempleStageView
                 Mesh=surface.Commit(),MaterialOverride=turf,CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
         }
         BuildHollowBankBodies(soil);
-        BuildHollowLandscape(_art.HollowSurface(4),outside);
+        BuildHollowLandscape(_art.HollowSurface(4),outside,turf,soil);
         BuildHollowCutFace(soil);
         // The far end closes with chunky dry stone rather than another fence.
         for(int x=0;x<Width;x++)
@@ -74,14 +74,16 @@ public partial class TempleStageView
         if(x>Width-1.5f)h=Mathf.Lerp(h,HollowShoulder(Width-1,z,false),HollowSmooth(Width-1.5f,Width-1,x));
         return h;
     }
-    private void BuildHollowLandscape(ShaderMaterial plateau,Material foreground)
+    private const float HollowRearBankEdge=.5f;
+
+    private void BuildHollowLandscape(ShaderMaterial plateau,Material foreground,Material turf,Material soil)
     {
         _fieldMaterials.Add(plateau);
         var mesh=new SurfaceTool();mesh.Begin(Mesh.PrimitiveType.Triangles);
         mesh.SetSmoothGroup(0);
         for(float z=IncludeScenery?-6:0;z<Depth;z+=.5f)for(float x=IncludeScenery?-6:0;x<(IncludeScenery?Width+6:Width);x+=.5f)
         {
-            if(x>=1&&x<Width-1&&z>=1&&z<Depth-1)continue;
+            if(x>=1&&x<Width-1&&z>=HollowRearBankEdge&&z<Depth-1)continue;
             // The rounded inner shoulder owns this half-cell strip once.
             // Overlaying a ragged lip on the plateau made their faces cross.
             if(z>=1&&z<Depth-1&&(x==.5f||x==Width-1))continue;
@@ -97,6 +99,30 @@ public partial class TempleStageView
         }
         mesh.GenerateNormals();mesh.Index();AddChild(new MeshInstance3D{Name="HollowMeadowPlateau",Mesh=mesh.Commit(),MaterialOverride=plateau});
         BuildHollowSideCuts();
+        BuildHollowRearBank(turf,soil);
+    }
+
+    private void BuildHollowRearBank(Material turf,Material soil)
+    {
+        // The shelf seats the stones and continues the exact rear support edge.
+        // The raised plateau closes behind them and into both side shoulders.
+        var shelf=new SurfaceTool();shelf.Begin(Mesh.PrimitiveType.Triangles);
+        var bank=new SurfaceTool();bank.Begin(Mesh.PrimitiveType.Triangles);
+        Vector3 Ground(float x,float z)=>new(x,HollowSupport(x),z);
+        Vector3 Crest(float x,float z)=>new(x,HollowLandscapeHeight(x,z),z);
+        for(float x=1;x<Width-1;x+=.5f)
+        {
+            float next=x+.5f;
+            var left=Ground(x,HollowRearBankEdge);var right=Ground(next,HollowRearBankEdge);
+            HollowQuad(shelf,left,right,Ground(next,1),Ground(x,1),Vector3.Up);
+            HollowQuad(bank,left,Crest(x,HollowRearBankEdge),Crest(next,HollowRearBankEdge),right,Vector3.Back);
+        }
+        foreach(var (x,normal) in new[]{(1f,Vector3.Right),(Width-1f,Vector3.Left)})
+            HollowQuad(bank,Ground(x,HollowRearBankEdge),Crest(x,HollowRearBankEdge),Crest(x,1),Ground(x,1),normal);
+        shelf.Index();bank.Index();
+        AddChild(new MeshInstance3D{Name="HollowRearStoneShelf",Mesh=shelf.Commit(),MaterialOverride=turf,
+            CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+        AddChild(new MeshInstance3D{Name="HollowRearBankFace",Mesh=bank.Commit(),MaterialOverride=soil});
     }
 
     private void BuildHollowBankBodies(Material soil)

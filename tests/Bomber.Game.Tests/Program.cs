@@ -15,6 +15,7 @@ if(args.Contains("--loot-density-sweep")){ItemDensityChecks.Sweep();return;}
 if(args.Contains("--loot-density")){ItemDensityChecks.Run();return;}
 if(args.Contains("--ledge-drops")){LedgeDropChecks.Run();return;}
 if(args.Contains("--falling")){FallingChecks.Run();return;}
+if(args.Contains("--traversal")){Console.WriteLine($"Passed {TraversalAndGhostChecks.Run()} traversal and ghost checks.");return;}
 if(args.Contains("--measure-falls")){FallingChecks.Measure();return;}
 if(args.Contains("--public-matchmaking")){PublicMatchmakingChecks.Run();return;}
 if(args.Contains("--adaptive-rooms")){AdaptiveRoomChecks.Run();return;}

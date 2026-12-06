@@ -14,11 +14,12 @@ The guide shows four tall square starting posts, a shorter center marker post,
 shallow water, masonry cover, red edging, side grates and a squat, rounded
 figure on the center post. The
 [Models Resource stage listing](https://models.spriters-resource.com/nintendo_64/bomberman64/asset/328936/)
-catalogues the map and cover geometry. The new Blast Circuit eye is built from
-procedural geometry with an ochre enamel shell, teal underbody and brass
-pressure nozzle. The guide describes changing
-horizontal flow carrying players and bombs, difficulty moving upstream, and
-using posts to arrest drift. Its 0:18 inset shows the compressed side grates.
+catalogues the map and cover geometry. The round gold figure and light wings
+on p.104 inform Blast Circuit's smooth enamel songbird. The large head, tiny
+feet, cream wings and orange bill are original procedural artwork. The guide
+describes changing horizontal flow carrying players and bombs, difficulty moving
+upstream, and using posts to arrest drift. Its 0:18 inset shows the compressed
+side grates.
 
 The 21×21 dimensions, enlarged two-cell post caps, eight seats, 48 regional
 cover blocks, safe open corridors, eight-second flow cycle, eased reversals,
@@ -32,14 +33,13 @@ independently authored; earlier canal-village prototypes are superseded.
 BlastStages.InTheGutter builds a safe tier-zero floor. Its blue appearance is
 shallow water: it never uses lethal CellKind.Water. Four 2×2 tier-two caps
 hold the first four starts. Additional starts occupy clear floor routes. A
-short center pillar holds the tracking eye. Descending from a cap uses normal
+short center pillar holds the tracking songbird. Descending from a cap uses normal
 ledge-fall physics; post sides obstruct actors and bombs. Cover is sampled
 independently in four channel regions, with normal advanced density settings.
 
 GutterRules publishes deterministic left/right/calm flow from public seed,
 round and accepted weather time. Both directions take a turn before a calm
-interval. The upstream lantern lights and its arrow points downstream
-with the push. Free supported bombs move at up to 2.25 cells/s, and living
+interval. Free supported bombs move at up to 2.25 cells/s, and living
 grounded players receive 75% of that displacement. Normal input remains
 available upstream/downstream. Collision-safe advection respects posts, cover,
 other bombs and bodies, including a fresh bomb overlapping its owner. Fuse
@@ -73,18 +73,19 @@ separate islet and sharp spillway fins are removed.
 
 Four burgundy bollards retain their original two-cell support footprints,
 rounded cream caps and recessed brass mooring rings. Half-round cream end
-coping stays inside the original nonwalkable perimeter crowns. The enamel eye
-turns independently of the current. Its brass nozzle is the visual origin
-of the pressure jet. A service shed and an aerated spillway make the lock
-read as a working waterway. Front-facing work lamps provide warm Night accents. Camera fitting includes the core envelope and
-eight-player HUD clearance; miniatures scale that complete silhouette.
+coping stays inside the original nonwalkable perimeter crowns. The enamel
+songbird turns independently of the current. The seam in its bill lights during
+charge and is the visual origin of the pressure jet. A service shed and an
+aerated spillway make the lock read as a working waterway. Camera fitting includes
+the core envelope and eight-player HUD clearance. Miniatures scale that silhouette.
 
-Short wakes at posts and cover, drifting leaves and directional foam streaks
-follow the accepted current. The amber arrows stay legible on Low, and a
-painted mark makes each wheel's motion and reversal visible. At calm, both
-arrows go dark, the directional streaks disappear and the wheels stop.
-Pausing freezes cue motion and the eye. Paired gate panels follow the
-authoritative closure extents.
+Surface ripples, wakes at posts and cover, and drifting leaves follow the
+accepted current without arrows. Westward current turns only the west drive
+wheel and lights its axle, gantry rail, engine link and work lamp. Eastward current
+mirrors that behavior. The painted wheel marks and emissive inlays remain
+visible on Low. Calm stops both wheels and extinguishes both sets of lights
+and the directional ripples. Pause freezes cue motion and the songbird.
+Paired gate panels follow the authoritative closure extents.
 
 Court and outer water retain separate palettes and shader materials. Low
 keeps the full body and darker outer water; Medium adds clear jade shallows;
