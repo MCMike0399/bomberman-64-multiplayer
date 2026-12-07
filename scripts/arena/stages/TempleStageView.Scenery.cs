@@ -51,7 +51,7 @@ public partial class TempleStageView
         build();
     }
     /// <summary>Low hides every decoration; the arena, its water and the Greedy reservoir town remain.</summary>
-    public void SetSceneryVisible(bool visible){if(_scenery!=null)_scenery.Visible=visible;}
+    public void SetSceneryVisible(bool visible){if(_scenery!=null)_scenery.Visible=visible;ApplyNightLamps();}
 
     private void AnimateScenery(float delta)
     {
@@ -409,6 +409,7 @@ public partial class TempleStageView
         Cone(root,new(0,1.36f,0),.42f,.34f,stone,4).Rotation=new(0,Mathf.Pi/4,0);
         Sphere(root,new(0,1.56f,0),Vector3.One*.12f,stone);
         Sphere(root,new(.18f,.17f,.2f),new(.3f,.08f,.22f),moss);
+        NightPool(root,"StoneLanternLight",new(0,1.04f,0),1.0f,3.0f);
         return root;
     }
 

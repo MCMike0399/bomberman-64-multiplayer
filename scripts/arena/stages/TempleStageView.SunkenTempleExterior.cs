@@ -111,12 +111,23 @@ public partial class TempleStageView
         Sphere(disc,new(0,.16f,.185f),new(.25f,.25f,.045f),teal);
         RoundedBox(disc,new(0,-.11f,.185f),new(.56f,.12f,.045f),teal,.45f);
 
+        var gateGlass=NightGlass(new("6d6a55"),new("ffc06a"),1.3f);
+        foreach(float x in new[]{-1.55f,1.55f})
+        {
+            Box(gate,new(x,.18f,.45f),new(.34f,.55f,.34f),sandstone,.05f);
+            Box(gate,new(x,.56f,.45f),new(.24f,.26f,.24f),gateGlass,.04f).Name="SunGateLantern";
+            Box(gate,new(x,.72f,.45f),new(.32f,.07f,.32f),gold,.02f);
+        }
+        NightPool(gate,"SunGateLanternLight",new(0,1.1f,1.0f),1.3f,4.4f);
+
         var copper=_art.Toy(new("aa7548"),.68f);
         _templeTideFloat=Prop(this,"TempleTideFloat",new(Width+1.6f+sideSpacing,sea+.12f,17.7f));
         Sphere(_templeTideFloat,Vector3.Zero,new(.63f,.38f,.63f),copper);
         RoundedBox(_templeTideFloat,new(0,.59f,0),new(.12f,1.1f,.12f),copper,.7f);
         Sphere(_templeTideFloat,new(0,1.13f,0),new(.36f,.30f,.36f),gold);
         RoundedBox(_templeTideFloat,new(0,.62f,0),new(.31f,.15f,.22f),teal,.4f);
+        Sphere(_templeTideFloat,new(0,1.34f,0),Vector3.One*.17f,NightGlass(new("7b7c69"),new("ffd27e"),1.5f)).Name="TideFloatLamp";
+        NightPool(_templeTideFloat,"TideFloatLampLight",new(0,1.34f,0),.7f,2.8f);
 
         // Low rocks beside the walkways; the front stays clear of the HUD footer.
         Rock(scenery,new(-2.4f-sideSpacing,sea-.25f,Depth-6),new(.9f,.6f,.8f),rock,3,.2f);

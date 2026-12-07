@@ -123,6 +123,7 @@ public partial class TempleStageView : Node3D
         }
         ApplyWorkshopLighting(lighting);
         if(_seaSick)ApplyShipLighting(lighting);
+        ApplyNightLamps();
     }
     public void SetWaterLevel(float tierLevel)
     {

@@ -652,6 +652,22 @@ shadows and mauve reflections; Night uses blue moonlight, indigo water and enoug
 fill to retain silhouettes, stairs and aiming markers. All arenas reuse
 these profiles. Menu theatre lighting remains separately authored.
 
+On 2026-12-06 the user confirmed that Morning, Midday and Afternoon read correctly.
+The user asked for a darker Night that lets the small map lights shine. Night
+keeps the pearl moon hue but uses a much dimmer key, less ambient light, a navy
+sky and darker water. Its total light is now clearly below every daytime profile,
+so each map's night-only lamps, windows, lanterns and beacons stand out. Bomb
+lacquer rims, explosions and characters must remain readable against it.
+
+New night lamps use [TempleStageView.NightLamps](../../scripts/arena/stages/TempleStageView.NightLamps.cs).
+`NightGlass` reads as a dark pane by day and glows warm at Night on every preset.
+`NightPool` adds a small unshadowed warm light only at Night on Medium and High.
+It is omitted from miniatures and switches off live when the preset changes to Low.
+The first set covers the Field of Grass mill hut, the Rock Garden stone lanterns
+and windmill window, the Sunken Temple gate and tide float, the Greedy Trap
+landing, the Blizzard Battle camp, and the Sea Sick mast. In the Gutter and
+Up and Down will receive theirs after their concurrent layout work lands.
+
 `ArenaView` supplies a procedural sky radiance map for specular reflections.
 The fill is `LightOnly` so it cannot invent a second sun. Explicit ambient color
 keeps shadow readability independent of the reflected sky. This follows Godot's
