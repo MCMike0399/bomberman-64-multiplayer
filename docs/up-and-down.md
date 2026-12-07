@@ -9,19 +9,27 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
 
 - A 24×26 grid contains a high ring and a broad green crown at elevation 4.
   Pale staggered north/south links connect crown and perimeter. The ring and
-  links are two cells wide. The ring gained its second lane on the outside,
-  preserving the spawn lanes and inward drop edges.
+  links are two cells wide. The crown sits farther inside the ring, leaving a
+  three-cell rear approach to its west half. The front link leaves from the
+  east half. Neither extends past the coping. The ring gained its second lane
+  on the outside, preserving the spawn lanes and inward drop edges.
 - Long pale middle piers sit at elevation 2. Six purple flights connect crown
   to both piers and both piers to the two ends of the low central reward deck
-  at elevation 0. Each two-cell-wide flight spans three cells and two elevation
-  units. The front pair now catches some inward drops from the ring.
+  at elevation 0. The rear descending pair reaches the low landing that leads
+  beneath the crown. Two open rows on each pier separate the rear entrances from
+  the crown flights, so they cross in projection only. Each two-cell-wide
+  flight spans three cells and two elevation units. The front pair catches some
+  inward drops from the ring.
 - Water fills the gaps. The piers continue beneath both end rails. The low deck
-  runs beneath the front rail and south link. These are independently walkable
+  runs beneath the crown, south link and front rail. No solid pier fills the
+  space between the low landing and the crown. These are independently walkable
   surfaces. Exposed edges have ordinary gravity and lethal water contact.
 - The first four spawns occupy the ring corners; four additional starts support
   this project's eight-player matches on the upper perimeter.
 - Normal cover is 36 blocks: twelve below and twelve on each middle pier,
-  sampled randomly beside clear center aisles. A cross aisle on each pier
+  sampled randomly beside clear center aisles. The low-deck aisle runs under
+  the west lane of the south link and continues to the far end of the deck.
+  Its adjacent cover bank sits west of the aisle. A cross aisle on each pier
   links inward drops from the side rail to its center without cover pockets.
   Ring, crown, bridges and flights stay clear. Advanced block/drop rules still
   apply. Practice clears cover through its existing rules.
@@ -45,7 +53,7 @@ a plausible visual reading, not a verified original coordinate census. No origin
 
 ## Rendered views
 
-These reference views predate the rear-rail realignment and two-cell widening.
+These reference views predate the two-cell widening and the corrected crown and stair layout.
 
 ![Ordinary battle camera](images/up-and-down-overview.png)
 
@@ -63,7 +71,9 @@ the `up-and-down` journey, not original-game reference images.
 represents one surface beneath a suspended slab; complete stage messages carry
 both floors and fractional ramp endpoints. Height-aware queries choose support
 using the entity's elevation. Movement, falling, bomb placement/travel, throw
-projection, item presentation and flood checks preserve that floor. Slabs block
+projection, item presentation and flood checks preserve that floor. A grounded
+player can ascend a continuous ramp onto the top of a slab without hitting its
+side. An approach from below still meets the slab. Slabs block
 rising bodies, side contact and blasts, while leaving their underside open.
 CPU navigation uses distinct nodes at overlapping positions; danger intervals
 and visible targets remain height-aware.
@@ -91,10 +101,11 @@ on that seed, rather than CPU win rate or general human-rated difficulty.
 
 The `UpAndDownChecks` managed journey and native `up-and-down` scenario retain
 round trips through all six flights and the confirmed underpasses. Ordinary-input
-checks walk the added lanes on the ring, links and flights, then distinguish
-front-flight landings from lethal outward exits. The native journey uses ordinary
-inputs in practice, then an ordinary cover-filled three-human match. It observes
-sea contact and timed low/middle flooding.
+checks walk the added lanes on the ring, links and flights, including both
+straight crossings of the south link at crown height and the aisle underneath.
+They also distinguish front-flight landings from lethal outward exits. The native
+journey uses ordinary inputs in practice, then an ordinary cover-filled
+three-human match. It observes sea contact and timed low/middle flooding.
 Inspection cameras are labeled separately from ordinary battle-camera captures.
 The scenario belongs to both graphical `all` and `core-headless`.
 `asset-audit` also checks menu-plate face winding and legacy packet presentation;

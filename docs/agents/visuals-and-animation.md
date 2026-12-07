@@ -591,8 +591,10 @@ and [Saturn Bomberman's MeanieLand amusement park](https://manualzz.com/doc/2319
 `TempleStageView.UpAndDown.cs` builds pale stone piers, recessed square friezes,
 purple perimeter panels and six sloping flights with yellow landing arrows,
 a green summit mosaic, thin suspended links and the low four-panel deck.
-All geometry/materials are original procedural work. Bridge tiles render their
-`below` surfaces separately; no foundation may fill an underpass. Both camera
+All geometry/materials are original procedural work. The crown keeps its shallow
+frieze without a pillar. Its underside must reveal the lower stair landing and
+the crossed ramp silhouettes. Bridge tiles render their `below` surfaces
+separately; no foundation may fill an underpass. Both camera
 fitting and framing checks include lower surfaces and standing headroom.
 The 2026-10-25 correction separates paving from structural tops (including the
 crown) to prevent depth fighting. Up & Down has its own gray stone destructible

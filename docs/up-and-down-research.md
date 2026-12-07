@@ -135,3 +135,24 @@ and two sites per pier are authored rather than randomly scattered. Coordinates,
 block dimensions, gray procedural stone/inset details and the wider landing
 edges remain this project's independent adaptation. No original game assets or
 reference scans are included in the repository or exports.
+
+## Crown and crossing review — 2026-12-06
+
+The [original Team Battle footage at 21:00](https://www.youtube.com/watch?v=7e5vwGBmsvk&t=1260s)
+and p. 99 of the official guidebook show the rear link meeting the west edge of
+the crown and the front link meeting the east edge. In the battle-camera opening,
+the visible rear approach is about two-thirds of the crown's projected depth. It
+is not a tile-deep seam against the rear ring. In the opening seconds, players and a bomb occupy the arrow-marked low landing visible below the crown's
+front panel band. Open water shows through the space behind it. The guidebook's
+low view also shows the crown as a slab rather than a pillar. On each middle
+pier, the entry to the lower landing is behind the upper flight's foot at the
+same elevation, so the ramps cross in the normal camera's projection without
+joining.
+
+Blast Circuit moves the crown and the nearby crossings two cells toward the
+arena center, and keeps both links and all six flights two cells wide. Two flat
+rows separate the upper and rear-lower stair entrances on each middle pier so
+the widened treads don't read as one four-cell bank. The lower landing sits partly beneath the suspended slab, with independently navigable
+surfaces and no full-height crown support. Exact original grid offsets, ramp
+slopes and collision are not established by the footage. The playable dimensions
+here remain an adaptation. No source media or original game assets ship.

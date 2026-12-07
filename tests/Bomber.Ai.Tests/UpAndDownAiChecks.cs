@@ -30,7 +30,7 @@ internal static class UpAndDownAiChecks
         }
         Check(lowerBomb&&minimum<initial,"CPU ordinary planting and escape opens actual lower-level cover");
         var steering=new Fixture(stage,bots:1);steering.Step(62);
-        steering.Session.AiTestPosition("cpu-0",16.5f,14.2f);
+        steering.Session.AiTestPosition("cpu-0",16.5f,7.2f);
         var actor=steering.Session.AiTestPlayers.Single();int start=graph.Cell(actor.X,actor.Z,actor.Y);
         var probe=typeof(BlastSession).GetMethod("BotDirectionMoves",BindingFlags.Instance|BindingFlags.NonPublic)!;
         Check(!(bool)probe.Invoke(steering.Session,[actor,start,0f,-1f])!,
