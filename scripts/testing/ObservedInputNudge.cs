@@ -4,8 +4,13 @@ using Bomber.Game.Matches;
 namespace BlastCircuit.Testing;
 
 /// <summary>QA-only movement ownership: release on observed sends, with a corridor-derived cutoff.</summary>
-internal sealed class ObservedInputNudge(PlayerInput press,int generation,long baselineSamples,long started,long pendingTicks,long corridorTicks)
+internal sealed class ObservedInputNudge(PlayerInput press,int generation,long baselineSamples,long started,long pendingTicks,long corridorTicks,int requiredSamples=2)
 {
+    // A partial stick pulse leaves room for delay before neutral reaches the
+    // authority. A third sent sample keeps the shorter steps observable.
+    internal const int CrossplaySamples=3;
+    internal static PlayerInput CrossplayPress(float x,float z)=>new(x*.6f,z*.6f);
+
     internal sealed record Release(string Reason,bool Delivered,long Timestamp,InputSendObservation? Observation);
     private Release? _release;
     private long _firstCapture;
@@ -20,8 +25,8 @@ internal sealed class ObservedInputNudge(PlayerInput press,int generation,long b
         long first=Volatile.Read(ref _firstCapture);
         if(now>=(first==0?started+pendingTicks:first+corridorTicks))
         {Finish(first==0?"sender-timeout":"corridor-cutoff",false,now,progress);return false;}
-        if(progress is { } sent&&sent.CapturedAt>=started&&sent.ContainsNewSends(press,generation,baselineSamples,2))
-        {Finish("two-sent-samples",true,now,progress);return false;}
+        if(progress is { } sent&&sent.CapturedAt>=started&&sent.ContainsNewSends(press,generation,baselineSamples,requiredSamples))
+        {Finish(requiredSamples==2?"two-sent-samples":$"{requiredSamples}-sent-samples",true,now,progress);return false;}
         return Decision is null;
     }
     internal static bool NeutralSent(InputSendObservation? sample,PlayerInput neutral,int generation,Release release)=>

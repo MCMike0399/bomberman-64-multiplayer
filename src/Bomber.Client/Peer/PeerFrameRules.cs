@@ -46,7 +46,7 @@ public static class PeerFrameRules
                             (!surge.TryGetProperty("brace",out var brace)||brace.ValueKind is JsonValueKind.True or JsonValueKind.False)) &&
                         (!d.TryGetProperty("meteors",out _)||Array(d,"meteors",8,m=>Fields(m,"s:id n:x n:z n:remaining")&&
                             m.GetProperty("x").GetSingle() is >=0 and <32&&m.GetProperty("z").GetSingle() is >=0 and <32&&
-                            m.GetProperty("remaining").GetSingle() is >=0 and <=BlastStages.MeteorWarningSeconds)) &&
+                            ValidMeteorTiming(m))) &&
                         (!d.TryGetProperty("blizzard",out var weather)||weather.ValueKind==JsonValueKind.Null||
                             Fields(weather,"n:time i:round n:x n:z")&&weather.GetProperty("time").GetSingle()>=0&&
                             weather.TryGetProperty("seed",out var seed)&&seed.TryGetInt32(out _)&&
@@ -67,6 +67,15 @@ public static class PeerFrameRules
             }
         }
         catch(Exception ex) when(ex is InvalidOperationException or KeyNotFoundException or FormatException or OverflowException){return false;}
+    }
+    private static bool ValidMeteorTiming(JsonElement meteor)
+    {
+        float remaining = meteor.GetProperty("remaining").GetSingle();
+        if (remaining is not (>= 0 and <= MeteorRules.OpeningFallSeconds)) return false;
+        // Older peers publish a fixed 1.2-second fall without a duration field.
+        return !meteor.TryGetProperty("duration", out var duration) ||
+            duration.ValueKind == JsonValueKind.Number && duration.TryGetSingle(out float seconds) &&
+            seconds is >= MeteorRules.MinimumFallSeconds and <= MeteorRules.OpeningFallSeconds && remaining <= seconds;
     }
     private static bool OptionalTeam(JsonElement data, string name = "team") =>
         data.ValueKind == JsonValueKind.Object && (!data.TryGetProperty(name, out var team) ||

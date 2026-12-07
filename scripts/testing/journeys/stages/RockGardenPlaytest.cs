@@ -1,5 +1,7 @@
 using Godot;
 using BlastCircuit.Arena;
+using BlastCircuit.Arena.Effects;
+using BlastCircuit.Rendering;
 using BlastCircuit.Arena.Stages;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Client.Sessions;
@@ -107,6 +109,20 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("meteors").GetArrayLength()>0,"garden sudden death publishes falling fireball warning",180);
         Check(State.GetProperty("hurryMode").GetString()=="meteors"&&State.GetProperty("closedLeft").GetInt32()==0,"garden fireballs replace column closure");
         var target=State.GetProperty("meteors")[0];
+        var art=new ArtMaterials();
+        var early=new MeteorView(art);
+        var late=new MeteorView(art);
+        try
+        {
+            float earlyDuration=target.GetProperty("duration").GetSingle();
+            early.SetFall(earlyDuration,earlyDuration);
+            late.SetFall(.85f,.85f);
+            float Height(MeteorView view)=>view.GetChildren().OfType<Node3D>().Last().Position.Y;
+            Check(Math.Abs(Height(early)-Height(late))<.001f,"faster fireballs start at the same height");
+            early._Process(.6);late._Process(.6);
+            Check(Height(early)>Height(late)+2f,"the fast fireball descends farther in the same time");
+        }
+        finally { early.Free();late.Free(); }
         await Capture("rock-garden-fireball-warning");
         await KeyPress(Key.Escape);
         Check(_root.ScreenName=="Pause","garden local fireballs can be paused through ordinary game menu");

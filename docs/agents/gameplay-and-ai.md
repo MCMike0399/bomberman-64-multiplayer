@@ -489,9 +489,25 @@ and the input guide; older iteration tables are historical.
 - Default battle rules are first to two wins, 120 total seconds including 60 seconds of
   sudden death. Water begins rising immediately at Hurry; the former 15-second delay is
   superseded. Custom round lengths and sudden-death/ghost toggles remain available.
-- Rock Garden uses telegraphed falling fireballs during Hurry, with shared
-  blast damage and AI warning avoidance. See the [stage contract](../rock-garden.md).
-- [FloodRules](../../src/Bomber.Game/Simulation/Rules/FloodRules.cs) owns flood timing. Layout `RisingWater` selects flooding for Temple and Up & Down; Top Rules uses closing walls.
+- Top Rules, Greedy Trap, In the Gutter and Blizzard Battle spread paired wall closures
+  across the full Hurry window of the configured round. The final pair closes at zero
+  if the round lasts that long, leaving the center lane on odd-width arenas.
+  [HurryRules](../../src/Bomber.Game/Simulation/Rules/HurryRules.cs) supplies the
+  start and window for Hurry and the progress of continuous hazards and fireball pacing.
+- [FloodRules](../../src/Bomber.Game/Simulation/Rules/FloodRules.cs) derives the
+  battle flood speed from the Hurry window and each stage's rise distance.
+  Pyramid (Sunken Temple) rises from −0.75 to tier 4.25, leaving the tier-five
+  crown dry. Up & Down stops at tier 3.75 so the tier-four ring stays dry.
+  Authority publishes the accepted height and active rate. CPU forecasts use
+  the same schedule. The untimed flood tutorial keeps its own training rate.
+- Rock Garden, Field of Grass and Sea Sick speed up each new fireball's descent
+  and shorten the gap between warnings as Hurry runs down. Once announced, the
+  target and warning duration are fixed for the renderer, impact and CPU
+  avoidance. Lost at Sea keeps its fixed warning duration and spaces beacon
+  washes by time remaining. Neither hazard starts a warning that would outlast
+  the timer. See the [fireball](../rock-garden.md) and
+  [beacon](../lost-at-sea.md) contracts.
+- Layout `RisingWater` selects flooding for Temple and Up & Down.
   [TempleStageView](../../scripts/arena/stages/TempleStageView.cs) applies render height scale
   (currently 1.35) to authority Y. Decorative bedrock, foam, icons and camera fitting
   cannot add walkable floor, ramps or collision height.

@@ -121,7 +121,7 @@ public partial class PlaytestDriver
         await TopRulesDroppedLoot();
         _root.StartLocal(new SessionSettings(Stage: BlastStages.TopRules, Bots: 0, RoundSeconds: 60, Ghosts: false), 2);
         await WaitState(s => s.GetProperty("phase").GetInt32() == 2, "short castle battle enters sudden death", 150);
-        await WaitState(s => s.GetProperty("closedLeft").GetInt32() >= 3, "sudden-death side walls close inward", 150);
+        await WaitState(s => s.GetProperty("closedLeft").GetInt32() >= 3, "sudden-death side walls close inward", 720);
         Check(State.GetProperty("closedLeft").GetInt32() == State.GetProperty("closedRight").GetInt32(), "castle compression is symmetric");
         await Capture("top-rules-inward-walls");
         _root.Back(); await Frames(3);

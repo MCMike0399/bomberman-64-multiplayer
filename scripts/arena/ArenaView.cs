@@ -218,6 +218,7 @@ public partial class ArenaView : Node3D
     public void ResetMatch()
     {
         ClearMovementPreview();
+        _closureAdvancing=false;_closureFront=0;
         if(_tutorialTarget!=null)_tutorialTarget.Visible=false;
         _localInputs.Clear();ClearThrowPreviews();
         _seenEntities.Clear();_staleEntities.Clear();_snapshotHazards.Clear();_expiredExplosions.Clear();
@@ -233,7 +234,9 @@ public partial class ArenaView : Node3D
         TerrainBuildMilliseconds=0;
         StageCameraMilliseconds=0;
         string id=data.GetProperty("id").GetString()!;
+        _closureRoundSeconds=Math.Max(1,data.GetProperty("roundSeconds").GetInt32());
         if(_stage==id)return;
+        _closureAdvancing=false;_closureFront=0;
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
         ApplySunShadowFilter();
         _softBlockEncoding=null;_softBlockBits=[];

@@ -1,13 +1,14 @@
 // Adapted from burbuja-kernel Example.Blast, MIT (copyright 2026 MCMike0399).
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
 using Burbuja.Realtime.Abstractions;
+using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
 namespace Bomber.Game.Simulation;
 
 public sealed partial class BlastSession
 {
-    private void TickGardenMeteors(ISessionContext context,float dt)
+    private void TickGardenMeteors(ISessionContext context,float dt,float timeLeft)
     {
         for(int i=_meteors.Count-1;i>=0;i--)
         {
@@ -19,9 +20,12 @@ public sealed partial class BlastSession
             ExplodeBomb(context,new BlastBomb{Id=meteor.Id,X=meteor.X,LandingY=_stage.SurfaceAt(meteor.X,meteor.Z),Z=meteor.Z,
                 CellX=(int)meteor.X,CellZ=(int)meteor.Z,Tier=(int)_stage.SurfaceAt(meteor.X,meteor.Z),FireLevel=BlastStages.MeteorFireLevel});
         }
-        _meteorTimer-=dt;if(_meteorTimer>0)return;
-        float hurryAge=Math.Max(0,_roundTimer-(_roundSeconds-60));
-        _meteorTimer=Math.Max(.35f,.9f-hurryAge*.01f);
+        _meteorTimer -= dt;
+        if (_meteorTimer > 0) return;
+        var (fallSeconds, gapSeconds) = MeteorRules.Pacing(_roundSeconds, timeLeft);
+        // Do not announce an impact that cannot finish before the round does.
+        if (timeLeft <= fallSeconds + dt) return;
+        _meteorTimer = gapSeconds;
         var living=_players.Values.Where(p=>p.Alive&&!p.Ghost).OrderBy(p=>p.Slot).ToArray();
         if(living.Length==0)return;
         float x,z;
@@ -39,7 +43,7 @@ public sealed partial class BlastSession
         }
         _meteorSequence++;
         if(!_stage.At((int)x,(int)z).IsPassable)return;
-        _meteors.Add(new BlastMeteor{Id=NextBombId(),X=x,Z=z});
+        _meteors.Add(new BlastMeteor(fallSeconds){Id=NextBombId(),X=x,Z=z});
     }
 
 }

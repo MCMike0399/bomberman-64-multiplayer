@@ -133,6 +133,7 @@ public sealed partial class BlastSession
         });
 
         var timeLeft = Math.Max(0, _roundSeconds - _roundTimer);
+        var hurryStartsIn = Math.Max(0, HurryRules.StartsAt(_roundSeconds) - _roundTimer);
 
         context.Broadcast("state", new
         {
@@ -151,13 +152,17 @@ public sealed partial class BlastSession
             seaSurge = _stage.Id==BlastStages.LostAtSea?SnapshotSeaSurge():null,
             hurryMode = _tutorialLesson?.Id=="flood"?"water": !_suddenDeath || _practice ? "none" : _stage.RisingWater ? "water" : _stage.Id==BlastStages.LostAtSea?"sea-surge":BlastStages.UsesMeteors(_stage.Id)?"meteors":_stage.Id==BlastStages.BlizzardBattle?"avalanche":"columns",
             waterLevel = _waterLevel,
-            waterStartsIn = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?0:Math.Max(0,_phaseTimer)) : !_practice && _suddenDeath && _stage.RisingWater ? Math.Max(0,_roundSeconds-60+FloodRules.RiseDelay-_roundTimer) : -1,
-            waterRiseRate = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?FloodRules.RisePerSecond:0) : !_practice && _suddenDeath && _stage.RisingWater && _roundTimer >= _roundSeconds-60+FloodRules.RiseDelay ? FloodRules.RisePerSecond : 0,
-            hurryStartsIn = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?0:Math.Max(0,_phaseTimer)) : _practice || !_suddenDeath ? -1 : Math.Max(0,_roundSeconds - 60 - _roundTimer),
+            waterStartsIn = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?0:Math.Max(0,_phaseTimer)) : HasBattleFlood ? hurryStartsIn : -1,
+            waterRiseRate = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?FloodRules.TutorialRisePerSecond:0) : HasBattleFlood && _phase == RoundPhase.Hurry ? FloodRules.RisePerSecond(_stage.Id, _roundSeconds) : 0,
+            hurryStartsIn = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?0:Math.Max(0,_phaseTimer)) : _practice || !_suddenDeath ? -1 : hurryStartsIn,
             players = playerList,
             bombs = bombList,
             hazards = hazardList,
-            meteors = _meteors.Where(_=>_phase==RoundPhase.Hurry).Select(m=>new {id=m.Id,x=m.X,z=m.Z,remaining=MathF.Round(m.Remaining,3)}),
+            meteors = _meteors.Where(_=>_phase==RoundPhase.Hurry).Select(m=>new
+            {
+                id = m.Id, x = m.X, z = m.Z,
+                remaining = MathF.Round(m.Remaining, 3), duration = MathF.Round(m.Duration, 3)
+            }),
             items = itemList,
             softBlocks = _softBlocks.ToBase64(),
             coverWarnings = CoverWarnings().Select(warning => new

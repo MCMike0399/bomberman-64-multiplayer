@@ -39,6 +39,41 @@ internal static class InputSendChecks
         Check(!ObservedInputNudge.NeutralSent(neutralSent,hold,2,gate.Decision!)&&
             !ObservedInputNudge.NeutralSent(neutralSent with{CapturedAt=1600},hold,1,gate.Decision!)&&
             !ObservedInputNudge.NeutralSent(two,hold,1,gate.Decision!),"Wrong generation, pre-release and pressed observations cannot confirm neutral");
+        var crossplay=ObservedInputNudge.CrossplayPress(1,0);
+        var crossplayTracker=new InputSendTracker(1);
+        var crossplayGate=new ObservedInputNudge(crossplay,1,0,1000,5000,200,
+            requiredSamples:ObservedInputNudge.CrossplaySamples);
+        for(int i=0;i<3;i++)
+        {
+            long now=1600+33*i;
+            var sent=crossplayTracker.Complete(crossplayTracker.Capture(crossplay,i+1,now));
+            Check(crossplayGate.Pressed(sent,now,1)==(i<2),"Crossplay releases after three completed analog sends");
+        }
+        foreach(int ticks in new[]{2,10,13})
+        {
+            var (distance,supported)=ReplayPulse(crossplay,ticks);
+            Check(distance>.12f&&distance<=1.25f&&supported,
+                $"Crossplay movement after {ticks} held ticks stays observable and supported in the verified corridor (distance {distance:F2})");
+        }
+        var (fullStickDistance,_)=ReplayPulse(new(1,0),10);
+        Check(fullStickDistance>1.25f,"The old full-stick pulse reproduces the corridor overrun at ten held ticks");
         return checks;
+    }
+
+    private static (float Distance,bool Supported) ReplayPulse(PlayerInput press,int ticks)
+    {
+        var match=new LocalMatch(new MatchOptions{HumanPlayers=3,BotPlayers=0,SuddenDeath=false,
+            Advanced=new AdvancedRules{BlockPercent=0}});
+        for(int i=0;i<65;i++)match.Tick();
+        System.Text.Json.JsonElement Actor()=>match.StateMessage!.Value.GetProperty("d").GetProperty("players")[1];
+        float startX=Actor().GetProperty("x").GetSingle();
+        match.SetInput(1,press);
+        for(int i=0;i<ticks;i++)match.Tick();
+        match.SetInput(1,default);
+        match.Tick();
+        match.Tick();
+        var actor=Actor();
+        return (actor.GetProperty("x").GetSingle()-startX,
+            actor.GetProperty("alive").GetBoolean()&&!actor.GetProperty("airborne").GetBoolean());
     }
 }

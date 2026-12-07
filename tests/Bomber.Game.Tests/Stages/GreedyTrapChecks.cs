@@ -62,7 +62,7 @@ internal static class GreedyTrapChecks
         check("Greedy Trap hurry compresses symmetrically and crushes upper-court occupants",()=>
         {
             var m=new LocalMatch(new MatchOptions{Stage=id,HumanPlayers=4,BotPlayers=0,RoundSeconds=60,Ghosts=false});
-            Step(m,62+30*3);
+            Step(m,62+21*LocalMatch.TickRate);
             var state=State(m);
             Assert(state.GetProperty("closedLeft").GetInt32()>=3&&state.GetProperty("closedLeft").GetInt32()==state.GetProperty("closedRight").GetInt32(),"Side walls did not close together.");
             Assert(!Player(m).GetProperty("alive").GetBoolean(),"Closing wall failed to crush a corner start.");

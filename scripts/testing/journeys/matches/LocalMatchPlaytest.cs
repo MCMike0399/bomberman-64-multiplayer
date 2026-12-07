@@ -2,6 +2,7 @@ using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
+using BlastCircuit.Arena.Stages;
 using BlastCircuit.UI.Hud;
 using System.Text.Json;
 namespace BlastCircuit.Testing;
@@ -140,6 +141,7 @@ public partial class PlaytestDriver
         await Capture("hurry-water-highground");
         await WaitState(s=>s.GetProperty("waterLevel").GetSingle()>=.25f,"rising water submerges lowest court",3000);
         Check(Visual.GetProperty("waterHeight").GetSingle()>initial+.5f,"rendered water plane rises with authority");
+        await CheckFloodPace(4.25f, "Pyramid");
         Check(State.GetProperty("closedLeft").GetInt32()==0&&State.GetProperty("closedRight").GetInt32()==0,"temple does not shrink by closing columns");
         await Capture("hurry-water-court-flooded");
         await WaitState(s=>s.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("slot").GetInt32()==1&&!p.GetProperty("alive").GetBoolean()),"rising water eliminates lower-terrace human",3000);
@@ -147,6 +149,20 @@ public partial class PlaytestDriver
         Check(State.GetProperty("waterLevel").GetSingle()>=1,"drowning occurs after water reaches low terrace height");
         await Capture("hurry-water-low-out-high-safe");
         _root.Back();await Frames(3);
+    }
+
+    private async Task CheckFloodPace(float finalLevel, string stage)
+    {
+        float rate = (finalLevel + .75f) / 60;
+        float remaining = State.GetProperty("timeLeft").GetSingle();
+        float level = State.GetProperty("waterLevel").GetSingle();
+        float surface = Visual.GetProperty("waterHeight").GetSingle();
+        await Frames(30);
+        float elapsed = remaining - State.GetProperty("timeLeft").GetSingle();
+        Check(elapsed > .8f && Math.Abs(State.GetProperty("waterRiseRate").GetSingle() - rate) < .0001f &&
+            Math.Abs(State.GetProperty("waterLevel").GetSingle() - level - elapsed * rate) < .01f &&
+            Math.Abs(Visual.GetProperty("waterHeight").GetSingle() - surface - elapsed * rate * TempleStageView.HeightScale) < .025f,
+            stage + " rendered and authoritative water rise with the Hurry countdown");
     }
 
     private async Task Combat()

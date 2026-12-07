@@ -153,8 +153,8 @@ internal static class BlizzardBattleChecks
         {
             var match=new LocalMatch(new MatchOptions{Stage=stage.Id,HumanPlayers=8,BotPlayers=0,RoundSeconds=60,Ghosts=false,Advanced=new AdvancedRules{BlockPercent=0}});
             Step(match,70);Assert(State(match).GetProperty("hurryMode").GetString()=="avalanche","Wrong sudden-death hazard.");
-            Step(match,280);var s=State(match);
-            Assert(s.GetProperty("closedLeft").GetInt32()==3&&s.GetProperty("closedRight").GetInt32()==3,"Avalanches did not advance equally at the authored interval.");
+            Step(match,20 * LocalMatch.TickRate);var s=State(match);
+            Assert(s.GetProperty("closedLeft").GetInt32()==3&&s.GetProperty("closedRight").GetInt32()==3,"Avalanches did not advance equally across the Hurry countdown.");
             Assert(s.GetProperty("players").EnumerateArray().Any(p=>!p.GetProperty("alive").GetBoolean()),"Avalanches failed to eliminate swept players.");
             for(int i=0;i<1800&&State(match).GetProperty("round").GetInt32()==1;i++)match.Tick();
             Assert(State(match).GetProperty("round").GetInt32()==2&&State(match).GetProperty("closedLeft").GetInt32()==0,"New round retained packed avalanche columns.");

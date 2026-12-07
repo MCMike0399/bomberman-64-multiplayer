@@ -82,9 +82,11 @@ explodes once at impact and eliminates every living player inside its footprint.
 Hearts, brief invulnerability, treads and being lifted above the deck do not
 protect against the blast. A warning already under way changes to a blast
 warning without restarting its countdown when Hurry begins. An ordinary impact
-that has already happened remains a wash while it fades. Impacts return more
-quickly in Hurry. Practice has no surges. CPU planning reads the same footprint
-and impact timing as players.
+that has already happened remains a wash while it fades. The idle gap after
+a wash depends on the remaining Hurry time, bounded to 3.6–6.5 seconds.
+The 3.2-second warning is unchanged. A new Hurry warning is skipped if its
+impact would not fit. Practice has no surges. CPU planning reads the same
+footprint and impact timing as players.
 
 The opening lap floods one sector at a time. From the fifth surge of a round,
 every other surge is a **swell set**: the announced sector and its diagonally

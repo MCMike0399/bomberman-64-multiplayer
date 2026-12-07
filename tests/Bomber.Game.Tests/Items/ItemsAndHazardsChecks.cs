@@ -12,11 +12,11 @@ internal static class ItemsAndHazardsChecks
     {
         run("flood thresholds use actual elevation and temple hurry does not close columns", () =>
         {
-            Assert(FloodRules.Level(59,120)==-1,"Water rose before one-minute warning.");
-            Assert(FloodRules.Level(60,120)==-.75f,"Hurry water start changed.");
-            Assert(!FloodRules.Submerged(0,FloodRules.Level(68.99f,120)),"Floor0 drowned too early.");
-            Assert(FloodRules.Submerged(0,FloodRules.Level(69,120)),"Exact floor0 flood threshold did not drown.");
-            Assert(!FloodRules.Submerged(1,FloodRules.Level(80.99f,120))&&FloodRules.Submerged(1,FloodRules.Level(81,120)),"Floor1 threshold incorrect.");
+            Assert(FloodRules.Level(BlastStages.SunkenTemple,59,120)==-1,"Water rose before one-minute warning.");
+            Assert(FloodRules.Level(BlastStages.SunkenTemple,60,120)==-.75f,"Hurry water start changed.");
+            Assert(!FloodRules.Submerged(0,FloodRules.Level(BlastStages.SunkenTemple,68.99f,120)),"Floor0 drowned too early.");
+            Assert(FloodRules.Submerged(0,FloodRules.Level(BlastStages.SunkenTemple,69,120)),"Exact floor0 flood threshold did not drown.");
+            Assert(!FloodRules.Submerged(1,FloodRules.Level(BlastStages.SunkenTemple,80.99f,120))&&FloodRules.Submerged(1,FloodRules.Level(BlastStages.SunkenTemple,81,120)),"Floor1 threshold incorrect.");
             var cells=new CellDef[9,9];for(var x=0;x<9;x++)for(var z=0;z<9;z++)cells[x,z]=CellDef.Floor0;
             cells[4,3]=CellDef.Floor1;cells[7,3]=new CellDef {Kind=CellKind.Floor,Tier=4};
             var arena=new StageLayout {Id="sunken-temple",RisingWater=true,Width=9,Height=9,Cells=cells,Spawns=[(1,3),(4,3),(7,3)],SoftBlockDensity=0};
@@ -140,7 +140,7 @@ internal static class ItemsAndHazardsChecks
         });
         run("castle retains closing walls while practice disables every hurry hazard", () =>
         {
-            var legacy=new LocalMatch(new MatchOptions {Stage="top-rules",HumanPlayers=2,BotPlayers=0,RoundSeconds=60});Step(legacy,110);
+            var legacy=new LocalMatch(new MatchOptions {Stage="top-rules",HumanPlayers=2,BotPlayers=0,RoundSeconds=60});Step(legacy,300);
             Assert(State(legacy).GetProperty("hurryMode").GetString()=="columns"&&State(legacy).GetProperty("closedLeft").GetInt32()>0,"Castle sudden death lost closing walls.");
             var practice=new LocalMatch(new MatchOptions {HumanPlayers=1,BotPlayers=0,RoundSeconds=60,Practice=true});Step(practice,4000);
             Assert(State(practice).GetProperty("hurryMode").GetString()=="none"&&State(practice).GetProperty("waterLevel").GetSingle()==-1,"Practice flooded during indefinite training.");

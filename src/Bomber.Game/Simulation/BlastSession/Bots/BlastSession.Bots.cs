@@ -311,10 +311,10 @@ public sealed partial class BlastSession
         if(WaterUnsafe(x+.5f,z+.5f,leave,_aiGraph.Height[cell]))return false;
         if(_stage.Id==BlastStages.LostAtSea)
             return !SeaSurgeThreatAt(x+.5f,z+.5f,_aiGraph.Height[cell],enter,leave);
-        if(_phase==RoundPhase.Hurry&&!_stage.RisingWater&&!BlastStages.UsesMeteors(_stage.Id))
+        if(_phase==RoundPhase.Hurry&&UsesHurryWalls)
         {
-            int columns=(int)MathF.Floor((_hurryColTimer+leave)/BlastStages.HurryColumnSeconds(_stage.Id));
-            if(x<_closedLeft+columns||x>=_stage.Width-_closedRight-columns)return false;
+            int closed=ClosedWallPairsAt(_roundSeconds-(double)_roundTimer-leave);
+            if(x<closed||x>=_stage.Width-closed)return false;
         }
         return true;
     }

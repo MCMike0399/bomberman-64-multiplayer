@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json;
 using Bomber.Game.Matches;
 using Bomber.Client.Sessions;
 using Bomber.Game.Simulation.Stages;
@@ -21,10 +22,12 @@ public partial class PlaytestDriver
             {
                 _root.StartLocal(new SessionSettings(Stage:stage,Bots:0,RoundSeconds:60,Ghosts:false),4);
                 await WaitState(s=>s.GetProperty("phase").GetInt32() is 1 or 2,"wall death starts real battle: "+stage,180);
-                await WaitState(s=>s.GetProperty("players").EnumerateArray().Any(p=>!p.GetProperty("alive").GetBoolean()),"real closure eliminates idle player: "+stage,2400);
+                string reason=stage==BlastStages.BlizzardBattle?"avalanche":"columns";
+                int SweepDeaths(JsonElement state)=>state.GetProperty("events").EnumerateArray().Count(e=>
+                    e.GetProperty("kind").GetString()=="death"&&e.GetProperty("reason").GetString()==reason);
+                await WaitState(s=>SweepDeaths(s)>0,"authority identifies a real wall death: "+stage,2400);
                 var effects=AuditDescendants(LightingArena).OfType<CrushEffect>().ToArray();
-                Check(effects.Length>=2,"both closing sides spawn crush stand-ins: "+stage);
-                Check(State.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="death"&&e.GetProperty("reason").GetString()==(stage==BlastStages.BlizzardBattle?"avalanche":"columns")),"authority identifies closing columns as death cause: "+stage);
+                Check(effects.Length==SweepDeaths(State),"each swept player spawns a crush stand-in: "+stage);
                 Check(stage==BlastStages.BlizzardBattle||effects.Any(e=>e.Position.X<9.5f)&&effects.Any(e=>e.Position.X>9.5f),"both left and right walls retain a visible victim: "+stage);
                 Check(!AuditDescendants(LightingArena).OfType<BurnoutEffect>().Any(),"wall deaths never spawn burning victims: "+stage);
                 if(effects.Length==0)continue;

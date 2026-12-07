@@ -364,6 +364,12 @@ convert to render height through one `HeightScale` (currently 1.35). Keep floors
 ramps, shoreline, actors, bombs and previews consistent. Foundation/water art may
 suggest the pyramid grows from the ground without inventing a safe floor. A prettier
 waterline cannot change where authority actually kills or supports a player.
+During Hurry, the water mesh eases between the accepted clock-derived heights.
+The renderer does not run a separate flood timer. The highest refuge stays dry
+on both flood arenas.
+
+Fireball descent uses the duration accepted with each warning. Faster late
+meteors start at the same height and cover that same distance in less time.
 
 Pyramid (Sunken Temple) uses a roughly 26-degree battle-camera elevation so the tall
 terraces fit closer without filling the sides with sea. Keep the complete
@@ -1002,11 +1008,12 @@ subjective tuning: how much smoke to show, how long the flash lasts, and the
 light's strength.
 
 Castle stone and garden surfaces use bounded terrain-owned materials. Repeated rounds and new closing walls must retain the selected quality preset.
-Hurry walls advance continuously (`ArenaView.Closure`): authority still seals a whole
-column per `BlastStages.HurryColumnSeconds`, while the client paces the leading face
-across the next column from the last accepted closure. It reaches the column as the
-column becomes lethal. Translucent walls are one slab per side; stone, snow and
-Greedy crushers slide in. Do not reintroduce per-column pops. Inspect actual captures; shape/aspect/lifetime tests are supporting evidence, not aesthetic approval.
+Hurry walls advance continuously (`ArenaView.Closure`). The client uses the
+accepted round countdown and the same wall schedule as authority. It can move the
+leading face through the next column, but only authority seals that column.
+Translucent walls are one slab per side. Stone, snow, crushers and grates slide in.
+Do not reintroduce per-column pops. Inspect actual captures alongside shape,
+aspect and lifetime checks.
 
 ## Shared platform presentation inputs
 

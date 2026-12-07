@@ -18,7 +18,7 @@
     {
       "id": "scripts/arena/ArenaView.Closure.cs:Box:1",
       "file": "scripts/arena/ArenaView.Closure.cs",
-      "line": 89,
+      "line": 104,
       "call": "Box(node,new(key==LeftSlab?.5f:-.5f,2.1f,_terrain.Depth/2f),new(1,5.8f,_terrain.Depth),_art.Color(new Color(.92f,.18f,.17f,.4f),.7f,true))",
       "callSha256": "ba90c3229eca7aafdf2ceb5fac6547bf45759b89504dea0ca72d3c32e3bda013",
       "domain": "owned-generator-or-helper"
@@ -26,7 +26,7 @@
     {
       "id": "scripts/arena/ArenaView.Closure.cs:Box:2",
       "file": "scripts/arena/ArenaView.Closure.cs",
-      "line": 104,
+      "line": 119,
       "call": "Box(n,new(x+.5f,wallHeight/2,terrain.Depth/2f),new(1,wallHeight,terrain.Depth-2),stone)",
       "callSha256": "8b08b8caab4ebc2cfe8f2db9468db271ae8964cc673eec2dbfaf8d8700e1cd35",
       "domain": "owned-generator-or-helper"
@@ -34,7 +34,7 @@
     {
       "id": "scripts/arena/ArenaView.Closure.cs:Box:3",
       "file": "scripts/arena/ArenaView.Closure.cs",
-      "line": 105,
+      "line": 120,
       "call": "Box(n,new(x+.5f,wallHeight+.05f,terrain.Depth/2f),new(1.03f,.16f,terrain.Depth-2),_art.Color(new Color(\"bdc4c5\")),.025f)",
       "callSha256": "96027d2ff75305388f81b69f8bb4f1aba504d58e361432f36e3462f629ec75ce",
       "domain": "owned-generator-or-helper"
@@ -393,7 +393,7 @@
     {
       "id": "scripts/arena/effects/MeteorView.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/arena/effects/MeteorView.cs",
-      "line": 15,
+      "line": 16,
       "call": "PrimitiveTemplates.Get(\"TorusMesh\",(\"inner_radius\",BlastStages.MeteorBlastRadius-.12f),(\"outer_radius\",BlastStages.MeteorBlastRadius),(\"rings\",24),(\"ring_segments\",8))",
       "callSha256": "3470fe00ff0403b567812fc5079048177f7ed3a917249ed033b463f11980d86d",
       "domain": "TorusMesh",
@@ -404,7 +404,7 @@
     {
       "id": "scripts/arena/effects/MeteorView.cs:Cylinder:1",
       "file": "scripts/arena/effects/MeteorView.cs",
-      "line": 19,
+      "line": 20,
       "call": "Cylinder(this,new(0,.012f,0),.65f,.015f,shadow)",
       "callSha256": "10395894f0143bee4477a43714656fee9ccf455c8cc475986963c824883a01ef",
       "domain": "owned-generator-or-helper"
@@ -412,7 +412,7 @@
     {
       "id": "scripts/arena/effects/MeteorView.cs:Sphere:1",
       "file": "scripts/arena/effects/MeteorView.cs",
-      "line": 21,
+      "line": 22,
       "call": "Sphere(_ball,Vector3.Zero,Vector3.One*.95f,art.Color(new(\"f99b28\"),.5f,true))",
       "callSha256": "2ea3f425387c652a56a03b666cdd2effedc33800b7a24f1e4169c4d9750bf25a",
       "domain": "owned-generator-or-helper"
@@ -420,7 +420,7 @@
     {
       "id": "scripts/arena/effects/MeteorView.cs:Sphere:2",
       "file": "scripts/arena/effects/MeteorView.cs",
-      "line": 22,
+      "line": 23,
       "call": "Sphere(_ball,new(0,.12f,.05f),Vector3.One*.63f,art.Color(new(\"ffe7a1\"),.4f,true))",
       "callSha256": "8cb3080d9f754ca58b8bdf71d8d788f38fe25ecfe94ec6fd8e471eccdf3bed01",
       "domain": "owned-generator-or-helper"
@@ -428,7 +428,7 @@
     {
       "id": "scripts/arena/effects/MeteorView.cs:Sphere:3",
       "file": "scripts/arena/effects/MeteorView.cs",
-      "line": 23,
+      "line": 24,
       "call": "Sphere(_ball,new(.07f*Mathf.Sin(i*3),.55f+i*.35f,0),new(.65f-i*.16f,.9f,.65f-i*.16f),art.Color(new(\"e76b20\"),.8f,true))",
       "callSha256": "9fdbd6f26606dee370caddd0ae64fcd6b167a243343877e4bd7361427f6abeae",
       "domain": "owned-generator-or-helper"
@@ -13700,10 +13700,10 @@
     ]
   },
   "domainSources": {
-    "scripts/arena/ArenaView.Closure.cs": "b5cbb051aeca0ffd4619a78added7af87bdd6707b52a37c07135dfe5cb8f3c21",
+    "scripts/arena/ArenaView.Closure.cs": "d66f0db3a340a4421043fc1932367e55d03e98a2795413b8061233d0c662f5ed",
     "scripts/arena/ArenaView.Presentation.cs": "110f7f16aeef9b04863bf47cfea4575e92aefac68cbd695e578cf4b81a72d012",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
-    "scripts/arena/ArenaView.cs": "cf59d055c81710f14ce6f859ee04a2a335b0b888ed1d60278f9bf854eca9d595",
+    "scripts/arena/ArenaView.cs": "ae7ef97a8b7fe579fe84a5778f5bf2fb9c90f3a3d206487c5880d51d35ec8b3c",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
@@ -13715,7 +13715,7 @@
     "scripts/arena/effects/ExitEffect.cs": "4b00bdaed054f06f96c1ae33eeca6f74d5fa36eca89f843d3702bac7e4cbb1a7",
     "scripts/arena/effects/ExplosionView.cs": "cf5947b2ccc2e018433abe7fcdb8a090e5c7bbe1fa460dd4e97d2d70f1a1580b",
     "scripts/arena/effects/KickBurst.cs": "a98fb15ff94479816f966f655c7ae317abda3b1e29fcdc5e0cc33f81d4b5b5c4",
-    "scripts/arena/effects/MeteorView.cs": "610990397ed73cc777d107f46fcbc1dba21dc8e7be408c21432d8cab3041ef36",
+    "scripts/arena/effects/MeteorView.cs": "97da9d901eb10603459cfdfe274855d2ce4d9baf42ad33fc6a69aa8a2e9bec25",
     "scripts/arena/models/BombModel.cs": "a8aa25257a6f8a8bcff18a6ec038c34b95f32046b4fad101b53f500e065da781",
     "scripts/arena/models/BomberMeshLibrary.cs": "35336275bc2891f2e0e25260cd0f265f9d292ede52a985940519f3a0453fbf37",
     "scripts/arena/models/BomberModel.Mishaps.cs": "63a4349d7180f5332b8b33bbc67148eee9dc9d4f3d40d67f6f0b60d32477bb0b",
@@ -13777,11 +13777,11 @@
     "src/Bomber.Game/Simulation/Stages/BlastStages.GreedyTrap.cs": "09b0a420d51324c6ebfdbee4ccb167051c73f3789cc4ee810674240c4d16f454",
     "src/Bomber.Game/Simulation/Stages/BlastStages.InTheGutter.cs": "fcb0b73cbdcee39dabd9dcef5e5fbd7419f1a207b251222555d3698aeb33deb1",
     "src/Bomber.Game/Simulation/Stages/BlastStages.LostAtSea.cs": "b0c4fda0a339a005f2fc86decd32042b43895f5a72290ce13e147c33466d7543",
-    "src/Bomber.Game/Simulation/Stages/BlastStages.RockGarden.cs": "7d4c01757638b4792cdb2f2db3598e300581034a39dd8d6f971a3f09b27dfae8",
+    "src/Bomber.Game/Simulation/Stages/BlastStages.RockGarden.cs": "48672043ec4c5ef77c636daa8db5c6f53b4c16a4b7e41a59db94d65e677aab86",
     "src/Bomber.Game/Simulation/Stages/BlastStages.SeaSick.cs": "ea2aa3dffcef75a388bc2c21cc280eba23f590566ecfce7a70c42eaa9f0ac5e8",
     "src/Bomber.Game/Simulation/Stages/BlastStages.SunkenTemple.cs": "037f6f69eab3b62db81db07de3735393ae77e349fd3be49fa9206a34c8ba152f",
     "src/Bomber.Game/Simulation/Stages/BlastStages.TopRules.cs": "f9440a70dfc9508de1692759e4a8eab898cf673acf1025c4a9fc19e977091fdc",
     "src/Bomber.Game/Simulation/Stages/BlastStages.UpAndDown.cs": "dfd67d67cd4e338adbfb08692247bdd21a72dffd7a2bdc3874307e24452e2916",
-    "src/Bomber.Game/Simulation/Stages/BlastStages.cs": "ddb4dd7431338cb03673ae51d014fdc7f775e7d28ba25ac27c6671d898040430"
+    "src/Bomber.Game/Simulation/Stages/BlastStages.cs": "2667c767787ffe29b198111b27543addea249bd000528b2d168693af0e145f66"
   }
 }

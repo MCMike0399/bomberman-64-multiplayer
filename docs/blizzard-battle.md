@@ -43,11 +43,11 @@ charge time or fuse ownership. The aim guide samples the same schedule for its
 future static arc; moving combatants and future cover changes remain advisory
 limitations. CPU players retain the same resources and movement rules.
 
-At Hurry, packed snow advances equally from both side walls, one column every
-three seconds. The hazard eliminates players in swept columns, including later
-entrants; hearts do not make packed snow safe. Resting bombs in the closure
+At Hurry, packed snow advances equally from both side walls over the remaining
+round countdown. The hazard eliminates players in swept columns, including later
+entrants. Hearts do not make packed snow safe. Resting bombs in the closure
 explode through the existing sudden-death path. CPU safe-exit planning uses the
-same interval. New rounds clear both closure counts. Disabled sudden death and
+same schedule. New rounds clear both closure counts. Disabled sudden death and
 practice retain weather without avalanches.
 
 Online protocol revision **5** prevents older clients from accepting an arena
