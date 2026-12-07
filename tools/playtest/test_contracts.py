@@ -86,9 +86,13 @@ class PlaytestContracts(unittest.TestCase):
                        dict(diagnosticOmission='ssil',fullQuality=False)):
             self.assertTrue(validate_benchmark(receipt|change,**options))
         self.assertEqual([],validate_benchmark(receipt|dict(diagnosticOmission='ssil',fullQuality=False),omission='ssil',**options))
-        for change in (dict(width=1920),dict(renderScale=.85)):
-            changed=receipt|dict(measurements=[s|change for s in receipt['measurements']])
-            self.assertTrue(validate_benchmark(changed,**options))
+        for preset, scale in (('High', 1), ('Medium', .9), ('Low', .75)):
+            options['presets'] = (preset,)
+            scaled = receipt | dict(measurements=[s | dict(preset=preset, renderScale=scale) for s in receipt['measurements']])
+            self.assertEqual([], validate_benchmark(scaled, **options))
+            for change in (dict(width=1920),dict(renderScale=.85)):
+                changed=scaled|dict(measurements=[s|change for s in scaled['measurements']])
+                self.assertTrue(validate_benchmark(changed,**options))
 
     def receipt(self, **changes):
         return dict(schemaVersion=1, catalogSha256=hashlib.sha256(CATALOG.read_bytes()).hexdigest(), completedScenarios=['movement'], scenario='movement', passed=True, assertions=1,

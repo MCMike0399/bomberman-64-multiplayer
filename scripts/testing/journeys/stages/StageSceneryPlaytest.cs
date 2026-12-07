@@ -82,8 +82,15 @@ public partial class PlaytestDriver
         var original=_root.Preferences.Graphics;
         try
         {
-            await SelectGraphics(GraphicsPreset.Low);await Frames(3);
+            await SelectGraphics(GraphicsPreset.High);await Frames(3);
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
+            var scenery=terrain.Scenery!;
+            var originalShadows=AuditDescendants(scenery).OfType<GeometryInstance3D>().ToDictionary(mesh=>mesh,mesh=>mesh.CastShadow);
+            await SelectGraphics(GraphicsPreset.Medium);await Frames(3);
+            Check(scenery.IsVisibleInTree()&&originalShadows.All(pair=>pair.Key.CastShadow==
+                (pair.Value==GeometryInstance3D.ShadowCastingSetting.ShadowsOnly?pair.Value:GeometryInstance3D.ShadowCastingSetting.Off)),
+                "Medium keeps exterior scenery visible without casting decorative mesh shadows: "+stage);
+            await SelectGraphics(GraphicsPreset.Low);await Frames(3);
             Check(terrain.Scenery is {} hidden&&!hidden.IsVisibleInTree(),"Low preset hides decorative scenery: "+stage);
             if(stage==BlastStages.InTheGutter)
                 Check(terrain.FindChild("CopperLockWestMachine",true,false) is Node3D west&&west.IsVisibleInTree()&&
@@ -94,13 +101,18 @@ public partial class PlaytestDriver
                 var gateway=terrain.GetNode<Node3D>("SunkenGateCore");
                 Check(gateway.IsVisibleInTree(),"Low retains the broken gateway seated on its core islet");
             }
+            if(stage==BlastStages.SeaSick)
+                Check(!terrain.GetNode<Node3D>("CutterShippingLanes").IsVisibleInTree()&&
+                    terrain.GetNode<Node3D>("CutterSignalShoal").IsVisibleInTree()&&terrain.GetNode<Node3D>("ShipOcean").IsVisibleInTree(),
+                    "Low Sea Sick keeps the ocean and lighthouse shoal without passing traffic");
             if(stage==BlastStages.LostAtSea)
                 Check(terrain.GetNode<Node3D>("ObservatoryStingray").IsVisibleInTree(),
                     "Low retains the live stingray while decorative scenery is hidden");
             await Capture($"scenery-{stage}-low");
             await SelectGraphics(GraphicsPreset.High);await Frames(3);
-            terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
-            Check(terrain.Scenery is {} shown&&shown.IsVisibleInTree(),"High preset restores decorative scenery: "+stage);
+            Check(scenery.IsVisibleInTree(),"High preset restores decorative scenery: "+stage);
+            Check(originalShadows.All(pair=>pair.Key.CastShadow==pair.Value),"High restores the authored scenery shadow modes: "+stage);
+            if(stage==BlastStages.SeaSick)Check(terrain.GetNode<Node3D>("CutterShippingLanes").IsVisibleInTree(),"High restores Sea Sick shipping traffic");
             await Capture($"scenery-{stage}-high");
             if(stage is BlastStages.RockGarden or BlastStages.TopRules or BlastStages.BlizzardBattle or BlastStages.InTheGutter)
             {

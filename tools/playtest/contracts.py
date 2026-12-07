@@ -11,6 +11,8 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[2]
 CATALOG = ROOT / 'assets/testing/scenarios.json'
+BENCHMARK_STAGES = ('sunken-temple', 'rock-garden', 'up-and-down', 'top-rules', 'blizzard-battle',
+                    'greedy-trap', 'field-of-grass', 'in-the-gutter', 'sea-sick', 'lost-at-sea')
 
 
 def runtime_error_lines(text):
@@ -128,7 +130,7 @@ def validate_benchmark(receipt, *, stage='sunken-temple', presets=('Low', 'Mediu
         errors.append('Native benchmark stage does not match requested workload')
     if receipt.get('diagnosticOmission', 'none') != omission or receipt.get('fullQuality', True) != (omission == 'none'):
         errors.append('Diagnostic pass omissions must not be reported as full-quality results')
-    stages = ('sunken-temple', 'rock-garden', 'up-and-down', 'top-rules', 'blizzard-battle', 'greedy-trap', 'field-of-grass','in-the-gutter','sea-sick','lost-at-sea') if stage == 'all' else (stage,)
+    stages = BENCHMARK_STAGES if stage == 'all' else (stage,)
     battles = tuple('eight-player-temple' if s == 'sunken-temple' else 'eight-player-' + s for s in stages)
     expected = [(scene, preset) for preset in presets for scene in ('menu', *battles)]
     if not isinstance(samples, list) or any(not isinstance(s, dict) for s in samples) or [(s.get('scene'), s.get('preset')) for s in samples] != expected:
@@ -141,8 +143,9 @@ def validate_benchmark(receipt, *, stage='sunken-temple', presets=('Low', 'Mediu
         if 'requestedWidth' in receipt:
             if (sample.get('width'), sample.get('height')) != (receipt['requestedWidth'], receipt.get('requestedHeight')):
                 errors.append('Native benchmark did not render the requested resolution')
-            if sample.get('preset') in ('Medium', 'High') and sample.get('renderScale') != 1:
-                errors.append('Native Medium/High benchmark must render at full resolution')
+            expected_scale = {'Low': .75, 'Medium': .9, 'High': 1}[sample['preset']]
+            if sample.get('renderScale') != expected_scale:
+                errors.append(f"Native {sample['preset']} benchmark must render at its {expected_scale:g} preset scale")
         if not isinstance(sample.get('samples'), int) or sample['samples'] < 30:
             errors.append('Insufficient native frame samples')
         for field in ('seconds', 'fps', 'frameMedianMs', 'frameP95Ms'):

@@ -14,11 +14,12 @@ public partial class TempleStageView
     public const string SceneryNodeName="StageScenery";
     private Node3D? _scenery;
     private readonly List<Action<float>> _sceneryMotion=[];
+    private List<(GeometryInstance3D Mesh,GeometryInstance3D.ShadowCastingSetting Mode)>? _mutedSceneryCasters;
     private readonly Dictionary<string,StandardMaterial3D> _sceneryMaterials=[];
     private readonly Dictionary<string,ShaderMaterial> _foliageMaterials=[];
     private readonly List<ShaderMaterial> _ambientMaterials=[];
     private static readonly Dictionary<string,Mesh> SceneryMeshes=[];
-    private float _sceneryClock;
+    private float _sceneryClock,_mediumSceneryElapsed;
     public Node3D? Scenery=>_scenery;
     /// <summary>Menu miniatures skip scenery: it would be trimmed anyway and costs build time.</summary>
     public bool IncludeScenery {get;init;}=true;
@@ -49,14 +50,54 @@ public partial class TempleStageView
         if(build==null||authored==null||authored.Width!=Width||authored.Height!=Depth)return;
         _scenery=new Node3D{Name=SceneryNodeName,Visible=GraphicsQuality.Current!=GraphicsPreset.Low};AddChild(_scenery);
         build();
+        ApplySceneryShadowBudget();
     }
-    /// <summary>Low hides every decoration; the arena, its water and the Greedy reservoir town remain.</summary>
-    public void SetSceneryVisible(bool visible){if(_scenery!=null)_scenery.Visible=visible;ApplyNightLamps();}
+    /// <summary>Low hides exterior decorations while retaining the arena's built-in landmarks.</summary>
+    public void SetSceneryVisible(bool visible)
+    {
+        if(_scenery!=null)
+        {
+            _scenery.Visible=visible;
+            ApplySceneryShadowBudget();
+        }
+        ApplyNightLamps();
+    }
+
+    private void ApplySceneryShadowBudget()
+    {
+        if(GraphicsQuality.Current==GraphicsPreset.Medium)
+        {
+            if(_mutedSceneryCasters!=null)return;
+            // Keep the silhouette and motion of the exterior, but spend the
+            // shadow budget on playable terrain, characters and hazards.
+            _mutedSceneryCasters=[];
+            foreach(var mesh in _scenery!.FindChildren("*",nameof(GeometryInstance3D),true,false).OfType<GeometryInstance3D>())
+            {
+                var mode=mesh.CastShadow;
+                if(mode is not (GeometryInstance3D.ShadowCastingSetting.On or GeometryInstance3D.ShadowCastingSetting.DoubleSided))continue;
+                _mutedSceneryCasters.Add((mesh,mode));mesh.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
+            }
+        }
+        else if(_mutedSceneryCasters!=null)
+        {
+            foreach(var (mesh,mode) in _mutedSceneryCasters)mesh.CastShadow=mode;
+            _mutedSceneryCasters=null;
+        }
+    }
 
     private void AnimateScenery(float delta)
     {
         if(_scenery==null||!_scenery.Visible||!WeatherActive)return;
         _sceneryClock+=delta;
+        if(GraphicsQuality.Current==GraphicsPreset.Medium)
+        {
+            // Sample cosmetic poses at 60 Hz, without slowing the shared stage clock
+            // or touching per-frame combat animation at high refresh rates.
+            const float sceneryInterval=1f/60;
+            _mediumSceneryElapsed+=delta;
+            if(_mediumSceneryElapsed<sceneryInterval)return;
+            _mediumSceneryElapsed%=sceneryInterval;
+        }
         foreach(var motion in _sceneryMotion)motion(_sceneryClock);
         foreach(var material in _ambientMaterials)material.SetShaderParameter("ambient_clock",_sceneryClock);
     }

@@ -535,9 +535,9 @@ there is no ship-specific drift or gravity. Warm timber, green gunwales, the
 central mast/two forward posts and barrel cover define the stage. The masthead
 may extend beyond the combat frame; playable floors and standing actors remain
 HUD-safe. The surface scrolls astern and the bow, side wash and stern wake
-follow the cutter. The passing vessels and lighthouse shoal share a staggered
-world-space loop on all presets. Keep the wrap beyond the camera for the full
-geometry, wakes and shoal surf. The sailing motion follows the same pausable
+follow the cutter. The lighthouse shoal moves on all presets. Medium and High
+keep passing vessels in the same staggered world-space loop, including their
+wakes. Keep the wrap beyond the camera for the full geometry and shoal surf. The sailing motion follows the same pausable
 clock as the pennant, and the menu miniature omits the ocean and traffic.
 
 ### Top Rules castle presentation
@@ -701,12 +701,15 @@ The signed release and existing shared server are delivered; see
 [verification](../verification.md). Agent inspection does not imply user approval
 of the art direction.
 
+## Graphics settings and preset policy
+
 Production uses Forward+ and Metal on macOS. Settings also exposes saved display
 mode and resolution controls; [display behavior](input-and-ui.md) owns their
 window sizing, fullscreen 3D cap and restart persistence. `DisplayModeController`
 combines that cap with the graphics preset's scale, retaining native menu density.
 Settings → Graphics selects Low,
-Medium (default) or High; see [research and preset budgets](../graphics-research.md).
+Medium (default) or High. See the [historical rendering research](../graphics-research.md)
+for earlier preset budgets and native Metal measurements.
 `GraphicsQuality` owns the live viewport/postprocess/shadow policy, while
 `RenderSurface` sizes decorative menu worlds in output pixels. Root antialiasing
 alone does not affect those separate worlds. Keep native Buttons for focus/input
@@ -720,16 +723,20 @@ with a shadowed warm key, cool fill, violet ambient light and High-only SSAO.
 The small online room roster previews use their studio rig with sky-fed
 reflections and SSAO on Medium/High.
 
-Low uses 2× MSAA, 75% 3D resolution with spatial FSR, 1024 shadows and no SSAO/glow.
-Medium uses native resolution, 2× MSAA, 2048 shadows and half-resolution low-quality SSAO.
-High keeps native/2×, raises shadows to 4096, shares Medium's half-resolution
-SSAO (half-resolution since v0.39, medium quality since the 2026-10-27 native
-A/B; see [GPU cooling](../performance-research.md#cooler-gpu-at-the-60-fps-cap-2026-10-27)),
-and adds restrained menu contact shading. Medium/High retain the authored
-glow intensity. All menu textures remain at output resolution; no TAA/FXAA.
-Low skips fine shader noise/ripples and hides the `StageScenery` decorations
-while retaining the same arena geometry, lighting palettes, shoreline and
-gameplay. Low also keeps opaque water; Medium adds clear refracting shallows,
+Low uses 75% arena resolution with spatial FSR and FXAA in place of multisampling.
+It omits arena sun shadows, SSAO and glow. The playable geometry, toy silhouettes,
+lighting palettes, glossy color, hazard telegraphs, shoreline and terrain landmarks
+remain. It hides the `StageScenery` decorations and Sea Sick's passing traffic.
+The cutter, moving sea and lighthouse shoal remain recognizable.
+Medium uses 90% arena resolution with spatial FSR, 2× MSAA, half-resolution
+low-quality SSAO and the authored glow. The 2048 sun map uses two splits, without
+`StageScenery` meshes in its caster list. Exterior poses update at up to 60 Hz
+without slowing their clock. Characters, hazards and moving terrain still
+update on every frame.
+High stays at native resolution with 2× MSAA, 4096 shadows, half-resolution
+medium-quality SSAO and restrained menu contact shading. All menus remain at
+output pixel density with preset AA and no temporal AA.
+Low skips fine shader noise/ripples and keeps opaque water. Medium keeps clear refracting shallows,
 and High alone adds caustic webs and sun glints (`WATER_SPARKLE`), diorama
 depth of field, contact-hardening sun shadows outside Rock Garden,
 half-resolution low-quality SSIL bounce, screen-space scene reflections in the
@@ -740,8 +747,9 @@ tiles; upload it with `GraphicsQuality.ApplyShaderDetail`). Opaque SSR stays
 off: it showed no mirror on the ice for about 2 ms. The 2026-10-27
 passes record these choices, and the subsurface-figure and wider-shadow-kernel
 ideas the user rejected on sight, in [graphics research](../graphics-research.md#high-premium-and-medium-balance-2026-10-27).
-Shadow depth bias scales with preset and doubles for Morning/Afternoon; the
-smaller atlas otherwise exposes diagonal self-shadow marks under grazing light.
+Arena shadow depth bias doubles for Morning/Afternoon. Medium's smaller atlas
+needs more bias to avoid diagonal self-shadow marks under grazing light.
+A switch back to High restores the authored scenery caster modes.
 
 Stone/water share immutable Shader resources but have independent ShaderMaterial
 uniforms. Stone seams and fine noise use pixel-footprint filtering; wet highlights

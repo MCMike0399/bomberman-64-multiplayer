@@ -81,7 +81,7 @@ public partial class PlaytestDriver
         int snapshots=_root.SnapshotCount;
         await ActivateNamed("DisplayMode");await WindowMode(Window.ModeEnum.Fullscreen,"settings enters real fullscreen");
         await Frames(10);
-        float expected=Math.Min(1,Math.Min(1280f/GetWindow().Size.X,800f/GetWindow().Size.Y));
+        float expected=.9f*Math.Min(1,Math.Min(1280f/GetWindow().Size.X,800f/GetWindow().Size.Y));
         Check(Mathf.IsEqualApprox(GetWindow().Scaling3DScale,expected),"fullscreen resolution scales actual 3D output");
         var render=DisplayModeController.Current.RenderSize;
         Check(Math.Abs(render.X-GetWindow().Size.X*expected)<=1&&Math.Abs(render.Y-GetWindow().Size.Y*expected)<=1,"settings report the actual 3D output size");
@@ -339,13 +339,18 @@ public partial class PlaytestDriver
                     var view=_root.GetViewport();
                     Check(!view.Disable3D,"match restores arena rendering");
                     var environment=AuditDescendants(LightingArena).OfType<WorldEnvironment>().Single().Environment;
-                    Check(view.Msaa3D==Viewport.Msaa.Msaa2X,"arena antialiasing is 2x at "+preset);
-                    Check(Mathf.IsEqualApprox(view.Scaling3DScale,preset==GraphicsPreset.Low?.75f:1),"arena resolution follows "+preset);
+                    CheckGraphicsAntialiasing(view,preset);
+                    float renderScale=preset switch {GraphicsPreset.Low=>.75f,GraphicsPreset.Medium=>.9f,_=>1};
+                    Check(Mathf.IsEqualApprox(view.Scaling3DScale,renderScale),"arena resolution follows "+preset);
+                    Check(view.Scaling3DMode==(preset==GraphicsPreset.High?Viewport.Scaling3DModeEnum.Bilinear:Viewport.Scaling3DModeEnum.Fsr),
+                        "reduced arena resolutions upscale with spatial FSR at "+preset);
                     Check(environment.SsaoEnabled==(preset!=GraphicsPreset.Low)&&environment.GlowEnabled==(preset!=GraphicsPreset.Low),"arena effects follow "+preset);
-                    Check(!view.UseTaa&&view.ScreenSpaceAA==Viewport.ScreenSpaceAAEnum.Disabled,"sharp non-temporal AA policy");
                     Check(environment.SsilEnabled==(preset==GraphicsPreset.High),"indirect bounce is High-only at "+preset);
                     Check(!environment.SsrEnabled,"opaque screen-space reflections stay off at "+preset+" on "+stage);
-                    var sun=AuditDescendants(LightingArena).OfType<DirectionalLight3D>().Single(l=>l.ShadowEnabled);
+                    var sun=AuditDescendants(LightingArena).OfType<DirectionalLight3D>().First();
+                    Check(sun.ShadowEnabled==(preset!=GraphicsPreset.Low),"sun shadows are omitted only on Low: "+stage);
+                    if(preset==GraphicsPreset.Medium)
+                        Check(sun.DirectionalShadowMode==DirectionalLight3D.ShadowMode.Parallel2Splits,"Medium spends two cascades on playable space: "+stage);
                     bool contactHardening=preset==GraphicsPreset.High&&stage!=BlastStages.RockGarden;
                     Check((sun.LightAngularDistance>0)==contactHardening,
                         $"sun shadow filtering matches the stage and preset on {stage} at {preset}");
@@ -442,8 +447,16 @@ public partial class PlaytestDriver
             var t=surface.GetViewport().GetScreenTransform()*surface.GetGlobalTransformWithCanvas();
             var pixels=surface.Size*new Vector2(t.X.Length(),t.Y.Length());
             Check(Math.Abs(viewport.Size.X-pixels.X)<1.1&&Math.Abs(viewport.Size.Y-pixels.Y)<1.1,"menu texture matches output pixels: "+surface.GetType().Name);
-            Check(viewport.Msaa3D==GraphicsQuality.Antialiasing,"menu antialiasing follows preset");
+            CheckGraphicsAntialiasing(viewport,_root.Preferences.Graphics);
         }
+    }
+
+    private void CheckGraphicsAntialiasing(Viewport viewport,GraphicsPreset preset)
+    {
+        bool low=preset==GraphicsPreset.Low;
+        Check(viewport.Msaa3D==(low?Viewport.Msaa.Disabled:Viewport.Msaa.Msaa2X)&&
+            viewport.ScreenSpaceAA==(low?Viewport.ScreenSpaceAAEnum.Fxaa:Viewport.ScreenSpaceAAEnum.Disabled)&&
+            !viewport.UseTaa,"3D antialiasing follows "+preset+" without temporal smearing");
     }
 
     /// <summary>

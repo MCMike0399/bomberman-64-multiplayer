@@ -7,6 +7,7 @@ public partial class TempleStageView
 {
     private const float SceneryPassSeconds=48f;
     private const float ShoalStart=-7f,ShoalLane=-8f;
+    private Node3D? _shipTraffic;
 
     private void BuildSeaSickExterior()
     {
@@ -26,17 +27,22 @@ public partial class TempleStageView
 
     private void BuildShipTraffic()
     {
-        var lanes=new Node3D{Name="CutterShippingLanes",TopLevel=true};
-        AddChild(lanes);
+        var lanes=new Node3D{Name="CutterShippingLanes",TopLevel=true,Visible=GraphicsQuality.Current!=GraphicsPreset.Low};
+        AddChild(lanes);_shipTraffic=lanes;
         var wake=new ShaderMaterial{Shader=StageShader(TrafficWakeShader),RenderPriority=-11};
-        _shipLife.Add(t=>wake.SetShaderParameter("wake_clock",t));
 
         // Offset the passes so the vessels and coast take turns crossing the frame.
-        BuildPassingVessel(lanes,wake,"CutterMailSteamer",lane:Depth+1.25f,start:12f,fore:46f,aft:-34f,phase:1.1f,steam:true);
-        BuildPassingVessel(lanes,wake,"CutterDispatchSloop",lane:-2.9f,start:34f,fore:50f,aft:-40f,phase:3.2f,steam:false);
+        var steamer=BuildPassingVessel(lanes,wake,"CutterMailSteamer",lane:Depth+1.25f,start:12f,fore:46f,aft:-34f,phase:1.1f,steam:true);
+        var sloop=BuildPassingVessel(lanes,wake,"CutterDispatchSloop",lane:-2.9f,start:34f,fore:50f,aft:-40f,phase:3.2f,steam:false);
+        _shipLife.Add(t=>
+        {
+            if(!lanes.Visible)return;
+            wake.SetShaderParameter("wake_clock",t);
+            steamer(t);sloop(t);
+        });
     }
 
-    private void BuildPassingVessel(Node3D lanes,Material wake,string name,float lane,float start,float fore,float aft,float phase,bool steam)
+    private Action<float> BuildPassingVessel(Node3D lanes,Material wake,string name,float lane,float start,float fore,float aft,float phase,bool steam)
     {
         var route=Prop(lanes,name,new(start,ShipWaterline,lane),Mathf.Pi);
         var boat=Prop(route,"FloatingHull",Vector3.Zero);
@@ -73,13 +79,13 @@ public partial class TempleStageView
         if(steam)ShipLathe(boat,new(1.27f,.29f,0),[(0,.04f),(.94f,.035f)],wood,"steamer-flagstaff");
         GutterWaterPlane(route,"PassingVesselWash",-8.2f,-1.05f,-1.8f,1.8f,.11f,wake,1);
 
-        _shipLife.Add(t=>
+        return t=>
         {
             route.Position=new(PassingSceneryX(t,start,fore,aft),ShipWaterline,lane);
             boat.Position=new(0,PresentationMath.Sin(t*1.32f+phase)*.075f,0);
             PresentationMath.Orient(boat,new(PresentationMath.Sin(t*1.15f+phase)*.08f,0,PresentationMath.Sin(t*1.65f+phase)*.06f));
             PresentationMath.Orient(pennant,new(0,PresentationMath.Sin(t*3.7f+phase)*.29f,0));
-        });
+        };
     }
 
     private const string TrafficWakeShader="""
