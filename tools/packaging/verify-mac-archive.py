@@ -29,6 +29,10 @@ def playtest_command(app, scenario, origin, output, *, graphical, ci_part):
         # Cold hosted Metal took 168 s to attach in tour-01. Budget that
         # boot separately and keep the catalog deadline once the driver attaches.
         command += ['--startup-timeout', '240']
+    if graphical and scenario == 'tour-21':
+        # Hosted Metal spent 813 s in stage-scenery alone and was still
+        # advancing through Orrery at 870 s. Allow the three leaves to finish.
+        command += ['--timeout', '1200']
     if scenario == 'peer-rooms': command.append('--engine-verbose')
     # The old 21-tour roster took 2182 s on hosted Metal; the
     # expanded roster has 25 tours plus more per-stage checks.

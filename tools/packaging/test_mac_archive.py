@@ -21,6 +21,13 @@ class MacArchiveCommands(unittest.TestCase):
                 self.assertNotIn('--timeout', command, 'Preserve the catalog scenario deadline')
                 self.assertEqual(command[command.index('--rendering-driver') + 1], 'metal')
 
+    def test_only_metal_scenery_tour_gets_the_extended_watchdog(self):
+        command = self.command('tour-21')
+        self.assertIn('--timeout', command)
+        self.assertEqual(command[command.index('--timeout') + 1], '1200')
+        self.assertNotIn('--startup-timeout', command)
+        self.assertNotIn('--timeout', self.command('tour-21', graphical=False))
+
     def test_other_mac_cases_keep_their_existing_timing(self):
         for scenario in ('tour-02', 'peer-capacity', 'all'):
             with self.subTest(scenario=scenario):
