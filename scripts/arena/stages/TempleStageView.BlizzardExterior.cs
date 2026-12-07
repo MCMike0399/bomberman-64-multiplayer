@@ -83,6 +83,7 @@ public partial class TempleStageView
         Bead(shelter,new(0,.41f,2.24f),new(.90f,.77f,.19f),slate).Name="SnowfieldShelterDoor";
         Box(shelter,new(0,-.181f,2.14f),new(1.17f,.17f,.70f),ice,.06f).Name="SnowfieldShelterStep";
         Box(shelter,new(.71f,.68f,2.03f),new(.19f,.35f,.19f),Glow(new("d6a975"),.62f),.032f).Name="SnowfieldCampLantern";
+        NightPool(shelter,"SnowfieldCampLanternLight",new(.71f,.70f,2.35f),.8f,3.0f);
         for(int row=0;row<3;row++)
         {
             float radius=1.41f-row*.16f;

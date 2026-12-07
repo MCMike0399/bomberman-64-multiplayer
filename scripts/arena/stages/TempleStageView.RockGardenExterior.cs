@@ -47,6 +47,7 @@ public partial class TempleStageView
         _orchardMillSails=mill.GetNode<Node3D>("WindmillSails");
         _orchardMillGlass=new StandardMaterial3D{AlbedoColor=new("6d735d"),Roughness=.65f,EmissionEnabled=true,Emission=new("efb76c")};
         mill.GetNode<MeshInstance3D>("WindmillWindow").MaterialOverride=_orchardMillGlass;
+        NightPool(mill,"WindmillWindowLight",new(0,1.7f,1.15f),.7f,2.6f);
         BuildOrchardBranch();
         OrchardTree(scenery,new(-3.2f,ground,-1.4f),1.25f,new("5b9a4b"),.3f);
         OrchardTree(scenery,new(-4.4f,ground,6.2f),1.05f,new("6aa457"),1.9f);
