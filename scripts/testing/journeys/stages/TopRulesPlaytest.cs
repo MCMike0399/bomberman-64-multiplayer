@@ -99,7 +99,7 @@ public partial class PlaytestDriver
             var courtLighting = _root.Preferences.StageLighting;
             await SelectGraphics(GraphicsPreset.Low);
             await SelectLocalLighting(StageTime.Night);
-            await TopRulesNearWallVisibility("top-rules-near-wall-low-night");
+            await TopRulesNearWallVisibility("top-rules-near-wall-low-night", compareClosedWall: true);
             await SelectLocalLighting(courtLighting);
             await SelectGraphics(originalQuality);
             await ResizeWindow(new(1280,800));
@@ -127,7 +127,7 @@ public partial class PlaytestDriver
         _root.Back(); await Frames(3);
         menu.Configure(new SessionSettings(), 1);
     }
-    private async Task TopRulesNearWallVisibility(string capture)
+    private async Task TopRulesNearWallVisibility(string capture, bool compareClosedWall = false)
     {
         var bomber = TraversalModel(0);
         var camera = GetViewport().GetCamera3D()!;
@@ -137,17 +137,55 @@ public partial class PlaytestDriver
         var pixelScale = (Vector2)image.GetSize() / camera.GetViewport().GetVisibleRect().Size;
         var upperLeft = camera.UnprojectPosition(center + new Vector3(-.50f, 1.48f, .25f)) * pixelScale;
         var lowerRight = camera.UnprojectPosition(center + new Vector3(.50f, .40f, .25f)) * pixelScale;
-        int pinkPixels = 0;
-        for (int y = (int)upperLeft.Y; y < (int)lowerRight.Y; y++)
-        for (int x = (int)upperLeft.X; x < (int)lowerRight.X; x++)
+        int CountGlovePixels(Image sample)
         {
-            var pixel = image.GetPixel(x, y);
-            if (pixel.R > .24f && pixel.B > .22f && pixel.R > pixel.G + .12f
-                && pixel.B > pixel.G + .085f && pixel.R > pixel.B + .025f)
-                pinkPixels++;
+            int count = 0;
+            for (int y = (int)upperLeft.Y; y < (int)lowerRight.Y; y++)
+            for (int x = (int)upperLeft.X; x < (int)lowerRight.X; x++)
+            {
+                var pixel = sample.GetPixel(x, y);
+                // Under dim moonlight use the glove's blue-to-red ratio to distinguish
+                // it from the red court, while retaining the chroma floor and pixel count.
+                bool gloveColor = compareClosedWall ? pixel.B > pixel.R * .70f
+                    : pixel.R > .24f && pixel.B > .22f;
+                if (gloveColor && pixel.R > pixel.G + .12f &&
+                    pixel.B > pixel.G + .085f && pixel.R > pixel.B + .025f)
+                    count++;
+            }
+            return count;
         }
-        Event("top-rules-near-wall-visibility", new { capture, actor = center.ToString(), pinkPixels });
-        Check(pinkPixels >= 20, "normal battle camera shows the lower bomber's pink gloves beside the near wall");
+        int pinkPixels = CountGlovePixels(image);
+        if (!compareClosedWall)
+        {
+            Event("top-rules-near-wall-visibility", new { capture, actor = center.ToString(), pinkPixels });
+            Check(pinkPixels >= 20, "normal battle camera shows the lower bomber's pink gloves beside the near wall");
+            return;
+        }
+
+        // The control keeps the same camera, live actor, Night lighting and Low preset.
+        // Only the near-wall opening is disabled, so masonry must hide the glove signal.
+        const string openingCount = "court_cutaway_count";
+        var wallMaterials = AuditDescendants(LightingArena).OfType<MeshInstance3D>()
+            .Select(mesh => mesh.MaterialOverride).OfType<ShaderMaterial>().Distinct()
+            .Where(material => material.Shader?.Code.Contains("#define COURT_CUTAWAY", StringComparison.Ordinal) == true)
+            .Select(material => (Material: material, Count: material.GetShaderParameter(openingCount).AsInt32()))
+            .Where(wall => wall.Count > 0).ToArray();
+        Check(wallMaterials.Length == 2, "night castle opens both the near wall masonry and coping");
+        string control = capture + "-closed-control";
+        try
+        {
+            foreach (var wall in wallMaterials) wall.Material.SetShaderParameter(openingCount, 0);
+            await Capture(control, 8);
+        }
+        finally
+        {
+            foreach (var wall in wallMaterials) wall.Material.SetShaderParameter(openingCount, wall.Count);
+        }
+        using var closed = Image.LoadFromFile(Path.Combine(_output, control + ".png"));
+        int closedPixels = CountGlovePixels(closed);
+        Event("top-rules-near-wall-visibility", new { capture, actor = center.ToString(), pinkPixels, closedPixels });
+        Check(closedPixels <= 5, "the same Night view with the cutaway closed hides the glove signal");
+        Check(pinkPixels - closedPixels >= 20, "the open Night cutaway reveals the lower bomber's pink gloves");
     }
 
     private async Task TopRulesDroppedLoot()

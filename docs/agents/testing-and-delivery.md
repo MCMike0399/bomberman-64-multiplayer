@@ -737,7 +737,10 @@ to Top Rules and observes a host's lower-story traversal from its peer.
 The graphical `top-rules` journey also parks a live player beside the near rim
 on the lower court. It checks that the rendered gloves appear at both aspect
 ratios and on Low at Night. The ordinary camera and movement input are used
-throughout this witness.
+throughout this witness. Darker Night lighting makes the gloves miss the
+daytime brightness cutoff on both Metal and Vulkan. The Night check keeps the
+chroma floor and requires at least 20 more glove pixels than a second capture
+with just the wall opening closed, at the same lighting and camera position.
 
 For focused castle changes, `--scenario top-rules-regression` runs the eight
 affected graphical journeys: first-use rendering, graphics settings, lighting,
