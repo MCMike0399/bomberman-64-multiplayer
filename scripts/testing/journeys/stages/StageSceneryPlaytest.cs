@@ -110,7 +110,7 @@ public partial class PlaytestDriver
                 await KeyPress(Key.Escape);await Frames(3);
                 var nodes=AuditDescendants(terrain.Scenery!).OfType<Node3D>().ToDictionary(n=>n,n=>n.Transform);
                 var copper=stage==BlastStages.InTheGutter?AuditDescendants(terrain).OfType<Node3D>()
-                    .Where(n=>n.Name=="CopperLockIrisGimbal"||n.Name.ToString().StartsWith("CopperLockDriveGear")||n.Name.ToString().StartsWith("CopperLockDriftingLeaf"))
+                    .Where(n=>n.Name=="CopperLockIrisGimbal"||n.Name.ToString().StartsWith("CopperLockDriveGear"))
                     .ToDictionary(n=>n,n=>n.Transform):[];
                 float copperClock=terrain.GutterWakeMaterial?.GetShaderParameter("current_clock").AsSingle()??0;
                 var materials=AuditDescendants(terrain.Scenery!).OfType<MeshInstance3D>().Select(n=>n.MaterialOverride)
@@ -232,19 +232,18 @@ public partial class PlaytestDriver
             // Tiny snowflakes deliberately pass over the court, like its existing
             // weather. Solid props must still satisfy every standing-volume check.
             if(geometry.GetParent() is BlizzardWeather)continue;
-            // Copper's intentionally floor-level water/foam/leaves are current
+            // Copper's intentionally floor-level water/foam are current
             // cues, not solid scenery. Its structural pieces still pass below.
             string kind=geometry.Name.ToString();
-            if(presentation!=null&&(kind.Contains("Water",StringComparison.Ordinal)||kind is "CopperLockFoamWake" or "CopperLockIrisJet" or "CopperLockIrisSplash"||
-                geometry.GetParent().Name.ToString().StartsWith("CopperLockDriftingLeaf",StringComparison.Ordinal)))continue;
+            if(presentation!=null&&(kind.Contains("Water",StringComparison.Ordinal)||kind is "CopperLockFoamWake" or "CopperLockIrisJet" or "CopperLockIrisSplash"))continue;
             if(!geometry.IsVisibleInTree())continue;
             if(presentation!=null&&geometry is MeshInstance3D { Mesh:{} overlay })
             {
                 var bounds=(inverse*geometry.GlobalTransform)*overlay.GetAabb();
-                // Stream markings and the cap outline are thin surface effects.
+                // Stream markings and the shot telegraph are thin surface effects.
                 if(kind=="CopperLockSurfaceStream"&&bounds.Size.Y<.001f&&bounds.End.Y<=.06f)continue;
-                if(geometry.GetParent().Name=="CopperLockPressureWarning"&&bounds.Size.Y<.02f&&
-                    bounds.End.Y<=GutterRules.CapHeight*TempleStageView.HeightScale+.065f)continue;
+                if(kind=="CopperLockPressureWarning"&&bounds.Size.Y<=.051f&&
+                    bounds.End.Y<=GutterRules.CapHeight*TempleStageView.HeightScale+.07f)continue;
             }
             // Test each tuft/star rather than the MultiMesh's union: a perimeter
             // planting surrounds the court but none of its instances occupies it.

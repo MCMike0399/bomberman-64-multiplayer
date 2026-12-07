@@ -32,13 +32,6 @@ public partial class TempleStageView
                 _gutterDialAngle=Mathf.Lerp(_gutterDialAngle,Mathf.Min(flow,0)*.75f,1-Mathf.Exp(-4*delta));
                 _gutterDialNeedle.Basis=PresentationMath.Rotation(new(0,0,_gutterDialAngle));
             }
-            foreach(var (leaf,phase) in _gutterLeaves)
-            {
-                float x=leaf.Position.X+_gutterFlow*delta*.65f;
-                if(x<1.4f)x=Width-1.4f;if(x>Width-1.4f)x=1.4f;
-                leaf.Position=new(x,.078f,leaf.Position.Z);
-                leaf.Basis=PresentationMath.Rotation(new(-Mathf.Pi/2,_gutterClock*.04f+phase,0));
-            }
         }
         if(_gutterWater!=null&&_graphicsRevision!=GraphicsQuality.Revision)
         {
@@ -108,7 +101,6 @@ public partial class TempleStageView
         foreach(var (x,z) in GutterRules.SpawnCaps)GutterBollard(x,z,brick,cream,brass,algae);
         BuildGutterIris(brick,cream,brass);
         BuildCopperLockEnds(brick,cream,verdigris,brass,dark,mosaic);
-        BuildGutterLeaves();
         if(IncludeScenery)BuildCopperLockCoreWater();
     }
 

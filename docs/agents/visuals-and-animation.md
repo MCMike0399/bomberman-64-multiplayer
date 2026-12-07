@@ -38,7 +38,7 @@ judging how much of it survives play.
 | Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
-| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird outlines an occupied cap before its bill fires. |
+| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. |
 | Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
@@ -1105,8 +1105,10 @@ The generic Gutter waterworks prototype is superseded by the
 [Copper Lock shape study](../in-the-gutter.md#copper-lock-presentation):
 burgundy bollards with cream caps/rings, core cast sluice machines, a fish vane
 and an asymmetric inflow/spillway composition. Low keeps the body and machines.
-Accepted current drives foam/leaves and gear/vane motion. The 52-check native
-shape study is a checkpoint: independent review accepts the court but requests
+Accepted current drives surface ripples, foam and machinery. Loose amber
+leaves no longer appear. The songbird's anticipation, release and recoil use
+accepted stage time, and the dart departs from the bill's release pose. The
+52-check native shape study is a checkpoint: independent review accepts the court but requests
 a bounded machinery/setting revision and quieter water. It is not final art
 approval. Shared all-stage scenery checks include the quiet reed-bank exterior,
 Low core visibility and paused current cues.
