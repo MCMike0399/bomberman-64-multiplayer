@@ -2,6 +2,7 @@
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
 using Burbuja.Realtime.Abstractions;
 using Bomber.Game.Matches;
+using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
 using Bomber.Game.Tutorial;
@@ -63,7 +64,7 @@ public sealed partial class BlastSession : GameSession
     private readonly int _weatherSeed;
     private float _phaseTimer;     // seconds until phase transition
     private long _fightTicks;
-    private float _waterLevel = -1;
+    private float _waterLevel = FloodRules.InactiveLevel;
     private float _roundTimer;     // time elapsed in current fight/hurry phase
     private int _closedLeft;       // hurry: columns closed from the left (x < _closedLeft = dead zone)
     private int _closedRight;      // hurry: columns closed from the right (x >= Width-_closedRight = dead zone)

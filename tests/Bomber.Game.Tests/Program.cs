@@ -8,6 +8,17 @@ if(args.Contains("--lost-at-sea")){int count=0;LostAtSeaChecks.Run((name,check)=
 if(args.Contains("--stale-input")){StaleInputChecks.Run();return;}
 if(args.Contains("--team-battle")){TeamBattleChecks.Run((name,check)=>{check();Console.WriteLine("PASS "+name);});return;}
 if(args.Contains("--hurry-walls")){HurryWallChecks.Run((name,check)=>{check();Console.WriteLine("PASS "+name);});return;}
+if(args.Contains("--hurry-hazards"))
+{
+    List<string> failures=[];
+    HurryHazardChecks.Run((name,check)=>
+    {
+        try { check(); Console.WriteLine("PASS "+name); }
+        catch(InvalidOperationException e) { failures.Add("FAIL "+name+": "+e.Message); }
+    });
+    if(failures.Count>0)throw new InvalidOperationException(string.Join(Environment.NewLine,failures));
+    return;
+}
 if(args.Contains("--round-ending")){Console.WriteLine($"Passed {RoundEndingChecks.Run()} round ending integration checks.");return;}
 if(args.Contains("--blast-hitbox")){Console.WriteLine($"Passed {BlastHitboxChecks.Run()} blast hitbox integration checks.");return;}
 if(args.Contains("--blizzard-battle")){BlizzardBattleChecks.Run();return;}
@@ -66,6 +77,7 @@ passed += PublicMatchmakingChecks.Run();
 passed += RoundEndingChecks.Run();
 MatchRulesChecks.Run(Run);
 HurryWallChecks.Run(Run);
+HurryHazardChecks.Run(Run);
 TeamBattleChecks.Run(Run);
 TerrainChecks.Run(Run);
 CoverRespawnChecks.Run(Run);

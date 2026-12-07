@@ -34,7 +34,8 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
   Ring, crown, bridges and flights stay clear. Advanced block/drop rules still
   apply. Practice clears cover through its existing rules.
 - Sudden death uses the shared rising-water policy, beginning at the one-minute
-  warning. Low terrain submerges before the piers; the ring is the last refuge.
+  warning. Low terrain submerges before the piers. The water reaches tier 3.75
+  at timeout and leaves the tier-four ring dry.
 
 The rear rail moved three cells toward the center, and the piers extend back
 under it. The middle piers catch inward drops from both end rails when players

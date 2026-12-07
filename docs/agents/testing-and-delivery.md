@@ -720,7 +720,16 @@ player-hosted rooms and observes the host on a raised gallery with a supported b
 checks. Inspect ordinary Low/Medium/High, Night, both aspect ratios and motion;
 the oblique inspection view is supplementary. [Contract and references](../sea-sick.md).
 
-## Closing-wall timing
+## Hurry hazard timing
+
+`dotnet run --project tests/Bomber.Game.Tests -- --hurry-hazards` verifies
+Pyramid and Up & Down's flood levels during the countdown and at timeout,
+including the dry refuges and the advertised rise rate. It also checks real
+fireball and beacon warnings near timeout, with and without enough time for an
+impact. The `hurry-water` and `up-and-down` Godot journeys sample the water
+mesh and accepted height over the same countdown interval.
+
+### Closing walls
 
 `dotnet run --project tests/Bomber.Game.Tests -- --hurry-walls` samples all four
 wall stages at multiple round settings. It checks that walls stay open before

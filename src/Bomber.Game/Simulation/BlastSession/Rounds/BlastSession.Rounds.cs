@@ -23,7 +23,7 @@ public sealed partial class BlastSession
         _weatherTime=0;
         _gutterIrisLock=null;
         _gutterIrisFired=false;
-        _waterLevel = -1;
+        _waterLevel = FloodRules.InactiveLevel;
         _waterfallStarted = false;
         _closedLeft = 0;
         _closedRight = 0;
@@ -122,13 +122,13 @@ public sealed partial class BlastSession
         }
 
         // Temple flooding replaces the legacy maps' closing-column hazard.
-        if (_phase == RoundPhase.Hurry && _stage.RisingWater)
+        if (_phase == RoundPhase.Hurry && HasBattleFlood)
         {
             _waterLevel = WaterLevelAfter(0);
-            if (!_waterfallStarted && _roundTimer >= _roundSeconds - 60 + FloodRules.RiseDelay)
+            if (!_waterfallStarted)
             {
                 _waterfallStarted = true;
-                Present("waterfall", magnitude: FloodRules.RisePerSecond, y: _waterLevel);
+                Present("waterfall", magnitude: FloodRules.RisePerSecond(_stage.Id, _roundSeconds), y: _waterLevel);
             }
         }
         if (_phase == RoundPhase.Hurry && UsesHurryWalls)
@@ -141,7 +141,7 @@ public sealed partial class BlastSession
             }
         }
 
-        if(_phase==RoundPhase.Hurry&&BlastStages.UsesMeteors(_stage.Id))TickGardenMeteors(context,dt);
+        if(_phase==RoundPhase.Hurry&&BlastStages.UsesMeteors(_stage.Id))TickGardenMeteors(context,dt,timeLeft);
 
         // A permanent departure can leave no opposing side. A reconnecting
         // player still owns their seat and does not concede their team.
@@ -182,7 +182,7 @@ public sealed partial class BlastSession
         if(_stage.Id==BlastStages.InTheGutter)ResolveGutterIris();
         TickPlayerCarrying(dt);
         ResolveBodyContacts(dt);
-        if(_stage.Id==BlastStages.LostAtSea&&!_practice)TickSeaSurge(dt);
+        if(_stage.Id==BlastStages.LostAtSea&&!_practice)TickSeaSurge(dt,timeLeft);
         UpdateGhostContacts();
         DrownSubmergedEntities();
         if(_phase==RoundPhase.Hurry&&_stage.Id is BlastStages.BlizzardBattle or BlastStages.InTheGutter)KillInClosedColumns(context);
@@ -207,8 +207,12 @@ public sealed partial class BlastSession
         else EndRound(context, survivor.Id, "last_standing");
     }
 
-    private float WaterLevelAfter(float seconds) => _tutorialLesson?.Id=="flood" ? _waterLevel+Math.Max(0,seconds)*FloodRules.RisePerSecond : !_practice && _suddenDeath && _stage.RisingWater
-        ? FloodRules.Level(_roundTimer + Math.Max(0, seconds),_roundSeconds) : -1;
+    private bool HasBattleFlood => !_practice && _suddenDeath && _stage.RisingWater;
+
+    private float WaterLevelAfter(float seconds) => _tutorialLesson?.Id == "flood"
+        ? _waterLevel + Math.Max(0, seconds) * FloodRules.TutorialRisePerSecond
+        : HasBattleFlood ? FloodRules.Level(_stage.Id, _roundTimer + Math.Max(0, seconds), _roundSeconds)
+        : FloodRules.InactiveLevel;
     private bool WaterUnsafe(float x,float z,float seconds=0,float y=float.PositiveInfinity) =>
         _stage.AtHeight((int)MathF.Floor(x),(int)MathF.Floor(z),y).IsElimination ||
         FloodRules.Submerged(_stage.SurfaceAt(x,z,y),WaterLevelAfter(seconds));

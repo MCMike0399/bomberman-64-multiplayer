@@ -185,6 +185,7 @@ public partial class PlaytestDriver
         Check(State.GetProperty("hurryMode").GetString()=="water"&&State.GetProperty("closedLeft").GetInt32()==0,"Up & Down floods instead of closing columns");
         await WaitState(_=>!GrapplePlayer(0).GetProperty("alive").GetBoolean(),"rising water actually eliminates the lowest-deck player",500);
         Check(GrapplePlayer(2).GetProperty("alive").GetBoolean()&&GrapplePlayer(1).GetProperty("alive").GetBoolean(),"middle and upper players outlive the lower deck");
+        await CheckFloodPace(3.75f, "Up & Down");
         await Capture("up-and-down-lower-deck-flooded");
         await WaitState(_=>!GrapplePlayer(2).GetProperty("alive").GetBoolean(),"rising water reaches and eliminates the middle-pier player",1000);
         Check(GrapplePlayer(1).GetProperty("alive").GetBoolean(),"upper ring survives the middle-pier flood");

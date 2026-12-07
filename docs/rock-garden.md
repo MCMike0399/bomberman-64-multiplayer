@@ -39,8 +39,9 @@ and a pending target warning.
   shared throw-support heights; terrain collision stays authoritative.
 - Sudden death uses falling fireballs in the final minute, as shown in the
   original footage. Each impact has a fixed orange target ring and 1.2 seconds
-  of warning. Fireballs arrive every .9 seconds, accelerating to .35 seconds;
-  every third warning targets a living player's observed position, the others
+  of warning. Warning gaps tighten from .9 to a minimum of .35 seconds as
+  Hurry progresses. A new warning is skipped if it would outlast the timer.
+  Every third warning targets a living player's observed position. The others
   use seeded floor positions. Moving after warning escapes the target. Impacts
   use an ordinary level-two spherical blast (2.2-cell radius, enlarged from
   level one on 2026-10-26 at the user's request) with existing shielding,

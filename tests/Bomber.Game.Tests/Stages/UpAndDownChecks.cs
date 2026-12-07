@@ -320,9 +320,9 @@ internal static class UpAndDownChecks
             var match=new LocalMatch(new MatchOptions {HumanPlayers=3,BotPlayers=0,RoundSeconds=60},fixture);
             Step(match,62);
             Assert(State(match).GetProperty("hurryMode").GetString()=="water","Wrong stage hazard.");
-            Step(match,280);
+            Step(match,11 * LocalMatch.TickRate);
             Assert(!Player(match).GetProperty("alive").GetBoolean()&&Player(match,1).GetProperty("alive").GetBoolean(),"Flood did not separate bottom and middle levels.");
-            Step(match,720);
+            Step(match,27 * LocalMatch.TickRate);
             Assert(!Player(match,1).GetProperty("alive").GetBoolean()&&Player(match,2).GetProperty("alive").GetBoolean(),"Flood did not separate middle and upper levels.");
             Assert(State(match).GetProperty("closedLeft").GetInt32()==0,"Flood also closed columns.");
         });

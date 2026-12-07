@@ -364,6 +364,9 @@ convert to render height through one `HeightScale` (currently 1.35). Keep floors
 ramps, shoreline, actors, bombs and previews consistent. Foundation/water art may
 suggest the pyramid grows from the ground without inventing a safe floor. A prettier
 waterline cannot change where authority actually kills or supports a player.
+During Hurry, the water mesh eases between the accepted clock-derived heights.
+The renderer does not run a separate flood timer. The highest refuge stays dry
+on both flood arenas.
 
 Pyramid (Sunken Temple) uses a roughly 26-degree battle-camera elevation so the tall
 terraces fit closer without filling the sides with sea. Keep the complete
