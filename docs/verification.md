@@ -1,3 +1,38 @@
+# v0.56.0 delivered
+
+Blast Circuit v0.56.0, build 73, was published at 2026-12-07T11:12:08Z.
+The release token is `10/0.56.0/73` and the signed source is
+`930b546fc58dd29e28e357c38816c327a33e5b36`.
+[Downloads and player changelog](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.56.0)
+
+- PRs #202–#205 shipped together via #206. They add the In the Gutter harbor
+  and aimed songbird, the centered Up & Down crown and crossings, darker Night
+  with new arena lamps, and ghost traversal through cover and interior pillars.
+- The first integration PR run showed the Top Rules wall opening at Night, but
+  the darker gloves missed the daytime brightness cutoff. The updated check
+  retained the 20-pixel requirement as a difference against a matched capture
+  with the opening closed. The rebuilt Vulkan journey passed 128 assertions
+  with 77 qualifying Night pixels open and zero closed. All 57 PR checks passed
+  on the corrected candidate.
+  [Final PR verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47773777627)
+- Exact-main Verification completed on attempt 3 using the same archived
+  build. Attempt 1 retained a native peer-connect stall in other-cases and
+  missing fight snapshots in the eight-peer tour. Other-cases passed on
+  attempt 2, when GitHub cancelled the tour shard without assigning a runner.
+  The tour passed on attempt 3. All 25 Mac tours, native Windows and Linux,
+  three-platform Quick Play, nine Mac saved-settings startups and the first
+  signed-update attempt from v0.55.1 passed.
+  [Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47785059911)
+- Both physical GPU lanes passed and bound their receipts to that Verification.
+  [GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47785940490)
+- The protected rollout verified connection, match progression and cleanup
+  through the public gateway, R11 primary and R13 fallback. Anonymous
+  verification checked all 44 assets, both signatures, the latest stable tag
+  and byte equality with CI. All three public changelog screenshots matched
+  the tagged source.
+  [Deployment and published verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47806652260)
+  [Signed asset inventory with archive hashes](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.56.0/Blast-Circuit-release.json)
+
 # v0.55.1 delivered
 
 Blast Circuit v0.55.1, build 72, was published at 2026-12-06T23:40:50Z.
