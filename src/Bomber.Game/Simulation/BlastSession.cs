@@ -70,7 +70,6 @@ public sealed partial class BlastSession : GameSession
     private float _meteorTimer;
     private int _meteorSequence;
     private readonly List<BlastMeteor> _meteors=[];
-    private float _hurryColTimer;  // seconds until next column closure
 
     // ─── entities ────────────────────────────────────────────────────────────
 

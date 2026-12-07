@@ -720,6 +720,16 @@ player-hosted rooms and observes the host on a raised gallery with a supported b
 checks. Inspect ordinary Low/Medium/High, Night, both aspect ratios and motion;
 the oblique inspection view is supplementary. [Contract and references](../sea-sick.md).
 
+## Closing-wall timing
+
+`dotnet run --project tests/Bomber.Game.Tests -- --hurry-walls` samples all four
+wall stages at multiple round settings. It checks that walls stay open before
+Hurry, advance through the countdown, complete at timeout in a surviving castle
+round and reset for the next round. The `greedy-trap` and `in-the-gutter` Godot
+journeys check timed face motion and that snapshots do not pull the grates back.
+The `top-rules`, `blizzard-battle` and `wall-death` journeys witness closure and
+its crush effects in real battles.
+
 ## Top Rules verification
 
 `top-rules` is a standard leaf in `all` and `core-headless`. The graphical

@@ -489,6 +489,11 @@ and the input guide; older iteration tables are historical.
 - Default battle rules are first to two wins, 120 total seconds including 60 seconds of
   sudden death. Water begins rising immediately at Hurry; the former 15-second delay is
   superseded. Custom round lengths and sudden-death/ghost toggles remain available.
+- Top Rules, Greedy Trap, In the Gutter and Blizzard Battle spread paired wall closures
+  across the full Hurry window of the configured round. The final pair closes at zero
+  if the round lasts that long, leaving the center lane on odd-width arenas.
+  [HurryRules](../../src/Bomber.Game/Simulation/Rules/HurryRules.cs) supplies the
+  clock-based progress used by shared authority, CPU forecasting and the renderer.
 - Rock Garden uses telegraphed falling fireballs during Hurry, with shared
   blast damage and AI warning avoidance. See the [stage contract](../rock-garden.md).
 - [FloodRules](../../src/Bomber.Game/Simulation/Rules/FloodRules.cs) owns flood timing. Layout `RisingWater` selects flooding for Temple and Up & Down; Top Rules uses closing walls.

@@ -153,7 +153,7 @@ public sealed partial class BlastSession
             waterLevel = _waterLevel,
             waterStartsIn = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?0:Math.Max(0,_phaseTimer)) : !_practice && _suddenDeath && _stage.RisingWater ? Math.Max(0,_roundSeconds-60+FloodRules.RiseDelay-_roundTimer) : -1,
             waterRiseRate = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?FloodRules.RisePerSecond:0) : !_practice && _suddenDeath && _stage.RisingWater && _roundTimer >= _roundSeconds-60+FloodRules.RiseDelay ? FloodRules.RisePerSecond : 0,
-            hurryStartsIn = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?0:Math.Max(0,_phaseTimer)) : _practice || !_suddenDeath ? -1 : Math.Max(0,_roundSeconds - 60 - _roundTimer),
+            hurryStartsIn = _tutorialLesson?.Id=="flood" ? (_tutorialStarted?0:Math.Max(0,_phaseTimer)) : _practice || !_suddenDeath ? -1 : Math.Max(0,HurryRules.StartsAt(_roundSeconds) - _roundTimer),
             players = playerList,
             bombs = bombList,
             hazards = hazardList,

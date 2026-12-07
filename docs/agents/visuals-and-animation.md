@@ -1002,11 +1002,12 @@ subjective tuning: how much smoke to show, how long the flash lasts, and the
 light's strength.
 
 Castle stone and garden surfaces use bounded terrain-owned materials. Repeated rounds and new closing walls must retain the selected quality preset.
-Hurry walls advance continuously (`ArenaView.Closure`): authority still seals a whole
-column per `BlastStages.HurryColumnSeconds`, while the client paces the leading face
-across the next column from the last accepted closure. It reaches the column as the
-column becomes lethal. Translucent walls are one slab per side; stone, snow and
-Greedy crushers slide in. Do not reintroduce per-column pops. Inspect actual captures; shape/aspect/lifetime tests are supporting evidence, not aesthetic approval.
+Hurry walls advance continuously (`ArenaView.Closure`). The client uses the
+accepted round countdown and the same wall schedule as authority. It can move the
+leading face through the next column, but only authority seals that column.
+Translucent walls are one slab per side. Stone, snow, crushers and grates slide in.
+Do not reintroduce per-column pops. Inspect actual captures alongside shape,
+aspect and lifetime checks.
 
 ## Shared platform presentation inputs
 

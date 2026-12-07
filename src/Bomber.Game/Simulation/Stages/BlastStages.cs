@@ -24,9 +24,6 @@ public static partial class BlastStages
 
     // Each arena's id constant and builder live in its BlastStages.<Arena>.cs partial.
 
-    /// <summary>Seconds between Hurry column closures; clients pace the advancing wall face with it.</summary>
-    public static float HurryColumnSeconds(string id) => id == BlizzardBattle ? Rules.BlizzardRules.AvalancheStepSeconds : 1f;
-
     /// <summary>Open-court falling fireballs replace closing walls on these stages.</summary>
     public static bool UsesMeteors(string id) => id is RockGarden or FieldOfGrass or SeaSick;
 

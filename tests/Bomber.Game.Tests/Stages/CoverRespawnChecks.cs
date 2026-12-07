@@ -143,7 +143,7 @@ internal static class CoverRespawnChecks
 
         test("Hurry cancels a warning when the wall closes its cell", () =>
         {
-            var match = Match(seconds: 10, hurry: true);
+            var match = Match(seconds: 55, hurry: true);
             long brokenAt = BreakBlock(match);
             for (int seat = 0; seat < 3; seat++)
             {
@@ -152,7 +152,7 @@ internal static class CoverRespawnChecks
                 player.Z = 3.5f + seat;
             }
             bool warned = false;
-            while (match.TickNumber < brokenAt + 310)
+            while (match.TickNumber < brokenAt + 1660)
             {
                 Step(match, 2);
                 warned |= State(match).GetProperty("coverWarnings").GetArrayLength() > 0;

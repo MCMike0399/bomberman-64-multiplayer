@@ -197,7 +197,7 @@ internal static class InTheGutterChecks
         Check("closing grates publish columns and continuously eliminate swept players",()=>
         {
             var match=new LocalMatch(new MatchOptions{Stage=stage.Id,HumanPlayers=8,BotPlayers=0,Seed=64,RoundSeconds=60,Advanced=new AdvancedRules{BlockPercent=0}});
-            Step(match,100);var state=State(match);
+            Step(match,250);var state=State(match);
             Assert(state.GetProperty("hurryMode").GetString()=="columns"&&state.GetProperty("closedLeft").GetInt32()>=1,"Closing grates did not begin on both sides.");
             var session=Session(match);var p=session.AiTestPlayers.First();session.AiTestPosition(p.Id,.5f,8.5f);Step(match,2);
             Assert(!p.Alive,"Current can carry a living player into an already closed column.");

@@ -27,7 +27,6 @@ public sealed partial class BlastSession
         _waterfallStarted = false;
         _closedLeft = 0;
         _closedRight = 0;
-        _hurryColTimer = 0;
         _meteorTimer=0;_meteorSequence=0;_meteors.Clear();
         if(_stage.Id==BlastStages.LostAtSea)ResetSeaSurge();
 
@@ -106,11 +105,10 @@ public sealed partial class BlastSession
         var timeLeft = _roundSeconds - _roundTimer;
 
         // Trigger hurry.
-        if (!_practice && _suddenDeath && _phase == RoundPhase.Fight && timeLeft <= 60f)
+        if (!_practice && _suddenDeath && _phase == RoundPhase.Fight && timeLeft <= HurryRules.WindowSeconds(_roundSeconds))
         {
             _phase = RoundPhase.Hurry;
             Present("hurry");
-            _hurryColTimer = 0;
             if(_stage.Id==BlastStages.LostAtSea)_seaSurgeDelay=Math.Min(_seaSurgeDelay,SeaHurrySurgeDelay);
             // Remove all ghosts when hurry starts.
             foreach (var p in _players.Values)
@@ -133,22 +131,13 @@ public sealed partial class BlastSession
                 Present("waterfall", magnitude: FloodRules.RisePerSecond, y: _waterLevel);
             }
         }
-        if (_phase == RoundPhase.Hurry && !_stage.RisingWater && !BlastStages.UsesMeteors(_stage.Id) && _stage.Id!=BlastStages.LostAtSea && _tutorialLesson is null)
+        if (_phase == RoundPhase.Hurry && UsesHurryWalls)
         {
-            _hurryColTimer += dt;
-            float interval=BlastStages.HurryColumnSeconds(_stage.Id);
-            if (_hurryColTimer >= interval)
+            int closed = ClosedWallPairsAt(timeLeft);
+            if (closed > _closedLeft)
             {
-                _hurryColTimer -= interval;
-                var leftBound = _closedLeft;
-                var rightBound = _stage.Width - 1 - _closedRight;
-                if (leftBound < rightBound)
-                {
-                    _closedLeft++;
-                    _closedRight++;
-                    // Kill anything in the newly closed columns.
-                    KillInClosedColumns(context);
-                }
+                _closedLeft = _closedRight = closed;
+                KillInClosedColumns(context);
             }
         }
 
@@ -278,6 +267,12 @@ public sealed partial class BlastSession
     }
 
     // ─── hurry: column closure ────────────────────────────────────────────────
+
+    private bool UsesHurryWalls => !_stage.RisingWater && !BlastStages.UsesMeteors(_stage.Id) &&
+        _stage.Id != BlastStages.LostAtSea && _tutorialLesson is null;
+
+    private int ClosedWallPairsAt(double timeLeft) =>
+        (int)HurryRules.WallProgress(_stage.Width, _roundSeconds, timeLeft);
 
     private void KillInClosedColumns(ISessionContext context)
     {

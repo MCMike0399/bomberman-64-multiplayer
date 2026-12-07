@@ -18,7 +18,7 @@
     {
       "id": "scripts/arena/ArenaView.Closure.cs:Box:1",
       "file": "scripts/arena/ArenaView.Closure.cs",
-      "line": 89,
+      "line": 104,
       "call": "Box(node,new(key==LeftSlab?.5f:-.5f,2.1f,_terrain.Depth/2f),new(1,5.8f,_terrain.Depth),_art.Color(new Color(.92f,.18f,.17f,.4f),.7f,true))",
       "callSha256": "ba90c3229eca7aafdf2ceb5fac6547bf45759b89504dea0ca72d3c32e3bda013",
       "domain": "owned-generator-or-helper"
@@ -26,7 +26,7 @@
     {
       "id": "scripts/arena/ArenaView.Closure.cs:Box:2",
       "file": "scripts/arena/ArenaView.Closure.cs",
-      "line": 104,
+      "line": 119,
       "call": "Box(n,new(x+.5f,wallHeight/2,terrain.Depth/2f),new(1,wallHeight,terrain.Depth-2),stone)",
       "callSha256": "8b08b8caab4ebc2cfe8f2db9468db271ae8964cc673eec2dbfaf8d8700e1cd35",
       "domain": "owned-generator-or-helper"
@@ -34,7 +34,7 @@
     {
       "id": "scripts/arena/ArenaView.Closure.cs:Box:3",
       "file": "scripts/arena/ArenaView.Closure.cs",
-      "line": 105,
+      "line": 120,
       "call": "Box(n,new(x+.5f,wallHeight+.05f,terrain.Depth/2f),new(1.03f,.16f,terrain.Depth-2),_art.Color(new Color(\"bdc4c5\")),.025f)",
       "callSha256": "96027d2ff75305388f81b69f8bb4f1aba504d58e361432f36e3462f629ec75ce",
       "domain": "owned-generator-or-helper"
@@ -13700,10 +13700,10 @@
     ]
   },
   "domainSources": {
-    "scripts/arena/ArenaView.Closure.cs": "b5cbb051aeca0ffd4619a78added7af87bdd6707b52a37c07135dfe5cb8f3c21",
+    "scripts/arena/ArenaView.Closure.cs": "d66f0db3a340a4421043fc1932367e55d03e98a2795413b8061233d0c662f5ed",
     "scripts/arena/ArenaView.Presentation.cs": "110f7f16aeef9b04863bf47cfea4575e92aefac68cbd695e578cf4b81a72d012",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
-    "scripts/arena/ArenaView.cs": "cf59d055c81710f14ce6f859ee04a2a335b0b888ed1d60278f9bf854eca9d595",
+    "scripts/arena/ArenaView.cs": "ae7ef97a8b7fe579fe84a5778f5bf2fb9c90f3a3d206487c5880d51d35ec8b3c",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
@@ -13782,6 +13782,6 @@
     "src/Bomber.Game/Simulation/Stages/BlastStages.SunkenTemple.cs": "037f6f69eab3b62db81db07de3735393ae77e349fd3be49fa9206a34c8ba152f",
     "src/Bomber.Game/Simulation/Stages/BlastStages.TopRules.cs": "f9440a70dfc9508de1692759e4a8eab898cf673acf1025c4a9fc19e977091fdc",
     "src/Bomber.Game/Simulation/Stages/BlastStages.UpAndDown.cs": "dfd67d67cd4e338adbfb08692247bdd21a72dffd7a2bdc3874307e24452e2916",
-    "src/Bomber.Game/Simulation/Stages/BlastStages.cs": "ddb4dd7431338cb03673ae51d014fdc7f775e7d28ba25ac27c6671d898040430"
+    "src/Bomber.Game/Simulation/Stages/BlastStages.cs": "2667c767787ffe29b198111b27543addea249bd000528b2d168693af0e145f66"
   }
 }

@@ -47,10 +47,10 @@ clocks and kick momentum are preserved. Airborne bombs/players, carried
 objects, dry caps and cover tops do not receive shallow-water drift.
 
 Bots countersteer against the visible current and conservatively forecast
-ground-bomb drift. Closing left/right grates reuse the authoritative column
-hazard and existing crush effect. The current can move actors after an earlier
-closure, so closed-column lethality is checked every tick as well as on each
-new closure. Practice and disabled sudden death retain the normal exclusions.
+ground-bomb drift. Closing left/right grates follow the shared Hurry countdown
+and reuse the authoritative column hazard and existing crush effect. The current
+can move actors after an earlier closure, so lethality is checked every tick as
+well as on each new closure. Practice and disabled sudden death retain the normal exclusions.
 
 Complete snapshots carry time, seed, round, current speed and an optional eye
 aim in the Gutter object. At 4.5 seconds into each nine-second cycle the
