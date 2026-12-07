@@ -470,6 +470,11 @@ and the input guide; older iteration tables are historical.
   three elevations, six long flights and real underpasses; see the
   [stage contract](../up-and-down.md). Its ring, crown links and six flights
   are two cells wide. The ring widens outward to keep the inward drop routes.
+  The rear and front links join the crown at its west and east edges. The rear
+  descending flights meet the low deck beneath the suspended crown. The deck
+  keeps its clear through-route and twelve-block reserve. CPU navigation resolves
+  a ramp-to-deck edge using the ramp lip's height. The midpoint can select the
+  underpass and prevent a CPU from returning to the upper ring.
   The filled terrace layout and 88-block budget are historical. The 2026-10-25
   correction widens each pier to the inward side-rail lip for ordinary drops
   without changing fall physics. Cover uses twelve randomly sampled low sites and twelve per

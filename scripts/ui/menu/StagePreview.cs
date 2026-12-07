@@ -112,6 +112,7 @@ public partial class StagePreview : Control
     private void DrawUpAndDown(Rect2 area)
     {
         var layout=BlastStages.Get(BlastStages.UpAndDown);
+        int crownStart=TempleStageView.UpAndDownCrownStart(layout);
         var tiles=new List<(int X,int Z,CellDef Cell)>();
         for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
         {
@@ -130,8 +131,9 @@ public partial class StagePreview : Control
             var cell=tile.Cell;float y=cell.Kind==CellKind.Ramp?(cell.RampFromTier+cell.RampToTier)/2:cell.Tier;
             var diamond=new[]{Project(tile.X,tile.Z,y),Project(tile.X+1,tile.Z,y),Project(tile.X+1,tile.Z+1,y),Project(tile.X,tile.Z+1,y)}.Select(p=>offset+p*scale).ToArray();
             bool perimeter=TempleStageView.IsUpAndDownPerimeter(tile.X,tile.Z);
+            bool crown=cell.Tier==4 && tile.X is >=10 and <=13 && tile.Z>=crownStart && tile.Z<crownStart+4;
             var color=cell.Kind==CellKind.Ramp||cell.Below!=null&&perimeter?new Color("79639c"):
-                cell.Tier==4&&cell.Below==null?new Color("a7b74f"):new Color("d3ded7");
+                crown?new Color("a7b74f"):new Color("d3ded7");
             DrawColoredPolygon(diamond,color);
             DrawPolyline([diamond[0],diamond[1],diamond[2],diamond[3],diamond[0]],new Color("637a85"),.6f,true);
         }

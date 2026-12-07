@@ -37,9 +37,17 @@ internal sealed class NavigationGraph
         {
             if (!Walkable[node]) continue;
             int x = X(node), z = Z(node); float y = Height[node];
+            bool ramp = layered && stage.AtHeight(x,z,y).Kind == CellKind.Ramp;
             for (int d = 0; d < 4; d++)
-                if (stage.CanWalk(x,z,x+dx[d],z+dz[d],y))
-                    Edges[node*4+d] = Cell(x+dx[d]+.5f,z+dz[d]+.5f,y);
+            {
+                int nx = x+dx[d], nz = z+dz[d];
+                // A climbing foot reaches the ramp's lip before selecting the next layer.
+                // The ramp center may still be low enough to select the deck's underside.
+                float exitY = ramp && stage.At(nx,nz).Below is not null
+                    ? stage.SurfaceAt(x+.5f+dx[d]*.499f,z+.5f+dz[d]*.499f,y) : y;
+                if (stage.CanWalk(x,z,nx,nz,exitY))
+                    Edges[node*4+d] = Cell(nx+.5f,nz+.5f,exitY);
+            }
         }
         // Reverse the actual directed edges: a downward drop must not invent a climb.
         IncomingStarts = new int[Count + 1];

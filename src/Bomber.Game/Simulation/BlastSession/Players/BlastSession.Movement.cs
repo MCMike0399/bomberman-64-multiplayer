@@ -223,9 +223,10 @@ public sealed partial class BlastSession
                 bool blocks = cell.Kind == CellKind.Pillar || PlayerOverlapsSoftBlock(cx, cz, mover.Y);
                 if (!blocks)
                 {
-                    bool deckOrUphill = _stage.DeckOverlaps(cx, cz, mover.Y,
-                        HeadHeight + (mover.CarryingPlayerId is null ? 0 : PlayerCarryHeight)) ||
-                        cell.IsPassable &&
+                    bool deckBlocks = _stage.DeckOverlaps(cx, cz, mover.Y,
+                        HeadHeight + (mover.CarryingPlayerId is null ? 0 : PlayerCarryHeight)) &&
+                        !GroundedRampLeadsOntoDeck(mover, cx, cz);
+                    bool deckOrUphill = deckBlocks || cell.IsPassable &&
                         !CellsConnected((int)MathF.Floor(mover.X), (int)MathF.Floor(mover.Z), cx, cz, mover.Y) &&
                         _stage.SurfaceAt(Math.Clamp(x, cx + .001f, cx + .999f),
                             Math.Clamp(z, cz + .001f, cz + .999f), mover.Y) > mover.Y + .05f;
@@ -257,6 +258,16 @@ public sealed partial class BlastSession
             }
         }
         return terrainBlocker is not null;
+    }
+
+    // A foot supported by a continuous upper ramp can meet the deck's top before
+    // the whole body clears its side. Airborne or lower approaches still hit the slab.
+    private bool GroundedRampLeadsOntoDeck(BlastPlayer mover, int x, int z)
+    {
+        int fromX=(int)MathF.Floor(mover.X),fromZ=(int)MathF.Floor(mover.Z);
+        return !mover.Airborne && _stage.At(fromX,fromZ).Kind==CellKind.Ramp &&
+            Math.Abs(mover.Y-_stage.SurfaceAt(mover.X,mover.Z))<=.05f &&
+            CellsConnected(fromX,fromZ,x,z);
     }
 
     private bool CellsConnected(int ax, int az, int bx, int bz,float y=float.PositiveInfinity)
