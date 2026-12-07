@@ -1,0 +1,32 @@
+"""Command contracts for the installed Mac regression."""
+import importlib.util
+from pathlib import Path
+import unittest
+
+SPEC = importlib.util.spec_from_file_location('verify_mac_archive', Path(__file__).with_name('verify-mac-archive.py'))
+mac = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(mac)
+
+
+class MacArchiveCommands(unittest.TestCase):
+    def command(self, scenario, *, graphical=True):
+        return mac.playtest_command(Path('Blast Circuit.app'), scenario, 'http://127.0.0.1:1',
+                                    Path('receipts'), graphical=graphical, ci_part=True)
+
+    def test_cold_metal_boot_does_not_consume_tour_or_shoreline_time(self):
+        for scenario in ('tour-01', 'shore-blast'):
+            with self.subTest(scenario=scenario):
+                command = self.command(scenario)
+                self.assertEqual(command[command.index('--startup-timeout') + 1], '240')
+                self.assertNotIn('--timeout', command, 'Preserve the catalog scenario deadline')
+                self.assertEqual(command[command.index('--rendering-driver') + 1], 'metal')
+
+    def test_other_mac_cases_keep_their_existing_timing(self):
+        for scenario in ('tour-02', 'peer-capacity', 'all'):
+            with self.subTest(scenario=scenario):
+                command = self.command(scenario, graphical=scenario != 'peer-capacity')
+                self.assertNotIn('--startup-timeout', command)
+                if scenario == 'peer-capacity':
+                    self.assertIn('--fixed-peer-capacity', command)
+                if scenario == 'all':
+                    self.assertEqual(command[command.index('--timeout') + 1], '3600')
