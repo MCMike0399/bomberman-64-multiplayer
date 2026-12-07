@@ -210,7 +210,7 @@ static void GhostChecks(Action<bool,string> Check)
 {
     var ghostArena=Fixture.Flat(spawns:[(3,5),(7,5),(10,10)]);
     for(int z=3;z<=7;z++)ghostArena.Cells[5,z]=CellDef.Pillar;
-    foreach(var (x,z) in new[]{(9,10),(11,10),(10,9),(10,11)})ghostArena.Cells[x,z]=CellDef.Pillar;
+    foreach(var (x,z) in new[]{(9,10),(11,10),(10,9),(10,11)})ghostArena.Cells[x,z]=CellDef.Floor2;
     var ghostMatch=new Fixture(ghostArena,bots:1,ghosts:true);
     ghostMatch.Session.AiTestAddHuman("host",1);
     ghostMatch.Session.AiTestAddHuman("rival",2);
@@ -222,8 +222,14 @@ static void GhostChecks(Action<bool,string> Check)
     ghostMatch.Session.AiTestAddBomb(new BlastBomb { Id="eliminator",X=eliminatedBot.X,Z=eliminatedBot.Z,FuseTimer=.01f });
     ghostMatch.Step();
     Check(eliminatedBot.Alive&&eliminatedBot.Ghost,"a real blast leaves the CPU in ghost comeback");
-    for(int tick=0;tick<110&&eliminatedBot.LatchedToId is null;tick++)ghostMatch.Step();
-    Check(eliminatedBot.LatchedToId==ghostHost.Id,"the ghost CPU rounds a solid barrier and latches the closest reachable rival");
+    bool crossedPillar = false;
+    for(int tick=0;tick<40&&eliminatedBot.LatchedToId is null;tick++)
+    {
+        ghostMatch.Step();
+        crossedPillar |= (int)eliminatedBot.X == 5 && (int)eliminatedBot.Z == 5;
+    }
+    Check(crossedPillar && eliminatedBot.LatchedToId == ghostHost.Id,
+        "the ghost CPU crosses the pillar directly and latches the reachable rival");
     float hostX=ghostHost.X,hostZ=ghostHost.Z;
     ghostMatch.Session.AiTestAddBomb(new BlastBomb { Id="bait",X=hostX,Z=hostZ-2,FuseTimer=2 });
     ghostMatch.Step(12);

@@ -1,5 +1,6 @@
 // Adapted from burbuja-kernel Example.Blast, MIT (copyright 2026 MCMike0399).
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
+using Bomber.Game.Simulation.Ai;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.State;
 
@@ -7,6 +8,8 @@ namespace Bomber.Game.Simulation;
 
 public sealed partial class BlastSession
 {
+    private NavigationGraph? _aiGhostGraph;
+
     private bool BotAttackDue(BlastPlayer bot) =>
         _roundTimer-_aiLastThreat.GetValueOrDefault(bot.Id)>_aiProfile.EngagementSeconds;
 
@@ -37,19 +40,19 @@ public sealed partial class BlastSession
             if(cell<0||!_aiGraph.Walkable[cell]||_aiPursuit[cell]>=0)continue;
             _aiPursuit[cell]=0;_aiQueue[tail++]=cell;
         }
-        BotExpandPursuit(tail, throughCover);
+        BotExpandPursuit(_aiGraph, tail, throughCover);
     }
 
-    private void BotExpandPursuit(int tail, bool throughCover, int openStart = -1)
+    private void BotExpandPursuit(NavigationGraph graph, int tail, bool throughCover)
     {
         int head = 0;
         while(head<tail)
         {
             int cell=_aiQueue[head++];
-            for(int edge=_aiGraph.IncomingStarts[cell];edge<_aiGraph.IncomingStarts[cell+1];edge++)
+            for(int edge=graph.IncomingStarts[cell];edge<graph.IncomingStarts[cell+1];edge++)
             {
-                int previous=_aiGraph.IncomingEdges[edge];
-                if(_aiPursuit[previous]>=0||(!throughCover&&previous!=openStart&&BotCoverAt(previous)))continue;
+                int previous=graph.IncomingEdges[edge];
+                if(_aiPursuit[previous]>=0||(!throughCover&&BotCoverAt(previous)))continue;
                 _aiPursuit[previous]=_aiPursuit[cell]+1;_aiQueue[tail++]=previous;
             }
         }
@@ -65,19 +68,19 @@ public sealed partial class BlastSession
         if (ghost.Falling) return; // retain the approach direction for air correction
         ghost.Input = default;
         if (ghost.StunTimer > 0 || ghost.Airborne) return;
-        int start = _aiGraph.Cell(ghost.X, ghost.Z, ghost.Y);
-        if (start < 0 || !_aiGraph.Walkable[start]) return;
+        var graph = _aiGhostGraph ??= NavigationGraph.ForGhost(_stage);
+        int start = graph.Cell(ghost.X, ghost.Z, ghost.Y);
+        if (start < 0 || !graph.Walkable[start]) return;
 
-        // Ghosts can cross bombs and blasts, but use the same directed terrain
-        // edges as living players to find a rival they can actually reach.
+        // Ghost routes ignore cover and interior pillars, but preserve directed drops.
         Array.Fill(_aiPursuit, -1);
         int tail = 0;
         BlastPlayer? nearby = null;
         foreach (var rival in _players.Values)
         {
             if (!CanTargetHost(ghost, rival)) continue;
-            int cell = _aiGraph.Cell(rival.X, rival.Z, rival.Y);
-            if (cell < 0 || !_aiGraph.Walkable[cell] || BotCoverAt(cell)) continue;
+            int cell = graph.Cell(rival.X, rival.Z, rival.Y);
+            if (cell < 0 || !graph.Walkable[cell]) continue;
             if (cell == start)
             {
                 if (Math.Abs(ghost.Y - rival.Y) >= GripHeight) continue;
@@ -95,13 +98,13 @@ public sealed partial class BlastSession
             ghost.Input = GhostInputToward(nearby.X - ghost.X, nearby.Z - ghost.Z, PlayerSpeed * dt);
             return;
         }
-        BotExpandPursuit(tail, throughCover: false, openStart: start);
+        BotExpandPursuit(graph, tail, throughCover: true);
         int waypoint = -1;
         if (_aiPursuit[start] > 0)
         {
             for (int d = 0; d < 4; d++)
             {
-                int next = _aiGraph.Edges[start * 4 + d];
+                int next = graph.Edges[start * 4 + d];
                 if (next < 0 || _aiPursuit[next] != _aiPursuit[start] - 1) continue;
                 waypoint = next;
                 break;
@@ -113,9 +116,9 @@ public sealed partial class BlastSession
             float distance = Dist2(ghost.X, ghost.Z, previous.X, previous.Z);
             for (int d = 0; d < 4; d++)
             {
-                int next = _aiGraph.Edges[start * 4 + d];
-                if (next < 0 || BotCoverAt(next)) continue;
-                float nextDistance = Dist2(_aiGraph.X(next) + .5f, _aiGraph.Z(next) + .5f, previous.X, previous.Z);
+                int next = graph.Edges[start * 4 + d];
+                if (next < 0) continue;
+                float nextDistance = Dist2(graph.X(next) + .5f, graph.Z(next) + .5f, previous.X, previous.Z);
                 if (nextDistance <= distance) continue;
                 waypoint = next;
                 distance = nextDistance;
@@ -123,8 +126,8 @@ public sealed partial class BlastSession
         }
         if (waypoint < 0) return;
 
-        float x = _aiGraph.X(waypoint) + .5f, z = _aiGraph.Z(waypoint) + .5f;
-        float centerX = _aiGraph.X(start) + .5f, centerZ = _aiGraph.Z(start) + .5f;
+        float x = graph.X(waypoint) + .5f, z = graph.Z(waypoint) + .5f;
+        float centerX = graph.X(start) + .5f, centerZ = graph.Z(start) + .5f;
         if (x != centerX && Math.Abs(ghost.Z - centerZ) > .07f) x = centerX;
         if (z != centerZ && Math.Abs(ghost.X - centerX) > .07f) z = centerZ;
         ghost.Input = GhostInputToward(x - ghost.X, z - ghost.Z, PlayerSpeed * dt);

@@ -14,6 +14,7 @@ public static class GutterRules
     public const float IrisChargeAt=4.5f;
     public const float IrisShotAt=5.75f;
     public const float IrisShotSeconds=.19f;
+    public const float IrisHitRadius=.55f;
     public const float IrisSplashSeconds=.28f;
     public const float IrisImpactAt=IrisShotAt+IrisShotSeconds;
     public const float CapHeight=2;

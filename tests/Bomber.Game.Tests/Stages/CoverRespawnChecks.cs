@@ -121,6 +121,26 @@ internal static class CoverRespawnChecks
                 "The ghost was left inside solid cover.");
         });
 
+        test("already active ghosts can stay inside returning cover and walk out", () =>
+        {
+            var match = Match(seconds: 5, ghosts: true);
+            long brokenAt = BreakBlock(match);
+            TapBomb(match, 0);
+            Step(match, 90);
+            Require(Player(match, 0).GetProperty("ghost").GetBoolean() && !Standing(match),
+                "The opener must become a ghost before the block returns.");
+            Walk(match, 0, 5.5f);
+            var before = Player(match, 0);
+            Step(match, (int)(brokenAt + 150 - match.TickNumber));
+            var after = Player(match, 0);
+            Require(Standing(match) && after.GetProperty("alive").GetBoolean() && after.GetProperty("ghost").GetBoolean() &&
+                after.GetProperty("x").GetSingle() == before.GetProperty("x").GetSingle() &&
+                after.GetProperty("y").GetSingle() == before.GetProperty("y").GetSingle(),
+                "Returning cover should not relocate a ghost already inside its footprint.");
+            Walk(match, 0, 6.5f);
+            Require(Standing(match), "Walking out of the restored block destroyed it.");
+        });
+
         test("Hurry cancels a warning when the wall closes its cell", () =>
         {
             var match = Match(seconds: 10, hurry: true);

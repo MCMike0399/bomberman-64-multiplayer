@@ -574,9 +574,12 @@ cover, captures its fall/landing, then records an unlatched ghost crown drop
 and the rendered climb, grip and release. Run
 `dotnet run --project tests/Bomber.Game.Tests -- --traversal` for opposed and
 sideways tug, preserved stage pickups, the 2.5-second expiry, voluntary release,
-re-approach and shake-off.
+re-approach and shake-off. It also checks that free ghosts cross intact cover
+at boulder and ice-cone heights and cross interior pillars at floor level,
+while living hosts and arena boundaries still block passage.
 `dotnet run --project tests/Bomber.Ai.Tests -- --ghost-checks` verifies a CPU
-comes back from a blast, routes around a wall, and tugs a host toward a lit bomb.
+comes back from a blast, takes a direct route through a pillar to its host,
+and tugs the host toward a lit bomb.
 Run `--soak --ghosts --stage=greedy-trap` for a mixed-difficulty CPU match
 matrix with ghost comeback enabled. The receipt counts the ticks CPUs spent
 gripping living hosts.
@@ -734,7 +737,10 @@ to Top Rules and observes a host's lower-story traversal from its peer.
 The graphical `top-rules` journey also parks a live player beside the near rim
 on the lower court. It checks that the rendered gloves appear at both aspect
 ratios and on Low at Night. The ordinary camera and movement input are used
-throughout this witness.
+throughout this witness. Darker Night lighting makes the gloves miss the
+daytime brightness cutoff on both Metal and Vulkan. The Night check keeps the
+chroma floor and requires at least 20 more glove pixels than a second capture
+with just the wall opening closed, at the same lighting and camera position.
 
 For focused castle changes, `--scenario top-rules-regression` runs the eight
 affected graphical journeys: first-use rendering, graphics settings, lighting,

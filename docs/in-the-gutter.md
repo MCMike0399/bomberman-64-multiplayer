@@ -53,13 +53,14 @@ closure, so closed-column lethality is checked every tick as well as on each
 new closure. Practice and disabled sudden death retain the normal exclusions.
 
 Complete snapshots carry time, seed, round, current speed and an optional eye
-aim in the Gutter object. At 4.5 seconds into each nine-second cycle the eye
-locks onto an occupied cap first, rotating seat priority each cycle. A square
-warning marks the whole cap. The jet launches at 5.75 seconds and crosses the
-court in 0.19 seconds. It pushes grounded occupants inward toward clear landing areas
-and leaves their hearts intact. Stepping off the cap before impact evades it. Once
-the caps are clear the eye aims decorative shots at grounded players in the
-court. PeerFrameRules bounds the existing fields and accepts frames without
+aim in the Gutter object. At 4.5 seconds into each nine-second cycle the
+songbird marks the chosen player's position, favoring occupied caps and rotating
+seat priority each cycle. The mark stays fixed through the wind-up and the
+0.19-second flight. At impact, a grounded player on the marked cap must be
+within 0.55 cells of the mark to take a short inward bump. Moving sideways on
+the cap can evade it. The bump doesn't damage or stun, though a player near the
+edge can still fall normally. Shots aimed into the court remain decorative.
+Peer frames keep the same validated eye fields and still accept frames without
 an eye.
 
 ## Copper Lock presentation
@@ -74,13 +75,15 @@ separate islet and sharp spillway fins are removed.
 Four burgundy bollards retain their original two-cell support footprints,
 rounded cream caps and recessed brass mooring rings. Half-round cream end
 coping stays inside the original nonwalkable perimeter crowns. The enamel
-songbird turns independently of the current. The seam in its bill lights during
-charge and is the visual origin of the pressure jet. A service shed and an
-aerated spillway make the lock read as a working waterway. Camera fitting includes
+songbird turns independently of the current. It draws back with raised wings,
+holds its aim, then opens its bill and snaps forward to fire a short water dart
+from the lit seam. The bird recoils while the dart crosses to the amber ring and
+splashes at that same point. A service shed and an aerated spillway make the
+lock read as a working waterway. Camera fitting includes
 the core envelope and eight-player HUD clearance. Miniatures scale that silhouette.
 
-Surface ripples, wakes at posts and cover, and drifting leaves follow the
-accepted current without arrows. Westward current turns only the west drive
+Surface ripples and wakes at posts and cover show the accepted current without
+arrows or loose floating leaf meshes. Westward current turns only the west drive
 wheel and lights its axle, gantry rail, engine link and work lamp. Eastward current
 mirrors that behavior. The painted wheel marks and emissive inlays remain
 visible on Low. Calm stops both wheels and extinguishes both sets of lights
@@ -94,6 +97,22 @@ mosaic stays quiet. The core service bank, enamel eye and copper feed pipe
 remain visible on Low. Medium and High add outfall whitewater and an outboard
 vertical feed pulse whose strength follows the accepted current's magnitude.
 The vertical pulse leaves the left/right drift cues to the gates and water.
+
+The outer water has its own small work site. A blue-hulled lighter carries
+strapped drums, a tarped bundle and a deck winch. It is tied to a freestanding
+three-pile mooring with a level gauge and a steady lens, offset on the opposite
+side from the lockkeeper's bank. The lighter rocks on the lower waterline, the
+piles stay fixed, and the line follows both anchor points. The group has no
+collision, doesn't affect the current or the camera, and pauses with the match.
+Medium and High render it. Low and the setup miniature still omit optional
+scenery.
+
+The working silhouette and secondary cargo grouping build on
+[Ricco Harbor's first episode](https://www.dailymotion.com/video/x89nk9z),
+where a broad workboat, short bollards and cargo each read as a distinct shape
+alongside Mario's route. The gaps between the lighter, pile cluster and gate borrow the
+readability of [Floaty Fun Water Park's rotating diorama](https://www.gamereactor.eu/video/204284/Captain%2BToad%2BTreasure%2BTracker%2BMission%2B2-5%2BFloaty%2BFun%2BWater%2BPark%2BGameplay/).
+The layout, meshes, colors and mooring motion are original to Blast Circuit.
 
 Both owned water nodes are physically centered, with localized meshes and
 preserved world positions/UVs. The shared shader's radial reflection reach

@@ -295,6 +295,7 @@ void fragment(){
             Box(landing,new(x,.52f,.91f),new(.14f,.69f,.14f),timber,.02f);
             Box(landing,new(x,.90f,.91f),new(.25f,.23f,.25f),_greedyHouseWindows!,.045f);
             Box(landing,new(x,1.04f,.91f),new(.31f,.09f,.31f),brass,.035f);
+            NightPool(landing,"LandingLanternLight",new(x,.95f,1.05f),.8f,2.8f);
         }
     }
 

@@ -20,7 +20,7 @@ public partial class PlaytestDriver
         (BlastStages.BlizzardBattle,["PineTree","GlacierPeak","WinterTree","ExteriorSnowfall"]),
         (BlastStages.GreedyTrap,["GreedyWestRowboat","GreedyEastRowboat","Sailboat","Gull"]),
         (BlastStages.FieldOfGrass,["HayRick"]),
-        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockSongbirdHead","CopperLockOuterWater","LockkeeperServiceBank"]),
+        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockSongbirdHead","CopperLockOuterWater","LockkeeperServiceBank","CopperLockHarborLife","CopperLockWorkLighter","CopperLockMooringDolphin"]),
         (BlastStages.SeaSick,["Gull"]),
         (BlastStages.LostAtSea,["SunkenWreck","SurfacingSeaTurtle","DriftingBottle","GiantClam"]),
         (BlastStages.CircuitGarden,["Jetty","Buoy","Gull"]),
@@ -110,7 +110,7 @@ public partial class PlaytestDriver
                 await KeyPress(Key.Escape);await Frames(3);
                 var nodes=AuditDescendants(terrain.Scenery!).OfType<Node3D>().ToDictionary(n=>n,n=>n.Transform);
                 var copper=stage==BlastStages.InTheGutter?AuditDescendants(terrain).OfType<Node3D>()
-                    .Where(n=>n.Name=="CopperLockIrisGimbal"||n.Name.ToString().StartsWith("CopperLockDriveGear")||n.Name.ToString().StartsWith("CopperLockDriftingLeaf"))
+                    .Where(n=>n.Name=="CopperLockIrisGimbal"||n.Name.ToString().StartsWith("CopperLockDriveGear"))
                     .ToDictionary(n=>n,n=>n.Transform):[];
                 float copperClock=terrain.GutterWakeMaterial?.GetShaderParameter("current_clock").AsSingle()??0;
                 var materials=AuditDescendants(terrain.Scenery!).OfType<MeshInstance3D>().Select(n=>n.MaterialOverride)
@@ -171,8 +171,8 @@ public partial class PlaytestDriver
 
         var problems=AuditModelProblems(presentation,out int meshes,out int vertices);
         Event("scenery-geometry",new{stage,meshes,vertices,motions=terrain.SceneryMotionCount,problems=problems.Take(5)});
-        // Copper Lock's machinery/channel are integrated core terrain; it has
-        // no separate island dressing. Audit that real presentation, not padding.
+        // The Gutter has integrated lock machinery as well as optional outer
+        // harbor props. Both contribute to the battle-camera presentation.
         // Hollow intentionally keeps one compact hay mesh; its core stile, terrain
         // and gameplay foliage have their own actual-mesh and support checks.
         bool observatory=stage==BlastStages.LostAtSea;
@@ -215,6 +215,13 @@ public partial class PlaytestDriver
         var canopy=hollow?AuditDescendants(terrain).OfType<MultiMeshInstance3D>().Single(n=>n.Name=="ConcealingMeadow").MaterialOverride as ShaderMaterial:null;
         float canopyClock=canopy?.GetShaderParameter("ambient_clock").AsSingle()??0;
         await Frames(24);
+        if(copper)
+        {
+            var lighter=scenery.GetNode<Node3D>("CopperLockHarborLife/CopperLockWorkLighter");
+            var dolphin=scenery.GetNode<Node3D>("CopperLockHarborLife/CopperLockMooringDolphin");
+            Check(!lighter.Transform.IsEqualApprox(tracked[lighter])&&dolphin.Transform.IsEqualApprox(tracked[dolphin]),
+                "the moored lighter rocks while its freestanding piles stay fixed");
+        }
         int moved=tracked.Count(p=>GodotObject.IsInstanceValid(p.Key)&&!p.Key.Transform.IsEqualApprox(p.Value));
         Check(hollow?canopy!.GetShaderParameter("ambient_clock").AsSingle()>canopyClock:moved>0,
             $"world life advances over real frames: {stage} moved={moved}; hollow uses the core meadow breeze");
@@ -232,19 +239,18 @@ public partial class PlaytestDriver
             // Tiny snowflakes deliberately pass over the court, like its existing
             // weather. Solid props must still satisfy every standing-volume check.
             if(geometry.GetParent() is BlizzardWeather)continue;
-            // Copper's intentionally floor-level water/foam/leaves are current
+            // Copper's intentionally floor-level water/foam are current
             // cues, not solid scenery. Its structural pieces still pass below.
             string kind=geometry.Name.ToString();
-            if(presentation!=null&&(kind.Contains("Water",StringComparison.Ordinal)||kind is "CopperLockFoamWake" or "CopperLockIrisJet" or "CopperLockIrisSplash"||
-                geometry.GetParent().Name.ToString().StartsWith("CopperLockDriftingLeaf",StringComparison.Ordinal)))continue;
+            if(presentation!=null&&(kind.Contains("Water",StringComparison.Ordinal)||kind is "CopperLockFoamWake" or "CopperLockIrisJet" or "CopperLockIrisSplash"))continue;
             if(!geometry.IsVisibleInTree())continue;
             if(presentation!=null&&geometry is MeshInstance3D { Mesh:{} overlay })
             {
                 var bounds=(inverse*geometry.GlobalTransform)*overlay.GetAabb();
-                // Stream markings and the cap outline are thin surface effects.
+                // Stream markings and the shot telegraph are thin surface effects.
                 if(kind=="CopperLockSurfaceStream"&&bounds.Size.Y<.001f&&bounds.End.Y<=.06f)continue;
-                if(geometry.GetParent().Name=="CopperLockPressureWarning"&&bounds.Size.Y<.02f&&
-                    bounds.End.Y<=GutterRules.CapHeight*TempleStageView.HeightScale+.065f)continue;
+                if(kind=="CopperLockPressureWarning"&&bounds.Size.Y<=.051f&&
+                    bounds.End.Y<=GutterRules.CapHeight*TempleStageView.HeightScale+.07f)continue;
             }
             // Test each tuft/star rather than the MultiMesh's union: a perimeter
             // planting surrounds the court but none of its instances occupies it.

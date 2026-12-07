@@ -43,6 +43,7 @@ public partial class PlaytestDriver
                 foreach(var preset in new[]{GraphicsPreset.Low,GraphicsPreset.Medium,GraphicsPreset.High})
                 {
                     await SelectGraphics(preset);CheckFraming(BlastStages.InTheGutter,GetWindow().Size);
+                    if(preset!=GraphicsPreset.Low)CheckGutterHarborFraming(terrain);
                     var material=(ShaderMaterial)terrain.GetNode<MeshInstance3D>("GutterShallowWater").MaterialOverride;
                     Check(material.Shader==ArtMaterials.GutterWaterShaderFor(preset),"Gutter water follows the shared "+preset+" water identity");
                     await Capture("in-the-gutter-"+GraphicsQuality.ToWire(preset));
@@ -51,7 +52,11 @@ public partial class PlaytestDriver
                 await SelectLocalLighting(StageTime.Midday);
                 var camera=_root.GetViewport().GetCamera3D()!;var pose=camera.Transform;
                 camera.Position=new(29,21,32);camera.LookAt(new Vector3(10.5f,.8f,10.5f));
-                await Capture("in-the-gutter-oblique-inspection");camera.Transform=pose;
+                await Capture("in-the-gutter-oblique-inspection");
+                // The lock inspection crops the eastern outer water. Move the
+                // inspection camera only, leaving normal battle framing intact.
+                camera.Position=new(31.5f,5.5f,5.6f);camera.LookAt(new Vector3(24.9f,-.35f,-1.5f));
+                await Capture("in-the-gutter-harbor-inspection");camera.Transform=pose;
             }
             _root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:0,SuddenDeath:false)
@@ -63,28 +68,51 @@ public partial class PlaytestDriver
             Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);
             Check(State.GetProperty("bombs").GetArrayLength()>0,"ordinary primary input places a live bomb in the current");
             await Capture("in-the-gutter-current-and-bomb");
+            // Keep the shallow-court player out of the bomb blast so the hit
+            // witness cannot accidentally observe a respawn on the first cap.
+            Input(0,new PlayerInput(0,-1));await Frames(26);Input(0,default);
             await KeyPress(Key.Escape);var paused=State.GetProperty("gutter").GetProperty("time").GetSingle();int snapshots=_root.SnapshotCount;
             await Frames(12);
             Check(_root.SnapshotCount==snapshots&&State.GetProperty("gutter").GetProperty("time").GetSingle()==paused,"pause freezes accepted current schedule");
             await ActivateNamed("ResumeGame");
             var jet=(MeshInstance3D)LightingArena.FindChild("CopperLockIrisJet",true,false)!;
             var splash=(MeshInstance3D)LightingArena.FindChild("CopperLockIrisSplash",true,false)!;
+            var warning=(Node3D)LightingArena.FindChild("CopperLockPressureWarning",true,false)!;
+            var bird=(Node3D)LightingArena.FindChild("CopperLockSongbirdBody",true,false)!;
             await WaitState(s=>s.GetProperty("gutter").GetProperty("eye").GetProperty("locked").GetBoolean(),
-                "iris locks aim before the pressure burst",200);
+                "songbird locks a point before the pressure burst",200);
             var target=State.GetProperty("gutter").GetProperty("eye");
-            Check(target.GetProperty("y").GetSingle()==GutterRules.CapHeight&&
-                LightingArena.FindChild("CopperLockPressureWarning",true,false) is Node3D { Visible:true },
-                "occupied cap is marked before the eye fires");
+            var targetXZ=new Vector2(target.GetProperty("x").GetSingle(),target.GetProperty("z").GetSingle());
+            var camper=State.GetProperty("players")[1];
+            static Vector2 Xz(Vector3 point)=>new(point.X,point.Z);
+            Check(target.GetProperty("y").GetSingle()==GutterRules.CapHeight&&warning.Visible&&
+                Xz(warning.Position).IsEqualApprox(targetXZ)&&
+                targetXZ.IsEqualApprox(new(camper.GetProperty("x").GetSingle(),camper.GetProperty("z").GetSingle())),
+                "the dry-cap ring marks the actual camper rather than the entire cap");
             await Capture("in-the-gutter-iris-lock",0);
-            await WaitState(_=>jet.Visible,"accepted eye lock launches a visible pressure jet",45);
+            var trackingPose=bird.Transform;
+            await WaitState(s=>s.GetProperty("gutter").GetProperty("time").GetSingle()>=GutterRules.IrisShotAt-.24f,
+                "the bird draws back before firing",45);
+            Check(!bird.Transform.IsEqualApprox(trackingPose)&&!jet.Visible,"wind-up changes the bird pose before release");
+            await Capture("in-the-gutter-iris-windup",0);
+            await KeyPress(Key.Escape);
+            var pausedPose=bird.Transform;
+            await Frames(12);
+            Check(bird.Transform.IsEqualApprox(pausedPose)&&!jet.Visible,"pause holds the bird's wind-up before the shot");
+            await ActivateNamed("ResumeGame");
+            await WaitState(_=>jet.Visible,"accepted aim launches a visible water dart",45);
             var initialJet=jet.Position;
             await Frames(1);
-            Check(jet.Position.DistanceTo(initialJet)>.1f,"pressure jet travels toward the locked target");
+            var advance=jet.Position-initialJet;
+            Check(jet.Visible&&advance.Length()>.1f&&Xz(advance).Normalized().Dot((targetXZ-Xz(initialJet)).Normalized())>.99f,
+                "the water dart travels straight toward the marked point");
             await Capture("in-the-gutter-iris-jet",0);
-            await WaitState(_=>splash.Visible,"pressure jet arrives as a visible splash",35);
+            await WaitState(_=>splash.Visible,"water dart arrives as a visible splash",35);
+            Check(Xz(splash.Position).IsEqualApprox(targetXZ)&&!warning.Visible,"splash replaces the ring at the exact marked point");
             await WaitState(s=>s.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="gutter-pressure"),
-                "the pressure hit shoves a player off the warned cap",40);
-            Check(Player.GetProperty("alive").GetBoolean(),"the player who reached the court stays safe from the pressure shot");
+                "a stationary camper takes the non-damaging pressure hit",40);
+            Check(Player.GetProperty("alive").GetBoolean()&&Player.GetProperty("y").GetSingle()==0,
+                "the player who reached the court stays safe from the pressure shot");
             await Capture("in-the-gutter-iris-splash");
             _root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:7,SuddenDeath:false),1);
@@ -93,6 +121,7 @@ public partial class PlaytestDriver
             for(int n=0;n<300&&_root.ScreenName=="Match";n++)
             {bomb|=State.GetProperty("bombs").GetArrayLength()>0;blast|=State.GetProperty("hazards").GetArrayLength()>0;await Frames(1);}
             Check(bomb&&blast,"CPU players leave posts and create real bombs and explosions");
+            if(!_headless)CheckGutterHarborFraming(AuditDescendants(LightingArena).OfType<TempleStageView>().Single());
             await Capture("in-the-gutter-eight-player-battle");_root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:0,RoundSeconds:60,Ghosts:false)
                 {Advanced=new AdvancedRules{BlockPercent=0}},8);
@@ -116,6 +145,22 @@ public partial class PlaytestDriver
         {
             Input(0,default);Input(1,default);_root.Navigate("Modes");await Frames(3);
             if(!_headless){await SelectGraphics(quality);await SelectLocalLighting(lighting);}
+        }
+    }
+
+    private void CheckGutterHarborFraming(TempleStageView terrain)
+    {
+        var harbor=terrain.Scenery!.GetNode<Node3D>("CopperLockHarborLife");
+        var camera=GetViewport().GetCamera3D()!;
+        var viewport=GetViewport().GetVisibleRect();
+        var openWater=viewport.Grow(-8);
+        foreach(var name in new[]{"CopperLockWorkLighter","CopperLockMooringDolphin"})
+        {
+            var prop=harbor.GetNode<Node3D>(name);
+            var bounds=AuditSubtreeBounds(prop,harbor.GlobalTransform);
+            var center=camera.UnprojectPosition(bounds.GetCenter());
+            Check(prop.IsVisibleInTree()&&openWater.HasPoint(center)&&center.Y>viewport.Size.Y*.13f,
+                $"ordinary Gutter framing shows {name} below the HUD at {center}");
         }
     }
 

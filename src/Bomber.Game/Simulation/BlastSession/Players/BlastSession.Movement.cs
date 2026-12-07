@@ -86,7 +86,7 @@ public sealed partial class BlastSession
         var cell = _stage.AtHeight((int)MathF.Floor(p.X), (int)MathF.Floor(p.Z),previousY);
         var ground=PlayerLandingHeight(p.X,p.Z,previousY);
         if(ground<previousY-.05f&&
-            (!CellsConnected(originX,originZ,(int)MathF.Floor(p.X),(int)MathF.Floor(p.Z),previousY)||
+            (!CellsConnected(originX,originZ,(int)MathF.Floor(p.X),(int)MathF.Floor(p.Z),previousY,p.Ghost)||
                 previousY>_stage.SurfaceAt(startX,startZ,previousY)+.05f))
         {
             p.Airborne=true;p.Falling=true;p.AirVY=0;
@@ -205,6 +205,10 @@ public sealed partial class BlastSession
     private bool PlayerOverlapsSoftBlock(int x,int z,float y)=>
         _softBlocks.IsAlive(x,z) && OverlapsCoverHeight(x,z,y,HeadHeight);
 
+    private bool PlayerObstacleBlocks(int x, int z, CellDef cell, BlastPlayer mover) =>
+        cell.Kind == CellKind.Pillar && !_stage.IsMovementSurface(x, z, cell, mover.Ghost) ||
+        !mover.Ghost && PlayerOverlapsSoftBlock(x, z, mover.Y);
+
     private bool CollidesWithSolid(float x, float z, BlastPlayer mover) =>
         CollidesWithSolid(x, z, mover, identifySingleTerrainBlocker: false, out _);
 
@@ -220,13 +224,14 @@ public sealed partial class BlastSession
             {
                 if (!CircleOverlapsCell(x, z, cx, cz)) continue;
                 var cell = _stage.AtHeight(cx, cz, mover.Y);
-                bool blocks = cell.Kind == CellKind.Pillar || PlayerOverlapsSoftBlock(cx, cz, mover.Y);
+                bool blocks = PlayerObstacleBlocks(cx, cz, cell, mover);
                 if (!blocks)
                 {
-                    bool deckOrUphill = _stage.DeckOverlaps(cx, cz, mover.Y,
-                        HeadHeight + (mover.CarryingPlayerId is null ? 0 : PlayerCarryHeight)) ||
-                        cell.IsPassable &&
-                        !CellsConnected((int)MathF.Floor(mover.X), (int)MathF.Floor(mover.Z), cx, cz, mover.Y) &&
+                    bool deckBlocks = _stage.DeckOverlaps(cx, cz, mover.Y,
+                        HeadHeight + (mover.CarryingPlayerId is null ? 0 : PlayerCarryHeight)) &&
+                        !GroundedRampLeadsOntoDeck(mover, cx, cz);
+                    bool deckOrUphill = deckBlocks || _stage.IsMovementSurface(cx, cz, cell, mover.Ghost) &&
+                        !CellsConnected((int)MathF.Floor(mover.X), (int)MathF.Floor(mover.Z), cx, cz, mover.Y, mover.Ghost) &&
                         _stage.SurfaceAt(Math.Clamp(x, cx + .001f, cx + .999f),
                             Math.Clamp(z, cz + .001f, cz + .999f), mover.Y) > mover.Y + .05f;
                     blocks = deckOrUphill && !EscapingCell(x, z, mover, cx, cz);
@@ -259,12 +264,22 @@ public sealed partial class BlastSession
         return terrainBlocker is not null;
     }
 
-    private bool CellsConnected(int ax, int az, int bx, int bz,float y=float.PositiveInfinity)
+    // A foot supported by a continuous upper ramp can meet the deck's top before
+    // the whole body clears its side. Airborne or lower approaches still hit the slab.
+    private bool GroundedRampLeadsOntoDeck(BlastPlayer mover, int x, int z)
+    {
+        int fromX=(int)MathF.Floor(mover.X),fromZ=(int)MathF.Floor(mover.Z);
+        return !mover.Airborne && _stage.At(fromX,fromZ).Kind==CellKind.Ramp &&
+            Math.Abs(mover.Y-_stage.SurfaceAt(mover.X,mover.Z))<=.05f &&
+            CellsConnected(fromX,fromZ,x,z);
+    }
+
+    private bool CellsConnected(int ax, int az, int bx, int bz,float y=float.PositiveInfinity,bool ghost=false)
     {
         if (ax == bx && az == bz) return true;
-        if (ax == bx || az == bz) return _stage.CanCross(ax, az, bx, bz,y);
-        return (_stage.CanCross(ax, az, bx, az,y) && _stage.CanCross(bx, az, bx, bz,y)) ||
-            (_stage.CanCross(ax, az, ax, bz,y) && _stage.CanCross(ax, bz, bx, bz,y));
+        if (ax == bx || az == bz) return _stage.CanCross(ax, az, bx, bz,y,ghost);
+        return (_stage.CanCross(ax, az, bx, az,y,ghost) && _stage.CanCross(bx, az, bx, bz,y,ghost)) ||
+            (_stage.CanCross(ax, az, ax, bz,y,ghost) && _stage.CanCross(ax, bz, bx, bz,y,ghost));
     }
 
     private static bool CircleOverlapsCell(float x, float z, int cx, int cz, float radius = PlayerRadius)

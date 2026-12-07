@@ -38,7 +38,7 @@ judging how much of it survives play.
 | Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
-| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird outlines an occupied cap before its bill fires. |
+| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. A moored cargo lighter and timber piles balance the lockkeeper's bank across the outer water. |
 | Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
@@ -591,8 +591,10 @@ and [Saturn Bomberman's MeanieLand amusement park](https://manualzz.com/doc/2319
 `TempleStageView.UpAndDown.cs` builds pale stone piers, recessed square friezes,
 purple perimeter panels and six sloping flights with yellow landing arrows,
 a green summit mosaic, thin suspended links and the low four-panel deck.
-All geometry/materials are original procedural work. Bridge tiles render their
-`below` surfaces separately; no foundation may fill an underpass. Both camera
+All geometry/materials are original procedural work. The crown keeps its shallow
+frieze without a pillar. Its underside must reveal the lower stair landing and
+the crossed ramp silhouettes. Bridge tiles render their `below` surfaces
+separately; no foundation may fill an underpass. Both camera
 fitting and framing checks include lower surfaces and standing headroom.
 The 2026-10-25 correction separates paving from structural tops (including the
 crown) to prevent depth fighting. Up & Down has its own gray stone destructible
@@ -649,6 +651,22 @@ Midday has a higher sun and turquoise water; Afternoon uses amber light, longer
 shadows and mauve reflections; Night uses blue moonlight, indigo water and enough
 fill to retain silhouettes, stairs and aiming markers. All arenas reuse
 these profiles. Menu theatre lighting remains separately authored.
+
+On 2026-12-06 the user confirmed that Morning, Midday and Afternoon read correctly.
+The user asked for a darker Night that lets the small map lights shine. Night
+keeps the pearl moon hue but uses a much dimmer key, less ambient light, a navy
+sky and darker water. Its total light is now clearly below every daytime profile,
+so each map's night-only lamps, windows, lanterns and beacons stand out. Bomb
+lacquer rims, explosions and characters must remain readable against it.
+
+New night lamps use [TempleStageView.NightLamps](../../scripts/arena/stages/TempleStageView.NightLamps.cs).
+`NightGlass` reads as a dark pane by day and glows warm at Night on every preset.
+`NightPool` adds a small unshadowed warm light only at Night on Medium and High.
+It is omitted from miniatures and switches off live when the preset changes to Low.
+The first set covers the Field of Grass mill hut, the Rock Garden stone lanterns
+and windmill window, the Sunken Temple gate and tide float, the Greedy Trap
+landing, the Blizzard Battle camp, and the Sea Sick mast. In the Gutter and
+Up and Down will receive theirs after their concurrent layout work lands.
 
 `ArenaView` supplies a procedural sky radiance map for specular reflections.
 The fill is `LightOnly` so it cannot invent a second sun. Explicit ambient color
@@ -1105,8 +1123,10 @@ The generic Gutter waterworks prototype is superseded by the
 [Copper Lock shape study](../in-the-gutter.md#copper-lock-presentation):
 burgundy bollards with cream caps/rings, core cast sluice machines, a fish vane
 and an asymmetric inflow/spillway composition. Low keeps the body and machines.
-Accepted current drives foam/leaves and gear/vane motion. The 52-check native
-shape study is a checkpoint: independent review accepts the court but requests
+Accepted current drives surface ripples, foam and machinery. Loose amber
+leaves no longer appear. The songbird's anticipation, release and recoil use
+accepted stage time, and the dart departs from the bill's release pose. The
+52-check native shape study is a checkpoint: independent review accepts the court but requests
 a bounded machinery/setting revision and quieter water. It is not final art
 approval. Shared all-stage scenery checks include the quiet reed-bank exterior,
 Low core visibility and paused current cues.
@@ -1115,7 +1135,9 @@ Low core visibility and paused current cues.
 
 The [current contract](../in-the-gutter.md#copper-lock-presentation) keeps the
 approved bollards and court, connects the channel walls beneath the machinery,
-and removes the isolated bank/pointed spillway faces. Identity, outer water
+and removes the isolated bank/pointed spillway faces. The separate cargo lighter
+and mooring piles live in optional scenery, stay out of the court and don't
+change battle framing. Identity, outer water
 and warm work lamps remain core geometry on Low. Coherent Copper Lock
 reflections reduce outer-tower undersampling while retaining actual mirrors;
 other arenas keep the shared shader. Water nodes must remain centered because

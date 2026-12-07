@@ -59,6 +59,12 @@ public partial class TempleStageView
             {
                 var paint=ShipPaint("ae7a49",true);
                 ShipLathe(post,Vector3.Zero,[(0,.46f),(1.15f,.44f),(height-.25f,.34f),(height,.30f)],paint,"main-mast");
+                // A mast lantern lights the main deck at Night; the stern lantern stays the warmest.
+                var mastGlass=NightGlass(new("6b5a45"),new("ffc67b"),1.15f);
+                Box(post,new(0,height-.62f,.42f),new(.07f,.07f,.20f),paint,.01f).Name="MastLanternBracket";
+                Box(post,new(0,height-.80f,.55f),new(.20f,.26f,.20f),mastGlass,.035f).Name="MastLantern";
+                Box(post,new(0,height-.64f,.55f),new(.25f,.05f,.25f),paint,.015f);
+                NightPool(post,"MastLanternLight",new(0,height-.85f,.85f),1.5f,6.0f);
                 // Upper spar is cosmetic and exits the battle frame cleanly.
                 if(IncludeScenery)
                 {

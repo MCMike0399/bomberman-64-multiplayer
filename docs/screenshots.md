@@ -125,3 +125,15 @@ show the source playtest on R11, not the signed desktop packages.
 | --- | --- |
 | [Enamel songbird](images/release-0551/gutter-songbird.png) | `copper-lock-current` / `copper-lock-eye-inspection.png` |
 | [Current during battle](images/release-0551/gutter-current.png) | `in-the-gutter` / `in-the-gutter-eight-player-battle.png` |
+
+## v0.56.0 release screenshots
+
+The [v0.56.0 changelog](release-notes/v0.56.0.md) uses unedited 1280×800
+windowed Vulkan Forward+ viewport captures from the R11 feature playtests.
+They illustrate the changes in source rather than the signed installers.
+
+| Public image | Captured journey and frame |
+| --- | --- |
+| [Up & Down](images/release-0560/up-and-down.png) | PR #203, `up-and-down` / `up-and-down-battle-camera.png` |
+| [In the Gutter harbor](images/release-0560/gutter-harbor.png) | PR #202, `in-the-gutter` / `in-the-gutter-harbor-inspection.png` |
+| [Sunken Temple at Night](images/release-0560/sunken-temple-night.png) | PR #204, Night on High / `sunken-temple.png` |

@@ -30,7 +30,6 @@ public partial class TempleStageView : Node3D
     private bool _gutter;
     private float _gutterClock,_gutterFlow;
     private ShaderMaterial? _gutterWater,_gutterOceanWater,_gutterWakeMaterial;
-    private readonly List<(Node3D Leaf,float Phase)> _gutterLeaves=[];
     private readonly List<Node3D> _gutterGates=[];
     private readonly List<ShaderMaterial> _gutterMaterials=[];
     private bool _greedy;
@@ -124,6 +123,7 @@ public partial class TempleStageView : Node3D
         }
         ApplyWorkshopLighting(lighting);
         if(_seaSick)ApplyShipLighting(lighting);
+        ApplyNightLamps();
     }
     public void SetWaterLevel(float tierLevel)
     {

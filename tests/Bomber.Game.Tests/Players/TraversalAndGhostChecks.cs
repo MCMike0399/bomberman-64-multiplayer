@@ -177,6 +177,75 @@ internal static class TraversalAndGhostChecks
             Assert(Math.Abs(opposed/normal-.75f)<.02f,$"The host retained {opposed/normal:P0} of normal movement under a full opposing tug.");
             Assert(Math.Abs(F(P(m),"x")-F(P(m,1),"x"))<.02f&&Math.Abs(F(P(m),"z")-F(P(m,1),"z"))<.02f,"Latched ghost moved independently instead of following victim.");
         });
+        Check("free ghosts cross intact boulders, ice cover and pillars without crossing arena boundaries", () =>
+        {
+            foreach (var kind in new[] { CellKind.Pillar, CellKind.Water, CellKind.Void })
+            {
+                bool ice = kind != CellKind.Pillar;
+                var arena = PhaseArena(ice, kind);
+                var living = StartPhaseMatch(arena);
+                living.SetInput(0, new PlayerInput(1, 0));
+                Step(living, 60);
+                Assert(F(P(living), "x") < 5, "Intact cover stopped blocking the living player.");
+
+                var match = StartPhaseMatch(arena);
+                string cover = State(match).GetProperty("softBlocks").GetString()!;
+                Assert(Convert.FromBase64String(cover).Any(b => b != 0), "The traversal fixture has no cover.");
+                MakeGhost(match);
+                // Keep the last step short of the snapshot's two-decimal rounding seam.
+                match.SetInput(0, new PlayerInput(.93f, 0));
+                bool inCover = false, inPillar = false;
+                for (int i = 0; i < 85; i++)
+                {
+                    match.Tick();
+                    var ghost = P(match);
+                    float x = F(ghost, "x");
+                    inCover |= x >= 5 && x < 6;
+                    inPillar |= x >= 7 && x < 8;
+                    Assert(ghost.GetProperty("alive").GetBoolean() && ghost.GetProperty("ghost").GetBoolean() &&
+                        ghost.GetProperty("latchedTo").ValueKind == JsonValueKind.Null &&
+                        F(ghost, "y") == 0 && !ghost.GetProperty("airborne").GetBoolean(),
+                        "Phasing lifted, dropped, latched, or eliminated the free ghost.");
+                }
+                Assert(inCover && inPillar && F(P(match), "x") > 8, "The ghost did not walk through both obstacles.");
+                Assert(F(P(match), "x") < 10, $"The ghost entered the {kind} boundary.");
+                Assert(State(match).GetProperty("softBlocks").GetString() == cover, "Ghost contact destroyed intact cover.");
+            }
+        });
+        Check("a latched ghost cannot pull a living host through cover", () =>
+        {
+            var match = StartPhaseMatch(PhaseArena(false, CellKind.Pillar, nearbyHost: true));
+            MakeGhost(match);
+            match.SetInput(0, new PlayerInput(1, 0));
+            Step(match, 12);
+            Assert(P(match).GetProperty("latchedTo").GetString() == "local-1", "The ghost did not reach its host.");
+            match.SetInput(1, new PlayerInput(1, 0));
+            Step(match, 20);
+            Assert(F(P(match, 1), "x") < 5 && F(P(match), "x") == F(P(match, 1), "x"),
+                "A ghost grip let the host bypass its own collision.");
+            match.SetInput(0, new PlayerInput(1, 0, A: true));
+            Step(match, 20);
+            Assert(P(match).GetProperty("latchedTo").ValueKind == JsonValueKind.Null && F(P(match), "x") >= 6 &&
+                F(P(match, 1), "x") < 5, "Only the released ghost should be able to cross the cover.");
+        });
+        Check("a falling ghost can enter a pillar tile and land at its base", () =>
+        {
+            var arena = GameFixtures.FlatArena([(4, 3), (7, 7), (8, 8)]);
+            arena.Cells[4, 3] = CellDef.Floor2;
+            arena.Cells[3, 3] = CellDef.Pillar;
+            var match = StartPhaseMatch(arena);
+            MakeGhost(match);
+            match.SetInput(0, new PlayerInput(-1, 0));
+            for (int i = 0; i < 16 && !P(match).GetProperty("falling").GetBoolean(); i++) match.Tick();
+            Assert(P(match).GetProperty("falling").GetBoolean() && F(P(match), "x") < 4,
+                "The ghost could not begin a ledge fall over the pillar's footprint.");
+            match.SetInput(0, default);
+            Step(match, 25);
+            var ghost = P(match);
+            Assert(ghost.GetProperty("alive").GetBoolean() && !ghost.GetProperty("airborne").GetBoolean() &&
+                F(ghost, "x") is >= 3 and < 4 && F(ghost, "y") == 0,
+                "The ghost did not settle at the pillar's base.");
+        });
         Check("ghosts pass through a stage item and leave it for living players",()=>{
             var m=Match(withPickup:true);
             MakeGhost(m);
@@ -232,6 +301,24 @@ internal static class TraversalAndGhostChecks
             Assert(P(m).GetProperty("latchedTo").GetString()=="local-1","A fresh approach could not latch the old host again.");
         });
         return n;
+    }
+    static StageLayout PhaseArena(bool ice, CellKind boundary, bool nearbyHost = false)
+    {
+        var arena = GameFixtures.FlatArena([(2, 3), nearbyHost ? (4, 3) : (2, 7), (8, 8)], size: 11);
+        var stage = BlastStages.Get(ice ? BlastStages.BlizzardBattle : BlastStages.RockGarden);
+        arena.Cells[7, 3] = CellDef.Pillar;
+        arena.Cells[arena.Width - 1, 3] = new CellDef { Kind = boundary };
+        return new StageLayout
+        {
+            Id = arena.Id, Width = arena.Width, Height = arena.Height, Cells = arena.Cells, Spawns = arena.Spawns,
+            SoftBlockHeight = stage.SoftBlockHeight, FixedSoftBlocks = new HashSet<(int, int)> { (5, 3) }
+        };
+    }
+    static LocalMatch StartPhaseMatch(StageLayout arena)
+    {
+        var match = new LocalMatch(new MatchOptions { HumanPlayers = 3, BotPlayers = 0, SuddenDeath = false }, arena);
+        GameFixtures.Fight(match);
+        return match;
     }
     static LocalMatch Match(bool ledge=false,bool water=false,bool stone=false,bool corner=false,bool voidEdge=false,bool withPickup=false)
     {

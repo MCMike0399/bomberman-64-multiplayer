@@ -81,11 +81,20 @@ public sealed class StageLayout
 
     /// <summary>A shared edge is traversable only when its entire surface is continuous.
     /// This prevents side-entry into stairs and climbing vertical terrace walls.</summary>
-    public bool CanCross(int ax, int az, int bx, int bz, float y = float.PositiveInfinity)
+    public bool CanCross(int ax, int az, int bx, int bz, float y = float.PositiveInfinity) =>
+        CanCross(ax, az, bx, bz, y, ghost: false);
+
+    // Perimeter pillar tiles are the arena walls. Interior pillars have floor
+    // support at their base tier for ghosts, without opening a way up cliffs.
+    internal bool IsMovementSurface(int x, int z, CellDef cell, bool ghost) =>
+        cell.IsPassable || (ghost && cell.Kind == CellKind.Pillar &&
+            x > 0 && z > 0 && x < Width - 1 && z < Height - 1);
+
+    internal bool CanCross(int ax, int az, int bx, int bz, float y, bool ghost)
     {
         if (Math.Abs(ax - bx) + Math.Abs(az - bz) != 1) return ax == bx && az == bz;
         var a = AtHeight(ax, az, y); var b = AtHeight(bx, bz, y);
-        if (!a.IsPassable || !b.IsPassable) return false;
+        if (!IsMovementSurface(ax, az, a, ghost) || !IsMovementSurface(bx, bz, b, ghost)) return false;
         for (var i = 1; i <= 3; i++)
         {
             var u = i * .25f;
@@ -98,11 +107,14 @@ public sealed class StageLayout
     }
 
     /// <summary>Movement can leave a higher edge; returning upward still needs a ramp.</summary>
-    public bool CanWalk(int ax,int az,int bx,int bz,float y = float.PositiveInfinity)
+    public bool CanWalk(int ax,int az,int bx,int bz,float y = float.PositiveInfinity) =>
+        CanWalk(ax, az, bx, bz, y, ghost: false);
+
+    internal bool CanWalk(int ax,int az,int bx,int bz,float y,bool ghost)
     {
-        if(CanCross(ax,az,bx,bz,y))return true;
+        if(CanCross(ax,az,bx,bz,y,ghost))return true;
         var a=AtHeight(ax,az,y);var b=AtHeight(bx,bz,y);
-        if(Math.Abs(ax-bx)+Math.Abs(az-bz)!=1||!a.IsPassable||!b.IsPassable)return false;
+        if(Math.Abs(ax-bx)+Math.Abs(az-bz)!=1||!IsMovementSurface(ax,az,a,ghost)||!IsMovementSurface(bx,bz,b,ghost))return false;
         for(int i=1;i<=3;i++)
         {
             float u=i*.25f,x=ax!=bx?Math.Max(ax,bx):ax+u,z=az!=bz?Math.Max(az,bz):az+u;

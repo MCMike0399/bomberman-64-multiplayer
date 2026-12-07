@@ -28,7 +28,7 @@ public sealed partial class BlastSession
             var cap=GutterRules.SpawnCapAt(player.X,player.Y,player.Z);
             int rank=(player.Slot-first+8)%8+(cap.HasValue?0:8);
             if(rank>=bestRank)continue;
-            aim=cap is {} top?(top.X,GutterRules.CapHeight,top.Y):(player.X,player.Y,player.Z);
+            aim=(player.X,cap.HasValue?GutterRules.CapHeight:player.Y,player.Z);
             bestRank=rank;
         }
         return aim;
@@ -57,19 +57,24 @@ public sealed partial class BlastSession
         _gutterIrisFired=true;
         if(aim.Y!=GutterRules.CapHeight)return;
 
-        var cap=new Vector2(aim.X,aim.Z);
-        var inward=Vector2.Normalize(new Vector2(_stage.Width/2f,_stage.Height/2f)-cap);
+        var impact=new Vector2(aim.X,aim.Z);
+        var cap=GutterRules.SpawnCapAt(aim.X,aim.Y,aim.Z);
+        if(cap is null)return;
+
+        var inward=Vector2.Normalize(new Vector2(_stage.Width/2f,_stage.Height/2f)-impact);
         foreach(var player in _players.Values)
         {
-            if(!GutterIrisEligible(player)||GutterRules.SpawnCapAt(player.X,player.Y,player.Z)!=cap)continue;
+            if(!GutterIrisEligible(player)||GutterRules.SpawnCapAt(player.X,player.Y,player.Z)!=cap||
+                Vector2.DistanceSquared(new(player.X,player.Z),impact)>GutterRules.IrisHitRadius*GutterRules.IrisHitRadius)continue;
             if(player.CarryingPlayerId is {} carriedId&&_players.TryGetValue(carriedId,out var carried))ReleaseHeld(carried,"pressure");
             ClearKick(player);
             ClearThrowAim(player);
             player.Airborne=true;
-            player.Falling=false;
-            player.AirVY=3.25f;
-            player.AirVX=inward.X*5.8f;
-            player.AirVZ=inward.Y*5.8f;
+            // Use ledge-fall recovery so this nudge never becomes a thrown-player stun.
+            player.Falling=true;
+            player.AirVY=1.9f;
+            player.AirVX=inward.X*4.2f;
+            player.AirVZ=inward.Y*4.2f;
             Present("gutter-pressure",playerId:player.Id,x:player.X,y:player.Y,z:player.Z);
         }
     }

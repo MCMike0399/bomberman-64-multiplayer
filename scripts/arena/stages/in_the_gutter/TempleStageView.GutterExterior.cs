@@ -7,6 +7,8 @@ namespace BlastCircuit.Arena.Stages;
 
 public partial class TempleStageView
 {
+    private const float GutterOuterWaterline = -.96f;
+
     private void BuildCopperLockEnds(Material brick,Material cream,Material verdigris,Material brass,Material dark,Material mosaic)
     {
         var water=_gutterWater??throw new InvalidOperationException("Build the lock water before its channel ends.");
@@ -102,7 +104,7 @@ public partial class TempleStageView
         _gutterOceanWater=new ShaderMaterial{Shader=ArtMaterials.GutterOceanShaderFor(GraphicsQuality.Current),RenderPriority=-16};
         _gutterOceanWater.SetShaderParameter("seabed_height",-3.2f);
         _gutterOceanWater.SetShaderParameter("wind_strength",.35f);
-        GutterWaterPlane(this,"CopperLockOuterWater",-55,Width+55,-55,Depth+55,-.96f,_gutterOceanWater,90);
+        GutterWaterPlane(this,"CopperLockOuterWater",-55,Width+55,-55,Depth+55,GutterOuterWaterline,_gutterOceanWater,90);
         Box(this,new(Width/2f,-3.2f,Depth/2f),new(150,.05f,150),_art.Color(new Color("254c47"),.94f)).Name="CopperLockSeabed";
     }
 
@@ -138,6 +140,7 @@ public partial class TempleStageView
 
         var foam=_art.Color(new("a8c5b8"),.88f);
         BuildLockkeeperFeed(bank,patina,coping);
+        BuildGutterHarbor();
         var outfall=Prop(_scenery!,"LockOutfallWhitewater",new(Width+4.7f,-.925f,Depth*.5f));
         for(int i=0;i<10;i++)
         {

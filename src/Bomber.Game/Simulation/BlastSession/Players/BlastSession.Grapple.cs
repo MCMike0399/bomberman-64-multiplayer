@@ -92,8 +92,9 @@ public sealed partial class BlastSession
                 if(EscapingCell(x,z,p,cx,cz))continue;
                 if(_stage.DeckOverlaps(cx,cz,p.Y,HeadHeight))return true;
                 var cell=_stage.AtHeight(cx,cz,p.Y);
-                if(cell.Kind==CellKind.Pillar||PlayerOverlapsSoftBlock(cx,cz,p.Y))return true;
-                if(cell.IsPassable&&_stage.SurfaceAt(Math.Clamp(x,cx+.001f,cx+.999f),Math.Clamp(z,cz+.001f,cz+.999f),p.Y)>p.Y+.02f)return true;
+                if(PlayerObstacleBlocks(cx,cz,cell,p))return true;
+                if(_stage.IsMovementSurface(cx,cz,cell,p.Ghost)&&
+                    _stage.SurfaceAt(Math.Clamp(x,cx+.001f,cx+.999f),Math.Clamp(z,cz+.001f,cz+.999f),p.Y)>p.Y+.02f)return true;
             }
         return false;
     }

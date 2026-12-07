@@ -1,0 +1,101 @@
+using BlastCircuit.Rendering;
+using Godot;
+using static BlastCircuit.Rendering.ArtGeometry;
+
+namespace BlastCircuit.Arena.Stages;
+
+public partial class TempleStageView
+{
+    private void BuildGutterHarbor()
+    {
+        var harbor = Prop(_scenery!, "CopperLockHarborLife", Vector3.Zero);
+        var hullPaint = _art.Toy(new Color("3d5663"), .72f);
+        var rubbingRail = _art.Color(new Color("d0b996"), .82f);
+        var deck = _art.Color(new Color("987656"), .87f);
+        var timber = _art.Color(new Color("73564a"), .92f);
+        var iron = _art.Toy(new Color("3b4847"), .74f);
+        var copper = _art.Toy(new Color("b4744e"), .70f);
+        var brass = _art.Toy(new Color("c19b66"), .72f);
+        var rope = _art.Color(new Color("b39b75"), .90f);
+
+        // A blunt work lighter rides the lower, outer water. Its broad canvas
+        // cargo and cable gear give it a different silhouette from a sailboat.
+        var at = new Vector3(Width + 5.8f, GutterOuterWaterline, -1.8f);
+        const float heading = -.31f;
+        var lighter = Prop(harbor, "CopperLockWorkLighter", at, heading);
+        Vector2[] outline =
+        [
+            new(-1.67f, -.50f), new(-1.36f, -.76f), new(1.16f, -.76f), new(1.72f, -.45f),
+            new(1.72f, .45f), new(1.16f, .76f), new(-1.36f, .76f), new(-1.67f, .50f)
+        ];
+        MeshInstance3D Layer(float y, float thickness, float inset, Material paint)
+        {
+            var plate = Plate(lighter, new(0, y, 0), outline, thickness, paint);
+            plate.Basis = PresentationMath.Rotation(new(Mathf.Pi / 2, 0, 0), new(inset, inset, 1));
+            return plate;
+        }
+
+        Layer(-.085f, .30f, .94f, iron).Name = "CopperLockLighterDraft";
+        Layer(.095f, .34f, 1, hullPaint).Name = "CopperLockLighterHull";
+        Layer(.26f, .10f, 1.025f, rubbingRail).Name = "CopperLockLighterRubRail";
+        Layer(.319f, .035f, .92f, deck).Name = "CopperLockLighterDeck";
+
+        // Two strapped drums and a tarped load rather than cover-shaped crates.
+        foreach (float x in new[] { -.44f, .13f })
+        {
+            var drum = Prop(lighter, "CopperLockCargoDrum", new(x, .336f, .30f));
+            ShipLathe(drum, Vector3.Zero, [(0, .225f), (.06f, .24f), (.35f, .24f), (.41f, .225f)], copper, "gutter-cargo-drum");
+            foreach (float y in new[] { .09f, .31f })
+                ShipLathe(drum, new(0, y, 0), [(-.026f, .25f), (.026f, .25f)], brass, "gutter-drum-strap");
+            ShipLathe(drum, new(.07f, .416f, -.04f), [(0, .067f), (.018f, .067f)], iron, "gutter-drum-plug");
+        }
+
+        var tarp = _art.Color(new Color("6c9686"), .84f);
+        RoundedBox(lighter, new(.30f, .50f, -.33f), new(1.50f, .36f, .66f), tarp, .72f).Name = "CopperLockTarpedCargo";
+        Box(lighter, new(.02f, .66f, -.33f), new(.10f, .045f, .59f), rope, .018f);
+        Box(lighter, new(.61f, .65f, -.33f), new(.10f, .045f, .59f), rope, .018f);
+
+        var reel = Prop(lighter, "CopperLockDeckWinch", new(1.23f, .49f, .12f));
+        Box(reel, new(0, -.11f, 0), new(.52f, .09f, .59f), iron, .04f);
+        ShipLathe(reel, Vector3.Zero, [(-.22f, .18f), (.22f, .18f)], rope, "gutter-cable-spool")
+            .Basis = PresentationMath.Rotation(new(Mathf.Pi / 2, 0, 0));
+        foreach (float z in new[] { -.22f, .22f })
+            ShipLathe(reel, new(0, 0, z), [(-.034f, .225f), (.034f, .225f)], copper, "gutter-spool-flange")
+                .Basis = PresentationMath.Rotation(new(Mathf.Pi / 2, 0, 0));
+        Box(lighter, new(-1.42f, .39f, .02f), new(.27f, .11f, .125f), iron, .034f).Name = "CopperLockTowCleat";
+
+        // A dolphin is a freestanding cluster of piles that takes the mooring load.
+        var dolphin = Prop(harbor, "CopperLockMooringDolphin", at + new Vector3(-2.52f, 0, -.34f));
+        foreach (var pile in new[] { new Vector3(-.25f, 0, .1f), new Vector3(.21f, 0, .10f), new Vector3(0, -.09f, -.31f) })
+        {
+            ShipLathe(dolphin, pile, [(-2.3f, .155f), (.74f, .145f), (.82f, .115f)], timber, "gutter-mooring-pile");
+            ShipLathe(dolphin, pile, [(.65f, .156f), (.74f, .155f)], rubbingRail, "gutter-pile-cap");
+        }
+        RoundedBox(dolphin, new(0, .50f, -.045f), new(.82f, .15f, .71f), iron, .36f).Name = "CopperLockPileCollar";
+        Box(dolphin, new(-.25f, .33f, .27f), new(.21f, .53f, .06f), rubbingRail, .025f);
+        for (int i = 0; i < 4; i++)
+            Box(dolphin, new(-.25f, .16f + i * .11f, .306f), new(i % 2 == 0 ? .15f : .085f, .034f, .018f), hullPaint);
+        Box(dolphin, new(.21f, .78f, .10f), new(.21f, .095f, .21f), iron, .035f);
+        Box(dolphin, new(.21f, .85f, .10f), new(.13f, .085f, .13f), Glow(new Color("d4ab74"), .55f), .035f)
+            .Name = "CopperLockMooringLens";
+
+        var line = Box(harbor, Vector3.Zero, new(.048f, .048f, 1), rope);
+        line.Name = "CopperLockMooringLine";
+        line.CastShadow = GeometryInstance3D.ShadowCastingSetting.Off;
+        var eye = dolphin.Position + new Vector3(.30f, .48f, .08f);
+        void RockLighter(float time)
+        {
+            float lift = PresentationMath.Sin(time * 1.19f);
+            lighter.Position = at + Vector3.Up * (.036f * lift);
+            lighter.Basis = PresentationMath.Rotation(new(.032f * lift, heading + .026f * PresentationMath.Sin(time * .71f),
+                .018f * PresentationMath.Sin(time * 1.19f + .8f)));
+            var cleat = lighter.Transform * new Vector3(-1.42f, .44f, .02f);
+            var span = eye - cleat;
+            line.Position = (cleat + eye) * .5f;
+            line.Basis = Basis.LookingAt(span, Vector3.Up) * Basis.FromScale(new(1, 1, span.Length()));
+        }
+
+        RockLighter(0);
+        _sceneryMotion.Add(RockLighter);
+    }
+}

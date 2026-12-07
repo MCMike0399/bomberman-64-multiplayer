@@ -38,6 +38,16 @@ public partial class TempleStageView
         Box(pump,new(0,.11f,0),new(2.12f,.23f,1.91f),chalk,.13f);
         Box(pump,new(0,.70f,0),new(1.71f,1.10f,1.49f),umber,.10f);
         Box(pump,new(0,.62f,.761f),new(.48f,.89f,.046f),bark,.03f);
+        var hutGlass=NightGlass(new("3f4a47"),new("f2bd70"),1.25f);
+        foreach(int side in new[]{-1,1})
+        {
+            Box(pump,new(side*.56f,.82f,.752f),new(.36f,.34f,.04f),bark,.02f);
+            Box(pump,new(side*.56f,.82f,.768f),new(.26f,.24f,.03f),hutGlass,.015f).Name="MeadowPumpWindow";
+        }
+        Box(pump,new(.38f,1.16f,.86f),new(.05f,.05f,.26f),bark,.01f).Name="MeadowPumpLanternBracket";
+        Box(pump,new(.38f,1.02f,.97f),new(.17f,.22f,.17f),hutGlass,.03f).Name="MeadowPumpLantern";
+        Box(pump,new(.38f,1.15f,.97f),new(.22f,.05f,.22f),bark,.015f);
+        NightPool(pump,"MeadowPumpLanternLight",new(.30f,1.0f,1.35f),1.15f,3.6f);
         foreach(int side in new[]{-1,1})
         {
             PresentationMath.Orient(Box(pump,new(side*.44f,1.35f,0),new(1.11f,.17f,1.80f),roof,.031f),new(0,0,-side*.44f));

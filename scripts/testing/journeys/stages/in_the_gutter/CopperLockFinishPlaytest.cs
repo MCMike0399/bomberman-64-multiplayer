@@ -80,8 +80,8 @@ public partial class PlaytestDriver
                 "both drive wheels have a visible mark to follow through rotation");
             Check(terrain.FindChildren("CopperLockTravelLens", "", true, false).Count == 0,
                 "the end lamps no longer have direction glyphs");
-            var leaves = AuditDescendants(terrain).OfType<Node3D>()
-                .Where(node => node.Name.ToString().StartsWith("CopperLockDriftingLeaf")).ToArray();
+            Check(terrain.FindChildren("CopperLockDriftingLeaf*", "", true, false).Count == 0,
+                "no loose amber leaf meshes float over the ordinary court");
             var stream = (ShaderMaterial)terrain.GetNode<MeshInstance3D>("CopperLockSurfaceStream").MaterialOverride;
             static bool Lit(MeshInstance3D node) => node.IsVisibleInTree() &&
                 ((StandardMaterial3D)node.MaterialOverride).EmissionEnergyMultiplier > 1.25f;
@@ -103,8 +103,6 @@ public partial class PlaytestDriver
                 var pose = gear.Basis;
                 var idlePose = idleGear.Basis;
                 float streamStart = StreamDistance();
-                var leaf = leaves.OrderBy(node => Mathf.Abs(node.Position.X - terrain.Width / 2f)).First();
-                float leafStart = leaf.Position.X;
                 await Capture("copper-lock-current-" + end + captureSuffix + "-start", 0);
                 await Frames(12);
                 Check(direction * pose.X.Cross(gear.Basis.X).Z > .18f && idleGear.Basis.IsEqualApprox(idlePose),
@@ -112,10 +110,9 @@ public partial class PlaytestDriver
                 Check(direction * (StreamDistance() - streamStart) > .3f &&
                     Mathf.IsEqualApprox(stream.GetShaderParameter("flow").AsSingle(), AcceptedFlow() / GutterRules.CurrentSpeed),
                     "surface ripples travel " + end + " with the accepted current");
-                Check(direction * (leaf.Position.X - leafStart) > .15f &&
-                    Mathf.IsEqualApprox(terrain.GutterWakeMaterial!.GetShaderParameter("current").AsSingle(),
+                Check(Mathf.IsEqualApprox(terrain.GutterWakeMaterial!.GetShaderParameter("current").AsSingle(),
                         AcceptedFlow() / GutterRules.CurrentSpeed),
-                    "leaves and post wakes follow the " + end + " current");
+                    "post wakes follow the " + end + " current");
                 await Capture("copper-lock-current-" + end + captureSuffix);
             }
 
@@ -145,11 +142,18 @@ public partial class PlaytestDriver
             await CheckCurrent(-1, "west");
             await KeyPress(Key.Escape);
             var pausedGears = gears.Select(gear => gear.Basis).ToArray();
+            var harbor = terrain.Scenery!.GetNode<Node3D>("CopperLockHarborLife");
+            var lighter = harbor.GetNode<Node3D>("CopperLockWorkLighter");
+            var line = harbor.GetNode<Node3D>("CopperLockMooringLine");
+            var pausedLighter = lighter.Transform;
+            var pausedLine = line.Transform;
             float pausedDistance = StreamDistance();
             await Frames(12);
             Check(StreamDistance() == pausedDistance &&
                 gears.Select((gear, index) => gear.Basis.IsEqualApprox(pausedGears[index])).All(frozen => frozen),
                 "pausing holds water motion and both wheels in place");
+            Check(lighter.Transform.IsEqualApprox(pausedLighter)&&line.Transform.IsEqualApprox(pausedLine),
+                "pausing freezes both the lighter and its mooring line");
             await ActivateNamed("ResumeGame");
             await CheckCurrent(1, "east");
 

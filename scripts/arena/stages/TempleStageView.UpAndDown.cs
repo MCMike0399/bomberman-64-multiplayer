@@ -11,6 +11,9 @@ public partial class TempleStageView
     internal static bool IsUpAndDownPerimeter(int x, int z) =>
         x is 1 or 2 or 21 or 22 || z is 4 or 5 or 21 or 22;
 
+    internal static int UpAndDownCrownStart(StageLayout layout) => Enumerable.Range(0,layout.Height)
+        .First(z=>!IsUpAndDownPerimeter(10,z)&&layout.At(10,z).Tier==4&&layout.At(13,z).Tier==4);
+
     /// <summary>Original procedural stonework: suspended decks remain visibly open underneath.</summary>
     private void BuildUpAndDown()
     {
@@ -29,11 +32,13 @@ public partial class TempleStageView
         var brass=_art.Color(new("e6cf67"),.5f);
         var stonework=new Node3D {Name="UpAndDownStonework"};AddChild(stonework);
         int pierStart=Enumerable.Range(0,Depth).First(z=>(Layout.At(5,z).Below??Layout.At(5,z)).Tier==2);
-        var piers=new[]{(3,6,pierStart,23,2),(17,20,pierStart,23,2),(10,13,12,23,0),(10,13,7,10,4)};
-        // Three long piers, each rooted below the water. The crown is a separate
-        // thick cap above the central pier; bridges never receive these shafts.
+        int crownStart=UpAndDownCrownStart(Layout);
+        float crownZ=crownStart+2;
+        int lowDeckStart=Enumerable.Range(0,Depth).First(z=>Layout.AtHeight(12,z,0).IsPassable);
+        var piers=new[]{(3,6,pierStart,23,2),(17,20,pierStart,23,2),(10,13,lowDeckStart,23,0)};
+        // The crown is a suspended cap, with the descending flights and low deck visible beneath it.
         foreach(var (x0,x1,z0,z1,tier) in piers)Pier(x0,x1,z0,z1,tier);
-        var crown=Box(stonework,new(12,4*HeightScale-.51f,9),new(4,.66f,4),_masonry,.045f);
+        var crown=Box(stonework,new(12,4*HeightScale-.51f,crownZ),new(4,.66f,4),_masonry,.045f);
         crown.Name="Crown";
         for(int x=0;x<Width;x++)for(int z=0;z<Depth;z++)
         {
@@ -46,11 +51,11 @@ public partial class TempleStageView
             else if(cell.IsPassable)Tile(x,z,cell,false);
         }
         // Inlaid green crown, inset from the pale stone coping; no collision prop.
-        Box(stonework,new(12,4*HeightScale+.006f,9),new(3.36f,.012f,3.36f),_cobble,.01f).Name="CrownMosaic";
+        Box(stonework,new(12,4*HeightScale+.006f,crownZ),new(3.36f,.012f,3.36f),_cobble,.01f).Name="CrownMosaic";
         for(int side=-1;side<=1;side+=2)
         {
-            Box(stonework,new(12+side*1.72f,4*HeightScale+.015f,9),new(.055f,.025f,3.5f),brass,.008f);
-            Box(stonework,new(12,4*HeightScale+.015f,9+side*1.72f),new(3.5f,.025f,.055f),brass,.008f);
+            Box(stonework,new(12+side*1.72f,4*HeightScale+.015f,crownZ),new(.055f,.025f,3.5f),brass,.008f);
+            Box(stonework,new(12,4*HeightScale+.015f,crownZ+side*1.72f),new(3.5f,.025f,.055f),brass,.008f);
         }
         // The four dark panels distinguish the low reward deck through the high ring.
         foreach(float x in new[]{10.55f,12.45f})foreach(float z in new[]{22.25f,23.25f})
@@ -59,7 +64,7 @@ public partial class TempleStageView
             Box(stonework,new(x,.021f,z),new(.65f,.012f,.55f),purple,.012f);
         }
         // Recessed square friezes, kept entirely below the playable surfaces.
-        foreach(var (x0,x1,z0,z1,tier) in piers)
+        foreach(var (x0,x1,z0,z1,tier) in piers.Append((10,13,crownStart,crownStart+3,4)))
         {
             float y=tier*HeightScale-.43f;
             for(int x=x0;x<=x1;x++)
@@ -132,9 +137,10 @@ public partial class TempleStageView
                 Box(stonework,new(x+.5f,y+.012f,z+.14f),new(.59f,.012f,.024f),purpleLight);
             }
             // Entry arrows are inlays: they explain the flights without adding rails.
-            if(!bridge && cell.Tier==2)
+            if(!bridge && cell.Tier is 0 or 2)
                 for(int direction=-1;direction<=1;direction+=2)
-                    if(Layout.AtHeight(x+direction,z,cell.Tier).Kind==CellKind.Ramp)
+                    if(Layout.AtHeight(x+direction,z,cell.Tier).Kind==CellKind.Ramp &&
+                        Layout.CanCross(x,z,x+direction,z,cell.Tier))
                         Arrow(new(x+.5f,y+.018f,z+.5f),direction);
         }
         void Arrow(Vector3 at,int direction)
