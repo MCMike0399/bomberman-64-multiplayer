@@ -28,7 +28,7 @@ Two keyboard layouts are available. With one or two humans, gamepads can also co
 
 ![Movement lesson in Circuit Garden](docs/images/current/tutorial-lesson.png)
 
-Normal battles default to **first to two wins**, **one minute of regular play**, then **one minute of sudden death**. The last survivor wins the round. Ghost comeback lets eliminated players interfere with living opponents; ghosts cannot handle bombs. Raised floors, stairs, lower passages and falling all affect movement and bomb trajectories.
+Normal battles default to **first to two wins**, **one minute of regular play**, then **one minute of sudden death**. The last survivor wins the round. With ghost comeback, eliminated players can slip through cover, freestanding pillars and bombs to latch onto living opponents. Arena walls still block ghosts, and ghosts cannot handle bombs. Raised floors, stairs, lower passages and falling all affect movement and bomb trajectories.
 
 ## Arenas
 

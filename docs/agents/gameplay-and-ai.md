@@ -70,9 +70,10 @@ destruction by default. The host can select Off or 5–60 seconds in five-second
 steps. The final three seconds publish a white particle warning. The block
 becomes solid at the end of the cooldown and eliminates living occupants whose
 bodies intersect its volume, including players with a heart. A held player
-above the block survives and lands on top if their carrier is crushed. Ghosts
-caught inside move to nearby safe land, with distance measured in three
-dimensions. The block clears embedded pickups and bombs, releasing bomb
+above the block survives and lands on top if their carrier is crushed. If a
+living player becomes a ghost from the crush, they return to nearby safe land
+measured in three dimensions. Existing ghosts are unaffected by the returning
+block and can walk out. The block clears embedded pickups and bombs, releasing bomb
 capacity for their owners. Closed or submerged cells cancel pending returns.
 Round end clears cooldowns. Practice and lessons have no cover respawns.
 CPU navigation responds to the same three-second warning players see.
@@ -441,12 +442,15 @@ and the input guide; older iteration tables are historical.
   grabbing the same host again. Ghosts neither collect nor destroy pickups by
   touching them.
   Unlatched ghosts use ordinary gravity, air correction and unstunned landings
-  when leaving dry ledges; they cannot latch during the fall. Their water/void
-  boundary remains solid, including while airborne.
+  when leaving dry ledges and cannot latch during the fall. They pass through
+  breakable cover (including boulders and ice cones), freestanding interior
+  pillars and bombs without damaging them. Arena walls, water/void, cliffs
+  and suspended slabs keep their normal movement rules. A latched ghost rides
+  its host, which still collides with obstacles.
 - Breakable cover blocks only bodies intersecting its actual vertical span.
   A lower crate must not become an infinite wall at an upper ledge. Players and
   ghosts can fall onto its physical top, walk across it and fall off again;
-  same-height/taller crate sides remain solid. Use accepted foot height and the
+  same-height/taller crate sides remain solid for living players. Use accepted foot height and the
   stage's cover height, never rounded player tiers, for this collision. Cover
   on a suspended upper deck does not block the lower passage.
 - `StageLayout.AtHeight`/`SurfaceAt(x,z,y)` select bridge versus underpass from
@@ -710,8 +714,8 @@ and full-type assertions when integrating that change.
   route, a second field ignoring cover guides demolition; it grants no movement
   permission. Tactical search still enforces bodies, bombs, cover and timed safety.
   Reverse edges must preserve drops and separate bridge/underpass nodes.
-- Eliminated CPUs switch to ghost pursuit. They use directed terrain and steer
-  around cover toward available hosts, ignoring bomb and body blockers. While
+- Eliminated CPUs switch to ghost pursuit. They use directed terrain and can
+  take the same shortcuts through cover and interior pillars as human ghosts. While
   gripping, they push along their approach or toward a nearby visible lit bomb.
 - Remote opportunity checks force the oldest eligible remote to time zero in a
   separate danger field before approving its trigger, including visible chains

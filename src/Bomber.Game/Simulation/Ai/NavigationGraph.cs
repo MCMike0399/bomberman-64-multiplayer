@@ -7,6 +7,7 @@ namespace Bomber.Game.Simulation.Ai;
 internal sealed class NavigationGraph
 {
     private static readonly ConditionalWeakTable<StageLayout, NavigationGraph> Cache = new();
+    private static readonly ConditionalWeakTable<StageLayout, NavigationGraph> GhostCache = new();
     private readonly StageLayout _stage;
     private readonly int _plane;
     public int PlaneCount=>_plane;
@@ -17,8 +18,9 @@ internal sealed class NavigationGraph
     public int[] IncomingEdges { get; }
     public bool[] Walkable { get; }
     public float[] Height { get; }
-    public static NavigationGraph For(StageLayout stage) => Cache.GetValue(stage, s => new(s));
-    private NavigationGraph(StageLayout stage)
+    public static NavigationGraph For(StageLayout stage) => Cache.GetValue(stage, s => new(s, ghost: false));
+    public static NavigationGraph ForGhost(StageLayout stage) => GhostCache.GetValue(stage, s => new(s, ghost: true));
+    private NavigationGraph(StageLayout stage, bool ghost)
     {
         _stage = stage; Width = stage.Width; _plane = stage.Width * stage.Height;
         bool layered = stage.Cells.Cast<CellDef>().Any(c => c.Below is { IsPassable: true });
@@ -29,7 +31,7 @@ internal sealed class NavigationGraph
         {
             int x = X(node), z = Z(node);
             var cell = node < _plane ? stage.At(x,z) : stage.At(x,z).Below;
-            Walkable[node] = cell?.IsPassable == true;
+            Walkable[node] = cell is not null && stage.IsMovementSurface(x, z, cell, ghost);
             Height[node] = node < _plane ? stage.SurfaceAt(x+.5f,z+.5f) : stage.SurfaceAt(x+.5f,z+.5f,float.NegativeInfinity);
         }
         ReadOnlySpan<int> dx = [0,-1,1,0], dz = [-1,0,0,1];
@@ -45,7 +47,7 @@ internal sealed class NavigationGraph
                 // The ramp center may still be low enough to select the deck's underside.
                 float exitY = ramp && stage.At(nx,nz).Below is not null
                     ? stage.SurfaceAt(x+.5f+dx[d]*.499f,z+.5f+dz[d]*.499f,y) : y;
-                if (stage.CanWalk(x,z,nx,nz,exitY))
+                if (stage.CanWalk(x,z,nx,nz,exitY,ghost))
                     Edges[node*4+d] = Cell(nx+.5f,nz+.5f,exitY);
             }
         }
@@ -71,7 +73,7 @@ internal sealed class NavigationGraph
         int node=cz*Width+cx;
         var top=_stage.At(cx,cz);
         if(top.Below is not null && ReferenceEquals(_stage.AtHeight(cx,cz,y),top.Below))
-            return top.Below.IsPassable ? node+_plane : -1;
+            return node + _plane < Count && Walkable[node + _plane] ? node + _plane : -1;
         return node;
     }
 }

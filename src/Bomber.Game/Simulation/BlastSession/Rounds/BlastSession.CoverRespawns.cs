@@ -37,13 +37,13 @@ public sealed partial class BlastSession
 
         // Resolve the original body volumes together. Eliminating a carrier releases
         // their held player, which would otherwise change the next overlap check.
-        var occupants = _players.Values.Where(player => player.Alive && !player.PendingRoundStart &&
+        var occupants = _players.Values.Where(player => player.Alive && !player.Ghost && !player.PendingRoundStart &&
             restored.Any(cell => CircleOverlapsCell(player.X, player.Z, cell.X, cell.Z) &&
                 PlayerOverlapsSoftBlock(cell.X, cell.Z, player.Y)))
             .OrderBy(player => player.CarriedById is null).ToArray();
         foreach (var player in occupants)
         {
-            if (!player.Ghost) Eliminate(null, player, "block-respawn");
+            Eliminate(null, player, "block-respawn");
             if (player.Ghost)
             {
                 DetachIfLatched(player);

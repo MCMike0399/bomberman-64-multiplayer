@@ -574,9 +574,12 @@ cover, captures its fall/landing, then records an unlatched ghost crown drop
 and the rendered climb, grip and release. Run
 `dotnet run --project tests/Bomber.Game.Tests -- --traversal` for opposed and
 sideways tug, preserved stage pickups, the 2.5-second expiry, voluntary release,
-re-approach and shake-off.
+re-approach and shake-off. It also checks that free ghosts cross intact cover
+at boulder and ice-cone heights and cross interior pillars at floor level,
+while living hosts and arena boundaries still block passage.
 `dotnet run --project tests/Bomber.Ai.Tests -- --ghost-checks` verifies a CPU
-comes back from a blast, routes around a wall, and tugs a host toward a lit bomb.
+comes back from a blast, takes a direct route through a pillar to its host,
+and tugs the host toward a lit bomb.
 Run `--soak --ghosts --stage=greedy-trap` for a mixed-difficulty CPU match
 matrix with ghost comeback enabled. The receipt counts the ticks CPUs spent
 gripping living hosts.
