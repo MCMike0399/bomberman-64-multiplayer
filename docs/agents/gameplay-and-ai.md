@@ -500,11 +500,12 @@ and the input guide; older iteration tables are historical.
   crown dry. Up & Down stops at tier 3.75 so the tier-four ring stays dry.
   Authority publishes the accepted height and active rate. CPU forecasts use
   the same schedule. The untimed flood tutorial keeps its own training rate.
-- Rock Garden, Field of Grass and Sea Sick tighten the gaps between fireball
-  warnings over Hurry, with shared blast damage and CPU warning avoidance.
-  Lost at Sea's gap after each beacon wash depends on time remaining. Warnings
-  retain their full escape times, and a new warning is skipped if the timer
-  would expire before impact. See the [fireball](../rock-garden.md) and
+- Rock Garden, Field of Grass and Sea Sick speed up each new fireball's descent
+  and shorten the gap between warnings as Hurry runs down. Once announced, the
+  target and warning duration are fixed for the renderer, impact and CPU
+  avoidance. Lost at Sea keeps its fixed warning duration and spaces beacon
+  washes by time remaining. Neither hazard starts a warning that would outlast
+  the timer. See the [fireball](../rock-garden.md) and
   [beacon](../lost-at-sea.md) contracts.
 - Layout `RisingWater` selects flooding for Temple and Up & Down.
   [TempleStageView](../../scripts/arena/stages/TempleStageView.cs) applies render height scale

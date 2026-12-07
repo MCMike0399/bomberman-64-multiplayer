@@ -158,7 +158,11 @@ public sealed partial class BlastSession
             players = playerList,
             bombs = bombList,
             hazards = hazardList,
-            meteors = _meteors.Where(_=>_phase==RoundPhase.Hurry).Select(m=>new {id=m.Id,x=m.X,z=m.Z,remaining=MathF.Round(m.Remaining,3)}),
+            meteors = _meteors.Where(_=>_phase==RoundPhase.Hurry).Select(m=>new
+            {
+                id = m.Id, x = m.X, z = m.Z,
+                remaining = MathF.Round(m.Remaining, 3), duration = MathF.Round(m.Duration, 3)
+            }),
             items = itemList,
             softBlocks = _softBlocks.ToBase64(),
             coverWarnings = CoverWarnings().Select(warning => new

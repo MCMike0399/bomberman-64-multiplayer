@@ -38,9 +38,10 @@ and a pending target warning.
 - The central paving is cosmetic and flat. Column and boulder meshes use the
   shared throw-support heights; terrain collision stays authoritative.
 - Sudden death uses falling fireballs in the final minute, as shown in the
-  original footage. Each impact has a fixed orange target ring and 1.2 seconds
-  of warning. Warning gaps tighten from .9 to a minimum of .35 seconds as
-  Hurry progresses. A new warning is skipped if it would outlast the timer.
+  original footage. Each impact has a fixed orange target ring. Fall time
+  decreases from 1.2 toward 0.85 seconds and warning gaps tighten from 0.9 toward
+  0.25 seconds as Hurry runs down. An announced impact keeps its original
+  target and timing. A new warning is skipped if it would outlast the timer.
   Every third warning targets a living player's observed position. The others
   use seeded floor positions. Moving after warning escapes the target. Impacts
   use an ordinary level-two spherical blast (2.2-cell radius, enlarged from

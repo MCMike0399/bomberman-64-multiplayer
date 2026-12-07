@@ -368,6 +368,9 @@ During Hurry, the water mesh eases between the accepted clock-derived heights.
 The renderer does not run a separate flood timer. The highest refuge stays dry
 on both flood arenas.
 
+Fireball descent uses the duration accepted with each warning. Faster late
+meteors start at the same height and cover that same distance in less time.
+
 Pyramid (Sunken Temple) uses a roughly 26-degree battle-camera elevation so the tall
 terraces fit closer without filling the sides with sea. Keep the complete
 playable terrain and standing-character headroom inside the existing HUD-safe

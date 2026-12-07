@@ -144,6 +144,20 @@ internal static class PeerFrameChecks
             invalid=JsonNode.Parse(garden.StateJson!)!;invalid["d"]!["meteors"]![0]![field]=value;
             Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalid)),"reject malformed fireball warning "+field);
         }
+        var legacyMeteor=JsonNode.Parse(garden.StateJson!)!;
+        legacyMeteor["d"]!["meteors"]![0]!.AsObject().Remove("duration");
+        Check(PeerFrameRules.Valid(JsonSerializer.SerializeToElement(legacyMeteor)),"accept legacy fixed-duration meteor warnings");
+        foreach (var duration in new[] { .5, .9, 1.3 })
+        {
+            invalid=JsonNode.Parse(garden.StateJson!)!;
+            invalid["d"]!["meteors"]![0]!["remaining"]=1.1;
+            invalid["d"]!["meteors"]![0]!["duration"]=duration;
+            Check(!PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalid)),"reject invalid duration or remaining beyond duration");
+        }
+        invalid=JsonNode.Parse(garden.StateJson!)!;
+        invalid["d"]!["meteors"]![0]!["remaining"]=.7;
+        invalid["d"]!["meteors"]![0]!["duration"]=.85;
+        Check(PeerFrameRules.Valid(JsonSerializer.SerializeToElement(invalid)),"accept a partially elapsed fast meteor");
         var duel=new LocalMatch(new MatchOptions{HumanPlayers=2,BotPlayers=0,Wins=1});
         for(int i=0;i<65;i++)duel.Tick();
         duel.SetInput(0,new PlayerInput(0,0,A:true));

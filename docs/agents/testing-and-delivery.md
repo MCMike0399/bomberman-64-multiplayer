@@ -726,8 +726,10 @@ the oblique inspection view is supplementary. [Contract and references](../sea-s
 Pyramid and Up & Down's flood levels during the countdown and at timeout,
 including the dry refuges and the advertised rise rate. It also checks real
 fireball and beacon warnings near timeout, with and without enough time for an
-impact. The `hurry-water` and `up-and-down` Godot journeys sample the water
-mesh and accepted height over the same countdown interval.
+impact. The check compares fall duration and spawn cadence on all three
+meteor arenas. The `rock-garden` Godot journey checks the matching animation.
+The `hurry-water` and `up-and-down` journeys sample the water mesh and
+accepted height over the same countdown interval.
 
 ### Closing walls
 

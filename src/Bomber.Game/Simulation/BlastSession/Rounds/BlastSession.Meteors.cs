@@ -20,10 +20,12 @@ public sealed partial class BlastSession
             ExplodeBomb(context,new BlastBomb{Id=meteor.Id,X=meteor.X,LandingY=_stage.SurfaceAt(meteor.X,meteor.Z),Z=meteor.Z,
                 CellX=(int)meteor.X,CellZ=(int)meteor.Z,Tier=(int)_stage.SurfaceAt(meteor.X,meteor.Z),FireLevel=BlastStages.MeteorFireLevel});
         }
-        // Do not promise a full warning when timeout will beat the impact.
-        _meteorTimer-=dt;
-        if (_meteorTimer > 0 || timeLeft <= BlastStages.MeteorWarningSeconds + dt) return;
-        _meteorTimer = Math.Max(.35f, .9f - .6f * (float)HurryRules.Progress(_roundSeconds, timeLeft));
+        _meteorTimer -= dt;
+        if (_meteorTimer > 0) return;
+        var (fallSeconds, gapSeconds) = MeteorRules.Pacing(_roundSeconds, timeLeft);
+        // Do not announce an impact that cannot finish before the round does.
+        if (timeLeft <= fallSeconds + dt) return;
+        _meteorTimer = gapSeconds;
         var living=_players.Values.Where(p=>p.Alive&&!p.Ghost).OrderBy(p=>p.Slot).ToArray();
         if(living.Length==0)return;
         float x,z;
@@ -41,7 +43,7 @@ public sealed partial class BlastSession
         }
         _meteorSequence++;
         if(!_stage.At((int)x,(int)z).IsPassable)return;
-        _meteors.Add(new BlastMeteor{Id=NextBombId(),X=x,Z=z});
+        _meteors.Add(new BlastMeteor(fallSeconds){Id=NextBombId(),X=x,Z=z});
     }
 
 }

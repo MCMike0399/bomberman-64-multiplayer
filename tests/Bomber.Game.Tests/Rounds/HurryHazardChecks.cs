@@ -68,7 +68,7 @@ internal static class HurryHazardChecks
                     var match = new LocalMatch(Options(id, roundSeconds) with { HumanPlayers = 4 });
                     Step(match, 62);
                     // Begin at a late clock checkpoint before the first hazard announcement.
-                    float remaining = sea ? (enoughTime ? 4.5f : 2.7f) : (enoughTime ? 2f : 1f);
+                    float remaining = sea ? (enoughTime ? 4.5f : 2.7f) : (enoughTime ? 1.05f : .65f);
                     SetFightTime(match, roundSeconds - remaining);
                     bool warned = false, impacted = false;
                     for (int i = 0; i < 160 && Phase(Snapshot(match)) != RoundPhase.Over; i++)
@@ -84,6 +84,52 @@ internal static class HurryHazardChecks
                 }
             });
         }
+
+        test("all meteor arenas shorten the fall and the gap as Hurry runs down", () =>
+        {
+            foreach (var (id, seconds) in new[]
+            {
+                (BlastStages.RockGarden, 90), (BlastStages.FieldOfGrass, 150), (BlastStages.SeaSick, 300)
+            })
+            {
+                var opening = Sample(id, seconds, remaining: 59);
+                var closing = Sample(id, seconds, remaining: 2);
+                Assert(opening.Fall is >= 1.18f and <= 1.2f && opening.Gap is >= .85f and <= .96f,
+                    $"{id}: unexpected opening meteor timing {opening}.");
+                Assert(closing.Fall is >= .85f and <= .9f && closing.Gap is >= .24f and <= .34f,
+                    $"{id}: expected faster descent and more frequent warnings near timeout, got {closing}.");
+            }
+
+            static (float Fall, float Gap) Sample(string id, int seconds, int remaining)
+            {
+                var match = new LocalMatch(Options(id, seconds) with { HumanPlayers = 4 });
+                Step(match, 62);
+                SetFightTime(match, seconds - remaining);
+                string? firstId = null;
+                float fall = 0;
+                long firstTick = 0;
+                for (int i = 0; i < 45; i++)
+                {
+                    match.Tick();
+                    foreach (var warning in Snapshot(match).GetProperty("meteors").EnumerateArray())
+                    {
+                        string? warningId = warning.GetProperty("id").GetString();
+                        float duration = warning.GetProperty("duration").GetSingle();
+                        if (firstId == null)
+                        {
+                            firstId = warningId;
+                            firstTick = match.TickNumber;
+                            fall = duration;
+                        }
+                        else if (warningId != firstId)
+                            return (fall, (match.TickNumber - firstTick) / (float)LocalMatch.TickRate);
+                        else
+                            Assert(duration == fall, id + " retimed a meteor after its first warning.");
+                    }
+                }
+                throw new InvalidOperationException(id + " did not announce two meteors before the sample ended.");
+            }
+        });
 
         test("Lost at Sea preserves its countdown-based warning gaps", () =>
         {
