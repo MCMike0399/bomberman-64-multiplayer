@@ -157,7 +157,8 @@ public partial class PlaytestDriver
         // Move empty-handed first: a carried bomb's fuse now burns, so it is created
         // only once the actor stands still and its clear landing has been planned.
         var direction=directions[session.PlayerId!];
-        long movementSequence=await NetworkNudge(session,new PlayerInput(direction.X,direction.Y));
+        long movementSequence=await NetworkNudge(session,ObservedInputNudge.CrossplayPress(direction.X,direction.Y),
+            requiredSamples:ObservedInputNudge.CrossplaySamples);
         Observe();
         await ObserveUntil(()=>moved.Contains(session.PlayerId!)&&LocalActor().GetProperty("ack").GetInt64()>movementSequence,15);
         Check(true,"ordinary local movement is accepted by the shared authority without leaving supported ground");CrossplayMark("local-movement");
