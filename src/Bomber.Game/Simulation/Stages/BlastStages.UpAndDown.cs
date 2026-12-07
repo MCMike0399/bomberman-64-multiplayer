@@ -13,7 +13,7 @@ public static partial class BlastStages
     {
         const int width = 24, height = 26;
         const int rearRail = 5, frontRail = 21;
-        const int crownWest = 10, crownEast = 13, crownNorth = 9, crownSouth = crownNorth + 3;
+        const int crownWest = 10, crownEast = 13, crownNorth = 11, crownSouth = crownNorth + 3;
         const int southLinkWest = crownEast - 1, rearFlightStart = crownNorth - 2;
         var cells = Fill(width, height, CellDef.Water);
         void Floor(int x0, int x1, int z0, int z1, int tier)
@@ -71,8 +71,8 @@ public static partial class BlastStages
         for (int x = 0; x < width; x++) for (int z = 0; z < height; z++)
             if (cells[x,z].Tier>=4 || cells[x,z].Below is not null ||
                 x is 5 or 18 || x == southLinkWest || z is 7 or 14 or 21 or 22 ||
-                ((z is 8 or 20 || z >= crownNorth && z <= crownSouth) && x is 6 or 10 or 11 or 12 or 13 or 17) ||
-                (z == 15 && x is 6 or 17) ||
+                ((z == 8 || z >= rearFlightStart && z <= crownSouth) && x is 6 or 10 or 11 or 12 or 13 or 17) ||
+                (z == 20 && x is 6 or 10 or 13 or 17) || (z == 15 && x is 6 or 17) ||
                 (z == 11 && x is >= 3 and <= 5 or >= 18 and <= 20))
                 clear.Add((x,z));
         return new StageLayout

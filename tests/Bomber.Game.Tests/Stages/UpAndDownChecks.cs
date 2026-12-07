@@ -16,17 +16,18 @@ internal static class UpAndDownChecks
         {
             var stage = BlastStages.Get(BlastStages.UpAndDown);
             Assert(stage.At(2, stage.Spawns[0].Z).Tier == 4, "Outer ring must be level with the crown.");
-            Assert(stage.At(13, 8).Tier < 4 && stage.At(13, 9).Tier == 4,
-                "The crown must sit farther inside the ring, beyond the three-row rear link.");
-            for (int z = 13; z < 21; z++)
+            Assert(stage.At(13, 10).Tier < 4 && stage.At(13, 11).Tier == 4 &&
+                stage.At(10, 14).Tier == 4 && stage.At(10, 15).Tier < 4,
+                "The four-row crown should sit near the ring's center, with five rear link rows and six in front.");
+            for (int z = 15; z < 21; z++)
                 Assert(Enumerable.Range(3, 18).Where(x => stage.At(x, z).Tier == 4).SequenceEqual([12, 13]),
                     $"The two-lane south link must stay inside the crown's east coping at row {z}.");
-            Assert(stage.At(14, 12).Tier < 4, "The crown join still has a protruding shoulder.");
-            for (int z = 6; z < 9; z++)
+            Assert(stage.At(14, 14).Tier < 4, "The crown join still has a protruding shoulder.");
+            for (int z = 6; z < 11; z++)
                 Assert(Enumerable.Range(3, 18).Where(x => stage.At(x, z).Tier == 4).SequenceEqual([10, 11]),
                     $"The two-lane rear link must meet the crown's west edge at row {z}.");
             Assert(stage.At(4, 10).Tier == 2, "Side piers must sit below the ring.");
-            foreach (int z in new[] { 9, 10 })
+            foreach (int z in new[] { 11, 12 })
                 foreach (int x in new[] { 7, 8, 9, 14, 15, 16 })
                     Assert(stage.At(x, z).Kind == CellKind.Water,
                         "The two passages should have two open rows between their pier-side stair entrances.");
@@ -50,13 +51,13 @@ internal static class UpAndDownChecks
 
             Go(1.5f, 5.5f, 4); Go(1.5f, 22.5f, 4); Go(22.5f, 22.5f, 4);
             Go(22.5f, 4.5f, 4); Go(1.5f, 4.5f, 4); Go(10.5f, 4.5f, 4);
-            Go(10.5f, 8.5f, 4); Go(10.5f, 11.5f, 4); Go(10.5f, 12.5f, 4); Go(5.5f, 12.5f, 2);
-            Go(5.5f, 8.5f, 2); Go(11.5f, 8.5f, 0); Go(18.5f, 8.5f, 2);
+            Go(10.5f, 10.5f, 4); Go(10.5f, 13.5f, 4); Go(10.5f, 14.5f, 4); Go(5.5f, 14.5f, 2);
+            Go(5.5f, 10.5f, 2); Go(11.5f, 10.5f, 0); Go(18.5f, 10.5f, 2);
             Go(18.5f, 20.5f, 2); Go(11.5f, 20.5f, 0); Go(5.5f, 20.5f, 2);
-            Go(5.5f, 12.5f, 2); Go(18.5f, 12.5f, 2); Go(12.5f, 12.5f, 4);
+            Go(5.5f, 14.5f, 2); Go(18.5f, 14.5f, 2); Go(12.5f, 14.5f, 4);
             // Each lane should continue straight from the crown into the front rail.
-            Go(12.5f, 12.5f, 4); Go(12.5f, 16.5f, 4); Go(12.5f, 22.5f, 4);
-            Go(13.5f, 22.5f, 4); Go(13.5f, 16.5f, 4); Go(13.5f, 12.5f, 4);
+            Go(12.5f, 14.5f, 4); Go(12.5f, 16.5f, 4); Go(12.5f, 22.5f, 4);
+            Go(13.5f, 22.5f, 4); Go(13.5f, 16.5f, 4); Go(13.5f, 14.5f, 4);
         });
         run("Up & Down inputs traverse all six flights and both real underpasses", () =>
         {
@@ -68,14 +69,14 @@ internal static class UpAndDownChecks
                 Assert(Math.Abs(Player(match).GetProperty("y").GetSingle()-y)<.04f,$"Wrong floor at {x},{z}: {Player(match)}");
                 Assert(Player(match).GetProperty("alive").GetBoolean()&&!Player(match).GetProperty("airborne").GetBoolean(),"A connected route became a fall.");
             }
-            Go(11.5f,rearRail,4);Go(11.5f,11.5f,4);
-            Go(5.5f,11.5f,2);Go(5.5f,7.5f,2);Go(10.5f,7.5f,0);
-            Go(10.5f,13.5f,0);Go(13.5f,13.5f,0);Go(13.5f,7.5f,0);
-            Go(18.5f,7.5f,2);Go(18.5f,22.5f,2);
+            Go(11.5f,rearRail,4);Go(11.5f,13.5f,4);
+            Go(5.5f,13.5f,2);Go(5.5f,9.5f,2);Go(10.5f,9.5f,0);
+            Go(10.5f,15.5f,0);Go(13.5f,15.5f,0);Go(13.5f,9.5f,0);
+            Go(18.5f,9.5f,2);Go(18.5f,22.5f,2);
             Go(18.5f,21.5f,2);Go(11.5f,21.5f,0);Go(12.5f,21.5f,0);Go(12.5f,23.5f,0);
-            Go(12.5f,7.5f,0);Go(5.5f,7.5f,2);Go(5.5f,21.5f,2);
-            Go(11.5f,21.5f,0);Go(11.5f,7.5f,0);Go(18.5f,7.5f,2);
-            Go(18.5f,11.5f,2);Go(11.5f,11.5f,4);Go(13.5f,11.5f,4);
+            Go(12.5f,9.5f,0);Go(5.5f,9.5f,2);Go(5.5f,21.5f,2);
+            Go(11.5f,21.5f,0);Go(11.5f,9.5f,0);Go(18.5f,9.5f,2);
+            Go(18.5f,13.5f,2);Go(11.5f,13.5f,4);Go(13.5f,13.5f,4);
             Go(13.5f,21.5f,4);Go(2.5f,21.5f,4);Go(2.5f,rearRail,4);
         });
         run("Up & Down ordinary inward side drops land on both middle piers", () =>
@@ -208,10 +209,10 @@ internal static class UpAndDownChecks
             }
             int blockZ = Enumerable.Range(15, 5).First(z => HasCover(11, z));
             Walk(match, 11.5f, rearRail);
-            Walk(match, 11.5f, 11.5f);
-            Walk(match, 5.5f, 11.5f);
-            Walk(match, 5.5f, 7.5f);
-            Walk(match, 12.5f, 7.5f);
+            Walk(match, 11.5f, 13.5f);
+            Walk(match, 5.5f, 13.5f);
+            Walk(match, 5.5f, 9.5f);
+            Walk(match, 12.5f, 9.5f);
             Walk(match, 12.5f, 14.5f);
             Walk(match, 12.5f, blockZ - .65f);
             const float grazeX = 12.37f;
@@ -279,7 +280,7 @@ internal static class UpAndDownChecks
             Assert(!BlastGeometry.Contains(stage,cover,18.5f,2,21.5f,4,18.5f,4,21.5f,true),"Blast passed through a solid bridge slab.");
             Assert(BlastGeometry.Contains(stage,cover,18.5f,2,20.5f,2,18.5f,2,22.5f,true),"Bridge became an invisible wall beneath its deck.");
             var match=new LocalMatch(new MatchOptions {Stage=BlastStages.UpAndDown,HumanPlayers=1,BotPlayers=0,Practice=true});
-            Fight(match);Walk(match,11.5f,rearRail);Walk(match,11.5f,11.5f);Walk(match,18.5f,11.5f);Walk(match,18.5f,21.5f);
+            Fight(match);Walk(match,11.5f,rearRail);Walk(match,11.5f,13.5f);Walk(match,18.5f,13.5f);Walk(match,18.5f,21.5f);
             match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);match.SetInput(0,default);Step(match,2);
             var bomb=State(match).GetProperty("bombs")[0];
             Assert(bomb.GetProperty("y").GetSingle()==2,"A bomb placed beneath the ring teleported onto it.");
@@ -290,7 +291,7 @@ internal static class UpAndDownChecks
             var match=new LocalMatch(new MatchOptions {Stage=stage.Id});
             var message=Data(match.StageJson!);var cells=message.GetProperty("cells");
             Assert(cells[21*stage.Width+18].GetProperty("below").GetProperty("t").GetInt32()==2,"Network stage omitted the pier underpass.");
-            Assert(Math.Abs(cells[11*stage.Width+8].GetProperty("rf").GetSingle()-8f/3)<.0001f,"Network stage rounded a long ramp to an integer stair.");
+            Assert(Math.Abs(cells[13*stage.Width+8].GetProperty("rf").GetSingle()-8f/3)<.0001f,"Network stage rounded a long ramp to an integer stair.");
             match.RequestStage();
             Assert(Data(match.StageJson!).GetProperty("cells").GetRawText()==cells.GetRawText(),"A late stage request lost layered geometry.");
         });

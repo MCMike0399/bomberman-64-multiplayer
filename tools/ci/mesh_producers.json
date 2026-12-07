@@ -13620,7 +13620,7 @@
     "src/Bomber.Game/Simulation/Stages/BlastStages.SeaSick.cs": "ea2aa3dffcef75a388bc2c21cc280eba23f590566ecfce7a70c42eaa9f0ac5e8",
     "src/Bomber.Game/Simulation/Stages/BlastStages.SunkenTemple.cs": "037f6f69eab3b62db81db07de3735393ae77e349fd3be49fa9206a34c8ba152f",
     "src/Bomber.Game/Simulation/Stages/BlastStages.TopRules.cs": "f9440a70dfc9508de1692759e4a8eab898cf673acf1025c4a9fc19e977091fdc",
-    "src/Bomber.Game/Simulation/Stages/BlastStages.UpAndDown.cs": "9652d712bec7b05e2d2cd490eb34ede099fad06b7c3ad5f2ee7cf4da1b88ad42",
+    "src/Bomber.Game/Simulation/Stages/BlastStages.UpAndDown.cs": "dfd67d67cd4e338adbfb08692247bdd21a72dffd7a2bdc3874307e24452e2916",
     "src/Bomber.Game/Simulation/Stages/BlastStages.cs": "ddb4dd7431338cb03673ae51d014fdc7f775e7d28ba25ac27c6671d898040430"
   }
 }

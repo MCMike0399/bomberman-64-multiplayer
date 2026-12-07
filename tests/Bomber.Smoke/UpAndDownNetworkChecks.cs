@@ -54,14 +54,14 @@ internal static class UpAndDownNetworkChecks
                 link.GetProperty("below").GetProperty("t").GetInt32()==0,
                 "live network stage carries both lanes of the aligned south link above the low deck");
         }
-        Check(cells[12*width+14].GetProperty("t").GetInt32()<4,
+        Check(cells[14*width+14].GetProperty("t").GetInt32()<4,
             "live network stage leaves no shoulder east of the crown join");
-        for (int z = 6; z < 9; z++)
+        for (int z = 6; z < 11; z++)
             Check(cells[z*width+10].GetProperty("t").GetInt32()==4 && cells[z*width+11].GetProperty("t").GetInt32()==4 &&
                 cells[z*width+12].GetProperty("t").GetInt32()<4,
                 "live network stage aligns the extended rear link with the west side of the crown");
-        Check(cells[9*width+12].GetProperty("below").GetProperty("k").GetInt32()==(int)CellKind.Floor &&
-            cells[9*width+12].GetProperty("below").GetProperty("t").GetInt32()==0,
+        Check(cells[11*width+12].GetProperty("below").GetProperty("k").GetInt32()==(int)CellKind.Floor &&
+            cells[11*width+12].GetProperty("below").GetProperty("t").GetInt32()==0,
             "live network stage carries the low stair landing underneath the crown");
         JsonElement Player()=>state!.Value.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==host.PlayerId);
         async Task Go(float x,float z,float y)
@@ -84,8 +84,8 @@ internal static class UpAndDownNetworkChecks
         host.SendInput(0,default);
         Check(Player().GetProperty("alive").GetBoolean()&&Math.Abs(Player().GetProperty("y").GetSingle()-2)<.04f,
             "live peer observes an ordinary inward rear-rail drop land on the middle pier");
-        await Go(5.5f,11.5f,2);
-        await Go(11.5f,11.5f,4);await Go(18.5f,11.5f,2);
+        await Go(5.5f,13.5f,2);
+        await Go(11.5f,13.5f,4);await Go(18.5f,13.5f,2);
         await Go(18.5f,22.5f,2);await Go(18.5f,21.5f,2);
         host.SendInput(0,new PlayerInput(0,0,A:true));
         await Pump(()=>state!.Value.GetProperty("bombs").GetArrayLength()>0);

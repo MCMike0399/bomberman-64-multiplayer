@@ -9,10 +9,10 @@ The old filled 23×19 terraces and 88-crate farm are superseded.
 
 - A 24×26 grid contains a high ring and a broad green crown at elevation 4.
   Pale staggered north/south links connect crown and perimeter. The ring and
-  links are two cells wide. The crown sits farther inside the ring, leaving a
-  three-cell rear approach to its west half. The front link leaves from the
-  east half. Neither extends past the coping. The ring gained its second lane
-  on the outside, preserving the spawn lanes and inward drop edges.
+  links are two cells wide. The crown sits near the center of the ring, with a
+  five-cell rear link to its west half and a six-cell front link from its east
+  half. Neither extends past the coping. The ring gained its second lane on the
+  outside, preserving the spawn lanes and inward drop edges.
 - Long pale middle piers sit at elevation 2. Six purple flights connect crown
   to both piers and both piers to the two ends of the low central reward deck
   at elevation 0. The rear descending pair reaches the low landing that leads

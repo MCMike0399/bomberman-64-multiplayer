@@ -21,7 +21,7 @@ public partial class PlaytestDriver
         var stonework=terrain.GetNode<Node3D>("UpAndDownStonework");
         var intoStage=terrain.GlobalTransform.AffineInverse();
         var crownCenter=intoStage*stonework.GetNode<Node3D>("CrownMosaic").GlobalPosition;
-        Check(Math.Abs(crownCenter.Z-11)<.0001f,"visible crown sits farther inside the rear rail");
+        Check(Math.Abs(crownCenter.Z-13)<.0001f,"visible crown sits farther inside the rear rail");
         Check(!AuditDescendants(stonework).OfType<MeshInstance3D>().Any(mesh=>
             ((intoStage*mesh.GlobalTransform)*mesh.Mesh.GetAabb()).HasPoint(new Vector3(crownCenter.X,2*TempleStageView.HeightScale,crownCenter.Z))),
             "the crown has open air at middle level instead of a solid central pier");
@@ -87,34 +87,34 @@ public partial class PlaytestDriver
             await Capture($"up-and-down-{label}-landed");
         }
         await Go(0,1,rearRail,4);await Go(0,1,frontRail+1,4);await Go(0,13,frontRail+1,4);
-        await Go(0,13,12,4);await Go(0,12,12,4);await Go(0,12,frontRail+1,4);
-        await Go(0,12,12,4);await Go(0,10,12,4);await Go(0,10,rearRail-1,4);
+        await Go(0,13,14,4);await Go(0,12,14,4);await Go(0,12,frontRail+1,4);
+        await Go(0,12,14,4);await Go(0,10,14,4);await Go(0,10,rearRail-1,4);
         await Go(0,5,rearRail-1,4);await Go(0,5,rearRail,4);
         await Drop(new PlayerInput(0,1),"rear-rail-drop");
-        await Go(0,5,11,2);await Go(0,11,11,4);await Go(0,11,rearRail,4);
+        await Go(0,5,13,2);await Go(0,11,13,4);await Go(0,11,rearRail,4);
         await Go(0,21,rearRail,4);await Go(0,21,frontRail,4);await Go(0,18,frontRail,4);
         await Drop(new PlayerInput(0,-1),"front-rail-drop");
-        await Go(0,18,11,2);await Go(0,11,11,4);await Go(0,11,rearRail,4);await Go(0,2,rearRail,4);
+        await Go(0,18,13,2);await Go(0,11,13,4);await Go(0,11,rearRail,4);await Go(0,2,rearRail,4);
         foreach(int side in new[]{-1,1})
         {
             int rail=side<0?2:21;
             if(side>0)await Go(0,rail,rearRail,4);
             await Go(0,rail,12,4);
             await Drop(new PlayerInput(-side,0),$"side-drop-{side}");
-            await Go(0,side<0?5:18,12,2);await Go(0,side<0?5:18,11,2);
-            await Go(0,11,11,4);await Go(0,11,rearRail,4);
+            await Go(0,side<0?5:18,12,2);await Go(0,side<0?5:18,13,2);
+            await Go(0,11,13,4);await Go(0,11,rearRail,4);
         }
         await Go(0,2,rearRail,4);
-        await Go(0,11,rearRail,4);await Go(0,11,11,4);await Capture("up-and-down-green-crown");
-        await Go(0,11,12,4);await Go(0,5,12,2);await Go(0,5,8,2);await Go(0,11,8,0);
+        await Go(0,11,rearRail,4);await Go(0,11,13,4);await Capture("up-and-down-green-crown");
+        await Go(0,11,14,4);await Go(0,5,14,2);await Go(0,5,10,2);await Go(0,11,10,0);
         await Capture("up-and-down-low-deck");
-        await Go(0,10,8,0);await Go(0,10,13,0);await Go(0,12,13,0);await Go(0,12,22,0);
+        await Go(0,10,10,0);await Go(0,10,15,0);await Go(0,12,15,0);await Go(0,12,22,0);
         await Capture("up-and-down-low-under-ring");
-        await Go(0,13,22,0);await Go(0,13,8,0);await Go(0,18,8,2);await Go(0,18,22,2);
+        await Go(0,13,22,0);await Go(0,13,10,0);await Go(0,18,10,2);await Go(0,18,22,2);
         await Capture("up-and-down-pier-under-ring");
         await Go(0,18,21,2);await Go(0,11,21,0);await Go(0,11,23,0);
-        await Go(0,11,7,0);await Go(0,5,7,2);await Go(0,5,21,2);
-        await Go(0,11,21,0);await Go(0,11,7,0);await Go(0,18,7,2);
+        await Go(0,11,9,0);await Go(0,5,9,2);await Go(0,5,21,2);
+        await Go(0,11,21,0);await Go(0,11,9,0);await Go(0,18,9,2);
         await Go(0,18,21,2);
         Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);await Frames(2);
         Check(Math.Abs(State.GetProperty("bombs")[0].GetProperty("y").GetSingle()-2)<.01f,"bomb planted under the ring stays on the pier");
@@ -144,7 +144,7 @@ public partial class PlaytestDriver
             await Capture("up-and-down-stone-blocks-inspection");camera.Transform=pose;
         }
         // Clear center lanes and flights stay available in ordinary cover-filled play.
-        await Go(0,11,rearRail,4);await Go(0,11,11,4);await Go(0,5,11,2);await Go(0,5,14,2);
+        await Go(0,11,rearRail,4);await Go(0,11,13,4);await Go(0,5,13,2);await Go(0,5,14,2);
         bool Covered(int x,int z)
         {
             var bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
@@ -159,9 +159,9 @@ public partial class PlaytestDriver
             "ordinary bomb destroys an actual randomly placed pier stone block",120);
         Check(GrapplePlayer(0).GetProperty("alive").GetBoolean(),"clear pier aisle permits a safe retreat from the random cache");
         await Capture("up-and-down-stone-block-destroyed");
-        await Go(0,5,7,2);await Go(0,11,7,0);
+        await Go(0,5,9,2);await Go(0,11,9,0);
         int scrapeZ = Enumerable.Range(15, 5).First(z => Covered(11, z));
-        await Go(0,12,7,0);await Go(0,12,scrapeZ-1,0);
+        await Go(0,12,9,0);await Go(0,12,scrapeZ-1,0);
         const float grazeX = 12.37f;
         float PlayerX() => GrappleValue(GrapplePlayer(0), "x");
         float PlayerZ() => GrappleValue(GrapplePlayer(0), "z");
@@ -180,7 +180,7 @@ public partial class PlaytestDriver
             !scraped.GetProperty("airborne").GetBoolean() && GrappleValue(scraped, "y") == 0,
             "corner scrape gently clears the stone block on the same supported deck");
         await Capture("up-and-down-stone-corner-cleared");
-        await Go(2,11,rearRail,4);await Go(2,11,11,4);await Go(2,18,11,2);await Go(2,18,17,2);
+        await Go(2,11,rearRail,4);await Go(2,11,13,4);await Go(2,18,13,2);await Go(2,18,17,2);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==2,"Up & Down reaches real timed sudden death",1300);
         Check(State.GetProperty("hurryMode").GetString()=="water"&&State.GetProperty("closedLeft").GetInt32()==0,"Up & Down floods instead of closing columns");
         await WaitState(_=>!GrapplePlayer(0).GetProperty("alive").GetBoolean(),"rising water actually eliminates the lowest-deck player",500);
