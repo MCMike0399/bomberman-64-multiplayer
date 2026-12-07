@@ -197,10 +197,11 @@ python3 tools/playtest/run.py --scenario graphics-benchmark --desktop shared \
   --benchmark-preset high --benchmark-stage all --benchmark-seconds 30
 ```
 
-The default remains 1920×1200, all presets and Sunken Temple. `all` selects six
-battle arenas; one arena ID selects a focused sample. The runner checks complete
-requested coverage and actual pixels. Oversized native-panel windows become
-borderless but remain windowed. High/Medium must retain 1.0 render scale.
+The default remains 1920×1200, all presets and Sunken Temple. `all` selects ten
+battle arenas. One arena ID selects a focused sample. The runner checks complete
+requested coverage, actual output pixels and each preset's render scale
+(Low .75, Medium .90, High 1.0). Oversized native-panel windows become borderless
+but remain windowed.
 Receipts add frame p99/max, allocation/frame and the fraction of process frames
 above the 120 FPS time budget; that is not a dropped-display-frame count.
 

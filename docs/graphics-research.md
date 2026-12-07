@@ -4,7 +4,8 @@ Research date: 2026-10-24. Source baseline: `82493cc`, Godot.NET.Sdk 4.7.2,
 desktop Forward+ with the native Metal driver on macOS. This document records
 baseline code observations, implementation decisions and primary sources. Timing
 and visual evidence are recorded below, with native and virtual measurements
-kept separate.
+kept separate. The budgets in this investigation are historical. For the live
+preset policy, see the [rendering guide](agents/visuals-and-animation.md#graphics-settings-and-preset-policy).
 
 ## What the supplied menu screenshot suggests
 

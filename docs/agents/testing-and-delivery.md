@@ -138,8 +138,8 @@ Updated isolated runners hold a shared host GPU lock as well, so choosing anothe
 Use `--benchmark-resolution WIDTHxHEIGHT`, `--benchmark-preset high`,
 `--benchmark-stage all` (or a single arena), and `--benchmark-seconds 30` for
 matched workloads. Native-panel-sized windows become borderless while remaining
-windowed; receipts require the actual pixel dimensions and full High/Medium
-render scale. The benchmark reports p99/max frame time, allocation/frame and the
+windowed. Receipts require the actual output pixels and the requested
+preset's render scale (Low .75, Medium .90, High 1.0). The benchmark reports p99/max frame time, allocation/frame and the
 fraction above the 8.33 ms process-frame budget. That fraction is not a count of
 dropped display presents. `--benchmark-disable` is explicitly diagnostic and
 cannot count as full-quality evidence. `--gpu-profile` prints engine pass timings
