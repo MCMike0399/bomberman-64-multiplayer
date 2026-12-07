@@ -266,6 +266,13 @@ internal static class UpAndDownChecks
             var stage=BlastStages.Get(BlastStages.UpAndDown);var graph=NavigationGraph.For(stage);
             int upper=graph.Cell(18.5f,21.5f,4),lower=graph.Cell(18.5f,21.5f,2);
             Assert(upper!=lower&&graph.Height[upper]==4&&graph.Height[lower]==2,"Navigation merged two floors.");
+            foreach (int row in new[] { 13, 14 })
+            {
+                int westRamp=graph.Cell(9.5f,row+.5f),eastRamp=graph.Cell(14.5f,row+.5f);
+                Assert(graph.Edges[westRamp*4+2]==graph.Cell(10.5f,row+.5f,4)&&
+                    graph.Edges[eastRamp*4+1]==graph.Cell(13.5f,row+.5f,4),
+                    $"CPU navigation must climb onto the crown, not route under it, on stair row {row}.");
+            }
             Assert(graph.Edges[lower*4]>=0&&graph.Edges[lower*4+3]>=0,"Pier underpass is a dead end for CPUs.");
             var seen=new HashSet<int>{upper};var queue=new Queue<int>();queue.Enqueue(upper);
             while(queue.TryDequeue(out int node))for(int d=0;d<4;d++)
