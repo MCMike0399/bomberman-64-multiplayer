@@ -857,7 +857,9 @@ elevated starting posts, center marker, eight-seat adaptation and changing
 lateral current. Grounded players and free bombs receive collision-safe drift;
 held/airborne objects and dry caps do not. Bots countersteer and forecast
 ground-bomb advection. The lit side is direction of travel, opposite the
-current. The eye warns the entire occupied spawn cap and fires a quick,
-non-damaging push to clear campers. Closing grates reuse columns/crush, with continuous
-closed-column checks after current movement. Current speeds, intervals and
+current. The bird locks a point on an occupied spawn cap. Players who stay
+within the marked radius at impact take a small inward bump without damage
+or stun. The rest of the cap can be used to dodge, and court shots are cosmetic.
+Closing grates reuse columns/crush, with continuous closed-column checks after
+current movement. Current speeds, intervals and
 cover counts are project tuning, not recovered original constants.
