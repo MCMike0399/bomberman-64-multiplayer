@@ -351,6 +351,8 @@ public partial class PlaytestDriver
                     Check(sun.ShadowEnabled==(preset!=GraphicsPreset.Low),"sun shadows are omitted only on Low: "+stage);
                     if(preset==GraphicsPreset.Medium)
                         Check(sun.DirectionalShadowMode==DirectionalLight3D.ShadowMode.Parallel2Splits,"Medium spends two cascades on playable space: "+stage);
+                    if(preset==GraphicsPreset.High)
+                        Check(sun.DirectionalShadowMode==DirectionalLight3D.ShadowMode.Parallel4Splits,"High restores its original four cascades after Medium: "+stage);
                     bool contactHardening=preset==GraphicsPreset.High&&stage!=BlastStages.RockGarden;
                     Check((sun.LightAngularDistance>0)==contactHardening,
                         $"sun shadow filtering matches the stage and preset on {stage} at {preset}");

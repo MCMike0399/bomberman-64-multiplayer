@@ -730,9 +730,8 @@ remain. It hides the `StageScenery` decorations and Sea Sick's passing traffic.
 The cutter, moving sea and lighthouse shoal remain recognizable.
 Medium uses 90% arena resolution with spatial FSR, 2× MSAA, half-resolution
 low-quality SSAO and the authored glow. The 2048 sun map uses two splits, without
-`StageScenery` meshes in its caster list. Exterior poses update at up to 60 Hz
-without slowing their clock. Characters, hazards and moving terrain still
-update on every frame.
+`StageScenery` meshes in its caster list. Exterior scenery and characters
+keep the authored per-frame motion.
 High stays at native resolution with 2× MSAA, 4096 shadows, half-resolution
 medium-quality SSAO and restrained menu contact shading. All menus remain at
 output pixel density with preset AA and no temporal AA.

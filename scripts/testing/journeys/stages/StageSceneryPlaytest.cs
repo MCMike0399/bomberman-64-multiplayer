@@ -86,6 +86,12 @@ public partial class PlaytestDriver
             var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
             var scenery=terrain.Scenery!;
             var originalShadows=AuditDescendants(scenery).OfType<GeometryInstance3D>().ToDictionary(mesh=>mesh,mesh=>mesh.CastShadow);
+            if(stage==BlastStages.SunkenTemple)
+            {
+                var palm=AuditDescendants(scenery).OfType<Node3D>().First(n=>n.Name=="PalmTree");
+                Check(AuditDescendants(palm).OfType<MeshInstance3D>().Any(mesh=>mesh.CastShadow==GeometryInstance3D.ShadowCastingSetting.On),
+                    "High's restored lagoon palms cast their authored shadows");
+            }
             await SelectGraphics(GraphicsPreset.Medium);await Frames(3);
             Check(scenery.IsVisibleInTree()&&originalShadows.All(pair=>pair.Key.CastShadow==
                 (pair.Value==GeometryInstance3D.ShadowCastingSetting.ShadowsOnly?pair.Value:GeometryInstance3D.ShadowCastingSetting.Off)),

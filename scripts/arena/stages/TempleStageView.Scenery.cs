@@ -19,7 +19,7 @@ public partial class TempleStageView
     private readonly Dictionary<string,ShaderMaterial> _foliageMaterials=[];
     private readonly List<ShaderMaterial> _ambientMaterials=[];
     private static readonly Dictionary<string,Mesh> SceneryMeshes=[];
-    private float _sceneryClock,_mediumSceneryElapsed;
+    private float _sceneryClock;
     public Node3D? Scenery=>_scenery;
     /// <summary>Menu miniatures skip scenery: it would be trimmed anyway and costs build time.</summary>
     public bool IncludeScenery {get;init;}=true;
@@ -89,15 +89,6 @@ public partial class TempleStageView
     {
         if(_scenery==null||!_scenery.Visible||!WeatherActive)return;
         _sceneryClock+=delta;
-        if(GraphicsQuality.Current==GraphicsPreset.Medium)
-        {
-            // Sample cosmetic poses at 60 Hz, without slowing the shared stage clock
-            // or touching per-frame combat animation at high refresh rates.
-            const float sceneryInterval=1f/60;
-            _mediumSceneryElapsed+=delta;
-            if(_mediumSceneryElapsed<sceneryInterval)return;
-            _mediumSceneryElapsed%=sceneryInterval;
-        }
         foreach(var motion in _sceneryMotion)motion(_sceneryClock);
         foreach(var material in _ambientMaterials)material.SetShaderParameter("ambient_clock",_sceneryClock);
     }
