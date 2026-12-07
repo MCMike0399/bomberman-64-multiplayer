@@ -142,11 +142,18 @@ public partial class PlaytestDriver
             await CheckCurrent(-1, "west");
             await KeyPress(Key.Escape);
             var pausedGears = gears.Select(gear => gear.Basis).ToArray();
+            var harbor = terrain.Scenery!.GetNode<Node3D>("CopperLockHarborLife");
+            var lighter = harbor.GetNode<Node3D>("CopperLockWorkLighter");
+            var line = harbor.GetNode<Node3D>("CopperLockMooringLine");
+            var pausedLighter = lighter.Transform;
+            var pausedLine = line.Transform;
             float pausedDistance = StreamDistance();
             await Frames(12);
             Check(StreamDistance() == pausedDistance &&
                 gears.Select((gear, index) => gear.Basis.IsEqualApprox(pausedGears[index])).All(frozen => frozen),
                 "pausing holds water motion and both wheels in place");
+            Check(lighter.Transform.IsEqualApprox(pausedLighter)&&line.Transform.IsEqualApprox(pausedLine),
+                "pausing freezes both the lighter and its mooring line");
             await ActivateNamed("ResumeGame");
             await CheckCurrent(1, "east");
 

@@ -38,7 +38,7 @@ judging how much of it survives play.
 | Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
 | Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
 | Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
-| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. |
+| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. A moored cargo lighter and timber piles balance the lockkeeper's bank across the outer water. |
 | Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. |
 | Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
 
@@ -1117,7 +1117,9 @@ Low core visibility and paused current cues.
 
 The [current contract](../in-the-gutter.md#copper-lock-presentation) keeps the
 approved bollards and court, connects the channel walls beneath the machinery,
-and removes the isolated bank/pointed spillway faces. Identity, outer water
+and removes the isolated bank/pointed spillway faces. The separate cargo lighter
+and mooring piles live in optional scenery, stay out of the court and don't
+change battle framing. Identity, outer water
 and warm work lamps remain core geometry on Low. Coherent Copper Lock
 reflections reduce outer-tower undersampling while retaining actual mirrors;
 other arenas keep the shared shader. Water nodes must remain centered because

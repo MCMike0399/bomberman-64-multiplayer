@@ -20,7 +20,7 @@ public partial class PlaytestDriver
         (BlastStages.BlizzardBattle,["PineTree","GlacierPeak","WinterTree","ExteriorSnowfall"]),
         (BlastStages.GreedyTrap,["GreedyWestRowboat","GreedyEastRowboat","Sailboat","Gull"]),
         (BlastStages.FieldOfGrass,["HayRick"]),
-        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockSongbirdHead","CopperLockOuterWater","LockkeeperServiceBank"]),
+        (BlastStages.InTheGutter,["CopperLockWestMachine","CopperLockEastMachine","CopperLockChannelStub","CopperLockSongbirdHead","CopperLockOuterWater","LockkeeperServiceBank","CopperLockHarborLife","CopperLockWorkLighter","CopperLockMooringDolphin"]),
         (BlastStages.SeaSick,["Gull"]),
         (BlastStages.LostAtSea,["SunkenWreck","SurfacingSeaTurtle","DriftingBottle","GiantClam"]),
         (BlastStages.CircuitGarden,["Jetty","Buoy","Gull"]),
@@ -171,8 +171,8 @@ public partial class PlaytestDriver
 
         var problems=AuditModelProblems(presentation,out int meshes,out int vertices);
         Event("scenery-geometry",new{stage,meshes,vertices,motions=terrain.SceneryMotionCount,problems=problems.Take(5)});
-        // Copper Lock's machinery/channel are integrated core terrain; it has
-        // no separate island dressing. Audit that real presentation, not padding.
+        // The Gutter has integrated lock machinery as well as optional outer
+        // harbor props. Both contribute to the battle-camera presentation.
         // Hollow intentionally keeps one compact hay mesh; its core stile, terrain
         // and gameplay foliage have their own actual-mesh and support checks.
         bool observatory=stage==BlastStages.LostAtSea;
@@ -215,6 +215,13 @@ public partial class PlaytestDriver
         var canopy=hollow?AuditDescendants(terrain).OfType<MultiMeshInstance3D>().Single(n=>n.Name=="ConcealingMeadow").MaterialOverride as ShaderMaterial:null;
         float canopyClock=canopy?.GetShaderParameter("ambient_clock").AsSingle()??0;
         await Frames(24);
+        if(copper)
+        {
+            var lighter=scenery.GetNode<Node3D>("CopperLockHarborLife/CopperLockWorkLighter");
+            var dolphin=scenery.GetNode<Node3D>("CopperLockHarborLife/CopperLockMooringDolphin");
+            Check(!lighter.Transform.IsEqualApprox(tracked[lighter])&&dolphin.Transform.IsEqualApprox(tracked[dolphin]),
+                "the moored lighter rocks while its freestanding piles stay fixed");
+        }
         int moved=tracked.Count(p=>GodotObject.IsInstanceValid(p.Key)&&!p.Key.Transform.IsEqualApprox(p.Value));
         Check(hollow?canopy!.GetShaderParameter("ambient_clock").AsSingle()>canopyClock:moved>0,
             $"world life advances over real frames: {stage} moved={moved}; hollow uses the core meadow breeze");

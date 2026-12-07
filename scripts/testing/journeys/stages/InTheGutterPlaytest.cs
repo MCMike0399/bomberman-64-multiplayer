@@ -43,6 +43,7 @@ public partial class PlaytestDriver
                 foreach(var preset in new[]{GraphicsPreset.Low,GraphicsPreset.Medium,GraphicsPreset.High})
                 {
                     await SelectGraphics(preset);CheckFraming(BlastStages.InTheGutter,GetWindow().Size);
+                    if(preset!=GraphicsPreset.Low)CheckGutterHarborFraming(terrain);
                     var material=(ShaderMaterial)terrain.GetNode<MeshInstance3D>("GutterShallowWater").MaterialOverride;
                     Check(material.Shader==ArtMaterials.GutterWaterShaderFor(preset),"Gutter water follows the shared "+preset+" water identity");
                     await Capture("in-the-gutter-"+GraphicsQuality.ToWire(preset));
@@ -51,7 +52,11 @@ public partial class PlaytestDriver
                 await SelectLocalLighting(StageTime.Midday);
                 var camera=_root.GetViewport().GetCamera3D()!;var pose=camera.Transform;
                 camera.Position=new(29,21,32);camera.LookAt(new Vector3(10.5f,.8f,10.5f));
-                await Capture("in-the-gutter-oblique-inspection");camera.Transform=pose;
+                await Capture("in-the-gutter-oblique-inspection");
+                // The lock inspection crops the eastern outer water. Move the
+                // inspection camera only, leaving normal battle framing intact.
+                camera.Position=new(31.5f,5.5f,5.6f);camera.LookAt(new Vector3(24.9f,-.35f,-1.5f));
+                await Capture("in-the-gutter-harbor-inspection");camera.Transform=pose;
             }
             _root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:0,SuddenDeath:false)
@@ -116,6 +121,7 @@ public partial class PlaytestDriver
             for(int n=0;n<300&&_root.ScreenName=="Match";n++)
             {bomb|=State.GetProperty("bombs").GetArrayLength()>0;blast|=State.GetProperty("hazards").GetArrayLength()>0;await Frames(1);}
             Check(bomb&&blast,"CPU players leave posts and create real bombs and explosions");
+            if(!_headless)CheckGutterHarborFraming(AuditDescendants(LightingArena).OfType<TempleStageView>().Single());
             await Capture("in-the-gutter-eight-player-battle");_root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:0,RoundSeconds:60,Ghosts:false)
                 {Advanced=new AdvancedRules{BlockPercent=0}},8);
@@ -139,6 +145,22 @@ public partial class PlaytestDriver
         {
             Input(0,default);Input(1,default);_root.Navigate("Modes");await Frames(3);
             if(!_headless){await SelectGraphics(quality);await SelectLocalLighting(lighting);}
+        }
+    }
+
+    private void CheckGutterHarborFraming(TempleStageView terrain)
+    {
+        var harbor=terrain.Scenery!.GetNode<Node3D>("CopperLockHarborLife");
+        var camera=GetViewport().GetCamera3D()!;
+        var viewport=GetViewport().GetVisibleRect();
+        var openWater=viewport.Grow(-8);
+        foreach(var name in new[]{"CopperLockWorkLighter","CopperLockMooringDolphin"})
+        {
+            var prop=harbor.GetNode<Node3D>(name);
+            var bounds=AuditSubtreeBounds(prop,harbor.GlobalTransform);
+            var center=camera.UnprojectPosition(bounds.GetCenter());
+            Check(prop.IsVisibleInTree()&&openWater.HasPoint(center)&&center.Y>viewport.Size.Y*.13f,
+                $"ordinary Gutter framing shows {name} below the HUD at {center}");
         }
     }
 

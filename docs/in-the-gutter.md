@@ -98,6 +98,22 @@ remain visible on Low. Medium and High add outfall whitewater and an outboard
 vertical feed pulse whose strength follows the accepted current's magnitude.
 The vertical pulse leaves the left/right drift cues to the gates and water.
 
+The outer water has its own small work site. A blue-hulled lighter carries
+strapped drums, a tarped bundle and a deck winch. It is tied to a freestanding
+three-pile mooring with a level gauge and a steady lens, offset on the opposite
+side from the lockkeeper's bank. The lighter rocks on the lower waterline, the
+piles stay fixed, and the line follows both anchor points. The group has no
+collision, doesn't affect the current or the camera, and pauses with the match.
+Medium and High render it. Low and the setup miniature still omit optional
+scenery.
+
+The working silhouette and secondary cargo grouping build on
+[Ricco Harbor's first episode](https://www.dailymotion.com/video/x89nk9z),
+where a broad workboat, short bollards and cargo each read as a distinct shape
+alongside Mario's route. The gaps between the lighter, pile cluster and gate borrow the
+readability of [Floaty Fun Water Park's rotating diorama](https://www.gamereactor.eu/video/204284/Captain%2BToad%2BTreasure%2BTracker%2BMission%2B2-5%2BFloaty%2BFun%2BWater%2BPark%2BGameplay/).
+The layout, meshes, colors and mooring motion are original to Blast Circuit.
+
 Both owned water nodes are physically centered, with localized meshes and
 preserved world positions/UVs. The shared shader's radial reflection reach
 therefore treats opposite court corners symmetrically. The consumed-input
