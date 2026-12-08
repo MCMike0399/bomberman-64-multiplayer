@@ -33,7 +33,10 @@ class DesktopValidationTests(unittest.TestCase):
             with self.subTest(pull_request=pr):
                 self.assertEqual(slots, len(parts))
                 cases = [case for shard in parts.values() for case in shard]
-                self.assertCountEqual(cases, (*validation.HEADLESS, *validation.SHARDED_GRAPHICAL))
+                expected = [*validation.HEADLESS, *validation.SHARDED_GRAPHICAL]
+                if pr:
+                    expected.extend(('team-battle', 'shore-blast'))
+                self.assertCountEqual(cases, expected)
                 self.assertEqual(validation.TOURS, tuple(case for case in cases if case in validation.TOURS))
 
     def test_graphics_and_saved_startup_cannot_be_omitted_from_promotion(self):

@@ -124,9 +124,16 @@ class CrossplayTests(unittest.TestCase):
             merged = {**full, 'scope': 'sharded-regression'}
             self.assertEqual(merged, validation.merge_mac_main(parts, SHA, RELEASE))
             cases = {case['scenario']: case for case in full['cases']}
+            for scenario, template in [('team-battle', 'peer-rooms'), ('shore-blast', 'menu-preview')]:
+                cases[scenario] = dict(cases[template], scenario=scenario,
+                                       completedScenarios=validation.expanded(scenario, validation.catalog()))
             pr_parts = {name: {**full, 'scope': name, 'cases': [cases[scenario] for scenario in scenarios]}
                         for name, scenarios in validation.mac_ci_parts(pull_request=True).items()}
-            self.assertEqual(merged, validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True))
+            expected_pr = dict(merged, prExtraCases=[cases['team-battle'], cases['shore-blast']])
+            self.assertEqual(expected_pr, validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True))
+            cases['shore-blast']['screenshots'] = []
+            with self.assertRaisesRegex(RuntimeError, 'renderer/adapter/captures'):
+                validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True)
             with self.assertRaisesRegex(RuntimeError, 'all Mac'):
                 validation.merge_mac_main(pr_parts, SHA, RELEASE)
             with self.assertRaisesRegex(RuntimeError, 'all Mac'):
