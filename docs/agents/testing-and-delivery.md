@@ -1525,6 +1525,14 @@ additional required tours or frame-rate measurements. The
 returned GO and root accepted the corrected native views. Exact archived-client,
 hardware and deployment checks remain separate release gates.
 
+For distant player names, run `python3 tools/playtest/run.py --scenario player-nameplates`
+on a windowed renderer. It checks and captures the names above opening players
+on all eleven maps at each graphics preset. The matched Up & Down High capture
+with depth of field disabled is a control for the rear-rail blur. Inspect the
+captured glyphs, not just the pixel-count assertions. Bright ground captures
+check dark outline contrast, and a resized widescreen Team Battle checks the
+four on-screen team tints against the earlier rendered palette.
+
 ## QA nudge publication ownership (2026-11-16)
 
 A slow game frame can sample a pressed input before a fixture releases it, then
