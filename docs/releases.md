@@ -147,7 +147,14 @@ and [v0.57.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/run
 The functional job finished in 22.6–23.3 minutes on those runs. It now also runs tours
 22 onward on main. Moving those tours' recorded gameplay seconds while holding other
 job costs fixed projects a longest job of 38.1, 40.0 and 40.5 minutes respectively.
-Runner pickup, cold starts and physical GPU qualification vary independently.
+The first [main run with the new layout](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48132884437)
+finished the three Mac jobs in 38m 04s, 36m 12s and 36m 43s. Runner pickup, cold
+starts and physical GPU qualification vary independently.
+
+On that run the updater job waited 34m 54s and was cancelled before a Mac runner
+acquired it. The version was already public. That case now checks the signed
+baseline on Linux. A new version still runs install, rollback and saved High/fullscreen
+relaunch on a disposable Mac. Promotion requires evidence of all three transactions.
 
 A full release PR has two regression slots. It now requests two runners and splits
 after tour 20, so every required job can start in the first wave. The Mac join checks

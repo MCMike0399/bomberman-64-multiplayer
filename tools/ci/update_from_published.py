@@ -6,7 +6,7 @@ production downloader/installer (tests/Bomber.Update.Tests) from the latest
 stable published app to the candidate: successful relaunch, deliberate
 failed-launch rollback, and relaunch with saved High/fullscreen before layout.
 The previous app is downloaded anonymously and authenticated through the same
-signed updater manifest players trust. Run it only on a disposable macOS VM.
+signed updater manifest players trust. Installation requires a disposable macOS VM.
 """
 import argparse
 import contextlib
@@ -153,6 +153,14 @@ def run_update(candidate, previous_app, output, timeout, project, receipt, attem
     raise RuntimeError(f'Updater transactions failed in all {attempts} attempts')
 
 
+def require_update_vm():
+    if sys.platform == 'darwin':
+        model = subprocess.run(['sysctl', '-n', 'hw.model'], check=True, capture_output=True, text=True).stdout.strip()
+        if model.startswith('VirtualMac'):
+            return
+    raise RuntimeError('Actual updater transactions require a disposable macOS VM')
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--app', type=Path, required=True, help='Candidate Blast Circuit.app (prefer one extracted from the release ZIP)')
@@ -164,11 +172,6 @@ def main(argv=None):
     parser.add_argument('--update-test-project', type=Path, default=ROOT / 'tests/Bomber.Update.Tests',
                         help='Project that builds the production updater transactions')
     args = parser.parse_args(argv)
-    if sys.platform != 'darwin':
-        parser.error('The updater transactions require macOS')
-    model = subprocess.run(['sysctl', '-n', 'hw.model'], capture_output=True, text=True).stdout.strip()
-    if not model.startswith('VirtualMac'):
-        parser.error('Run in a disposable macOS VM (hosted CI or the QA guest); it changes guest preferences')
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
     output = (args.output or ROOT / 'artifacts/qa' / (stamp + '-update-from-published')).resolve()
     if output.exists() and any(output.iterdir()):
@@ -192,6 +195,7 @@ def main(argv=None):
             elif version_tuple(previous) > version_tuple(candidate['version']):
                 raise RuntimeError(f'Candidate v{candidate["version"]} is older than published v{previous}')
             else:
+                require_update_vm()
                 subprocess.run(['ditto', '-x', '-k', str(scratch / ARCHIVE), str(scratch / 'previous')], check=True)
                 with no_background_updates():
                     receipt['cases'] = run_update(args.app.resolve(), scratch / 'previous/Blast Circuit.app', output,

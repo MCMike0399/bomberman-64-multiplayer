@@ -75,7 +75,7 @@ class FunctionalWorkflowTrust(unittest.TestCase):
             self.assertIn('name: Blast-Circuit-${{ matrix.target }}-'+artifact+'\n          path: artifacts',smoke)
 
     def test_mac_update_waits_for_startup_but_regression_does_not(self):
-        self.assertEqual({'package','startup-gate'},self.needs('update-gate'))
+        self.assertEqual({'scope','package','startup-gate'},self.needs('update-gate'))
         self.assertEqual({'scope','package','server'},self.needs('mac-regression-parts'))
 
     def test_mac_regression_uses_selected_parts_and_runner_limit(self):

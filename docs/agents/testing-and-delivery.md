@@ -524,7 +524,10 @@ relaunch and failed-launch rollback with the production installer and an isolate
 app location. Run the existing public contracts and actionlint for workflow edits.
 A local updater fixture does not prove hosted CI or a public release; the trusted
 `Release gate: update from published` job runs the same transactions from the
-latest published app to every candidate. Preserve the user's update preference
+latest published app to every new version. When the candidate matches the latest
+published tag, Linux verifies the signed public archive and reads the candidate
+identity from the checksummed ZIP. Its skipped transaction receipt cannot promote a
+release. An unavailable tag lookup selects macOS. Preserve the user's update preference
 and avoid replacement while a match/session is active.
 
 ## Explosion contact verification

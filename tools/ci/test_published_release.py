@@ -245,15 +245,15 @@ class PublishedReleaseTests(unittest.TestCase):
 
 
 class UpdateGateTests(unittest.TestCase):
-    def run_gate(self, previous, candidate='0.15.0', cases=None):
+    def run_gate(self, previous, candidate='0.15.0', cases=None, platform='darwin', model='VirtualMac2,1'):
         with tempfile.TemporaryDirectory() as temporary:
             output = Path(temporary) / 'receipt'
             run = patch.object(update_from_published, 'run_update', return_value=cases or [])
             with patch.object(update_from_published, 'identity', return_value={'version': candidate, 'build': '10'}), \
                     patch.object(update_from_published, 'fetch_previous', return_value={'version': previous, 'sha256': 'c' * 64}), \
-                    patch.object(update_from_published.sys, 'platform', 'darwin'), \
+                    patch.object(update_from_published.sys, 'platform', platform), \
                     patch.object(update_from_published, 'no_background_updates'), \
-                    patch.object(update_from_published.subprocess, 'run', return_value=type('Result', (), {'stdout': 'VirtualMac2,1'})()), \
+                    patch.object(update_from_published.subprocess, 'run', return_value=type('Result', (), {'stdout': model})()), \
                     run as transactions, contextlib.redirect_stdout(io.StringIO()):
                 code = update_from_published.main(['--app', '/fixture/Blast Circuit.app', '--output', str(output)])
             return code, json.loads((output / 'summary.json').read_text()), transactions.called
@@ -308,6 +308,17 @@ class UpdateGateTests(unittest.TestCase):
         code, receipt, ran = self.run_gate('0.15.0')
         self.assertEqual((0, False, False), (code, receipt['passed'], ran))
         self.assertIn('already', receipt['skipped'])
+
+    def test_equal_version_can_verify_on_linux_but_only_a_guest_can_install(self):
+        code, receipt, ran = self.run_gate('0.15.0', platform='linux')
+        self.assertEqual((0, False, False), (code, receipt['passed'], ran))
+        self.assertIn('already', receipt['skipped'])
+        for platform, model in [('linux', ''), ('darwin', 'Mac16,8')]:
+            with self.subTest(platform=platform):
+                code, receipt, ran = self.run_gate('0.14.0', platform=platform, model=model)
+                self.assertEqual((1, False, False), (code, receipt['passed'], ran))
+                self.assertIn('disposable macOS VM', receipt['error'])
+                self.assertNotIn('skipped', receipt)
 
     def test_older_candidate_fails(self):
         code, receipt, ran = self.run_gate('0.16.0')

@@ -15,7 +15,7 @@ The canonical entry point is `python3 tools/qa/run.py --profile PROFILE`. CI cal
 | `headless` | Main and same-repository runtime PRs, hosted Ubuntu, Godot .NET | Resource import/build and simulation scenarios. No screenshot/rendering claim. |
 | `graphical` | Trusted main, isolated macOS ARM64 Metal runner | Windowed real Godot journeys and actual viewport captures. No physical-controller claim. |
 | `package-export` | Hosted macOS ARM64 on PRs and retries. Trusted main can use [DiveMac](workstation-ci.md#divemac-package-runner). | Self-contained Apple Silicon export, bundle/signature checks and exported-app headless smoke. The installed DMG runs the network journeys against the packaged server. The local `package` profile also runs them before archiving. Artifact is ad-hoc signed. |
-| Release gates | Trusted main after `package`. Startup uses DiveMac when available and the update gate uses hosted macOS ARM64. | The archived app on paravirtual Metal: saved-settings startup for every preset/display mode, then an actual signed update from the latest published release. Required for deployment/publication. See [release gates](releases.md#release-gates). |
+| Release gates | Trusted main after `package`. Startup uses DiveMac when available. New versions exercise the updater on hosted macOS ARM64. For an already-published version, Linux checks the same signed baseline and archived app identity. | The archived app on paravirtual Metal: saved-settings startup for every preset/display mode, then an actual signed update from the latest published release. Required for deployment/publication. See [release gates](releases.md#release-gates). |
 
 ## Enabling trusted builds
 
