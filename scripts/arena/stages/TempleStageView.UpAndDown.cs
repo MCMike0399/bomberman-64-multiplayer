@@ -8,6 +8,8 @@ namespace BlastCircuit.Arena.Stages;
 
 public partial class TempleStageView
 {
+    private readonly List<ShaderMaterial> _upAndDownCutawayStone = [];
+
     internal static bool IsUpAndDownPerimeter(int x, int z) =>
         x is 1 or 2 or 21 or 22 || z is 4 or 5 or 21 or 22;
 
@@ -30,6 +32,19 @@ public partial class TempleStageView
         var purpleLight=_art.Color(new("cda6dd"),.6f);
         var violetDark=_art.Color(new("3b3556"));
         var brass=_art.Color(new("e6cf67"),.5f);
+        Material deckStone=_stone, deckMasonry=_masonry, crownCobble=_cobble, friezeBedrock=_bedrock;
+        Material deckPale=pale, deckPurple=purple, deckTread=purpleLight, crownBrass=brass;
+        if (IncludeScenery)
+        {
+            deckStone=CutawayStone(_stone,_art.Stone(courtCutaway:true));
+            deckMasonry=CutawayStone(_masonry,_art.Masonry(courtCutaway:true));
+            crownCobble=CutawayStone(_cobble,_art.Stone(cobble:true,courtCutaway:true));
+            friezeBedrock=CutawayStone(_bedrock,_art.Bedrock(courtCutaway:true));
+            deckPale=RegisterCutaway(_art.CutawayColor(pale));
+            deckPurple=RegisterCutaway(_art.CutawayColor(purple));
+            deckTread=RegisterCutaway(_art.CutawayColor(purpleLight));
+            crownBrass=RegisterCutaway(_art.CutawayColor(brass));
+        }
         var stonework=new Node3D {Name="UpAndDownStonework"};AddChild(stonework);
         int pierStart=Enumerable.Range(0,Depth).First(z=>(Layout.At(5,z).Below??Layout.At(5,z)).Tier==2);
         int crownStart=UpAndDownCrownStart(Layout);
@@ -38,7 +53,7 @@ public partial class TempleStageView
         var piers=new[]{(3,6,pierStart,23,2),(17,20,pierStart,23,2),(10,13,lowDeckStart,23,0)};
         // The crown is a suspended cap, with the descending flights and low deck visible beneath it.
         foreach(var (x0,x1,z0,z1,tier) in piers)Pier(x0,x1,z0,z1,tier);
-        var crown=Box(stonework,new(12,4*HeightScale-.51f,crownZ),new(4,.66f,4),_masonry,.045f);
+        var crown=Box(stonework,new(12,4*HeightScale-.51f,crownZ),new(4,.66f,4),deckMasonry,.045f);
         crown.Name="Crown";
         for(int x=0;x<Width;x++)for(int z=0;z<Depth;z++)
         {
@@ -51,11 +66,11 @@ public partial class TempleStageView
             else if(cell.IsPassable)Tile(x,z,cell,false);
         }
         // Inlaid green crown, inset from the pale stone coping; no collision prop.
-        Box(stonework,new(12,4*HeightScale+.006f,crownZ),new(3.36f,.012f,3.36f),_cobble,.01f).Name="CrownMosaic";
+        Box(stonework,new(12,4*HeightScale+.006f,crownZ),new(3.36f,.012f,3.36f),crownCobble,.01f).Name="CrownMosaic";
         for(int side=-1;side<=1;side+=2)
         {
-            Box(stonework,new(12+side*1.72f,4*HeightScale+.015f,crownZ),new(.055f,.025f,3.5f),brass,.008f);
-            Box(stonework,new(12,4*HeightScale+.015f,crownZ+side*1.72f),new(3.5f,.025f,.055f),brass,.008f);
+            Box(stonework,new(12+side*1.72f,4*HeightScale+.015f,crownZ),new(.055f,.025f,3.5f),crownBrass,.008f);
+            Box(stonework,new(12,4*HeightScale+.015f,crownZ+side*1.72f),new(3.5f,.025f,.055f),crownBrass,.008f);
         }
         // The four dark panels distinguish the low reward deck through the high ring.
         foreach(float x in new[]{10.55f,12.45f})foreach(float z in new[]{22.25f,23.25f})
@@ -69,13 +84,13 @@ public partial class TempleStageView
             float y=tier*HeightScale-.43f;
             for(int x=x0;x<=x1;x++)
             {
-                Frieze(new(x+.5f,y,z1+1.016f),0);
-                if(tier==4)Frieze(new(x+.5f,y,z0-.016f),Mathf.Pi);
+                Frieze(new(x+.5f,y,z1+1.016f),0,tier>0);
+                if(tier==4)Frieze(new(x+.5f,y,z0-.016f),Mathf.Pi,true);
             }
             for(int z=z0;z<=z1;z++)
             {
-                Frieze(new(x0-.016f,y,z+.5f),-Mathf.Pi/2);
-                Frieze(new(x1+1.016f,y,z+.5f),Mathf.Pi/2);
+                Frieze(new(x0-.016f,y,z+.5f),-Mathf.Pi/2,tier>0);
+                Frieze(new(x1+1.016f,y,z+.5f),Mathf.Pi/2,tier>0);
             }
         }
 
@@ -90,6 +105,19 @@ public partial class TempleStageView
             Box(lamp,new(0,.015f,.04f),new(.27f,.43f,.035f),_pierSconceGlow,.035f);
         }
 
+        ShaderMaterial RegisterCutaway(ShaderMaterial material)
+        {
+            material.SetShaderParameter("cutaway_foreground_only",true);
+            _cutawayMaterials.Add(material);
+            return material;
+        }
+        ShaderMaterial CutawayStone(ShaderMaterial source,ShaderMaterial material)
+        {
+            material.SetShaderParameter("base_color",source.GetShaderParameter("base_color"));
+            material.SetShaderParameter("mortar_color",source.GetShaderParameter("mortar_color"));
+            _upAndDownCutawayStone.Add(material);
+            return RegisterCutaway(material);
+        }
         void Pier(int x0,int x1,int z0,int z1,int tier)
         {
             float top=tier*HeightScale-.18f,bottom=-4.4f;
@@ -97,7 +125,7 @@ public partial class TempleStageView
             // A recessed core keeps the existing solid footprint; paired rounded
             // shafts recover the original silhouette without adding false routes.
             Box(stonework,new(x,(top+bottom)/2,z),new(w-1.15f,top-bottom,d-1.4f),_bedrock,.08f);
-            Box(stonework,new(x,top-.28f,z),new(w,.4f,d),_masonry,.035f);
+            Box(stonework,new(x,top-.28f,z),new(w,.4f,d),tier>0?deckMasonry:_masonry,.035f);
             foreach(float sx in new[]{x0+.7f,x1+.3f})foreach(float sz in new[]{z0+.7f,z1+.3f})
             {
                 float radius=.63f;
@@ -120,48 +148,48 @@ public partial class TempleStageView
                 var ramp=new Node3D {Position=new(x+.5f,(from+to)/2,z+.5f),Rotation=new(0,0,angle)};
                 stonework.AddChild(ramp);
                 float length=Mathf.Sqrt(1+(to-from)*(to-from));
-                Box(ramp,new(0,-.095f,0),new(length,.19f,.99f),pale,.015f);
-                Box(ramp,new(0,.009f,0),new(length,.018f,.72f),purple);
+                Box(ramp,new(0,-.095f,0),new(length,.19f,.99f),deckPale,.015f);
+                Box(ramp,new(0,.009f,0),new(length,.018f,.72f),deckPurple);
                 for(int tread=0;tread<4;tread++)
-                    Box(ramp,new((tread/4f-.5f)*length,.021f,0),new(.035f,.025f,.76f),purpleLight,.006f);
+                    Box(ramp,new((tread/4f-.5f)*length,.021f,0),new(.035f,.025f,.76f),deckTread,.006f);
                 return;
             }
             float thickness=bridge?CellDef.DeckThickness*HeightScale:.18f;
             // The paving owns the visible top. Coplanar slab/cap faces used to
             // fight in both the battle camera and the scaled menu miniature.
-            Box(stonework,new(x+.5f,y-(thickness+.06f)/2,z+.5f),new(1,thickness-.06f,1),_masonry,.012f);
-            Box(stonework,new(x+.5f,y-.025f,z+.5f),new(.98f,.05f,.98f),_stone,.012f);
+            Box(stonework,new(x+.5f,y-(thickness+.06f)/2,z+.5f),new(1,thickness-.06f,1),cell.Tier>0?deckMasonry:_masonry,.012f);
+            Box(stonework,new(x+.5f,y-.025f,z+.5f),new(.98f,.05f,.98f),cell.Tier>0?deckStone:_stone,.012f);
             if(bridge && IsUpAndDownPerimeter(x,z))
             {
-                Box(stonework,new(x+.5f,y+.004f,z+.5f),new(.79f,.008f,.79f),purple,.025f);
-                Box(stonework,new(x+.5f,y+.012f,z+.14f),new(.59f,.012f,.024f),purpleLight);
+                Box(stonework,new(x+.5f,y+.004f,z+.5f),new(.79f,.008f,.79f),deckPurple,.025f);
+                Box(stonework,new(x+.5f,y+.012f,z+.14f),new(.59f,.012f,.024f),deckTread);
             }
             // Entry arrows are inlays: they explain the flights without adding rails.
             if(!bridge && cell.Tier is 0 or 2)
                 for(int direction=-1;direction<=1;direction+=2)
                     if(Layout.AtHeight(x+direction,z,cell.Tier).Kind==CellKind.Ramp &&
                         Layout.CanCross(x,z,x+direction,z,cell.Tier))
-                        Arrow(new(x+.5f,y+.018f,z+.5f),direction);
+                        Arrow(new(x+.5f,y+.018f,z+.5f),direction,cell.Tier>0);
         }
-        void Arrow(Vector3 at,int direction)
+        void Arrow(Vector3 at,int direction,bool elevated)
         {
-            Box(stonework,at,new(.72f,.018f,.66f),purple,.015f);
+            Box(stonework,at,new(.72f,.018f,.66f),elevated?deckPurple:purple,.015f);
             var mesh=new SurfaceTool();mesh.Begin(Mesh.PrimitiveType.Triangles);
             Vector3[] points=[new(direction*.23f,0,0),new(-direction*.19f,0,-.22f),new(-direction*.19f,0,.22f)];
             if(direction>0)Array.Reverse(points);
             foreach(var point in points){mesh.SetNormal(Vector3.Up);mesh.AddVertex(point);}
-            stonework.AddChild(new MeshInstance3D {Position=at+new Vector3(0,.014f,0),Mesh=mesh.Commit(),MaterialOverride=brass});
+            stonework.AddChild(new MeshInstance3D {Position=at+new Vector3(0,.014f,0),Mesh=mesh.Commit(),MaterialOverride=elevated?crownBrass:brass});
         }
-        void Frieze(Vector3 position,float angle)
+        void Frieze(Vector3 position,float angle,bool elevated)
         {
             var root=new Node3D {Position=position,Rotation=new(0,angle,0)};stonework.AddChild(root);
-            Box(root,Vector3.Zero,new(.7f,.47f,.028f),_bedrock,.025f);
+            Box(root,Vector3.Zero,new(.7f,.47f,.028f),elevated?friezeBedrock:_bedrock,.025f);
             foreach(int side in new[]{-1,1})
             {
-                Box(root,new(side*.31f,0,.026f),new(.065f,.46f,.035f),pale,.01f);
-                Box(root,new(0,side*.2f,.026f),new(.64f,.065f,.035f),pale,.01f);
+                Box(root,new(side*.31f,0,.026f),new(.065f,.46f,.035f),elevated?deckPale:pale,.01f);
+                Box(root,new(0,side*.2f,.026f),new(.64f,.065f,.035f),elevated?deckPale:pale,.01f);
             }
-            Box(root,new(0,0,.032f),new(.3f,.22f,.034f),_masonry,.018f);
+            Box(root,new(0,0,.032f),new(.3f,.22f,.034f),elevated?deckMasonry:_masonry,.018f);
         }
     }
 

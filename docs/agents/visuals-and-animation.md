@@ -593,6 +593,13 @@ and [Saturn Bomberman's MeanieLand amusement park](https://manualzz.com/doc/2319
 
 ### Up & Down suspended arena (2026-10-24)
 
+Up & Down uses the Top Rules dithered cutaway to keep living players readable
+below the raised routes. The ring, crown, bridges and flights only open in
+front of the rendered player and above their feet, so the lower floor and
+background routes remain intact. Paving and decorative inlays use the same
+opening. The effect follows the current camera, keeps full shadows, and does
+not run in the menu miniature or change collision.
+
 [Stage contract](../up-and-down.md), [original references](../up-and-down-research.md).
 `TempleStageView.UpAndDown.cs` builds pale stone piers, recessed square friezes,
 purple perimeter panels and six sloping flights with yellow landing arrows,

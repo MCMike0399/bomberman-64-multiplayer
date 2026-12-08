@@ -5,6 +5,7 @@ using System.Text.Json;
 using static BlastCircuit.Rendering.ArtGeometry;
 using BlastCircuit.Rendering;
 using BlastCircuit.Arena.Effects;
+using BlastCircuit.Arena.Models;
 namespace BlastCircuit.Arena.Stages;
 
 /// <summary>Builds terrain directly from the authority's cells, including visible solid risers and stairways.</summary>
@@ -47,6 +48,10 @@ public partial class TempleStageView : Node3D
     private float _greedyWallAge=.12f,_greedyFrontLeft,_greedyFrontRight;
     private float _greedyGearImpulse;
     private readonly List<ShaderMaterial> _castleStone = [];
+    private readonly List<ShaderMaterial> _cutawayMaterials = [];
+    private readonly Vector4[] _cutawayOpenings = new Vector4[8];
+    private readonly Vector2[] _cutawayBounds = new Vector2[8];
+    private int _cutawayCount;
     private static Shader? _castleFloorShader;
     // One Shader per constant stage source, as the shared ArtMaterials shaders do.
     // Rebuilding an arena then reuses compiled shader variants and pipelines
@@ -186,6 +191,7 @@ public partial class TempleStageView : Node3D
                 if(_lighting!=null)_lighting.ApplyWater(water);
             }
             foreach(var material in new[]{water,_stone,_cobble,_masonry,_bedrock})GraphicsQuality.ApplyShaderDetail(material);
+            foreach(var material in _upAndDownCutawayStone)GraphicsQuality.ApplyShaderDetail(material);
             foreach(var material in _gardenMaterials)GraphicsQuality.ApplyShaderDetail(material);
             _graphicsRevision=GraphicsQuality.Revision;
         }
@@ -198,11 +204,52 @@ public partial class TempleStageView : Node3D
         {
             _stone.SetShaderParameter("water_height",p.Y);_cobble.SetShaderParameter("water_height",p.Y);
             _masonry.SetShaderParameter("water_height",p.Y);_bedrock.SetShaderParameter("water_height",p.Y);
+            foreach(var material in _upAndDownCutawayStone)material.SetShaderParameter("water_height",p.Y);
             _uploadedWater=p.Y;
         }
         ProcessTempleTide((float)delta);
     }
     public TempleStageView(ArtMaterials art){_art=art;}
+
+    internal void UpdatePlayerCutaways(Camera3D camera, List<BomberModel> bombers)
+    {
+        if (_cutawayMaterials.Count == 0) return;
+        Vector2 viewport = camera.GetViewport().GetVisibleRect().Size;
+        if (viewport.X <= 0 || viewport.Y <= 0) return;
+
+        var pose = camera.GetCameraTransform();
+        var intoView = pose.AffineInverse();
+        int count = 0;
+        foreach (var bomber in bombers)
+        {
+            if ((_castle && (bomber.Position.Z < Depth - 6 || bomber.Position.Y >= _castleDeckHeight)) ||
+                (!_castle && bomber.Position.Y >= 4 * HeightScale) ||
+                camera.IsPositionBehind(bomber.GlobalPosition)) continue;
+
+            Vector3 center = bomber.ToGlobal(new(0, .70f, 0));
+            Vector2 screen = camera.UnprojectPosition(center);
+            float halfWidth = camera.UnprojectPosition(center + camera.GlobalBasis.X * (.92f * bomber.Scale.X)).X - screen.X;
+            float halfHeight = screen.Y - camera.UnprojectPosition(center + camera.GlobalBasis.Y * (1.07f * bomber.Scale.Y)).Y;
+            if (halfWidth <= 0 || halfHeight <= 0) continue;
+            _cutawayOpenings[count] = new(screen.X / viewport.X, screen.Y / viewport.Y,
+                viewport.X / halfWidth, viewport.Y / halfHeight);
+            // The inlays on the player's own floor sit slightly above its walking plane.
+            if (!_castle) _cutawayBounds[count] = new((intoView * center).Z, bomber.GlobalPosition.Y + .05f);
+            if (++count == _cutawayOpenings.Length) break;
+        }
+        foreach (var material in _cutawayMaterials)
+        {
+            if (count > 0)
+            {
+                material.SetShaderParameter("court_cutaway_eye", pose.Origin);
+                material.SetShaderParameter("court_cutaways", _cutawayOpenings);
+                if (!_castle) material.SetShaderParameter("cutaway_bounds", _cutawayBounds);
+            }
+            if (count != _cutawayCount) material.SetShaderParameter("court_cutaway_count", count);
+        }
+        _cutawayCount = count;
+    }
+
     public float Surface(float x,float z,float y=float.PositiveInfinity) => Layout.SurfaceAt(x,z,y)*HeightScale;
     public CellKind AimCellKind(float x,float z) => Layout.At((int)MathF.Floor(x),(int)MathF.Floor(z)).Kind;
     public float OverlaySurface(float x,float z)=>_field&&x>=5&&x<16&&z>=1&&z<Depth-1?1.02f:Surface(x,z);

@@ -8,7 +8,7 @@ public sealed partial class ArtMaterials
     private readonly Dictionary<string, StandardMaterial3D> _cache = [];
     private static Shader? _greedyTrapShader;
     private static Shader? _gutterHighWaterShader,_gutterOceanHighWaterShader;
-    private static Shader? _stoneShader,_courtCutawayShader,_waterShader,_clearWaterShader,_reflectiveWaterShader,_gardenShader,_frozenShader;
+    private static Shader? _stoneShader,_courtCutawayShader,_cutawayColorShader,_waterShader,_clearWaterShader,_reflectiveWaterShader,_gardenShader,_frozenShader;
     /// <summary>
     /// Characters, bombs and pickups read as lacquered miniature figures: a thin glossy
     /// softened clear coat over the painted color, plus a soft light-driven rim at the silhouette.
@@ -31,7 +31,7 @@ public sealed partial class ArtMaterials
     }
     public ShaderMaterial Stone(bool cobble=false,bool courtCutaway=false)=>StoneMaterial(cobble?1:0,courtCutaway);
     public ShaderMaterial Masonry(bool courtCutaway=false)=>StoneMaterial(2,courtCutaway);
-    public ShaderMaterial Bedrock()=>StoneMaterial(3);
+    public ShaderMaterial Bedrock(bool courtCutaway=false)=>StoneMaterial(3,courtCutaway);
     private static ShaderMaterial StoneMaterial(int style,bool courtCutaway=false)
     {
         var shader=courtCutaway
@@ -43,6 +43,51 @@ public sealed partial class ArtMaterials
         material.SetShaderParameter("mortar_color",style==1?new Color("302b21"):style==3?new Color("454b3d"):new Color("75613f"));
         return material;
     }
+    public ShaderMaterial CutawayColor(StandardMaterial3D source)
+    {
+        var material=new ShaderMaterial {Shader=_cutawayColorShader??=new Shader{Code=CutawayColorShader}};
+        material.SetShaderParameter("paint",source.AlbedoColor);
+        material.SetShaderParameter("paint_roughness",source.Roughness);
+        return material;
+    }
+
+    private const string CutawayShader="""
+uniform int court_cutaway_count = 0;
+uniform vec3 court_cutaway_eye;
+uniform vec4 court_cutaways[8];
+uniform bool cutaway_foreground_only = false;
+uniform vec2 cutaway_bounds[8];
+
+bool in_cutaway(vec3 eye, vec2 uv, vec2 pixel, float view_z, float fragment_y){
+  // Keep the geometry solid for shadows and views other than the live camera.
+  if(court_cutaway_count==0 || length(eye-court_cutaway_eye)>=.001){return false;}
+  float coverage=1.0;
+  for(int i=0;i<court_cutaway_count;i++){
+    // Up & Down has walkable surfaces on both sides of an opening. Don't
+    // cut the player's floor or any deck behind them.
+    if(cutaway_foreground_only && (view_z<=cutaway_bounds[i].x || fragment_y<=cutaway_bounds[i].y)){continue;}
+    vec4 opening=court_cutaways[i];
+    float radius=length((uv-opening.xy)*opening.zw);
+    coverage=min(coverage,smoothstep(.76,1.0,radius));
+  }
+  float threshold=fract(52.9829189*fract(dot(floor(pixel),vec2(.06711056,.00583715))));
+  return coverage<=threshold;
+}
+""";
+    private const string CutawayColorShader="""
+shader_type spatial;
+render_mode diffuse_burley;
+uniform vec4 paint : source_color;
+uniform float paint_roughness;
+varying float world_y;
+""" + "\n" + CutawayShader + "\n" + """
+void vertex(){world_y=(MODEL_MATRIX*vec4(VERTEX,1.0)).y;}
+void fragment(){
+  if(in_cutaway(INV_VIEW_MATRIX[3].xyz,SCREEN_UV,FRAGCOORD.xy,VERTEX.z,world_y)){discard;}
+  ALBEDO=paint.rgb;
+  ROUGHNESS=paint_roughness;
+}
+""";
     // The sea samples opaque scene depth, then draws before transparent combat effects.
     // Default distance sorting uses the large plane's center and can paint water
     // over a rear-lane fireball even though that fireball is above the water.
@@ -72,9 +117,7 @@ uniform float quality_premium=0.0;
 varying vec3 world;
 varying vec3 world_normal;
 #ifdef COURT_CUTAWAY
-uniform int court_cutaway_count = 0;
-uniform vec3 court_cutaway_eye;
-uniform vec4 court_cutaways[8];
+""" + "\n" + CutawayShader + "\n" + """
 #endif
 """ + "\n" + IntegerNoiseHash + "\n" + """
 vec2 hash2(vec2 p){return vec2(hash(p),hash(p+vec2(43.7,17.2)));}
@@ -114,18 +157,7 @@ float course_edge(vec2 q){
 }
 void fragment(){
 #ifdef COURT_CUTAWAY
-  // Keep the solid wall in shadow maps and open the foreground only from the live camera.
-  if(court_cutaway_count>0 && length(INV_VIEW_MATRIX[3].xyz-court_cutaway_eye)<.001){
-    float stone_coverage=1.0;
-    for(int i=0;i<court_cutaway_count;i++){
-      vec4 opening=court_cutaways[i];
-      float radius=length((SCREEN_UV-opening.xy)*opening.zw);
-      stone_coverage=min(stone_coverage,smoothstep(.76,1.0,radius));
-    }
-    vec2 p=floor(FRAGCOORD.xy);
-    float threshold=fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));
-    if(stone_coverage<=threshold){discard;}
-  }
+  if(in_cutaway(INV_VIEW_MATRIX[3].xyz,SCREEN_UV,FRAGCOORD.xy,VERTEX.z,world.y)){discard;}
 #endif
 
   // World coordinates keep courses continuous across the authority's individual cells.
