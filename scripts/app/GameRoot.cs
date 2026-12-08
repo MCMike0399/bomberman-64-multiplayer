@@ -302,7 +302,7 @@ public partial class GameRoot : Node3D
     private void ShowOverlay(string screen,bool restoreFocus)
     {
         ScreenName=screen;_hud.Visible=false;_menu.SetOverlay(_session!=null&&LatestState!=null);_menu.Visible=true;
-        if(screen=="Quit")_menu.ShowQuit(_session!=null,restoreFocus);else _menu.ShowScreen(screen,restoreFocus);
+        if(screen=="Quit")_menu.ShowQuit(_session!=null,restoreFocus,_menu.Forge.HasUnsavedChanges);else _menu.ShowScreen(screen,restoreFocus);
     }
 
     private void ShowRoomEditor(bool restoreFocus)
@@ -661,5 +661,5 @@ public partial class GameRoot : Node3D
     }
 
     public void RequestQuit(int exitCode=0)=>ApplicationShutdown.Current.RequestQuit(exitCode);
-    public override void _ExitTree(){DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}
+    public override void _ExitTree(){ApplicationShutdown.Current.ConfigureWindowCloseGuard(null);DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}
 }

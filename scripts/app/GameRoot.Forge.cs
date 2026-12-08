@@ -19,12 +19,20 @@ public partial class GameRoot
             : ProjectSettings.GlobalizePath(PreferencesPath.StartsWith("user://qa-", StringComparison.Ordinal)
                 ? PreferencesPath + ".forge" : "user://forge");
         _menu.Forge.Configure(new ForgeLibrary(directory));
+        ApplicationShutdown.Current.ConfigureWindowCloseGuard(GuardForgeWindowClose);
         _menu.Forge.PlaytestRequested += StartForgePlaytest;
         _menu.Forge.LeaveRequested += () =>
         {
             if (_router.Top.Screen == ForgeScreen)
                 Present(_router.Back().To, back: true);
         };
+    }
+
+    private bool GuardForgeWindowClose()
+    {
+        if (!_menu.Forge.HasUnsavedChanges) return false;
+        if (ScreenName != "Quit") Navigate("Quit");
+        return true;
     }
 
     private void StartForgePlaytest(ForgeDocument document)

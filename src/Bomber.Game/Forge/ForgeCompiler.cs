@@ -62,6 +62,6 @@ public static class ForgeCompiler
             else if (c.Prop != ForgeProp.None) items.Add((x, z, c.Prop.ToString().ToLowerInvariant()));
             if (c.Spawn != 0) spawns[c.Spawn] = (x, z);
         }
-        return new StageLayout { Id = id, Name = map.Name, Width = map.Width, Height = map.Height, Cells = cells, Spawns = spawns.Values.ToArray(), FixedSoftBlocks = blocks, InitialItems = items, SoftBlockDensity = 0, OpeningCoverPerSpawn = 0 };
+        return new StageLayout { Id = id, Name = map.Name, Width = map.Width, Height = map.Height, Cells = cells, Spawns = spawns.Values.ToArray(), FixedSoftBlocks = blocks, InitialItems = items, KeepInitialItemsUntilCollected = true, SoftBlockDensity = 0, OpeningCoverPerSpawn = 0 };
     }
 }

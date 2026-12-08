@@ -35,8 +35,8 @@ public sealed partial class BlastSession
         _hazards.Clear();
         _items.Clear();
         _coverRespawns.Clear();
-        foreach(var item in _stage.InitialItems.Concat(_practice&&_tutorialLesson is null ? PracticeItems(context.Random) : []).Where(item=>_advanced.Allows(item.Type)))
-            _items.Add(new BlastItem { Id=NextItemId(),CellX=item.X,CellZ=item.Z,Tier=_stage.At(item.X,item.Z).Tier,Type=item.Type,LifeRemaining=_advanced.ItemSeconds });
+        PlaceOpeningItems(_stage.InitialItems, _stage.KeepInitialItemsUntilCollected ? -1 : _advanced.ItemSeconds);
+        if (_practice && _tutorialLesson is null) PlaceOpeningItems(PracticeItems(context.Random), _advanced.ItemSeconds);
 
         // Restore pending joiners and reset living players.
         foreach (var p in _players.Values)

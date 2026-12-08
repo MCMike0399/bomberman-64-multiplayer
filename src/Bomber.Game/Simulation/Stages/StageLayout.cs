@@ -18,6 +18,7 @@ public sealed class StageLayout
     // Fixed layouts are a local, assembly-internal fixture seam; no network message can set them.
     public IReadOnlyList<(int X,int Z,string Type)> TrainingItems { get; init; } = [];
     internal IReadOnlyList<(int X,int Z,string Type)> InitialItems { get; init; } = [];
+    internal bool KeepInitialItemsUntilCollected { get; init; }
     internal IReadOnlySet<(int X,int Z)>? FixedSoftBlocks { get; init; }
     public IReadOnlyList<CoverArea> CoverAreas {get;init;}=[];
     public double SoftBlockDensity { get; init; } = .45;

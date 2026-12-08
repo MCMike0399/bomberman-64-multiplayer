@@ -44,11 +44,12 @@ public partial class ForgeBoard : Control
             var cell = (m.Position - Origin) / CellSize; int x = (int)Math.Floor(cell.X), z = (int)Math.Floor(cell.Y);
             if (x >= 0 && z >= 0 && x < Document.Map.Width && z < Document.Map.Height) { CursorX = x; CursorZ = z; GrabFocus(); CursorChanged?.Invoke(x, z); PaintRequested?.Invoke(x, z); QueueRedraw(); AcceptEvent(); }
         }
-        else if (e is InputEventKey k && k.Pressed && !k.Echo)
+        else
         {
-            int dx = k.Keycode == Key.Left ? -1 : k.Keycode == Key.Right ? 1 : 0, dz = k.Keycode == Key.Up ? -1 : k.Keycode == Key.Down ? 1 : 0;
+            int dx = e.IsActionPressed("ui_left", allowEcho: true) ? -1 : e.IsActionPressed("ui_right", allowEcho: true) ? 1 : 0;
+            int dz = e.IsActionPressed("ui_up", allowEcho: true) ? -1 : e.IsActionPressed("ui_down", allowEcho: true) ? 1 : 0;
             if (dx != 0 || dz != 0) { CursorX = Math.Clamp(CursorX + dx, 0, Document.Map.Width - 1); CursorZ = Math.Clamp(CursorZ + dz, 0, Document.Map.Height - 1); CursorChanged?.Invoke(CursorX, CursorZ); QueueRedraw(); AcceptEvent(); }
-            else if (k.Keycode == Key.Enter || k.Keycode == Key.Space) { PaintRequested?.Invoke(CursorX, CursorZ); AcceptEvent(); }
+            else if (e.IsActionPressed("ui_accept")) { PaintRequested?.Invoke(CursorX, CursorZ); AcceptEvent(); }
         }
     }
 }

@@ -22,7 +22,7 @@ public partial class ForgeEditor : Control
     private readonly List<ForgeLibraryEntry> _listed = new();
     private ForgeBoard _board = null!;
     private Label _status = null!, _libraryStatus = null!, _inspect = null!, _modeDescription = null!, _emptyLibrary = null!;
-    private Button _keep = null!, _open = null!;
+    private Button _keep = null!, _open = null!, _play = null!;
     private SpinBox _width = null!, _height = null!;
     private LineEdit _mapName = null!, _ruleName = null!;
     private OptionButton _tool = null!, _tier = null!, _direction = null!, _seat = null!, _mode = null!, _difficulty = null!;
@@ -30,6 +30,7 @@ public partial class ForgeEditor : Control
     private CheckButton _sudden = null!, _ghosts = null!;
     private bool _syncing;
     private Action? _afterDiscard;
+    public bool HasUnsavedChanges => _draft is not null && !Equals(_draft, _saved);
     public bool HasOpenPopup => _options.Any(o => o.GetPopup().Visible);
 
     public void Configure(ForgeLibrary library)
@@ -38,21 +39,21 @@ public partial class ForgeEditor : Control
     }
     public void ShowWorkshop(bool restoreFocus)
     {
-        if (_libraryPane == null) Build();
+        var libraryPane = _libraryPane ?? Build();
         Visible = true;
         if (_draft == null)
         {
-            _libraryPane.Visible = true; _editorPane.Visible = false; RefreshLibrary();
-            (_listed.Count == 0 ? _libraryPane.GetNode<Control>("ForgeNew") : _entries).GrabFocus();
+            libraryPane.Visible = true; _editorPane.Visible = false; RefreshLibrary();
+            FocusLibrary();
         }
-        else { _libraryPane.Visible = false; _editorPane.Visible = true; if (restoreFocus) _board.GrabFocus(); }
+        else { libraryPane.Visible = false; _editorPane.Visible = true; if (restoreFocus) _board.GrabFocus(); }
     }
     public void Notice(string message) { if (_status != null) _status.Text = message; if (_libraryStatus != null) _libraryStatus.Text = message; }
     public void RequestBack()
     {
         if (_libraryPane == null) { LeaveRequested?.Invoke(); return; }
         if (_confirm.Visible) { _confirm.Visible = false; _afterDiscard = null; _board.GrabFocus(); return; }
-        if (_draft != null) ConfirmDiscard(() => { _draft = null; _libraryPane.Visible = true; _editorPane.Visible = false; RefreshLibrary(); _entries.GrabFocus(); });
+        if (_draft != null) ConfirmDiscard(() => { _draft = null; _libraryPane.Visible = true; _editorPane.Visible = false; RefreshLibrary(); FocusLibrary(); });
         else LeaveRequested?.Invoke();
     }
     private static void Place(Control c, float x, float y, float w, float h) { c.Position = new(x, y); c.Size = new(w, h); }
@@ -68,7 +69,7 @@ public partial class ForgeEditor : Control
         parent.AddChild(panel);
         Place(panel, x, y, width, height);
     }
-    private void Build()
+    private Control Build()
     {
         var background = new ColorRect { Color = new Color("192228"), MouseFilter = MouseFilterEnum.Ignore };
         AddChild(background); background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
@@ -97,7 +98,7 @@ public partial class ForgeEditor : Control
         _editorPane = new Control { Name = "ForgeDraft" }; AddChild(_editorPane); _editorPane.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); _editorPane.Visible = false;
         var heading = StudioTheme.Heading(_editorPane, "FORGE", 34); Place(heading, 48, 24, 400, 50);
         var modifier = OS.GetName() == "macOS" ? "Cmd" : "Ctrl";
-        var hint = LabelAt(_editorPane, $"Click to paint  •  Arrows move cursor  •  Enter paints  •  {modifier}+Z / {modifier}+Y undo / redo", 16); Place(hint, 48, 73, 1250, 30);
+        var hint = LabelAt(_editorPane, $"Click / confirm paints  •  WASD or arrows move cursor  •  {modifier}+Z / {modifier}+Y undo / redo  •  LB/RB switch panels", 16); Place(hint, 48, 73, 1340, 30);
         Backplate(_editorPane, 32, 108, 254, 702); Backplate(_editorPane, 296, 108, 676, 636); Backplate(_editorPane, 982, 108, 426, 702);
         _board = new ForgeBoard(); _editorPane.AddChild(_board); Place(_board, 310, 120, 650, 610); _board.PaintRequested += Paint; _board.CursorChanged += Inspect;
         _inspect = LabelAt(_editorPane, "", 17); _inspect.Name = "ForgeInspect"; Place(_inspect, 310, 746, 650, 28);
@@ -136,7 +137,7 @@ public partial class ForgeEditor : Control
         ButtonAt(actions, "ForgeEditorBack", "Library", RequestBack); ButtonAt(actions, "ForgeUndo", "Undo", Undo); ButtonAt(actions, "ForgeRedo", "Redo", Redo);
         actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
         ButtonAt(actions, "ForgeValidate", "Validate", Validate); ButtonAt(actions, "ForgeSave", "Save", Save);
-        var play = StudioTheme.Button(actions, "Playtest", Play, true); play.Name = "ForgePlay";
+        _play = StudioTheme.Button(actions, "Playtest", Play, true); _play.Name = "ForgePlay";
         _confirm = new ColorRect { Name = "ForgeConfirm", Visible = false, Color = new Color(0, 0, 0, .65f), MouseFilter = MouseFilterEnum.Stop }; AddChild(_confirm); _confirm.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var confirmCard = new PanelContainer(); confirmCard.AddThemeStyleboxOverride("panel", StudioTheme.Card(24, .98f)); _confirm.AddChild(confirmCard); Place(confirmCard, 420, 300, 600, 240);
         var confirmColumn = StudioTheme.Column(confirmCard, 14); StudioTheme.Heading(confirmColumn, "Discard unsaved changes?", 25); LabelAt(confirmColumn, "Your draft has changes that have not been saved.");
@@ -144,6 +145,7 @@ public partial class ForgeEditor : Control
         var discard = ButtonAt(row, "ForgeDiscard", "Discard", () => { _confirm.Visible = false; var action = _afterDiscard; _afterDiscard = null; action?.Invoke(); });
         _keep.FocusNext = _keep.FocusPrevious = _keep.GetPathTo(discard);
         discard.FocusNext = discard.FocusPrevious = discard.GetPathTo(_keep);
+        return _libraryPane;
     }
     private OptionButton Option(Node parent, string name, params string[] values)
     {
@@ -158,7 +160,9 @@ public partial class ForgeEditor : Control
         catch (Exception e) { Notice($"Library could not be read: {e.Message}"); }
         _emptyLibrary.Visible = _listed.Count == 0;
         _open.Disabled = _listed.Count == 0;
+        if (_listed.Count > 0) _entries.Select(0);
     }
+    private void FocusLibrary() => (_listed.Count == 0 ? _libraryPane.GetNode<Control>("ForgeNew") : _entries).GrabFocus();
     private void NewDraft() { OpenDraft(ForgeDocument.Create((int)_width.Value, (int)_height.Value), false); }
     private void OpenSelected()
     {
@@ -209,14 +213,19 @@ public partial class ForgeEditor : Control
         if (_draft == null) return; var map = _draft.Map;
         if (x == 0 || z == 0 || x == map.Width - 1 || z == map.Height - 1) { Notice("The perimeter is a fixed wall."); return; }
         int index = z * map.Width + x; var cells = map.Cells.ToBuilder(); var c = cells[index]; int tier = _tier.Selected; int tool = _tool.Selected;
+        if (tool is >= 5 and <= 10 && c.Terrain != ForgeTerrain.Floor)
+        {
+            Notice("Props and spawns need flat floor. Choose a floor cell.");
+            return;
+        }
         if (tool == 0) c = new ForgeCell(ForgeTerrain.Floor, tier);
         else if (tool == 1) { var dx = new[] { 0, 1, 0, -1 }[_direction.Selected]; var dz = new[] { -1, 0, 1, 0 }[_direction.Selected]; c = new ForgeCell(ForgeTerrain.Ramp, tier, dx, dz); }
         else if (tool <= 4) c = new ForgeCell(tool == 2 ? ForgeTerrain.Wall : tool == 3 ? ForgeTerrain.Pit : ForgeTerrain.Water);
-        else if (tool <= 9) c = new ForgeCell(ForgeTerrain.Floor, tier, Prop: (ForgeProp)(tool - 4));
+        else if (tool <= 9) c = c with { Prop = (ForgeProp)(tool - 4), Spawn = 0 };
         else if (tool == 10)
         {
             int seat = _seat.Selected + 1; for (int i = 0; i < cells.Count; i++) if (cells[i].Spawn == seat) cells[i] = cells[i] with { Spawn = 0 };
-            c = new ForgeCell(ForgeTerrain.Floor, tier, Spawn: seat);
+            c = c with { Spawn = seat, Prop = ForgeProp.None };
         }
         else c = c with { Prop = ForgeProp.None, Spawn = 0 };
         cells[index] = c;
@@ -258,6 +267,18 @@ public partial class ForgeEditor : Control
         catch (Exception e) { Notice($"Could not save this draft: {e.Message}"); }
     }
     private void Play() { if (ValidateDraft() && _draft != null) PlaytestRequested?.Invoke(_draft); }
+    public override void _UnhandledInput(InputEvent e)
+    {
+        if (!IsVisibleInTree() || _draft == null || _confirm.Visible || HasOpenPopup
+            || e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } button)
+            return;
+        Control[] panels = [_board, _tool, _mode, _play];
+        var focus = GetViewport().GuiGetFocusOwner();
+        int current = Array.FindIndex(panels, panel => panel == focus || (focus is not null && panel.GetParent().IsAncestorOf(focus) && panel != _board));
+        int direction = button.ButtonIndex == JoyButton.RightShoulder ? 1 : -1;
+        panels[(Math.Max(0, current) + direction + panels.Length) % panels.Length].GrabFocus();
+        GetViewport().SetInputAsHandled();
+    }
     public override void _UnhandledKeyInput(InputEvent e)
     {
         if (!IsVisibleInTree() || _draft == null || _confirm.Visible || HasOpenPopup || e is not InputEventKey k || !k.Pressed || k.Echo || !(k.CtrlPressed||k.MetaPressed)) return;

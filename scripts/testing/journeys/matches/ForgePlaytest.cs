@@ -1,6 +1,7 @@
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Stages;
 using BlastCircuit.Forge;
+using BlastCircuit.InputDevices;
 using Bomber.Client.Forge;
 using Bomber.Client.Sessions;
 using Bomber.Game.Forge;
@@ -62,7 +63,7 @@ public partial class PlaytestDriver
             var center = (board.Size - new Vector2(width, height) * unit) / 2 + new Vector2(6.5f, 4.5f) * unit;
             var canvasPoint = board.GetGlobalTransformWithCanvas() * center;
             board.GetViewport().WarpMouse(canvasPoint);
-            await Frames(2);
+            await Frames(2); await Task.Delay(40);
             var at = board.GetViewport().GetScreenTransform() * canvasPoint;
             Godot.Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
             foreach (bool pressed in new[] { true, false })
@@ -99,6 +100,31 @@ public partial class PlaytestDriver
         board = ControlNamed<ForgeBoard>("ForgeBoard");
         await Write(ControlNamed<LineEdit>("ForgeMapName"), "Copper Court");
         await Write(ControlNamed<LineEdit>("ForgeRuleName"), "Copper Tally");
+        board.GrabFocus(); await Frames(1); await KeyPress(Key.D);
+        Check(board.CursorX == 2 && board.HasFocus(), "WASD moves the cursor without leaving the board");
+        await Pick("ForgeTool", 5); // Crate.
+        var hub = ControllerHub.Current;
+        try
+        {
+            CtlReleaseAll(); hub.OverrideDevicesForPlaytest([QaPads[0]]);
+            board.GrabFocus(); await ControllerFrames(2);
+            async Task PadTap(JoyButton key)
+            {
+                CtlButton(QaPads[0].RuntimeId, key, true); await ControllerFrames(2);
+                CtlButton(QaPads[0].RuntimeId, key, false); await ControllerFrames(3);
+            }
+            await PadTap(JoyButton.DpadRight);
+            Check(board.CursorX == 3 && board.HasFocus(), "mapped D-pad moves the editor cursor one cell");
+            await PadTap(JoyButton.A);
+            Check(board.Document!.Map.Cells[16].Prop == ForgeProp.Crate, "mapped confirm paints the current tile");
+            await PadTap(JoyButton.RightShoulder);
+            Check(NamedButton("ForgeTool").HasFocus(), "a controller can leave the board for the palette");
+            await PadTap(JoyButton.LeftShoulder);
+            Check(board.HasFocus(), "a controller can return to the board");
+        }
+        finally { CtlReleaseAll(); hub.RestorePhysicalDevicesForPlaytest(); }
+        await ActivateNamed("ForgeUndo");
+        Check(board.Document!.Map.Cells[16].Prop == ForgeProp.None, "undo removes the controller-painted crate");
         await Pick("ForgeTool", 2); // Wall.
         await Paint(1, 1);
         await ActivateNamed("ForgePlay");
@@ -113,6 +139,13 @@ public partial class PlaytestDriver
         await Pick("ForgeTool", 6); // Fire.
         await Paint(2, 1);
         await Pick("ForgeTool", 5); // Crate.
+        await Paint(4, 1);
+        Check(board.Document!.Map.Cells[17].Terrain == ForgeTerrain.Wall && Status().Contains("flat floor", StringComparison.Ordinal),
+            "placing props on a wall cannot replace the terrain");
+        await Pick("ForgeTool", 0); await Pick("ForgeTier", 1); await Paint(3, 2);
+        await Pick("ForgeTier", 0); await Pick("ForgeTool", 5); await Paint(3, 2);
+        Check(board.Document!.Map.Cells[29] is { Tier: 1, Prop: ForgeProp.Crate }, "placing a crate does not flatten a raised floor");
+        await ActivateNamed("ForgeUndo"); await ActivateNamed("ForgeUndo");
         await PaintCrate();
         await ActivateNamed("ForgeSave");
         var saved = library.Load(library.List().Single().Id);
@@ -151,6 +184,12 @@ public partial class PlaytestDriver
         Check(first.Id != changed.Id && !changed.IsHardCell(4, 1), "replaying an edited map rebuilds its rendered geometry");
         Check(State.GetProperty("tally").GetProperty("target").GetInt32() == 2, "the authored score target reaches the authority");
         Check(ControlNamed<Label>("ConnectionStatus").Text == "Copper Tally · Copper Court", "playtest displays the authored arena and rules names");
+        var tallySession = _root.ActiveSession;
+        await KeyPress(Key.Escape); await ActivateNamed("PauseQuit");
+        Check(_root.ScreenName == "Quit" && ControlNamed<Label>("QuitHint").Text.Contains("Forge draft has unsaved", StringComparison.Ordinal),
+            "quitting from a playtest warns about its unsaved draft");
+        await ActivateNamed("QuitCancel"); await ActivateNamed("ResumeGame");
+        Check(ReferenceEquals(_root.ActiveSession, tallySession), "canceling Quit preserves the live playtest");
         await WaitState(s => s.GetProperty("tally").GetProperty("scores")[1].GetProperty("points").GetInt32() == 1
             && !s.GetProperty("players")[0].GetProperty("alive").GetBoolean()
             && s.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="death"
@@ -167,6 +206,15 @@ public partial class PlaytestDriver
         await ActivateNamed("ResultsContinue");
         Check(_root.ScreenName == "Forge" && _root.ActiveSession is null && board.Document!.Rules.Mode == ForgeMode.Tally,
             "Results return preserves the unsaved custom mode");
+        GetWindow().EmitSignal(Window.SignalName.CloseRequested);
+        GetWindow().EmitSignal(Window.SignalName.CloseRequested);
+        await Frames(3);
+        Check(_root.ScreenName == "Quit" && NamedButton("QuitCancel").HasFocus()
+            && ControlNamed<Label>("QuitHint").Text.Contains("Forge draft has unsaved", StringComparison.Ordinal),
+            "closing the window opens the real quit dialog and a second close cannot bypass it");
+        await ActivateNamed("QuitCancel");
+        Check(_root.ScreenName == "Forge" && board.Document!.Rules.ScoreTarget == 2,
+            "canceling a window close returns to the dirty creation");
         await ActivateNamed("ForgeUndo");
         Check(board.Document!.Rules.ScoreTarget == 3, "edit history survives a completed playtest");
         Check(library.Load(saved.Id).Rules.Mode == ForgeMode.Survival, "playtest does not overwrite the saved version");

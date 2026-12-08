@@ -76,6 +76,18 @@ internal static class ForgeChecks
             Assert(player.GetProperty("fire").GetInt32() == 2 && player.GetProperty("lastPickup").GetString() == "fire", "Walking over the authored power-up did not change inventory.");
             Assert(player.GetProperty("x").GetSingle() is > 3 and < 4, "The authored wall did not stop ordinary movement.");
         });
+        check("A painted power-up stays available until a bomber collects it", () =>
+        {
+            var document = Set(ForgeDocument.Create(), 2, 1, new(Prop: ForgeProp.Fire));
+            var match = LocalMatch.StartForge(document, seed: 64, humans: 2, bots: 0);
+            Fight(match);
+            Step(match, 31 * LocalMatch.TickRate);
+            Assert(State(match).GetProperty("items").EnumerateArray().Any(item => item.GetProperty("type").GetString() == "fire"),
+                "The painted pickup disappeared before anyone reached it.");
+            Walk(match, 2.5f, 1.5f);
+            Assert(Player(match).GetProperty("fire").GetInt32() == 2, "The retained pickup did not grant its upgrade.");
+            Assert(State(match).GetProperty("items").GetArrayLength() == 0, "The retained pickup was not consumed.");
+        });
         check("Forge Tally pit death gives no points and returns the player at the authored spawn", () =>
         {
             var document = Set(ForgeDocument.Create(), 2, 1, new(ForgeTerrain.Pit));

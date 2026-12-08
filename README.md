@@ -37,7 +37,8 @@ an enclosed canvas, paint floors, ramps, walls and hazards on the grid, then pla
 crates, power-ups and numbered spawns. Use **Survival** for last-bomber-standing
 rounds or **Tally** for a race to a chosen number of eliminations with respawns.
 
-Click a cell to paint, or focus the board and use the arrow keys and Enter.
+Click a cell to paint, or focus the board and use WASD or the arrow keys and
+Enter. A mapped controller can move and paint using its usual menu controls.
 **Validate** flags problems such as missing spawns or a ramp that leads nowhere.
 **Save** puts the creation in your local library. **Playtest** starts a real
 battle against CPUs, and **Back to Forge** in Pause or Results returns to the
