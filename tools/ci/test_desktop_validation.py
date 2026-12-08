@@ -28,11 +28,13 @@ class DesktopValidationTests(unittest.TestCase):
                     self.assertTrue(all(isinstance(case, str) for case in cases))
 
     def test_mac_tour_parts_cover_every_tour_once_in_order(self):
-        parts = {name: cases for name, cases in validation.MAC_CI_PARTS.items() if name.startswith('tours-')}
-        self.assertEqual(['tours-1', 'tours-2'], list(parts))
-        self.assertEqual(validation.TOURS, tuple(tour for part in parts.values() for tour in part))
-        self.assertTrue(all(parts.values()))
-        self.assertEqual({'other-cases', *parts}, set(validation.MAC_CI_PARTS))
+        for pr, slots in [(True, 2), (False, 3)]:
+            parts = validation.mac_ci_parts(pull_request=pr)
+            with self.subTest(pull_request=pr):
+                self.assertEqual(slots, len(parts))
+                cases = [case for shard in parts.values() for case in shard]
+                self.assertCountEqual(cases, (*validation.HEADLESS, *validation.SHARDED_GRAPHICAL))
+                self.assertEqual(validation.TOURS, tuple(case for case in cases if case in validation.TOURS))
 
     def test_graphics_and_saved_startup_cannot_be_omitted_from_promotion(self):
         with tempfile.TemporaryDirectory() as temporary:

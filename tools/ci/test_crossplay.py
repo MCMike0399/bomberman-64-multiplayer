@@ -120,8 +120,17 @@ class CrossplayTests(unittest.TestCase):
             parts = {name: {**full, 'scope': name,
                             'cases': [next(case for case in full['cases'] if case['scenario'] == scenario)
                                       for scenario in scenarios]}
-                     for name, scenarios in validation.MAC_CI_PARTS.items()}
-            self.assertEqual({**full, 'scope': 'sharded-regression'}, validation.merge_mac_main(parts, SHA, RELEASE))
+                     for name, scenarios in validation.mac_ci_parts(pull_request=False).items()}
+            merged = {**full, 'scope': 'sharded-regression'}
+            self.assertEqual(merged, validation.merge_mac_main(parts, SHA, RELEASE))
+            cases = {case['scenario']: case for case in full['cases']}
+            pr_parts = {name: {**full, 'scope': name, 'cases': [cases[scenario] for scenario in scenarios]}
+                        for name, scenarios in validation.mac_ci_parts(pull_request=True).items()}
+            self.assertEqual(merged, validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True))
+            with self.assertRaisesRegex(RuntimeError, 'all Mac'):
+                validation.merge_mac_main(pr_parts, SHA, RELEASE)
+            with self.assertRaisesRegex(RuntimeError, 'all Mac'):
+                validation.merge_mac_main(parts, SHA, RELEASE, pull_request=True)
             with self.assertRaisesRegex(RuntimeError, 'all Mac'):
                 validation.merge_mac_main({'other-cases': parts['other-cases']}, SHA, RELEASE)
             for field, bad in (('archiveSha256', 'a' * 64), ('downloadSha256', 'b' * 64), ('serverSha256', 'c' * 64),
@@ -300,11 +309,17 @@ class CrossplayRendezvousTests(unittest.TestCase):
             replies = iter([artifacts(names[0]), artifacts(*names)])
             with patch.object(crossplay, 'github', side_effect=lambda *a, **k: next(replies)):
                 crossplay.wait_artifacts(names, 10, producers, 3900, now=lambda: 0, pause=lambda _: None, jobs=lambda: finished_ok)
-            # A missing artifact whose producer ended fails promptly, before any deadline.
+            # Status and artifact listings can be served by different replicas.
+            with patch.object(crossplay, 'github', side_effect=[artifacts(), artifacts(*names)]):
+                polls = []
+                crossplay.wait_artifacts(names, 10, producers, now=lambda: 0, pause=polls.append, jobs=lambda: finished_ok)
+                self.assertEqual(polls, [5])
+            # A completed producer whose result never becomes visible must still fail.
             dead = jobs(**{'windows-x64': 'completed', 'linux-x64': 'completed', 'macos-arm64': 'in_progress'})
-            with patch.object(crossplay, 'github', return_value=artifacts(names[0])):
+            with patch.object(crossplay, 'github', return_value=artifacts(names[0])) as listing:
                 with self.assertRaisesRegex(RuntimeError, 'ended without its artifact: Client linux-x64'):
                     crossplay.wait_artifacts(names, 10, producers, 3900, now=lambda: 0, pause=lambda _: None, jobs=lambda: dead)
+                self.assertEqual(listing.call_count, crossplay.LISTING_ATTEMPTS)
             # Live producers extend past the base timeout only up to the cap.
             times = iter([0, 500, 500, 4000, 4000])
             with patch.object(crossplay, 'github', return_value=artifacts(names[0])):

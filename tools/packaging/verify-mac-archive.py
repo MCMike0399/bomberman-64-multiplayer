@@ -44,17 +44,19 @@ def playtest_command(app, scenario, origin, output, *, graphical, ci_part):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
+    pull_request = os.environ.get('GITHUB_EVENT_NAME') == 'pull_request'
+    parts_plan = validation.mac_ci_parts(pull_request=pull_request)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--functional-only',action='store_true',help='Installed headless/native network journeys only; never graphical qualification')
-    modes.add_argument('--ci-part', choices=(*validation.MAC_CI_PARTS, 'pr-smoke'), help='One part of the CI archive regression')
+    modes.add_argument('--ci-part', choices=(*parts_plan, 'pr-smoke'), help='One part of the CI archive regression')
     modes.add_argument('--merge-ci-parts', action='store_true', help='Validate and join all exact-source main CI receipts')
     parser.add_argument('--peer-room-repeats', type=int, choices=range(1, 4), default=3, help='Three fresh native peer processes are required for qualification; lower counts cannot produce an accepted receipt')
     args = parser.parse_args()
     directory = args.directory.resolve()
     if args.merge_ci_parts:
         parts = {name: json.loads((directory / name / validation.MAC_RECEIPT).read_text())
-                 for name in validation.MAC_CI_PARTS}
-        receipt = validation.merge_mac_main(parts, os.environ['GITHUB_SHA'], check_exports())
+                 for name in parts_plan}
+        receipt = validation.merge_mac_main(parts, os.environ['GITHUB_SHA'], check_exports(), pull_request=pull_request)
         (directory / validation.MAC_RECEIPT).write_text(json.dumps(receipt, indent=2) + '\n')
         print('PASS joined Mac archive regression for the exact CI source and archives')
         return
@@ -75,9 +77,9 @@ def main():
     verifier = importlib.util.module_from_spec(verifier_spec); verifier_spec.loader.exec_module(verifier)
     cases = []; native_repeats = []
     if args.ci_part == 'pr-smoke':
-        scenarios = (*validation.MAC_CI_PARTS['other-cases'], 'team-battle', 'shore-blast')
+        scenarios = (*validation.MAC_FUNCTIONAL_CASES, 'team-battle', 'shore-blast')
     elif args.ci_part:
-        scenarios = validation.MAC_CI_PARTS[args.ci_part]
+        scenarios = parts_plan[args.ci_part]
     else:
         scenarios = validation.HEADLESS if args.functional_only else (*validation.HEADLESS, *validation.GRAPHICAL)
     try:

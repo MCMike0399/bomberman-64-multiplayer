@@ -95,7 +95,10 @@ target and first changed inventory path for captured-input mismatches. Crossplay
 checks the staged server identity on loopback, then waits for the HTTPS tunnel
 to register before probing the public URL. Retained logs distinguish rate
 limiting, an unregistered tunnel, public DNS or HTTP failures, and a response
-missing the identity. A staging failure leaves crossplay red.
+missing the identity. A staging failure leaves crossplay red. If GitHub reports a
+successful producer before its artifact appears, the barrier checks the listing up
+to seven times within the existing deadline. A cancelled or failed producer with
+a missing artifact ends the wait immediately. Only this attempt's evidence counts.
 
 The native cohort reuses each validated builder trace for a stage's captured
 and raw comparisons. On the retained Rock Garden and Greedy Trap inputs from

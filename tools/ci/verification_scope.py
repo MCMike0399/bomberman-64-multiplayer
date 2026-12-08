@@ -8,6 +8,8 @@ import re
 import subprocess
 import time
 
+from desktop_validation import mac_ci_parts
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -39,7 +41,7 @@ def verification_plan(event, base, draft, tours, root=ROOT):
     runtime = not (event == 'pull_request' and draft or docs_only)
     release_change = paths is not None and PurePosixPath('Release.props') in paths
     full = event != 'pull_request' or tours or paths is None or release_change
-    parts = ['other-cases', 'tours-1', 'tours-2'] if full else ['pr-smoke']
+    parts = list(mac_ci_parts(pull_request=event == 'pull_request')) if full else ['pr-smoke']
     slots = 3
     if event == 'pull_request':
         slots = 2 if release_change else 1
