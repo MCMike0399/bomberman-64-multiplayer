@@ -1,3 +1,31 @@
+# v0.57.0 delivered
+
+Blast Circuit v0.57.0, build 74, was published at 2026-12-08T01:33:57Z.
+The release token is `10/0.57.0/74` and the signed source is
+`fa406af406a13e84c04be029968ea06ffa303a6d`.
+[Downloads and player changelog](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.57.0)
+
+- #207 and #208 shipped together via #209. Hurry hazards follow the countdown
+  and the Medium and Low presets have distinct rendering budgets.
+- The integration retained hosted macOS runner cancellations and two bounded
+  Metal tour timeouts. The first tour now budgets cold startup separately.
+  The scenery tour has a Metal archive-only process deadline that lets all
+  three leaves complete. Neither change removed an assertion. Final PR
+  Verification passed after retrying the runner cancellations.
+  [Final integration verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47935811304)
+- Exact-main Verification passed on attempt 1. All 25 Mac tours, native
+  Windows/Linux, three-platform Quick Play, nine saved-settings launches, and
+  three signed update transactions from v0.56.0 passed.
+  [Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47954186057)
+- Both physical GPU lanes passed and bound their receipts to Verification.
+  [GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47955100869)
+- Protected rollout verified placement, connection, match progression and
+  cleanup through the public gateway, R11 primary and R13 fallback. Anonymous
+  verification checked all 44 assets, both P-256 signatures, latest stable and
+  byte equality with CI. The published Pyramid screenshot matches the source.
+  [Deployment and published verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47962447004)
+  [Signed asset inventory with all archive hashes](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.57.0/Blast-Circuit-release.json)
+
 # v0.56.0 delivered
 
 Blast Circuit v0.56.0, build 73, was published at 2026-12-07T11:12:08Z.
