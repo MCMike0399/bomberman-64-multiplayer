@@ -3,6 +3,7 @@
 using Burbuja.Realtime.Abstractions;
 using Bomber.Game.Matches;
 using System.Text.Json.Nodes;
+using System.Text.Json;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
@@ -135,7 +136,7 @@ public sealed partial class BlastSession
         var timeLeft = Math.Max(0, _roundSeconds - _roundTimer);
         var hurryStartsIn = Math.Max(0, HurryRules.StartsAt(_roundSeconds) - _roundTimer);
 
-        context.Broadcast("state", new
+        var state = new
         {
             tutorial = TutorialSnapshot(),
             round = _roundNum,
@@ -169,14 +170,30 @@ public sealed partial class BlastSession
             {
                 x = warning.Cell.X, z = warning.Cell.Z, remaining = warning.Seconds
             }),
-        });
+        };
+        if (_tally is null) context.Broadcast("state", state);
+        else
+        {
+            var payload = JsonSerializer.SerializeToNode(state, RealtimeJson.Default)!.AsObject();
+            payload["tally"] = new JsonObject
+            {
+                ["target"] = _tally.ScoreTarget,
+                ["scores"] = new JsonArray(_players.Values.OrderBy(p => p.Slot).Select(p => (JsonNode)new JsonObject
+                {
+                    ["slot"] = p.Slot,
+                    ["points"] = _tally.Points(p.Slot),
+                    ["respawnSeconds"] = MathF.Round((float)_tally.RemainingTicks(p.Slot, _fightTicks) / LocalMatch.TickRate, 2),
+                }).ToArray()),
+            };
+            context.Broadcast("state", payload);
+        }
     }
 
     // ─── scoreboard ───────────────────────────────────────────────────────────
 
     private JsonObject BuildScoreboard(string reason, BattleTeam winningTeam = BattleTeam.None)
     {
-        var rows = new JsonArray(_players.Values.OrderByDescending(p => RoundWins(p))
+        var rows = new JsonArray(_players.Values.OrderByDescending(p => _tally?.Points(p.Slot) ?? RoundWins(p))
             .Select(p => (JsonNode)new JsonObject
             {
                 ["id"] = p.Id,
@@ -187,6 +204,9 @@ public sealed partial class BlastSession
                 ["team"] = (int)TeamOf(p),
                 ["bot"] = p.IsBot,
             }).ToArray());
+        if (_tally is not null)
+            foreach (var row in rows)
+                row!["points"] = _tally.Points((int)row["slot"]!);
         return new JsonObject { ["reason"] = reason, ["scoreboard"] = rows, ["winningTeam"] = (int)winningTeam };
     }
 }

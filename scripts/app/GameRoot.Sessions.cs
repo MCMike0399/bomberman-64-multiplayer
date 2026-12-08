@@ -100,7 +100,7 @@ public partial class GameRoot
         ApplyStageLighting();
         if(online)
         {ScreenName="Lobby";_menu.ShowScreen("Lobby");_menu.ShowLobby(null,session.JoinCode,session.Status);_menu.Visible=true;_hud.Visible=false;_arena.Visible=false;}
-        else if(_lastSettings is {} local&&StageNeedsWarm(local.Stage))EnterMatchAfterStageWarm(session,local.Stage);
+        else if(origin!=ForgeScreen&&_lastSettings is {} local&&StageNeedsWarm(local.Stage))EnterMatchAfterStageWarm(session,local.Stage);
         else EnterMatch();
         if(!online)GetViewport().GuiReleaseFocus();
     }
@@ -128,6 +128,7 @@ public partial class GameRoot
 
     private void ContinueAfterResults()
     {
+        if(InForgePlaytest){LeaveSession();return;}
         if(_session is NetworkSession {Party:not null} room)
         {
             if(room.Party.Phase=="lobby")ShowMapSelection();

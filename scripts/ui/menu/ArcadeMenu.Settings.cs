@@ -219,11 +219,11 @@ public partial class ArcadeMenu
         }
     }
 
-    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? lesson=null,bool restoreFocus=false)
+    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? lesson=null,bool restoreFocus=false,bool forgePlaytest=false)
     {
         PauseFreeCameraAvailable=allowFreeCamera;
         _pausedTutorial=training?lesson??"free":null;_retryLesson.Visible=training;
-        _pauseLeave.Text=training?"Back to lessons":online?"Leave room":"Leave game";
-        _pauseHint.Text=online?"The online match continues while this menu is open.":training?"Your lesson is paused. Retry at any time.":"The local game is paused.";ShowScreen("Pause",restoreFocus);
+        _pauseLeave.Text=forgePlaytest?"Back to Forge":training?"Back to lessons":online?"Leave room":"Leave game";
+        _pauseHint.Text=forgePlaytest?"Your playtest is paused. Returning to Forge keeps your draft.":online?"The online match continues while this menu is open.":training?"Your lesson is paused. Retry at any time.":"The local game is paused.";ShowScreen("Pause",restoreFocus);
     }
 }

@@ -13,6 +13,7 @@ public partial class BattleHud : Control
     public event Action? RestartRequested;
     private Button _restart=null!;
     public bool Practice {get;set;}
+    internal string? ForgeTitle {get;set;}
     private HBoxContainer _leftTeam=null!,_rightTeam=null!;
     private FuseClock _clock=null!;
     private Label _phase=null!,_phaseDetail=null!,_connection=null!,_recovery=null!;
@@ -51,7 +52,7 @@ public partial class BattleHud : Control
         var footerStyle=new StyleBoxFlat {BgColor=new Color(ArcadeTheme.Ink,.72f),CornerRadiusTopLeft=12,CornerRadiusTopRight=12,CornerRadiusBottomLeft=12,CornerRadiusBottomRight=12,
             ContentMarginLeft=8,ContentMarginRight=8,ContentMarginTop=6,ContentMarginBottom=6};
         footer.AddThemeStyleboxOverride("panel",footerStyle);AddChild(footer);
-        var row=ArcadeTheme.Row(footer,18);_connection=ArcadeTheme.Text(row,"Local battle",15,ArcadeTheme.Muted);_connection.Name="ConnectionStatus";_connection.SizeFlagsHorizontal=SizeFlags.ExpandFill;_connection.VerticalAlignment=VerticalAlignment.Center;
+        var row=ArcadeTheme.Row(footer,18);_connection=ArcadeTheme.Text(row,"Local battle",15,ArcadeTheme.Muted);_connection.Name="ConnectionStatus";_connection.SizeFlagsHorizontal=SizeFlags.ExpandFill;_connection.VerticalAlignment=VerticalAlignment.Center;_connection.ClipText=true;_connection.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         _controls=new PromptBar {KeySize=13};row.AddChild(_controls);UpdateControls();ControllerHub.Current.PromptChanged+=UpdateControls;
         _restart=ArcadeTheme.Quiet(ArcadeTheme.Button(row,"Reset practice",()=>RestartRequested?.Invoke()));_restart.Visible=false;
         var escape=new HBoxContainer {MouseFilter=MouseFilterEnum.Ignore};escape.AddThemeConstantOverride("separation",0);row.AddChild(escape);
@@ -71,6 +72,9 @@ public partial class BattleHud : Control
     public void State(JsonElement state, string? onlinePlayerId)
     {
         var players=state.GetProperty("players").EnumerateArray().OrderBy(p=>p.GetProperty("slot").GetInt32()).ToArray();
+        bool tally=state.TryGetProperty("tally",out var tallyState);
+        int tallyTarget=tally?tallyState.GetProperty("target").GetInt32():0;
+        var tallyScores=tally?tallyState.GetProperty("scores").EnumerateArray().ToDictionary(s=>s.GetProperty("slot").GetInt32()):null;
         var signature=string.Join(',',players.Select(p=>p.GetProperty("slot").GetInt32()));
         if(signature!=_signature){_signature=signature;BuildTokens(players);}
         foreach(var p in players)
@@ -90,6 +94,10 @@ public partial class BattleHud : Control
             token.BombType=p.TryGetProperty("bombType",out var type)?type.GetString()!:"normal";
             token.Focus=p.TryGetProperty("ability",out var ability)&&ability.GetString()=="focus";
             token.WinTarget=_winsTarget;token.Wins=p.GetProperty("wins").GetInt32();
+            var score=tallyScores?.GetValueOrDefault(slot)??default;
+            token.TallyTarget=tallyTarget;
+            token.TallyPoints=score.ValueKind==JsonValueKind.Object?score.GetProperty("points").GetInt32():0;
+            token.RespawnSeconds=score.ValueKind==JsonValueKind.Object?(int)Math.Ceiling(score.GetProperty("respawnSeconds").GetSingle()):0;
             token.Refresh();
         }
         var phase=(RoundPhase)state.GetProperty("phase").GetInt32();
@@ -101,13 +109,13 @@ public partial class BattleHud : Control
         bool meteors=state.TryGetProperty("hurryMode",out var hazardMode)&&hazardMode.GetString()=="meteors";
         bool avalanche=state.TryGetProperty("hurryMode",out var snowMode)&&snowMode.GetString()=="avalanche";
         bool surge=state.TryGetProperty("hurryMode",out var waveMode)&&waveMode.GetString()=="sea-surge";
-        _clock.Caption=Practice?"Practice":hurry&&flood?(waterDelay>0?$"Flood in {waterDelay}":"Water rising"):hurry&&meteors?"Fireballs falling":hurry&&avalanche?"Avalanche closing":hurry&&surge?"Beacon blasts":"Round "+round;
+        _clock.Caption=tally?$"First to {tallyTarget}":Practice?"Practice":hurry&&flood?(waterDelay>0?$"Flood in {waterDelay}":"Water rising"):hurry&&meteors?"Fireballs falling":hurry&&avalanche?"Avalanche closing":hurry&&surge?"Beacon blasts":"Round "+round;
         // Accepted outcome, rather than score order: the leader may have lost this round.
         var ending=state.GetProperty("events").EnumerateArray().LastOrDefault(e=>e.GetProperty("round").GetInt32()==round&&e.GetProperty("kind").GetString()=="round-over");
         string? winnerId=ending.ValueKind==JsonValueKind.Object?ending.GetProperty("playerId").GetString():null;
         string? reason=ending.ValueKind==JsonValueKind.Object?ending.GetProperty("reason").GetString():null;
         _clock.Infinite=Practice;
-        _clock.SetCountdown(round,phase,state.GetProperty("timeLeft").GetSingle(),_roundSeconds,timedOut:reason=="time_up");
+        _clock.SetCountdown(round,phase,state.GetProperty("timeLeft").GetSingle(),_roundSeconds,timedOut:reason is "time_up" or "score_time" or "score_draw");
         var winner=players.FirstOrDefault(p=>p.GetProperty("id").GetString()==winnerId);
         var winningTeam=TeamIdentity.Read(ending);
         string banner=phase switch{RoundPhase.Ready=>"Get Ready!",RoundPhase.Hurry when _hurryAge<3=>"Hurry Up!",RoundPhase.Over when reason=="time_up"=>"Time's Up!",RoundPhase.Over when winnerId is null&&winningTeam==BattleTeam.None=>"Draw!",RoundPhase.Over=>"Game!",_=>""};
@@ -117,8 +125,8 @@ public partial class BattleHud : Control
             _phaseDetail.Text=winningTeam != BattleTeam.None
                 ? $"{winningTeam} Team wins the {(ending.TryGetProperty("matchWon",out var matchWon) && matchWon.ValueKind==JsonValueKind.True?"match":"round")}!"
                 : winner.ValueKind==JsonValueKind.Object
-                ? $"{PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32())} wins the {(winner.GetProperty("wins").GetInt32()>=_winsTarget?"match":"round")}!"
-                : reason=="time_up"?"Draw · No point awarded":"No survivors · No point awarded";
+                ? $"{PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32())} wins the {(tally||winner.GetProperty("wins").GetInt32()>=_winsTarget?"match":"round")}!"
+                : reason=="score_draw"?"Even scores at the time limit":reason=="time_up"?"Draw · No point awarded":"No survivors · No point awarded";
         if (phase == RoundPhase.Over && winningTeam != BattleTeam.None) _phaseDetail.AddThemeColorOverride("font_color", TeamIdentity.Color(winningTeam));
         else _phaseDetail.RemoveThemeColorOverride("font_color");
         _recovery.Text=phase==RoundPhase.Over?"":Hint(state,players,onlinePlayerId);_hint.Visible=_recovery.Text.Length>0;
@@ -181,7 +189,7 @@ public partial class BattleHud : Control
     public void Connection(string status,string? code,bool practice)
     {
         _restart.Visible=practice;
-        _connection.Text=(practice?"Practice, ":"")+status+(code is null?"":", room "+code);
+        _connection.Text=ForgeTitle??((practice?"Practice, ":"")+status+(code is null?"":", room "+code));
         bool warning=status.StartsWith("Connection interrupted",StringComparison.Ordinal)||status.StartsWith("Connection unstable",StringComparison.Ordinal)||status.StartsWith("Reconnecting",StringComparison.Ordinal);
         if(warning!=_connectionWarning)
         {_connectionWarning=warning;_connection.AddThemeColorOverride("font_color",warning?ArcadeTheme.Gold:ArcadeTheme.Muted);}
@@ -198,7 +206,7 @@ public partial class BattleHud : Control
         _phase.Scale=Vector2.One*(1+(1-slam)*(1-slam)*.6f);
         _phase.Modulate=new Color(1,1,1,Mathf.Clamp(_bannerAge/.12f,0,1));
     }
-    public void Reset(){_signature="";_hurryAge=0;_roundPhase=null;_roundSeconds=0;_clock.ResetCountdown();}
+    public void Reset(){_signature="";_hurryAge=0;_roundPhase=null;_roundSeconds=0;ForgeTitle=null;_clock.ResetCountdown();}
 }
 
 public enum TokenStatus {Alive,Dizzy,Held,Ghost,Out}

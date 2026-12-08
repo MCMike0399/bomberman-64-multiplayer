@@ -30,6 +30,20 @@ Two keyboard layouts are available. With one or two humans, gamepads can also co
 
 Normal battles default to **first to two wins**, **one minute of regular play**, then **one minute of sudden death**. The last survivor wins the round. With ghost comeback, eliminated players can slip through cover, freestanding pillars and bombs to latch onto living opponents. Arena walls still block ghosts, and ghosts cannot handle bombs. Raised floors, stairs, lower passages and falling all affect movement and bomb trajectories.
 
+### Forge
+
+Choose **Forge** from Mode Select to build your own arena and ruleset. Start from
+an enclosed canvas, paint floors, ramps, walls and hazards on the grid, then place
+crates, power-ups and numbered spawns. Use **Survival** for last-bomber-standing
+rounds or **Tally** for a race to a chosen number of eliminations with respawns.
+
+Click a cell to paint, or focus the board and use the arrow keys and Enter.
+**Validate** flags problems such as missing spawns or a ramp that leads nowhere.
+**Save** puts the creation in your local library. **Playtest** starts a real
+battle against CPUs, and **Back to Forge** in Pause or Results returns to the
+same draft. Forge is local only. It does not add user creations to online rooms
+or the built-in arena selector.
+
 ## Arenas
 
 All ten battle arenas support local, practice and online sessions. Circuit Garden is the separate tutorial and free-practice arena. The [stage expansion and visual review](docs/stage-expansion.md) records the original references, High-first art direction and preset checks.

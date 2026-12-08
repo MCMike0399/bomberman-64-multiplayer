@@ -838,18 +838,20 @@
       "steps": [
         "asset-audit",
         "menu-navigation",
+        "forge-workshop",
         "free-camera",
         "menu",
         "wasd-navigation"
       ],
       "domains": [
         "assets",
+        "gameplay",
         "input",
         "models",
         "ui"
       ],
       "headless": false,
-      "timeout": 900,
+      "timeout": 1140,
       "manual": false
     },
     {
@@ -1155,6 +1157,7 @@
     {
       "id": "core-headless",
       "steps": [
+        "forge-workshop",
         "cover-layout",
         "sandbox",
         "asset-audit",
@@ -1513,11 +1516,24 @@
       "manual": false
     },
     {
+      "id": "forge-workshop",
+      "method": "ForgeWorkshop",
+      "domains": [
+        "gameplay",
+        "input",
+        "ui"
+      ],
+      "headless": true,
+      "timeout": 240,
+      "manual": false
+    },
+    {
       "id": "menu-ux",
       "steps": [
         "render-surface-startup",
         "map-preview-loading",
         "menu-navigation",
+        "forge-workshop",
         "performance-metrics",
         "display-settings",
         "wasd-navigation",

@@ -35,6 +35,14 @@ public sealed partial class BlastSession
         p.StatusEffect="none";p.StatusRemaining=0;
         DropCarriedBombs(p);
 
+        if (_tally is not null)
+        {
+            int? rival = causedBy is not null && _players.TryGetValue(causedBy, out var attacker) && IsRival(causedBy, p)
+                ? attacker.Slot : null;
+            _tally.RecordElimination(p.Slot, rival, _fightTicks);
+            return;
+        }
+
         // Drop one collected item power-up (designer choice).
         DropPowerUpOnDeath(p);
 

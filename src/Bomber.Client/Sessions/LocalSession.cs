@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Bomber.Game.Matches;
+using Bomber.Game.Forge;
 
 namespace Bomber.Client.Sessions;
 
@@ -16,16 +17,25 @@ public sealed class LocalSession : ISession
     public bool IsEnded => _disposed || _match.IsEnded;
     public string? JoinCode => null;
     public LocalSession(SessionSettings settings, int humanCount = 1, int seed = 64, bool practice = false, IReadOnlyList<int>? playerAppearances = null, string? tutorialLesson = null)
+        : this(CreateMatch(settings,humanCount,seed,practice,playerAppearances,tutorialLesson)) { }
+
+    private static LocalMatch CreateMatch(SessionSettings settings,int humanCount,int seed,bool practice,IReadOnlyList<int>? playerAppearances,string? tutorialLesson)
     {
         (practice && settings.Stage == "circuit-garden" ? settings with {Stage="sunken-temple"} : settings).ToWireSettings();
         if (humanCount is < 1 or > 8 || humanCount + settings.Bots > 8 || humanCount + settings.Bots < (practice ? 1 : 2))
             throw new ArgumentOutOfRangeException(nameof(humanCount), "Choose 1–8 humans and 2–8 total players.");
-        LocalPlayerCount = humanCount;
-        _inputs = new PlayerInput[humanCount];
-        _buttons = Enumerable.Range(0, humanCount).Select(_ => new Queue<(bool A, bool B, bool R, bool Aim, bool Stop)>()).ToArray();
-        _match = new LocalMatch(new MatchOptions { HumanPlayers = humanCount, BotPlayers = settings.Bots, Advanced=settings.Advanced, Teams=settings.Teams,
+        return new LocalMatch(new MatchOptions { HumanPlayers = humanCount, BotPlayers = settings.Bots, Advanced=settings.Advanced, Teams=settings.Teams,
             Stage = settings.Stage, BotDifficulty = settings.BotDifficulty, Wins = settings.Wins, RoundSeconds = settings.RoundSeconds,
             SuddenDeath = settings.SuddenDeath, Ghosts = settings.Ghosts, Seed = seed, Practice = practice, TutorialLesson=tutorialLesson, PlayerAppearances = playerAppearances ?? Array.Empty<int>() });
+    }
+    public static LocalSession StartForge(ForgeDocument document, int seed = 64) => new(LocalMatch.StartForge(document, seed));
+
+    private LocalSession(LocalMatch match)
+    {
+        LocalPlayerCount = match.HumanPlayers;
+        _inputs = new PlayerInput[LocalPlayerCount];
+        _buttons = Enumerable.Range(0, LocalPlayerCount).Select(_ => new Queue<(bool A, bool B, bool R, bool Aim, bool Stop)>()).ToArray();
+        _match = match;
         _match.StructuredMessage += OnMessage;
         if (_match.StageMessage is { } stage) OnMessage(stage);
         if (_match.StateMessage is { } state) OnMessage(state);

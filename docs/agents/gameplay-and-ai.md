@@ -5,6 +5,23 @@ bot navigation or difficulty. Use the source links for current constants; iterat
 documents explain why a rule exists and may describe superseded behavior.
 For keys, prompts and device input, read [input and UI](input-and-ui.md).
 
+## Forge creations
+
+[ForgeCompiler](../../src/Bomber.Game/Forge/ForgeCompiler.cs) validates a versioned
+map and rules document and compiles it to a fresh `StageLayout`. The authored
+terrain, ordered spawns, fixed crates and opening items use ordinary battle
+rules. Ramp validation and opening paths use the same edge crossings as the
+simulation. Invalid drafts can be saved but never started.
+
+`LocalMatch.StartForge` is the only product entry point for a compiled creation.
+It starts one local human and one to seven CPUs. Forge IDs never enter room
+settings, arena discovery or the peer protocol. Survival shares the existing
+elimination, ghost and closing-wall rules. [TallyRound](../../src/Bomber.Game/Simulation/Rules/TallyRound.cs)
+owns points and respawn deadlines for Tally. Credited rival eliminations score.
+Self and environmental deaths do not. The first to the target wins, or a
+unique leader wins at time. A timed tie ends in a draw. Tally has no ghosts or
+Hurry and respawns through the normal protected local spawn recovery.
+
 ## Field of Grass (2026-11-15 source work)
 
 [Stage contract and inspected references](../field-of-grass.md) own the grassy valley,
