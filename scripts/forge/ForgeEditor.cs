@@ -16,7 +16,6 @@ public partial class ForgeEditor : Control
     private ForgeDocument? _draft, _saved;
     private const int HistoryLimit = 120;
     private readonly List<ForgeDocument> _undo = new(), _redo = new();
-    private readonly List<OptionButton> _options = new();
     private Control _libraryPane = null!, _editorPane = null!, _confirm = null!, _survivalRules = null!, _tallyRules = null!;
     private ItemList _entries = null!;
     private readonly List<ForgeLibraryEntry> _listed = new();
@@ -25,13 +24,12 @@ public partial class ForgeEditor : Control
     private Button _keep = null!, _open = null!, _play = null!;
     private SpinBox _width = null!, _height = null!;
     private LineEdit _mapName = null!, _ruleName = null!;
-    private OptionButton _tool = null!, _tier = null!, _direction = null!, _seat = null!, _mode = null!, _difficulty = null!;
+    private ForgeChoice _tool = null!, _tier = null!, _direction = null!, _seat = null!, _mode = null!, _difficulty = null!;
     private SpinBox _bots = null!, _wins = null!, _time = null!, _target = null!, _respawn = null!;
     private CheckButton _sudden = null!, _ghosts = null!;
     private bool _syncing;
     private Action? _afterDiscard;
     public bool HasUnsavedChanges => _draft is not null && !Equals(_draft, _saved);
-    public bool HasOpenPopup => _options.Any(o => o.GetPopup().Visible);
 
     public void Configure(ForgeLibrary library)
     {
@@ -98,7 +96,7 @@ public partial class ForgeEditor : Control
         _editorPane = new Control { Name = "ForgeDraft" }; AddChild(_editorPane); _editorPane.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); _editorPane.Visible = false;
         var heading = StudioTheme.Heading(_editorPane, "FORGE", 34); Place(heading, 48, 24, 400, 50);
         var modifier = OS.GetName() == "macOS" ? "Cmd" : "Ctrl";
-        var hint = LabelAt(_editorPane, $"Click / confirm paints  •  WASD or arrows move cursor  •  {modifier}+Z / {modifier}+Y undo / redo  •  LB/RB switch panels", 16); Place(hint, 48, 73, 1340, 30);
+        var hint = LabelAt(_editorPane, $"Click / confirm paints  •  WASD or arrows move / change a choice  •  {modifier}+Z / {modifier}+Y undo / redo  •  LB/RB switch panels", 16); Place(hint, 48, 73, 1340, 30);
         Backplate(_editorPane, 32, 108, 254, 702); Backplate(_editorPane, 296, 108, 676, 636); Backplate(_editorPane, 982, 108, 426, 702);
         _board = new ForgeBoard(); _editorPane.AddChild(_board); Place(_board, 310, 120, 650, 610); _board.PaintRequested += Paint; _board.CursorChanged += Inspect;
         _inspect = LabelAt(_editorPane, "", 17); _inspect.Name = "ForgeInspect"; Place(_inspect, 310, 746, 650, 28);
@@ -130,7 +128,7 @@ public partial class ForgeEditor : Control
         LabelAt(_tallyRules, "Eliminations to win"); _target = Number(_tallyRules, "ForgeTarget", 1, 20);
         LabelAt(_tallyRules, "Respawn delay (seconds)"); _respawn = Number(_tallyRules, "ForgeRespawn", 1, 6);
         _mapName.TextChanged += _ => UpdateFields(); _ruleName.TextChanged += _ => UpdateFields();
-        _mode.ItemSelected += _ => UpdateFields(); _difficulty.ItemSelected += _ => UpdateFields();
+        _mode.SelectionChanged += UpdateFields; _difficulty.SelectionChanged += UpdateFields;
         foreach (var spin in new[] { _bots, _wins, _time, _target, _respawn }) spin.ValueChanged += _ => UpdateFields();
         _sudden.Toggled += _ => UpdateFields(); _ghosts.Toggled += _ => UpdateFields();
         var actions = new HBoxContainer(); _editorPane.AddChild(actions); Place(actions, 48, 829, 1340, 42); actions.AddThemeConstantOverride("separation", 12);
@@ -147,9 +145,12 @@ public partial class ForgeEditor : Control
         discard.FocusNext = discard.FocusPrevious = discard.GetPathTo(_keep);
         return _libraryPane;
     }
-    private OptionButton Option(Node parent, string name, params string[] values)
+    private static ForgeChoice Option(Node parent, string name, params string[] values)
     {
-        var o = new OptionButton { Name = name, CustomMinimumSize = new(0, 38) }; parent.AddChild(o); foreach (var value in values) o.AddItem(value); o.Select(0); _options.Add(o); return o;
+        var choice = new ForgeChoice { Name = name, CustomMinimumSize = new(0, 38) };
+        choice.Configure(values);
+        parent.AddChild(choice);
+        return choice;
     }
     private static LineEdit Field(Node parent, string name, string caption) { LabelAt(parent, caption); var e = new LineEdit { Name = name, MaxLength = 120 }; parent.AddChild(e); return e; }
     private static SpinBox Number(Node parent, string name, int min, int max, int step = 1) { var s = new SpinBox { Name = name, MinValue = min, MaxValue = max, Step = step, CustomMinimumSize = new(0, 36) }; parent.AddChild(s); return s; }
@@ -269,7 +270,7 @@ public partial class ForgeEditor : Control
     private void Play() { if (ValidateDraft() && _draft != null) PlaytestRequested?.Invoke(_draft); }
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!IsVisibleInTree() || _draft == null || _confirm.Visible || HasOpenPopup
+        if (!IsVisibleInTree() || _draft == null || _confirm.Visible
             || e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } button)
             return;
         Control[] panels = [_board, _tool, _mode, _play];
@@ -281,7 +282,7 @@ public partial class ForgeEditor : Control
     }
     public override void _UnhandledKeyInput(InputEvent e)
     {
-        if (!IsVisibleInTree() || _draft == null || _confirm.Visible || HasOpenPopup || e is not InputEventKey k || !k.Pressed || k.Echo || !(k.CtrlPressed||k.MetaPressed)) return;
+        if (!IsVisibleInTree() || _draft == null || _confirm.Visible || e is not InputEventKey k || !k.Pressed || k.Echo || !(k.CtrlPressed||k.MetaPressed)) return;
         if (k.Keycode == Key.Z) { if (k.ShiftPressed) Redo(); else Undo(); GetViewport().SetInputAsHandled(); }
         else if (k.Keycode == Key.Y) { Redo(); GetViewport().SetInputAsHandled(); }
     }

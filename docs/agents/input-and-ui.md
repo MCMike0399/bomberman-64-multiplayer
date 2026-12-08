@@ -362,8 +362,10 @@ movement: prior mouse hover can leave the last item selected. See the
 Mode Select → Forge opens the local creation library. Paint from the left
 palette with a click or focus the board and use WASD or arrows and Enter/Space.
 A mapped controller uses its menu directions and confirm to paint, and its
-shoulders to switch between the board, palette, rules and action bar. The
-right pane edits the arena name and rules. Use Undo and Redo on the action bar
+shoulders to switch between the board, palette, rules and action bar. Left and
+right change a focused Forge choice in place. Forge does not open embedded
+dropdown windows, which caused root Window signal errors in the Linux export.
+The right pane edits the arena name and rules. Use Undo and Redo on the action bar
 or Ctrl/Cmd+Z and Ctrl/Cmd+Y from the board. Save is explicit and works on drafts
 that are not ready to play. Returning to the library prompts before discarding
 unsaved edits and initially focuses Keep editing.

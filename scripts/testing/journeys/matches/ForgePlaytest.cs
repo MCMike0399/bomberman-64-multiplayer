@@ -23,16 +23,20 @@ public partial class PlaytestDriver
         ForgeBoard board = null!;
         async Task Pick(string name, int index)
         {
-            var option = ControlNamed<OptionButton>(name);
+            var option = ControlNamed<ForgeChoice>(name);
             if (option.Selected == index) return;
-            await ActivateNamed(name);
-            var popup = option.GetPopup();
-            await PopupReady(popup, name);
-            for (int i = 0; i < option.ItemCount && popup.GetFocusedItem() != index; i++)
-                await KeyPress(popup.GetFocusedItem() < index ? Key.Down : Key.Up);
-            Check(popup.GetFocusedItem() == index, name + " focuses the intended option");
-            await KeyPress(Key.Enter);
-            Check(!popup.Visible && option.Selected == index, name + " commits the option through the popup");
+            var root = GetTree().Root;
+            (int Focus, int Exit) Connections() => (root.GetSignalConnectionList(Window.SignalName.FocusEntered).Count,
+                root.GetSignalConnectionList(Node.SignalName.TreeExited).Count);
+            var before = Connections();
+            Check(option.IsVisibleInTree(), name + " is visible");
+            option.GrabFocus(); await Frames(1);
+            int forwards = (index - option.Selected + option.ItemCount) % option.ItemCount;
+            int backwards = option.ItemCount - forwards;
+            for (int i = 0; i < Math.Min(forwards, backwards); i++)
+                await KeyPress(forwards <= backwards ? Key.Right : Key.Left);
+            Check(option.HasFocus() && option.Selected == index, name + " changes without leaving the control");
+            Check(Connections() == before, name + " leaves the root window's focus and exit connections unchanged");
         }
         async Task Write(LineEdit field, string value)
         {
@@ -55,20 +59,24 @@ public partial class PlaytestDriver
             await KeyPress(Key.Enter);
             Check(board.CursorX == x && board.CursorZ == z, $"focused board paints {x},{z}");
         }
+        async Task MouseAt(Control target, Vector2 point)
+        {
+            var canvasPoint = target.GetGlobalTransformWithCanvas() * point;
+            target.GetViewport().WarpMouse(canvasPoint);
+            await Frames(2); await Task.Delay(40);
+            var at = target.GetViewport().GetScreenTransform() * canvasPoint;
+            Godot.Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
+            foreach (bool pressed in new[] { true, false })
+                Godot.Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = pressed });
+            await Frames(3);
+        }
         async Task PaintCrate()
         {
             if (_headless) { await Paint(6, 4); return; }
             const int width = 13, height = 11;
             float unit = Math.Min(board.Size.X / width, board.Size.Y / height);
             var center = (board.Size - new Vector2(width, height) * unit) / 2 + new Vector2(6.5f, 4.5f) * unit;
-            var canvasPoint = board.GetGlobalTransformWithCanvas() * center;
-            board.GetViewport().WarpMouse(canvasPoint);
-            await Frames(2); await Task.Delay(40);
-            var at = board.GetViewport().GetScreenTransform() * canvasPoint;
-            Godot.Input.ParseInputEvent(new InputEventMouseMotion { Position = at, GlobalPosition = at });
-            foreach (bool pressed in new[] { true, false })
-                Godot.Input.ParseInputEvent(new InputEventMouseButton { Position = at, GlobalPosition = at, ButtonIndex = MouseButton.Left, Pressed = pressed });
-            await Frames(3);
+            await MouseAt(board, center);
             Check(board.CursorX == 6 && board.CursorZ == 4 && board.Document!.Map.Cells[58].Prop == ForgeProp.Crate,
                 "windowed mouse hit testing paints the intended grid cell");
         }
@@ -119,6 +127,9 @@ public partial class PlaytestDriver
             Check(board.Document!.Map.Cells[16].Prop == ForgeProp.Crate, "mapped confirm paints the current tile");
             await PadTap(JoyButton.RightShoulder);
             Check(NamedButton("ForgeTool").HasFocus(), "a controller can leave the board for the palette");
+            await PadTap(JoyButton.DpadLeft);
+            Check(ControlNamed<ForgeChoice>("ForgeTool").Selected == 4, "mapped D-pad adjusts the inline palette choice");
+            await PadTap(JoyButton.DpadRight);
             await PadTap(JoyButton.LeftShoulder);
             Check(board.HasFocus(), "a controller can return to the board");
         }
@@ -142,7 +153,16 @@ public partial class PlaytestDriver
         await Paint(4, 1);
         Check(board.Document!.Map.Cells[17].Terrain == ForgeTerrain.Wall && Status().Contains("flat floor", StringComparison.Ordinal),
             "placing props on a wall cannot replace the terrain");
-        await Pick("ForgeTool", 0); await Pick("ForgeTier", 1); await Paint(3, 2);
+        await Pick("ForgeTool", 0);
+        if (!_headless)
+        {
+            var tier = ControlNamed<ForgeChoice>("ForgeTier");
+            await MouseAt(tier, new Vector2(tier.Size.X * .8f, tier.Size.Y * .5f));
+            Check(tier.Selected == 1, "clicking the right half advances an inline choice");
+            await MouseAt(tier, new Vector2(tier.Size.X * .2f, tier.Size.Y * .5f));
+            Check(tier.Selected == 0, "clicking the left half reverses an inline choice");
+        }
+        await Pick("ForgeTier", 1); await Paint(3, 2);
         await Pick("ForgeTier", 0); await Pick("ForgeTool", 5); await Paint(3, 2);
         Check(board.Document!.Map.Cells[29] is { Tier: 1, Prop: ForgeProp.Crate }, "placing a crate does not flatten a raised floor");
         await ActivateNamed("ForgeUndo"); await ActivateNamed("ForgeUndo");
