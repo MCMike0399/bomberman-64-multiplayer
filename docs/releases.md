@@ -138,6 +138,29 @@ deployment target and exported-bundle checks still run after a cache hit.
 `python3 tools/ci/release.py status` shows elapsed durations for verification
 and publication jobs, including in-progress work.
 
+#### Hosted Mac scheduling, 2026-12-08
+
+The slowest Mac regression job took 41.1, 43.1 and 50.4 minutes on
+[v0.55.1](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47712186255),
+[v0.56.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47785059911)
+and [v0.57.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47954186057).
+The functional job finished in 22.6–23.3 minutes on those runs. It now also runs tours
+22 onward on main. Moving those tours' recorded gameplay seconds while holding other
+job costs fixed projects a longest job of 38.1, 40.0 and 40.5 minutes respectively.
+The first [main run with the new layout](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48132884437)
+finished the three Mac jobs in 38m 04s, 36m 12s and 36m 43s. Runner pickup, cold
+starts and physical GPU qualification vary independently.
+
+On that run the updater job waited 34m 54s and was cancelled before a Mac runner
+acquired it. The version was already public. That case now checks the signed
+baseline on Linux. A new version still runs install, rollback and saved High/fullscreen
+relaunch on a disposable Mac. Promotion requires evidence of all three transactions.
+
+Ready same-repository runtime PRs, including release PRs, request two Mac regression runners and split
+after tour 20, so every required job can start in the first wave. The Mac join checks
+the expected parts for the event and verifies all tours, all three native peer
+repeats and the package hashes before emitting the complete receipt.
+
 #### 2026-11-29 rework: one automatic pass for a minor release
 
 v0.47.0 needed Verification (69 min, critical path the 57.7 min Mac `all`
@@ -214,7 +237,7 @@ tours in a single process, run
 on an owned Apple Silicon test desktop. R11 and R13 qualify the actual Windows
 and Linux downloads when the release policy requires native GPUs.
 
-The Mac tours now split after tour 16. In the
+The v0.52 pipeline split the Mac tours after tour 16. In the
 [v0.52.0](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46988167712)
 and [v0.52.1](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47007533700)
 hosted runs, the longer tour job took 45.0 and 46.7 minutes. Replaying each run's

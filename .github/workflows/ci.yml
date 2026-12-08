@@ -24,8 +24,7 @@ jobs:
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
       mac-parts: ${{ steps.scope.outputs.mac-parts }}
-      mac-slots: ${{ steps.scope.outputs.mac-slots }}
-      full-mac: ${{ steps.scope.outputs.full-mac }}
+      already-published: ${{ steps.baseline.outputs.already-published }}
       divemac-ready: ${{ steps.scope.outputs.divemac-ready }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -36,10 +35,20 @@ jobs:
         id: scope
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          CI_TOURS: ${{ contains(github.event.pull_request.labels.*.name, 'ci:tours') }}
           DIVEMAC_READY_AT: ${{ vars.BLAST_DIVEMAC_READY_AT }}
           DRAFT_PR: ${{ github.event.pull_request.draft }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"
+      - name: Select runner for signed update verification
+        id: baseline
+        if: steps.scope.outputs.runtime == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if candidate=$(python3 tools/ci/release_identity.py --json | jq -er .version) &&
+             latest=$(timeout 15s gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) &&
+             [[ "$latest" == "v$candidate" ]]; then
+            echo 'already-published=true' >> "$GITHUB_OUTPUT"
+          fi
 
   public:
     name: Public contracts and audio
@@ -263,7 +272,7 @@ jobs:
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-ready == 'true' && format('blast-divemac-package-{0}', github.run_id) || 'macos-15' }}
-    timeout-minutes: 25
+    timeout-minutes: ${{ github.event_name == 'pull_request' && 45 || 25 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -308,6 +317,11 @@ jobs:
       - name: Record artifact source and bundle identity
         run: python3 tools/ci/package_metadata.py
       - run: python3 tools/packaging/package-download.py --target macos-arm64
+      - name: Verify replay and captured inputs from the finished PR download
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/native-contracts
+        with:
+          target: macos-arm64
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Blast-Circuit-macos-arm64-ad-hoc
@@ -328,6 +342,7 @@ jobs:
         if: always()
         with:
           name: package-receipts
+          overwrite: true
           path: artifacts/ci-reports
           retention-days: 7
           if-no-files-found: warn
@@ -377,15 +392,16 @@ jobs:
     name: 'Release gate: update from published'
     # After the startup gate, not beside it: hosted macOS runs five jobs at once, and the long
     # regression parts, crossplay and replay lanes now become ready at the same moment.
-    needs: [package, startup-gate]
+    needs: [scope, package, startup-gate]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
-    runs-on: macos-15
+    runs-on: ${{ needs.scope.outputs.already-published == 'true' && 'ubuntu-24.04' || 'macos-15' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        if: runner.os == 'macOS'
         with:
           dotnet-version: 10.0.x
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
@@ -396,7 +412,11 @@ jobs:
         working-directory: artifacts
         run: |
           shasum -a 256 -c Blast-Circuit-macos-arm64.zip.sha256
-          ditto -x -k Blast-Circuit-macos-arm64.zip "$RUNNER_TEMP/candidate"
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            ditto -x -k Blast-Circuit-macos-arm64.zip "$RUNNER_TEMP/candidate"
+          else
+            unzip -q Blast-Circuit-macos-arm64.zip 'Blast Circuit.app/Contents/Info.plist' -d "$RUNNER_TEMP/candidate"
+          fi
       - name: Update the latest published app to this candidate (install, rollback, saved High/fullscreen)
         env:
           GH_TOKEN: ${{ github.token }}
@@ -832,14 +852,18 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      # Ready PRs also need hosted Macs for Quick Play, replay and network fault measurements.
-      max-parallel: ${{ fromJSON(needs.scope.outputs.mac-slots) }}
       matrix:
         part: ${{ fromJSON(needs.scope.outputs.mac-parts) }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
@@ -902,28 +926,26 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.scope.outputs.full-mac != 'true'
-        with:
-          name: Blast-Circuit-macos-arm64-regression-pr-smoke
-          path: artifacts
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.scope.outputs.full-mac == 'true'
         with:
           name: Blast-Circuit-macos-arm64-regression-tours-1
           path: artifacts/tours-1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.scope.outputs.full-mac == 'true'
+        if: github.event_name != 'pull_request'
         with:
           name: Blast-Circuit-macos-arm64-regression-tours-2
           path: artifacts/tours-2
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: needs.scope.outputs.full-mac == 'true'
         with:
           name: Blast-Circuit-macos-arm64-regression-other-cases
           path: artifacts/other-cases
-      - if: needs.scope.outputs.full-mac == 'true'
-        run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts
+      - run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: Blast-Circuit-macos-arm64-regression
@@ -948,17 +970,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - target: windows-x64
-            runner: windows-2025
-            runtime: Blast-Circuit-windows-x64
-          - target: linux-x64
-            runner: ubuntu-24.04
-            runtime: Blast-Circuit-linux-x64
-          - target: macos-arm64
-            runner: macos-15
-            runtime: Blast-Circuit-macos-arm64-ad-hoc
-    runs-on: ${{ matrix.runner }}
+        target: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-x64","linux-x64"]' || '["windows-x64","linux-x64","macos-arm64"]') }}
+    runs-on: ${{ matrix.target == 'windows-x64' && 'windows-2025' || matrix.target == 'linux-x64' && 'ubuntu-24.04' || 'macos-15' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -966,7 +979,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: ${{ matrix.runtime }}
+          name: ${{ matrix.target == 'macos-arm64' && 'Blast-Circuit-macos-arm64-ad-hoc' || format('Blast-Circuit-{0}', matrix.target) }}
           path: artifacts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         if: runner.os != 'macOS'
@@ -975,35 +988,9 @@ jobs:
           path: artifacts
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y fuse3 squashfs-tools
-      - name: Execute shipped replay and CPU-input inventory without graphics claims
-        shell: bash
-        env:
-          TARGET: ${{ matrix.target }}
-          SOURCE: ${{ github.sha }}
-        run: |
-          python3 - <<'PY'
-          import os,pathlib,subprocess,sys
-          sys.path.insert(0,'tools/ci');import mesh_inputs
-          target=os.environ['TARGET'];root=pathlib.Path('artifacts/native-contracts')/target
-          commands=[
-              [sys.executable,'tools/ci/authority_replay.py','run','--target',target,'--expected-revision',os.environ['SOURCE'],'--output',str(root/'replay')],
-          ]
-          commands += [[sys.executable,'tools/ci/visual_parity.py','--target',target,'--expected-revision',os.environ['SOURCE'],
-                        '--inputs-only','--stage',stage,'--output',str(root/'inputs'/stage)] for stage in mesh_inputs.STAGES]
-          codes=[subprocess.run(command).returncode for command in commands]
-          raise SystemExit(max(codes))
-          PY
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        if: always()
+      - uses: ./.github/actions/native-contracts
         with:
-          name: native-contracts-${{ matrix.target }}
-          path: |
-            artifacts/native-contracts/${{ matrix.target }}/
-            !artifacts/native-contracts/${{ matrix.target }}/replay/installed/**
-            !artifacts/native-contracts/${{ matrix.target }}/inputs/installed/**
-            !artifacts/native-contracts/${{ matrix.target }}/inputs/**/installed/**
-          if-no-files-found: error
-          retention-days: 14
+          target: ${{ matrix.target }}
 
   native-cohort:
     name: Exact observable replay and captured-input equality

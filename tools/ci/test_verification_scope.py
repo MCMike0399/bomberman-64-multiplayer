@@ -35,22 +35,21 @@ class VerificationScopeTests(unittest.TestCase):
         self.base = self.git('rev-parse', 'HEAD').strip()
 
     def runtime_required(self, base):
-        return verification_plan('push', base, False, False, self.root)[0]
+        return verification_plan('push', base, False, self.root)[0]
 
     def test_ready_pr_selects_the_full_candidate_diff_against_its_base(self):
-        def plan(base, tours=False):
-            return verification_plan('pull_request', base, False, tours, self.root)
+        def plan(base):
+            return verification_plan('pull_request', base, False, self.root)
 
         self.commit('docs/start.md', 'changed')
         self.assertFalse(plan(self.base)[0])
         self.commit('src/Rules.cs', 'runtime')
-        self.assertEqual((True, ['pr-smoke'], 1), plan(self.base))
-        all_parts = ['other-cases', 'tours-1', 'tours-2']
-        self.assertEqual((True, all_parts, 1), plan(self.base, tours=True))
-        self.assertEqual((True, all_parts, 1), plan(''))
+        all_parts = ['tours-1', 'other-cases']
+        self.assertEqual((True, all_parts), plan(self.base))
+        self.assertEqual((True, all_parts), plan(''))
         self.commit('Release.props', 'new release')
         self.commit('README.md', 'describe changes')
-        self.assertEqual((True, all_parts, 2), plan(self.base))
+        self.assertEqual((True, all_parts), plan(self.base))
 
     def git(self, *args):
         return subprocess.check_output(['git', *args], cwd=self.root, stderr=subprocess.DEVNULL, text=True)

@@ -43,14 +43,25 @@ MAC_ARTIFACT = 'Blast-Circuit-macos-arm64-regression'
 MAC_RECEIPT = MAC_ARTIFACT + '.json'
 
 
-# Hosted Metal timings from v0.52.0/v0.52.1 favor placing tours 15 and 16
-# with the first group. Catalog timeouts are safety ceilings, not runtime estimates.
-MAC_TOUR_CUT = TOURS.index('tour-16') + 1
-MAC_CI_PARTS = {
-    'tours-1': TOURS[:MAC_TOUR_CUT],
-    'tours-2': TOURS[MAC_TOUR_CUT:],
-    'other-cases': (*HEADLESS, *(scenario for scenario in GRAPHICAL if scenario != 'all')),
-}
+MAC_FUNCTIONAL_CASES = (*HEADLESS, *(case for case in GRAPHICAL if case != 'all'))
+
+
+MAC_PR_EXTRA_CASES = ('team-battle', 'shore-blast')
+
+
+def mac_ci_parts(*, pull_request):
+    # Release PRs have two hosted slots. Main can run the final tours alongside
+    # the installed network and menu checks on its third runner.
+    if pull_request:
+        cut = TOURS.index('tour-20') + 1
+        return {'tours-1': TOURS[:cut], 'other-cases': (*MAC_FUNCTIONAL_CASES, *MAC_PR_EXTRA_CASES, *TOURS[cut:])}
+    first = TOURS.index('tour-16') + 1
+    second = TOURS.index('tour-21') + 1
+    return {
+        'tours-1': TOURS[:first],
+        'tours-2': TOURS[first:second],
+        'other-cases': (*MAC_FUNCTIONAL_CASES, *TOURS[second:]),
+    }
 
 
 def catalog_digest():
@@ -184,8 +195,9 @@ def inspect_mac(receipt, revision, release, archive_sha, download_sha, server_sh
     return receipt
 
 
-def merge_mac_main(parts, revision, release):
-    if parts.keys() != MAC_CI_PARTS.keys():
+def merge_mac_main(parts, revision, release, *, pull_request=False):
+    plan = mac_ci_parts(pull_request=pull_request)
+    if parts.keys() != plan.keys():
         raise RuntimeError('Expected all Mac regression parts')
     other = parts['other-cases']
     payload = ('archiveSha256', 'downloadSha256', 'serverSha256')
@@ -193,7 +205,7 @@ def merge_mac_main(parts, revision, release):
     if any(not isinstance(value, str) or not re.fullmatch(r'[0-9a-f]{64}', value) for value in hashes):
         raise RuntimeError('Mac regression parts require archive, player download and server hashes')
     cases = {}
-    for name, expected in MAC_CI_PARTS.items():
+    for name, expected in plan.items():
         part = parts[name]
         if (part.get('scope') != name or part.get('schemaVersion') != 1 or part.get('passed') is not True or
                 part.get('revision') != revision or part.get('release') != release or
@@ -203,6 +215,11 @@ def merge_mac_main(parts, revision, release):
         cases.update((case['scenario'], case) for case in part['cases'])
     merged = {**other, 'scope': 'sharded-regression',
               'cases': [cases[scenario] for scenario in (*HEADLESS, *SHARDED_GRAPHICAL)]}
+    if pull_request:
+        merged['prExtraCases'] = [cases[name] for name in MAC_PR_EXTRA_CASES]
+        for case in merged['prExtraCases']:
+            inspect_report(case, case['scenario'], {'os': 'macOS'}, revision, release,
+                           graphical=case['scenario'] == 'shore-blast')
     return inspect_mac(merged, revision, release, *hashes)
 
 

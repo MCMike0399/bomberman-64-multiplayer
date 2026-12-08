@@ -124,8 +124,8 @@ class WorkstationWorkflow(unittest.TestCase):
         self.assertIn('blast-gpu', (ROOT / '.github/actionlint.yaml').read_text())
 
     def test_native_contract_upload_never_races_owned_uninstaller_files(self):
-        source = (ROOT / '.github/workflows/ci.yml').read_text().split('  native-contracts:', 1)[1].split('  native-cohort:', 1)[0]
-        root = 'artifacts/native-contracts/${{ matrix.target }}'
+        source = (ROOT / '.github/actions/native-contracts/action.yml').read_text()
+        root = 'artifacts/native-contracts/${{ inputs.target }}'
         for phase in ('replay', 'inputs'):
             self.assertIn('!' + root + '/' + phase + '/installed/**', source)
         self.assertIn(root + '/', source)

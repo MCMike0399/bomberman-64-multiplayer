@@ -165,6 +165,7 @@ def wait_artifacts(names, timeout, alive=(), cap=0, now=time.monotonic, pause=ti
     repository, run_id = os.environ['GITHUB_REPOSITORY'], os.environ['GITHUB_RUN_ID']
     deadline = now() + (max(timeout, cap) if alive else timeout)
     producers = dict(zip(names, alive))
+    completed_misses = {}
     missing = list(names)
     try:
         while True:
@@ -177,8 +178,17 @@ def wait_artifacts(names, timeout, alive=(), cap=0, now=time.monotonic, pause=ti
             if producers:
                 states = job_states([producers[name] for name in missing],
                                     jobs() if jobs else run_jobs(deadline=deadline, now=now))
-                ended = [f"{suffix} ({job.get('conclusion') or 'completed'})"
-                         for suffix, job in states.items() if job and job['status'] == 'completed']
+                ended = []
+                for suffix, job in states.items():
+                    if not job or job['status'] != 'completed':
+                        continue
+                    conclusion = job.get('conclusion') or 'completed'
+                    if conclusion == 'success':
+                        # Job completion can reach the API before the uploaded artifact.
+                        completed_misses[suffix] = completed_misses.get(suffix, 0) + 1
+                        if completed_misses[suffix] < LISTING_ATTEMPTS:
+                            continue
+                    ended.append(f'{suffix} ({conclusion})')
                 if ended:
                     raise RuntimeError('Artifact producer ended without its artifact: ' + ', '.join(ended))
             remaining = deadline - now()
