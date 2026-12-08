@@ -78,13 +78,13 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertEqual({'scope','package','startup-gate'},self.needs('update-gate'))
         self.assertEqual({'scope','package','server'},self.needs('mac-regression-parts'))
 
-    def test_mac_regression_uses_selected_parts_and_runner_limit(self):
+    def test_mac_regression_uses_full_event_plan_without_a_label(self):
         regression=self.job('mac-regression-parts')
-        self.assertIn("max-parallel: ${{ fromJSON(needs.scope.outputs.mac-slots) }}",regression)
         self.assertIn('fromJSON(needs.scope.outputs.mac-parts)', regression)
         scope = self.job('scope')
         self.assertIn('github.event.pull_request.base.sha || github.event.before', scope)
-        self.assertIn("contains(github.event.pull_request.labels.*.name, 'ci:tours')", scope)
+        self.assertNotIn("labels", scope)
+        self.assertNotIn("pr-smoke", self.job("mac-regression"))
 
     def test_network_fault_campaign_exercises_the_same_pr_merge_as_verification(self):
         network = WORKFLOW.with_name('network-interruption.yml').read_text()
@@ -120,7 +120,7 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         for part in ('tours-1', 'tours-2', 'other-cases'):
             self.assertIn(f'name: Blast-Circuit-macos-arm64-regression-{part}\n          path: artifacts/{part}', text)
         self.assertNotIn('--functional-only', text)
-        self.assertRegex(text, r"if: needs.scope.outputs.full-mac == 'true'\n +run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts")
+        self.assertIn("- run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts", text)
         self.assertIn('mac-regression-parts', self.needs('mac-regression'))
         self.assertIn('--merge-ci-parts', text)
         self.assertIn("needs.mac-regression-parts.result != 'skipped'", text)

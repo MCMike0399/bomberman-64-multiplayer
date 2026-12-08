@@ -1,0 +1,47 @@
+name: Packaged native replay and inputs
+description: Run two shipped authority replays and capture each required stage on its native OS.
+inputs:
+  target:
+    description: Desktop target for the archive and player download in artifacts
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Execute shipped replay and CPU-input inventory
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        SOURCE: ${{ github.sha }}
+      run: |
+        python3 - <<'PY'
+        import os
+        from pathlib import Path
+        import subprocess
+        import sys
+
+        sys.path.insert(0, 'tools/ci')
+        import mesh_inputs
+
+        target = os.environ['TARGET']
+        root = Path('artifacts/native-contracts') / target
+        common = ['--target', target, '--expected-revision', os.environ['SOURCE']]
+        commands = [[sys.executable, 'tools/ci/authority_replay.py', 'run', *common,
+                     '--output', str(root / 'replay')]]
+        for stage in mesh_inputs.STAGES:
+            commands.append([sys.executable, 'tools/ci/visual_parity.py', *common, '--inputs-only',
+                             '--stage', stage, '--output', str(root / 'inputs' / stage)])
+        results = [subprocess.run(command).returncode for command in commands]
+        sys.exit(int(any(results)))
+        PY
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      if: always()
+      with:
+        name: native-contracts-${{ inputs.target }}
+        path: |
+          artifacts/native-contracts/${{ inputs.target }}/
+          !artifacts/native-contracts/${{ inputs.target }}/replay/installed/**
+          !artifacts/native-contracts/${{ inputs.target }}/inputs/installed/**
+          !artifacts/native-contracts/${{ inputs.target }}/inputs/**/installed/**
+        if-no-files-found: error
+        overwrite: true
+        retention-days: 14

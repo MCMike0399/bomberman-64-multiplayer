@@ -420,15 +420,13 @@ cycle. Before calling a red job a flake, check whether it has ever passed on tha
 branch; a job that an earlier failure used to skip has no history. The Mac job
 runs the installed functional/menu cases plus a rendered shoreline blast and Team Battle through the rematch. The
 standalone eight-player room uses a real 30 FPS cap on Windows and Linux.
-The hosted Mac uses the fixed-step functional case. Add the `ci:tours` label to any pull request
-that changes stages, scenery, menus, tour scripts or scenario checks, then push
-(the label is read when a run starts; closing and reopening also works). All 25
-tours then run in two parts. One runs tours 1–20. The other runs the native peer repeats,
-functional and menu cases, and the remaining tours. Feature PRs use one Mac regression
-slot. Release identity PRs use two, leaving three hosted slots for Quick Play, replay
-and network faults. On main, three jobs split the tours after 16 and 21. The third job
-also runs the peer, functional and menu cases. Both layouts join the same ordered
-gameplay receipts and require identical client, download and server hashes. CI exports and
+The hosted Mac uses the fixed-step functional case. Every ready same-repository
+runtime PR runs the full installed suite on its test merge. Two Mac jobs split the
+25 tours after tour 20. The second job also runs the native peer repeats, functional
+and menu cases, standalone Team Battle and the rendered shoreline blast. Review
+the joined receipt for all tours and both PR-specific cases. On main, three jobs
+split the tours after 16 and 21. Both layouts require identical client, download
+and server hashes. CI exports and
 smokes the app with `package-export`. The installed DMG owns the native
 network checks against the same server archive Windows and Linux consume.
 The Windows installer and Linux AppImage also exercise Team Battle through
@@ -437,8 +435,7 @@ For a batched release, open a ready integration PR with the combined heads, conf
 resolutions and version bump before pushing main. A change to `Release.props`
 automatically selects the full Mac suite. Read the green run on the
 combined merge revision, including any branch whose final push skipped CI.
-Use the PR label sparingly on a train of branches because the repository has
-five hosted Mac slots, including the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
+Several ready PRs share the repository’s five hosted Mac slots with the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
 a green run of the head being merged, and after merging one branch of a train
 update the others from main so their runs test the combination. A release
 candidate on main should confirm what pull requests already showed, not be the

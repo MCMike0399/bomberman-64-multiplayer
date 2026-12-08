@@ -46,12 +46,15 @@ MAC_RECEIPT = MAC_ARTIFACT + '.json'
 MAC_FUNCTIONAL_CASES = (*HEADLESS, *(case for case in GRAPHICAL if case != 'all'))
 
 
+MAC_PR_EXTRA_CASES = ('team-battle', 'shore-blast')
+
+
 def mac_ci_parts(*, pull_request):
     # Release PRs have two hosted slots. Main can run the final tours alongside
     # the installed network and menu checks on its third runner.
     if pull_request:
         cut = TOURS.index('tour-20') + 1
-        return {'tours-1': TOURS[:cut], 'other-cases': (*MAC_FUNCTIONAL_CASES, *TOURS[cut:])}
+        return {'tours-1': TOURS[:cut], 'other-cases': (*MAC_FUNCTIONAL_CASES, *MAC_PR_EXTRA_CASES, *TOURS[cut:])}
     first = TOURS.index('tour-16') + 1
     second = TOURS.index('tour-21') + 1
     return {
@@ -212,6 +215,11 @@ def merge_mac_main(parts, revision, release, *, pull_request=False):
         cases.update((case['scenario'], case) for case in part['cases'])
     merged = {**other, 'scope': 'sharded-regression',
               'cases': [cases[scenario] for scenario in (*HEADLESS, *SHARDED_GRAPHICAL)]}
+    if pull_request:
+        merged['prExtraCases'] = [cases[name] for name in MAC_PR_EXTRA_CASES]
+        for case in merged['prExtraCases']:
+            inspect_report(case, case['scenario'], {'os': 'macOS'}, revision, release,
+                           graphical=case['scenario'] == 'shore-blast')
     return inspect_mac(merged, revision, release, *hashes)
 
 

@@ -103,14 +103,12 @@ jobs:
     needs: prepare
     strategy:
       fail-fast: false
-      max-parallel: 3
       matrix:
         include:
           - {os: ubuntu-24.04, variant: baseline}
-          - {os: windows-2025, variant: baseline}
+          - {os: windows-2025, variant: paired}
           - {os: macos-15, variant: paired}
           - {os: ubuntu-24.04, variant: candidate}
-          - {os: windows-2025, variant: candidate}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:

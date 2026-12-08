@@ -49,18 +49,18 @@ Draft PRs run the public profile while their author iterates. Marking a same-rep
 PR ready starts full Verification for its current head. It also starts the
 network interruption workflow if the changed paths affect that workflow.
 All network interruption jobs check out the PR test merge, including stacked PRs.
-The network interruption workflow runs the short macOS baseline and candidate
-campaigns sequentially on one hosted Mac, saving one runner assignment per run.
-Each variant verifies its own runtime and starts fresh loopback sessions. Both
-can upload separate evidence after a failure, and either failure fails the job.
+Windows and macOS each run both short network fault campaigns on one native
+runner. Linux baseline and candidate run concurrently on separate runners.
+Each variant verifies its runtime, starts fresh loopback sessions and uploads its
+own evidence. A failure in either variant fails the job.
 Measurement artifact names include the run attempt so retries preserve
-earlier evidence. Linux and Windows run each variant in its own job.
+earlier evidence.
 
 Ready runtime PRs build managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
-cases, installed Mac functional and graphical menu cases, and the real three-OS
+cases, the installed Mac functional and graphical suites, and the real three-OS
 staged match. All three installed clients play local and private Team Battle through the result
-and rematch. The short Mac part finishes with Team Battle and the rendered shoreline blast. The standalone
+and rematch. The Mac PR suite also checks the rendered shoreline blast. The standalone
 eight-player case uses a real 30 FPS cap on Windows and Linux. The hosted Mac
 uses fixed-step engine timing for this functional check. All eight clients must
 qualify a host under the normal connection limits and exchange gameplay snapshots.
@@ -80,13 +80,13 @@ only for this Metal archive run. All three leaves, their assertions and the
 other platform deadlines are unchanged.
 [Scenery tour diagnostics](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47920951438/job/146989149598)
 
-A release identity change, unknown diff or the `ci:tours` label selects all
-Mac parts and joins their exact-source receipts on the PR. Feature PRs use one Mac regression slot. A release identity change can use two,
-leaving three of the five hosted slots for Quick Play, packaged replay and
-network fault measurements. On PR #181, the Mac Quick Play client and `other-cases`
-both expired while waiting for a hosted runner. [Verification run](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46917239048)
-
-Packaged replay and captured-input checks run through their own jobs.
+Every ready same-repository runtime PR runs the full packaged Mac tours against
+the matching server. Two regression jobs can start together. The hosted PR builder
+also installs its finished DMG for the two native authority replays and seven stage
+input checks before uploading the package. The same native checks run in dedicated
+jobs on Windows and Linux and on main. The three-platform comparison requires all
+three collections and their exact source and download identities. Shared Quick Play
+continues to install the three player downloads and exercise a single live match.
 
 For a red public contract, the job log includes bounded failure tails for the
 public boundary, CI contract, startup and desktop updater checks. A failing managed test records public test file and line locations when the .NET stack supplies them. Raw private
