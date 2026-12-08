@@ -159,7 +159,8 @@ public partial class ArenaView
                 node=new MeteorView(_art);_dynamic.AddChild(node);_entities[id]=node;
             }
             node.Position=new(F(meteor,"x"),_terrain.OverlaySurface(F(meteor,"x"),F(meteor,"z")),F(meteor,"z"));
-            ((MeteorView)node).SetRemaining(F(meteor,"remaining"));
+            float duration=meteor.TryGetProperty("duration",out var fall)?fall.GetSingle():MeteorRules.OpeningFallSeconds;
+            ((MeteorView)node).SetFall(F(meteor,"remaining"),duration);
             node.SetProcess(BattleMotionActive);
         }
         foreach(var item in data.GetProperty("items").EnumerateArray())

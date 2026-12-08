@@ -21,12 +21,13 @@ public sealed partial class BlastSession
         _seaNextBeacon=(int)(unchecked((uint)(_weatherSeed+_roundNum-1))%LostAtSeaRules.BeaconCount);
     }
 
-    private void TickSeaSurge(float dt)
+    private void TickSeaSurge(float dt,float timeLeft)
     {
         if(_seaActiveBeacon is not int beaconIndex)
         {
             _seaSurgeDelay-=dt;
-            if(_seaSurgeDelay>0)return;
+            if (_seaSurgeDelay > 0 ||
+                (_phase == RoundPhase.Hurry && timeLeft <= LostAtSeaRules.WarningSeconds + dt)) return;
             _seaActiveBeacon=_seaNextBeacon;
             _seaSwellSet=LostAtSeaRules.IsSwellSet(_seaSurgeNumber++);
             _seaNextBeacon=(_seaNextBeacon+1)%LostAtSeaRules.BeaconCount;
@@ -45,7 +46,9 @@ public sealed partial class BlastSession
         {
             _seaActiveBeacon=null;
             _seaSwellSet=false;
-            _seaSurgeDelay=_phase==RoundPhase.Hurry?Math.Clamp((_roundSeconds-_roundTimer)*.11f,3.6f,6.5f):SeaFirstSurgeDelay;
+            _seaSurgeDelay = _phase == RoundPhase.Hurry
+                ? Math.Clamp(timeLeft * .11f, 3.6f, 6.5f)
+                : SeaFirstSurgeDelay;
             return;
         }
         if(previousAge>=LostAtSeaRules.WarningSeconds||_seaSurgeAge<LostAtSeaRules.WarningSeconds)return;

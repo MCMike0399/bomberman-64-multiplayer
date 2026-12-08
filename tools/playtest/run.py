@@ -16,7 +16,7 @@ import hashlib
 import signal
 import tempfile
 import contextlib
-from contracts import catalog, expanded, validate_summary, validate_benchmark, junit, runtime_errors_with_allowlist
+from contracts import BENCHMARK_STAGES, catalog, expanded, validate_summary, validate_benchmark, junit, runtime_errors_with_allowlist
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE_BENCHMARKS = {'graphics-benchmark', 'stage-entry-benchmark'}
@@ -134,7 +134,7 @@ def main():
     parser.add_argument('--gpu-profile', action='store_true', help='Print engine GPU pass timings during the native benchmark (requires working engine timestamps)')
     parser.add_argument('--benchmark-resolution', default='1920x1200', help='Native benchmark output pixels, WIDTHxHEIGHT')
     parser.add_argument('--benchmark-lighting', choices=('midday', 'night'), default='midday', help='Local lighting for stage-entry-benchmark')
-    parser.add_argument('--benchmark-stage', choices=('all', 'sunken-temple', 'rock-garden', 'up-and-down', 'top-rules', 'blizzard-battle', 'greedy-trap', 'field-of-grass','in-the-gutter','sea-sick','lost-at-sea'), default='sunken-temple')
+    parser.add_argument('--benchmark-stage', choices=('all', *BENCHMARK_STAGES), default='sunken-temple')
     parser.add_argument('--benchmark-seconds', type=int, default=10, help='Measured battle duration per preset (10–120 seconds)')
     parser.add_argument('--benchmark-preset', choices=('all', 'low', 'medium', 'high'), default='all')
     parser.add_argument('--benchmark-tweak', default='none', help='Diagnostic comma-separated renderer tweaks: static A/B captures per stage plus a timed battle per tweak; ordinary measurements stay untouched')
@@ -179,7 +179,7 @@ def main():
         parser.error('Scenario requires graphics; use core-headless for headless gameplay coverage')
     args.timeout = args.timeout if args.timeout is not None else scenarios[args.scenario]['timeout']
     if args.scenario == 'graphics-benchmark':
-        stages = 6 if args.benchmark_stage == 'all' else 1
+        stages = len(BENCHMARK_STAGES) if args.benchmark_stage == 'all' else 1
         presets = 3 if args.benchmark_preset == 'all' else 1
         tweaks = 0 if args.benchmark_tweak == 'none' else len([t for t in args.benchmark_tweak.split(',') if t])
         args.timeout = max(args.timeout, 45 + presets * (15 + stages * (args.benchmark_seconds + 15 + tweaks * (args.benchmark_seconds + 8) + (25 if tweaks else 0))))

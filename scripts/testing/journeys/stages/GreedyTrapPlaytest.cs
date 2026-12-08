@@ -204,7 +204,7 @@ public partial class PlaytestDriver
         Check(explosion,"real CPU match produces explosions on Greedy Trap");await Capture("greedy-trap-eight-player-battle");
         _root.Back();await Frames(3);
         _root.StartLocal(new SessionSettings(Stage:BlastStages.GreedyTrap,Bots:0,RoundSeconds:60,Ghosts:false),4);
-        await WaitState(s=>s.GetProperty("closedLeft").GetInt32()>=2,"timed hurry closes the real side walls",240);
+        await WaitState(s=>s.GetProperty("closedLeft").GetInt32()>=2,"timed hurry closes the real side walls",540);
         await Frames(5);
         var arena=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
         var left=arena.GetNode<Node3D>("GreedyCrusherLeft");var right=arena.GetNode<Node3D>("GreedyCrusherRight");
@@ -217,15 +217,19 @@ public partial class PlaytestDriver
         int closedLeft=State.GetProperty("closedLeft").GetInt32(),closedRight=State.GetProperty("closedRight").GetInt32();
         Check(left.Visible&&right.Visible&&LeftFace()>=closedLeft-.01f&&LeftFace()<=closedLeft+1.01f,"left crushing face leads authority collision by at most the closing column");
         Check(RightFace()<=19-closedRight+.01f&&RightFace()>=18-closedRight-.01f,"right crushing face leads authority collision by at most the closing column");
-        float leftFace=LeftFace(),rightFace=RightFace();await Frames(4);
-        if(State.GetProperty("closedLeft").GetInt32()==closedLeft)
-            Check(LeftFace()>leftFace+.01f&&RightFace()<rightFace-.01f,"crushing faces advance smoothly between authority closures");
-        Check(Math.Abs(left.Position.X-left.Scale.X*.5f)<.01f&&Math.Abs(right.Position.X+right.Scale.X*.5f-19)<.01f,
-            "solid compression volumes cover every closed column without false outside lanes");
         var gear=arena.GetChildren().OfType<Node3D>().First(n=>n.Name.ToString().StartsWith("GreedyFlywheel"));float angle=gear.Rotation.Z;
         await Frames(5);Check(Math.Abs(gear.Rotation.Z-angle)>.01f,"rear flywheels animate when the walls advance");
+        var leftFace=LeftFace();var rightFace=RightFace();
+        await Frames(30);
+        var elapsed=60-State.GetProperty("timeLeft").GetSingle();
+        Check(Math.Abs(LeftFace()-9*elapsed/60)<.05f&&Math.Abs(RightFace()-(19-9*elapsed/60))<.05f,
+            "both crushing faces stay aligned with the round countdown");
+        Check(Math.Abs(LeftFace()-leftFace-.15f)<.03f&&Math.Abs(rightFace-RightFace()-.15f)<.03f,
+            "crushing faces smoothly advance about .15 columns per second");
+        Check(Math.Abs(left.Position.X-left.Scale.X*.5f)<.01f&&Math.Abs(right.Position.X+right.Scale.X*.5f-19)<.01f,
+            "solid compression volumes cover every closed column without false outside lanes");
         await Capture("greedy-trap-animated-compression");
-        await WaitState(s=>!s.GetProperty("players")[0].GetProperty("alive").GetBoolean(),"closing wall crushes a real upper-court player",90);
+        await WaitState(s=>!s.GetProperty("players")[0].GetProperty("alive").GetBoolean(),"closing wall crushes a real upper-court player",300);
         await Capture("greedy-trap-compression-crush");
         _root.Back();await Frames(3);menu.Configure(new SessionSettings(),1);
         int CoverCount()=>Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!).Sum(b=>System.Numerics.BitOperations.PopCount((uint)b));

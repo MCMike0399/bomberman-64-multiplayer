@@ -17,6 +17,7 @@ public partial class PlaytestDriver
         Event("sea-sick-policy",new{ordinaryInputs=true,stateMutation=false,rocking="presentation parent only",current=false,sliding=false});
         if(_root.ActiveSession!=null){_root.Back();await Frames(3);}
         var quality=_root.Preferences.Graphics;var lighting=_root.Preferences.StageLighting;
+        if(quality==GraphicsPreset.Low)await SelectGraphics(GraphicsPreset.Medium);
         _root.Navigate("Setup");await Frames(8);
         var state=_root.FindChild("SetupSettings",true,false)!;
         var menu=(ArcadeMenu)state.GetParent().GetParent().GetParent();
@@ -73,10 +74,18 @@ public partial class PlaytestDriver
         foreach(var preset in new[]{GraphicsPreset.Low,GraphicsPreset.Medium,GraphicsPreset.High})
         {
             await SelectGraphics(preset);
-            Check(terrain.Scenery!.IsVisibleInTree()==(preset!=GraphicsPreset.Low),"Sea Sick scenery follows "+preset);
-            Check(signal.IsVisibleInTree(),"signal pennant remains core on "+preset);
-            Check(steamer.IsVisibleInTree()&&sloop.IsVisibleInTree()&&shoal.IsVisibleInTree(),"passing landmarks remain visible on "+preset);
-            Check(surf.IsVisibleInTree()==(preset!=GraphicsPreset.Low),"signal shoal surf follows "+preset);
+            bool showTraffic=preset!=GraphicsPreset.Low;
+            Check(terrain.Scenery!.IsVisibleInTree()==showTraffic,"Sea Sick scenery follows "+preset);
+            Check(signal.IsVisibleInTree()&&shoal.IsVisibleInTree()&&ocean.IsVisibleInTree(),"signal pennant, lighthouse shoal and ocean remain core on "+preset);
+            Check(steamer.IsVisibleInTree()==showTraffic&&sloop.IsVisibleInTree()==showTraffic,"passing traffic follows "+preset);
+            if(!showTraffic)
+            {
+                var (steamerAt,sloopAt,shoalAt)=(steamer.Position,sloop.Position,shoal.GlobalPosition);
+                await Frames(24);
+                Check(steamer.Position==steamerAt&&sloop.Position==sloopAt&&shoal.GlobalPosition!=shoalAt,
+                    "Low skips traffic motion without freezing the lighthouse shoal");
+            }
+            Check(surf.IsVisibleInTree()==showTraffic,"signal shoal surf follows "+preset);
             Check(((ShaderMaterial)ocean.MaterialOverride).Shader==ArtMaterials.SeaWaterShaderFor(preset),"thin hull contact keeps all shared ocean features at "+preset);
             Check(terrain.GetNode<OmniLight3D>("SternLantern/SternLanternGlow").IsVisibleInTree()==(preset!=GraphicsPreset.Low),"stern lantern keeps emissive-only Low policy at "+preset);
             await Capture("sea-sick-"+GraphicsQuality.ToWire(preset));

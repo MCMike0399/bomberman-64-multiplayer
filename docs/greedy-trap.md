@@ -29,13 +29,12 @@ ordinary dry-floor support and friction. It does not use the engine's lethal
 water cells. This is an explicit visual adaptation rather than a claim about the
 original collision classification or friction.
 
-Hurry uses the existing symmetric closing-column authority, with the same
-one-second cadence as Top Rules. The exact original speed was not recovered.
-Crushing, bomb removal and CPU danger forecasting remain shared local/online
-rules. Presentation settles burgundy crushing faces to accepted boundaries in
-120 ms using snapshot interpolation. Solid compression volumes fill the entire
-closed strip, hiding the replaced outer wall instead of leaving false outside lanes;
-rear flywheels turn on each advance and amber inlays pulse during compression.
+Hurry uses the shared symmetric closing-column schedule. The round countdown
+paces the burgundy crushing faces and the collision boundaries. Crushing, bomb
+removal and CPU danger forecasting remain shared local/online rules. Solid
+compression volumes fill the entire closed strip, hiding the replaced outer wall
+instead of leaving false outside lanes.
+Rear flywheels turn on each advance and amber inlays pulse during compression.
 These mechanical accents are original art, not recovered original models.
 
 ## Presentation and integration

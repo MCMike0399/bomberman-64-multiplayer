@@ -19,6 +19,28 @@ from promote_release import inspect_package, inspect_server
 from release_identity import check_exports
 
 
+def playtest_command(app, scenario, origin, output, *, graphical, ci_part):
+    command = [sys.executable, str(ROOT / 'tools/playtest/run.py'), '--app', str(app),
+               '--scenario', scenario, '--server', origin, '--desktop', 'shared', '--output', str(output)]
+    command += ['--rendering-driver', 'metal'] if graphical else ['--headless']
+    if ci_part and scenario == 'peer-capacity':
+        command.append('--fixed-peer-capacity')
+    if graphical and scenario in ('shore-blast', 'tour-01'):
+        # Cold hosted Metal took 168 s to attach in tour-01. Budget that
+        # boot separately and keep the catalog deadline once the driver attaches.
+        command += ['--startup-timeout', '240']
+    if graphical and scenario == 'tour-21':
+        # Hosted Metal spent 813 s in stage-scenery alone and was still
+        # advancing through Orrery at 870 s. Allow the three leaves to finish.
+        command += ['--timeout', '1200']
+    if scenario == 'peer-rooms': command.append('--engine-verbose')
+    # The old 21-tour roster took 2182 s on hosted Metal; the
+    # expanded roster has 25 tours plus more per-stage checks.
+    # Keep every inner wait, with 5 min for child cleanup/reporting.
+    if scenario == 'all': command += ['--timeout', '3600']
+    return command
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
@@ -68,20 +90,7 @@ def main():
                 for repeat in range(args.peer_room_repeats if scenario == 'peer-rooms' else 1):
                     previous = set(output.iterdir())
                     graphical = scenario == 'shore-blast' or scenario in validation.GRAPHICAL or scenario in validation.TOURS
-                    command = [sys.executable, str(ROOT / 'tools/playtest/run.py'), '--app', str(app),
-                               '--scenario', scenario, '--server', origin, '--desktop', 'shared', '--output', str(output)]
-                    command += ['--rendering-driver', 'metal'] if graphical else ['--headless']
-                    if args.ci_part and scenario == 'peer-capacity':
-                        command.append('--fixed-peer-capacity')
-                    if scenario == 'shore-blast':
-                        # Cold hosted Metal has taken 127 s to attach. Keep the full 120 s
-                        # shoreline deadline for gameplay once the driver opens its trace.
-                        command += ['--startup-timeout', '240']
-                    if scenario == 'peer-rooms': command.append('--engine-verbose')
-                    # The old 21-tour roster took 2182 s on hosted Metal; the
-                    # expanded roster has 25 tours plus more per-stage checks.
-                    # Keep every inner wait, with 5 min for child cleanup/reporting.
-                    if scenario == 'all': command += ['--timeout', '3600']
+                    command = playtest_command(app, scenario, origin, output, graphical=graphical, ci_part=args.ci_part)
                     completed = subprocess.run(command, cwd=ROOT, check=False, timeout=3900 if scenario == 'all' else 1800)
                     reports = [p / 'summary.json' for p in output.iterdir() if p not in previous and (p / 'summary.json').exists()]
                     if len(reports) != 1:

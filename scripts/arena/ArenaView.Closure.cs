@@ -1,56 +1,61 @@
 using Godot;
 using System.Text.Json;
+using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.State;
 using static BlastCircuit.Rendering.ArtGeometry;
 using BlastCircuit.Arena.Stages;
 
 namespace BlastCircuit.Arena;
 
-/// <summary>Hurry closing walls. Authority seals one whole column per interval; between
-/// closures the leading face creeps across the next column so it arrives exactly when that
-/// column becomes lethal, instead of the wall jumping a full cell at once.</summary>
+/// <summary>Moves each Hurry wall along the round clock, bounded by accepted lethal columns.</summary>
 public partial class ArenaView
 {
     // Negative keys share _walls so every existing reset path also frees the moving faces.
     private const int LeftFront=-1,RightFront=-2,LeftSlab=-3,RightSlab=-4;
-    private int _closedLeftView,_closedRightView;
+    private int _closedLeftView,_closedRightView,_closureRoundSeconds;
     private float _closureFront;
     private bool _closureAdvancing;
 
     private void UpdateClosure(JsonElement data,int left,int right)
     {
         if(_terrain==null)return;
-        _terrain.SetGreedyCompression(left,right);
-        if(left!=_closedLeftView||right!=_closedRightView)_closureFront=0;
-        _closedLeftView=left;_closedRightView=right;
-        string mode=data.GetProperty("hurryMode").GetString()??"none";
-        _closureAdvancing=(int)F(data,"phase")==2&&mode is "columns" or "avalanche"&&left+right<_terrain.Width-1;
-        if(!_closureAdvancing)_closureFront=0;
-        if(_stage==BlastStages.GreedyTrap)return;
-        if(_stage==BlastStages.InTheGutter){_terrain.SetGutterCompression(left,right);return;}
-        for(int x=0;x<_terrain.Width;x++)
+        string? mode=data.GetProperty("hurryMode").GetString();
+        _closureAdvancing=(int)F(data,"phase")==(int)RoundPhase.Hurry && (mode is "columns" or "avalanche") &&
+            left+right<_terrain.Width-1;
+        if(_closureAdvancing)
         {
-            bool closed=x<left||x>=_terrain.Width-right;
-            if(closed&&!_walls.ContainsKey(x)&&!Translucent)
+            float accepted=(float)Math.Clamp(HurryRules.WallProgress(_terrain.Width,_closureRoundSeconds,F(data,"timeLeft"))-left,0,1);
+            // Rounded snapshot time may lag the rendered face. Do not move it back inside the same column.
+            _closureFront=left!=_closedLeftView||right!=_closedRightView ? accepted : Mathf.Max(_closureFront,accepted);
+        }
+        else _closureFront=0;
+        _closedLeftView=left;_closedRightView=right;
+
+        if(_stage==BlastStages.GreedyTrap)_terrain.SetGreedyCompression(left,right);
+        else if(!Translucent&&_stage!=BlastStages.InTheGutter)
+        {
+            for(int x=0;x<_terrain.Width;x++)
             {
-                // The arriving face becomes the settled column, so nothing pops or swells.
-                int key=x<_terrain.Width/2?LeftFront:RightFront;
-                if(_walls.Remove(key,out var front)&&(int)front.GetMeta("column")==x){front.Position=Vector3.Zero;_walls[x]=front;}
-                else{front?.QueueFree();_walls[x]=AddClosureColumn(x,swell:true);}
+                bool closed=x<left||x>=_terrain.Width-right;
+                if(closed&&!_walls.ContainsKey(x))
+                {
+                    // The arriving face becomes the settled column, so nothing pops or swells.
+                    int key=x<_terrain.Width/2?LeftFront:RightFront;
+                    if(_walls.Remove(key,out var front)&&(int)front.GetMeta("column")==x){front.Position=Vector3.Zero;_walls[x]=front;}
+                    else{front?.QueueFree();_walls[x]=AddClosureColumn(x,swell:true);}
+                }
+                if(!closed&&_walls.Remove(x,out var wall))wall.QueueFree();
             }
-            if(!closed&&_walls.Remove(x,out var wall))wall.QueueFree();
         }
         PoseClosureFronts();
     }
 
-    /// <summary>Called every frame; local pacing is resynchronized by each accepted closure.</summary>
     private void AdvanceClosure(float dt)
     {
         if(_terrain==null||!_closureAdvancing||!BattleMotionActive)return;
-        _closureFront=Mathf.Min(1,_closureFront+dt/BlastStages.HurryColumnSeconds(_stage));
-        if(_stage==BlastStages.GreedyTrap)_terrain.AdvanceGreedyCompression(_closedLeftView+_closureFront,_closedRightView+_closureFront);
-        else if(_stage==BlastStages.InTheGutter)_terrain.SetGutterCompression(_closedLeftView+_closureFront,_closedRightView+_closureFront);
-        else PoseClosureFronts();
+        _closureFront=Mathf.Min(1,_closureFront+dt*HurryRules.WallColumnsPerSecond(_terrain.Width,_closureRoundSeconds));
+        PoseClosureFronts();
     }
 
     private bool Translucent=>_stage!=BlastStages.TopRules&&_stage!=BlastStages.BlizzardBattle&&_stage!=BlastStages.InTheGutter;
@@ -60,6 +65,16 @@ public partial class ArenaView
         if(_terrain==null)return;
         int width=_terrain.Width;
         float front=_closureAdvancing?_closureFront:0;
+        if(_stage==BlastStages.GreedyTrap)
+        {
+            _terrain.AdvanceGreedyCompression(_closedLeftView+front,_closedRightView+front);
+            return;
+        }
+        if(_stage==BlastStages.InTheGutter)
+        {
+            _terrain.SetGutterCompression(_closedLeftView+front,_closedRightView+front);
+            return;
+        }
         if(Translucent)
         {
             // One continuous slab per side; a stack of translucent columns would band.

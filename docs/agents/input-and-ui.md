@@ -503,9 +503,9 @@ and Automatic. Missing/malformed values safely retain those defaults.
 Windowed resolution sets the native window size, fitting oversized choices to
 the current display's usable area. Automatic opens a 1280 x 800 window.
 Fullscreen retains the monitor's native mode and aspect ratio; the selected size
-caps the arena's 3D resolution while menus stay at output density. Low's existing
-85% quality scale multiplies that cap. Automatic uses the native fullscreen 3D
-resolution. Moving/resizing the window recomputes rendering without restarting
+caps the arena's 3D resolution while menus stay at output density. Low and Medium
+multiply the selected 3D size by 75% and 90% respectively. High applies no preset
+reduction. Automatic uses the native fullscreen size before preset scaling. Moving/resizing the window recomputes rendering without restarting
 local/online sessions or effect preparation. `--display-windowed` overrides only
 initial presentation for QA and never overwrites a saved fullscreen preference.
 

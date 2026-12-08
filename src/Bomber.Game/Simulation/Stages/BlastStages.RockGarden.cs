@@ -7,7 +7,6 @@ namespace Bomber.Game.Simulation.Stages;
 public static partial class BlastStages
 {
     public const string RockGarden = "rock-garden";
-    public const float MeteorWarningSeconds=1.2f;
     /// <summary>Fireball impact strength; the warning ring and CPU danger use the matching radius.</summary>
     public const int MeteorFireLevel=2;
     public const float MeteorBlastRadius=MeteorFireLevel*.9f+.4f;

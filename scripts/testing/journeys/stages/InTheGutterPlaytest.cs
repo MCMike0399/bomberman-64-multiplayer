@@ -1,4 +1,5 @@
 using Godot;
+using System.Text.Json;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
@@ -126,19 +127,27 @@ public partial class PlaytestDriver
             _root.StartLocal(new SessionSettings(Stage:BlastStages.InTheGutter,Bots:0,RoundSeconds:60,Ghosts:false)
                 {Advanced=new AdvancedRules{BlockPercent=0}},8);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==2,"Gutter enters real sudden death",180);
-            await WaitState(s=>s.GetProperty("closedLeft").GetInt32()>=3,"both grates enter the shallow court",180);
+            bool swept=false;
+            bool SawCrush(JsonElement state)=>state.GetProperty("events").EnumerateArray().Any(e=>
+                e.GetProperty("kind").GetString()=="death"&&e.GetProperty("reason").GetString()=="columns");
+            await WaitState(s=>
+            {
+                swept|=SawCrush(s);
+                return s.GetProperty("closedLeft").GetInt32()>=3;
+            },"both grates enter the shallow court",690);
             Check(State.GetProperty("hurryMode").GetString()=="columns"&&State.GetProperty("closedLeft").GetInt32()==State.GetProperty("closedRight").GetInt32(),"closing grates track bilateral authoritative column hazard");
             Check(AuditDescendants(LightingArena).OfType<Node3D>().Any(n=>n.Name.ToString().StartsWith("CopperLockGatePanel")),"opaque metal grates replace generic red translucent walls");
             var westGate=AuditDescendants(LightingArena).OfType<Node3D>().Single(n=>n.Name=="CopperLockWestMachine").GetNode<Node3D>("CopperLockGatePanel");
-            float gateX=westGate.Position.X;
+            float gateX=westGate.Position.X,initialGateX=gateX;
             for(int frame=0;frame<12;frame++)
             {
                 await Frames(1);Check(westGate.Position.X>=gateX-.001f,"accepted closure snapshots never pull the advancing gate backward");
                 gateX=westGate.Position.X;
             }
+            Check(Math.Abs(gateX-initialGateX-12f/30/6)<.02f,
+                "Gutter grates advance about one sixth of a column per second between authority closures");
             await Capture("in-the-gutter-closing-grates");
-            await WaitState(s=>s.GetProperty("players").EnumerateArray().Any(p=>!p.GetProperty("alive").GetBoolean()),"grates crush exposed seats",240);
-            Check(State.GetProperty("events").EnumerateArray().Any(e=>e.GetProperty("kind").GetString()=="death"&&e.GetProperty("reason").GetString()=="columns"),"Gutter deaths retain the crush reason");
+            await WaitState(s=>swept||SawCrush(s),"grates crush exposed seats with the columns reason",480);
             await Capture("in-the-gutter-grate-crush");
         }
         finally

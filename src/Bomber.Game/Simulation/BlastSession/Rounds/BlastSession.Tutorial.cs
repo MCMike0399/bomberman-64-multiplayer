@@ -53,7 +53,7 @@ public sealed partial class BlastSession
     {
         if(_tutorialLesson is null || !_tutorialStarted || _tutorialComplete || _tutorialFailed || Trainee is not { } p)return;
         _tutorialTime+=dt;
-        if(_tutorialLesson.Id=="flood") _waterLevel=FloodRules.InitialLevel+_tutorialTime*FloodRules.RisePerSecond;
+        if(_tutorialLesson.Id=="flood") _waterLevel=FloodRules.InitialLevel+_tutorialTime*FloodRules.TutorialRisePerSecond;
         if(p.PickupSerial!=_tutorialPickupSerial)
         { _tutorialPickupSerial=p.PickupSerial; _tutorialSignals.Add("item:"+p.LastPickup); }
         if(p.CarryingBombId is { } carried)

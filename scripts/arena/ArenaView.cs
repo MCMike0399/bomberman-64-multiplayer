@@ -63,6 +63,7 @@ public partial class ArenaView : Node3D
     private TempleStageView? _terrain;
     private Godot.Environment _environment=null!;
     private ProceduralSkyMaterial _sky=null!;
+    private DirectionalLight3D.ShadowMode _highShadowMode;
     private DirectionalLight3D _keyLight=null!,_fillLight=null!;
     public StageTime TimeOfDay {get;private set;}=StageTime.Midday;
     private Camera3D _camera=null!;
@@ -144,6 +145,10 @@ public partial class ArenaView : Node3D
     public void ApplyGraphicsQuality()
     {
         GraphicsQuality.ApplyArena(_environment,_cameraAttributes);
+        bool sunShadows=GraphicsQuality.Current!=GraphicsPreset.Low;
+        if(_keyLight.ShadowEnabled!=sunShadows)_keyLight.ShadowEnabled=sunShadows;
+        var shadowMode=GraphicsQuality.Current==GraphicsPreset.Medium?DirectionalLight3D.ShadowMode.Parallel2Splits:_highShadowMode;
+        if(_keyLight.DirectionalShadowMode!=shadowMode)_keyLight.DirectionalShadowMode=shadowMode;
         // Smaller shadow texels need more depth bias to avoid speckled self-shadowing.
         float grazingSun=TimeOfDay is StageTime.Morning or StageTime.Afternoon?2:1;
         _keyLight.ShadowBias=grazingSun*(GraphicsQuality.Current switch {GraphicsPreset.Low=>.12f,GraphicsPreset.Medium=>.06f,_=>.025f});
@@ -184,6 +189,7 @@ public partial class ArenaView : Node3D
         AddChild(new WorldEnvironment {Environment=_environment});
         _keyLight=new DirectionalLight3D {ShadowEnabled=true,
             DirectionalShadowMaxDistance=65,ShadowBias=.025f,ShadowNormalBias=.45f,LightAngularDistance=1.8f};AddChild(_keyLight);
+        _highShadowMode=_keyLight.DirectionalShadowMode;
         _fillLight=new DirectionalLight3D {RotationDegrees=new(-25,135,0),SkyMode=DirectionalLight3D.SkyModeEnum.LightOnly};AddChild(_fillLight);
         SetTimeOfDay(TimeOfDay);
         _camera=new Camera3D {Projection=Camera3D.ProjectionType.Perspective,Fov=36,Near=.1f,Far=180,Current=true,Attributes=_cameraAttributes};AddChild(_camera);
@@ -218,6 +224,7 @@ public partial class ArenaView : Node3D
     public void ResetMatch()
     {
         ClearMovementPreview();
+        _closureAdvancing=false;_closureFront=0;
         if(_tutorialTarget!=null)_tutorialTarget.Visible=false;
         _localInputs.Clear();ClearThrowPreviews();
         _seenEntities.Clear();_staleEntities.Clear();_snapshotHazards.Clear();_expiredExplosions.Clear();
@@ -233,7 +240,9 @@ public partial class ArenaView : Node3D
         TerrainBuildMilliseconds=0;
         StageCameraMilliseconds=0;
         string id=data.GetProperty("id").GetString()!;
+        _closureRoundSeconds=Math.Max(1,data.GetProperty("roundSeconds").GetInt32());
         if(_stage==id)return;
+        _closureAdvancing=false;_closureFront=0;
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
         ApplySunShadowFilter();
         _softBlockEncoding=null;_softBlockBits=[];

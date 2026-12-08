@@ -146,7 +146,7 @@ public partial class PlaytestDriver
                 {Advanced=new AdvancedRules{BlockPercent=0}},8);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==2,"snowfield enters real sudden death",150);
             await MoveTo(9.5f,9.5f,200);
-            await WaitState(s=>s.GetProperty("closedLeft").GetInt32()>=4,"left and right avalanches reach the interior",420);
+            await WaitState(s=>s.GetProperty("closedLeft").GetInt32()>=4,"left and right avalanches reach the interior",960);
             Check(State.GetProperty("hurryMode").GetString()=="avalanche"&&State.GetProperty("closedLeft").GetInt32()==State.GetProperty("closedRight").GetInt32(),"bilateral avalanche snapshot replaces columns/fireballs");
             Check(AuditDescendants(LightingArena).OfType<Node3D>().Any(n=>n.Name.ToString().StartsWith("AvalancheColumn")),"accepted avalanche columns render packed animated snow");
             Check(State.GetProperty("players").EnumerateArray().Any(p=>!p.GetProperty("alive").GetBoolean())&&Player.GetProperty("alive").GetBoolean(),"side avalanche eliminates exposed seats while center survivor escapes");

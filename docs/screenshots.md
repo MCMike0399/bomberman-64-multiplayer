@@ -137,3 +137,13 @@ They illustrate the changes in source rather than the signed installers.
 | [Up & Down](images/release-0560/up-and-down.png) | PR #203, `up-and-down` / `up-and-down-battle-camera.png` |
 | [In the Gutter harbor](images/release-0560/gutter-harbor.png) | PR #202, `in-the-gutter` / `in-the-gutter-harbor-inspection.png` |
 | [Sunken Temple at Night](images/release-0560/sunken-temple-night.png) | PR #204, Night on High / `sunken-temple.png` |
+
+## v0.57.0 release notes
+
+The [Pyramid Hurry screenshot](images/release-0570/pyramid-hurry.png) is the
+unedited 1280×800 game viewport from `hurry-water-court-flooded.png` in the
+`hurry-water` local battle journey. It was captured in a window on 2026-12-07
+with Vulkan Forward+ on an RTX 2080 SUPER, from clean source
+`094cf31c093e2f781804ad8bfa8104ab3541bd87` in PR #207. The journey passed 13
+assertions and reported no runtime errors. The capture illustrates the flood
+timing from that revision, not the combined export or the GPU cost of a preset.

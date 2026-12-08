@@ -412,7 +412,7 @@ public partial class PlaytestDriver : Node
             if(ReferenceEquals(_root.ActiveSession,connection)&&connection.ConnectionGeneration==generation)Input(0,default);
         }
     }
-    private async Task<long> NetworkNudge(NetworkSession connection,PlayerInput press,PlayerInput hold=default)
+    private async Task<long> NetworkNudge(NetworkSession connection,PlayerInput press,PlayerInput hold=default,int requiredSamples=2)
     {
         if(!ReferenceEquals(_root.ActiveSession,connection)||connection.Party?.Hosting is "peer" or "auto")
             throw new InvalidOperationException("Observed nudge requires its owned server-hosted session");
@@ -422,7 +422,7 @@ public partial class PlaytestDriver : Node
         // for scheduling/network jitter, then reject any final spatial overrun.
         long corridorTicks=(long)(Stopwatch.Frequency*(NetworkNudgeDistance-.25d)/4.5d);
         var gate=new ObservedInputNudge(press,generation,connection.LatestInputSend?.TotalSentSamples??0,
-            started,Stopwatch.Frequency*5,corridorTicks);
+            started,Stopwatch.Frequency*5,corridorTicks,requiredSamples);
         using var publication=_root.OwnInputPublicationForPlaytest(connection,0);
         Input(0,hold);
         if(!publication.Publish(press))throw new InvalidOperationException("Nudge session changed before publication");

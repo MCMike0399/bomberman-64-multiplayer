@@ -155,11 +155,12 @@ public partial class TempleStageView
 
     private void ProcessSeaSick(float delta)
     {
+        bool qualityChanged=_graphicsRevision!=GraphicsQuality.Revision;
+        if(qualityChanged&&_shipTraffic!=null)_shipTraffic.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
         if(WeatherActive){_shipLifeClock+=delta;foreach(var motion in _shipLife)motion(_shipLifeClock);}
         var inverse=GlobalTransform.AffineInverse();float roll=-GlobalBasis.Z.Y;
         foreach(var paint in _shipMaterials){paint.SetShaderParameter("ship_inverse",inverse);paint.SetShaderParameter("ship_roll",roll);}
         if(_shipLanternLight!=null)_shipLanternLight.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
-        bool qualityChanged=_graphicsRevision!=GraphicsQuality.Revision;
         if(_water?.MaterialOverride is ShaderMaterial ocean)
         {
             if(qualityChanged)

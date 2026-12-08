@@ -138,8 +138,8 @@ Updated isolated runners hold a shared host GPU lock as well, so choosing anothe
 Use `--benchmark-resolution WIDTHxHEIGHT`, `--benchmark-preset high`,
 `--benchmark-stage all` (or a single arena), and `--benchmark-seconds 30` for
 matched workloads. Native-panel-sized windows become borderless while remaining
-windowed; receipts require the actual pixel dimensions and full High/Medium
-render scale. The benchmark reports p99/max frame time, allocation/frame and the
+windowed. Receipts require the actual output pixels and the requested
+preset's render scale (Low .75, Medium .90, High 1.0). The benchmark reports p99/max frame time, allocation/frame and the
 fraction above the 8.33 ms process-frame budget. That fraction is not a count of
 dropped display presents. `--benchmark-disable` is explicitly diagnostic and
 cannot count as full-quality evidence. `--gpu-profile` prints engine pass timings
@@ -719,6 +719,27 @@ player-hosted rooms and observes the host on a raised gallery with a supported b
 `sea-sick-regression` pairs those with first-use, scenery, framing and aim
 checks. Inspect ordinary Low/Medium/High, Night, both aspect ratios and motion;
 the oblique inspection view is supplementary. [Contract and references](../sea-sick.md).
+
+## Hurry hazard timing
+
+`dotnet run --project tests/Bomber.Game.Tests -- --hurry-hazards` verifies
+Pyramid and Up & Down's flood levels during the countdown and at timeout,
+including the dry refuges and the advertised rise rate. It also checks real
+fireball and beacon warnings near timeout, with and without enough time for an
+impact. The check compares fall duration and spawn cadence on all three
+meteor arenas. The `rock-garden` Godot journey checks the matching animation.
+The `hurry-water` and `up-and-down` journeys sample the water mesh and
+accepted height over the same countdown interval.
+
+### Closing walls
+
+`dotnet run --project tests/Bomber.Game.Tests -- --hurry-walls` samples all four
+wall stages at multiple round settings. It checks that walls stay open before
+Hurry, advance through the countdown, complete at timeout in a surviving castle
+round and reset for the next round. The `greedy-trap` and `in-the-gutter` Godot
+journeys check timed face motion and that snapshots do not pull the grates back.
+The `top-rules`, `blizzard-battle` and `wall-death` journeys witness closure and
+its crush effects in real battles.
 
 ## Top Rules verification
 
@@ -1540,7 +1561,11 @@ Quick Play and `network-input-pulse` now capture authority events from the
 session before its full snapshots can supersede them. The scoped capture is
 bounded, deduplicates sequence numbers and only returns events through the
 rendered snapshot's sequence. Quick Play requires the actual carry and blast
-of the same bomb in the original live round and connection generation.
+of the same bomb in the original live round and connection generation. Its
+movement pulse uses partial analog input over three completed sends. This keeps
+a short move observable while leaving room for neutral delivery on the wire.
+The authority still has to acknowledge neutral and show the player inside the
+same prevalidated corridor.
 These local regressions do not qualify a three-platform native action witness
 or justify retrying unchanged failed CI until lucky.
 

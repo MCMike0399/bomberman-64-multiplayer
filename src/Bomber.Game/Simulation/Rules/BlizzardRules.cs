@@ -11,7 +11,6 @@ public static class BlizzardRules
     public const float GustSeconds=6;
     public const float WindSpeed=1.25f;
     public const float PlayerWindScale=.65f;
-    public const float AvalancheStepSeconds=3;
     public static Vector2 Wind(float seconds,int seed,int round)
     {
         int cycle=(int)(Math.Max(0,seconds)/GustSeconds);
