@@ -340,7 +340,11 @@ public partial class ArenaView : Node3D
                 model.ApplyGhostPose(host, dt);
             }
             else if(entity is BombModel {CarrierId: { } carrier} bomb&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel actor)
-                bomb.Position=bomb.Position.Lerp(_dynamic.ToLocal(actor.BombSocket),carryBlend);
+            {
+                var socket=_dynamic.ToLocal(actor.BombSocket);
+                // The victory hop is already animated on the render clock, so smoothing it again separates bomb and grip.
+                bomb.Position=actor.VictoryActive?socket:bomb.Position.Lerp(socket,carryBlend);
+            }
         }
         // Finish snapshots can keep advertising a hazard after its effect has faded.
         foreach(var (id,explosion) in _explosions)
