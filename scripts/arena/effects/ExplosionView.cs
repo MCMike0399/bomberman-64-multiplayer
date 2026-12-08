@@ -2,6 +2,7 @@ using Godot;
 using static BlastCircuit.Rendering.ArtGeometry;
 using BlastCircuit.Rendering;
 using BlastCircuit.Arena.Stages;
+using Bomber.Game.Simulation.Rules;
 namespace BlastCircuit.Arena.Effects;
 
 /// <summary>Toon fireball after the original's star-cored sphere: a white-hot pop, banded boiling body,
@@ -187,8 +188,8 @@ void fragment(){
     public string Tier {get;}
     public float Radius=>_radius;
     public float Age=>_age;
-    public bool HazardActive=>_age<.4f;
-    public string Phase=>_age<.12f?"flash":_age<.4f?"bloom":"vapor";
+    public bool HazardActive=>_age<BlastGeometry.HazardSeconds;
+    public string Phase=>_age<.12f?"flash":HazardActive?"bloom":"vapor";
     public float VisualExtent {get;private set;}
     public float BodyAspect
     {
@@ -286,14 +287,24 @@ void fragment(){
         if(_age>=_duration){QueueFree();return;}
         Render();
     }
+
+    public void ObserveAge(float age)
+    {
+        // An accepted hit can arrive in this snapshot. Catch the fireball up before presenting it.
+        if(age<=_age)return;
+        _age=age;
+        Render();
+    }
+
     private void Render()
     {
-        // Damped spring: a quick pop just past the bomb-sized ignition, settling at full extent.
-        float a=_age,spring=1-Mathf.Exp(-24*a)*(Mathf.Cos(24*a)+Mathf.Sin(24*a));
-        float growth=Mathf.Clamp(spring,0,1.06f),tail=Mathf.Clamp((a-.4f)/(_duration-.4f),0,1);
+        float a=_age;
+        float growth=BlastGeometry.BloomProgress(a);
+        float tail=Mathf.Clamp((a-BlastGeometry.HazardSeconds)/(_duration-BlastGeometry.HazardSeconds),0,1);
         foreach(var material in _aged)material.SetShaderParameter("age",a);
         _shell.Visible=HazardActive;
-        VisualExtent=_radius*(.35f+.65f*growth);
+        VisualExtent=BlastGeometry.RadiusAtAge(_radius,a);
+        _shell.Scale=Vector3.One*2*VisualExtent;
         _body.Scale=Vector3.One*2*VisualExtent*(1+tail*.1f);
         _starBurst.Visible=a<_starLife;
         float pop=Mathf.Clamp(a/.05f,0,1),settle=Mathf.Clamp((a-.05f)/(_starLife-.05f),0,1);

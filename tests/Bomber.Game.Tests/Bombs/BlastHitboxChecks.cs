@@ -9,6 +9,11 @@ internal static class BlastHitboxChecks
     public static int Run()
     {
         int count=0;
+        Check("timed blast reaches a nearby body before one at the rim",()=>CheckOutwardDamage("normal"));
+        Check("remote blast reaches a nearby body before one at the rim",()=>CheckOutwardDamage("remote"));
+        Check("red blast reaches a nearby body before one at the rim",()=>CheckOutwardDamage("red"));
+        Check("a player at the rim can run out ahead of an expanding blast",()=>CheckOutwardDamage("remote",retreat:true));
+        Check("the last player can still be hit by an expanding blast before a winner is declared",()=>CheckOutwardDamage("remote",duel:true));
         foreach(int pumps in new[]{0,3})
         foreach(bool heart in new[]{false,true})
         foreach(bool expired in new[]{false,true})
@@ -59,6 +64,7 @@ internal static class BlastHitboxChecks
                     "Actual detonation no longer reproduces the body-only overlap.");
                 bool Died()=>Events(match).Any(e=>Kind(e)=="death"&&e.GetProperty("playerId").GetString()=="local-1"&&
                     e.GetProperty("reason").GetString()=="explosion");
+                Step(match,4); // This upper-body contact can be at the edge of the expanding sphere.
                 if(heart)
                 {
                     Assert(!Player(match,1).GetProperty("heart").GetBoolean(),"Overhead blast failed to consume the victim's heart.");
@@ -138,6 +144,51 @@ internal static class BlastHitboxChecks
         return count;
     }
 
+    private static void CheckOutwardDamage(string mode,bool duel=false,bool retreat=false)
+    {
+        bool remote=mode=="remote",red=mode=="red";
+        int edgeX=red?13:12;
+        var items=new List<(int,int,string)>{(8,8,"fire"),(8,8,"fire"),(8,8,"fire")};
+        if(mode!="normal")items.Add((8,8,mode));
+        var stage=new StageLayout{Id="fixture",Width=21,Height=21,Cells=FlatArena([(8,8)],21).Cells,
+            Spawns=duel?[(8,8),(edgeX,8)]:[(8,8),(7,8),(edgeX,8),(14,8)],SoftBlockDensity=0,InitialItems=items};
+        var match=new LocalMatch(new MatchOptions{HumanPlayers=duel?2:4,BotPlayers=0,Ghosts=false,SuddenDeath=false,Seed=1729},stage);
+        Fight(match);
+        int near=duel?0:1,edge=duel?1:2;
+        match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);
+        var bomb=State(match).GetProperty("bombs").EnumerateArray().Single();
+        Assert(bomb.GetProperty("effectiveLevel").GetInt32()==4&&bomb.GetProperty("mode").GetString()==mode,
+            "Outward blast fixture did not place the requested bomb.");
+        if(retreat)match.SetInput(edge,new PlayerInput(1,0));
+        match.SetInput(0,new PlayerInput(0,0,R:remote));
+        for(int tick=0;tick<100&&State(match).GetProperty("hazards").GetArrayLength()==0;tick++)match.Tick();
+
+        var blast=Events(match).Single(e=>Kind(e)=="blast");
+        int ignition=blast.GetProperty("tick").GetInt32();
+        int? DeathTick(int seat)=>Events(match).Where(e=>Kind(e)=="death"&&e.GetProperty("playerId").GetString()==$"local-{seat}"&&
+            e.GetProperty("reason").GetString()=="explosion"&&e.GetProperty("causedBy").GetString()=="local-0")
+            .Select(e=>(int?)e.GetProperty("tick").GetInt32()).SingleOrDefault();
+        Assert(DeathTick(near)==ignition,"The bomb-sized ignition did not hit the nearby player.");
+        Assert(DeathTick(edge) is null&&Player(match,edge).GetProperty("alive").GetBoolean(),
+            "The edge player was hit before the fireball expanded to their body.");
+        Assert(State(match).GetProperty("phase").GetInt32()==1,"A round result interrupted the outward blast.");
+
+        Step(match,5);
+        if(retreat)
+        {
+            Step(match,12);
+            Assert(DeathTick(edge) is null&&Player(match,edge).GetProperty("alive").GetBoolean()&&
+                Player(match,edge).GetProperty("x").GetSingle()>12.9f,"The player could not escape to safety ahead of the blast.");
+        }
+        else Assert(DeathTick(edge)==ignition+3,"The rim should be reached on the third 30 Hz tick after ignition.");
+        if(duel)
+            Assert(Events(match).Any(e=>Kind(e)=="round-over"&&e.GetProperty("reason").GetString()=="no_survivors"),
+                "The duel should be a draw after both players are reached by the same explosion.");
+        else
+            Assert(Player(match,3).GetProperty("alive").GetBoolean(),"The blast reached past its maximum radius.");
+        Console.WriteLine($"WITNESS outward mode={mode} ignition={ignition} near={DeathTick(near)} rim={DeathTick(edge)} duel={duel}");
+    }
+
     private static void CheckOverlappingBlasts()
     {
         var stage=new StageLayout {Id="fixture",Width=21,Height=21,Cells=FlatArena([(8,8)],21).Cells,
@@ -149,7 +200,7 @@ internal static class BlastHitboxChecks
         Walk(match,9.5f,8.5f);
         match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);
         Assert(State(match).GetProperty("bombs").GetArrayLength()==2,"Thrower did not place two live bombs.");
-        match.SetInput(0,new PlayerInput(0,0,R:true));Step(match,2);
+        match.SetInput(0,new PlayerInput(0,0,R:true));Step(match,4);
         var hazards=State(match).GetProperty("hazards").EnumerateArray().ToArray();
         Assert(hazards.Length==2&&hazards.All(h=>
         {

@@ -118,7 +118,7 @@ public sealed partial class BlastSession
             z = MathF.Round(h.Z, 2),
             y = MathF.Round(h.Y, 3),
             r = MathF.Round(h.Radius, 2),
-            age = Math.Clamp(.4f - h.LifeTimer, 0, .4f),
+            age = h.Age,
             life = Math.Max(0, h.LifeTimer),
             red = h.IsRed,
         });

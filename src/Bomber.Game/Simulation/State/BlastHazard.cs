@@ -2,6 +2,7 @@
 // Product-owned simulation; original baseline b0758339984bbeead1b3d1236f31e980aaa5f20e.
 
 using Bomber.Game.Matches;
+using Bomber.Game.Simulation.Rules;
 
 namespace Bomber.Game.Simulation.State;
 
@@ -15,7 +16,9 @@ public sealed class BlastHazard
     public float Z { get; init; }
     public int Tier { get; init; }
     public float Radius { get; init; }
-    public float LifeTimer { get; set; } = 0.4f; // seconds it stays hazardous
+    public float LifeTimer { get; set; } = BlastGeometry.HazardSeconds;
+    internal float Age => BlastGeometry.HazardSeconds - LifeTimer;
+    internal int IgnitionTick { get; init; }
     public bool IsRed { get; init; }
     internal BattleTeam OwnerTeam { get; init; }
     public string? OwnerId { get; init; }
