@@ -1,3 +1,28 @@
+# v0.58.1 delivered
+
+Blast Circuit v0.58.1, build 76, was published at 2026-12-09T09:58:10Z.
+The release token is `10/0.58.1/76` and the signed source is
+`f90e782bf360781a768b87516c8461f2f23d4dbd`.
+[Downloads and player changelog](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.58.1)
+
+- [PR #217](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/217)
+  passed all 37 checks. The local regression reproduced older transaction
+  folders being skipped and verified their removal while preserving unfinished
+  stages, other installations and recovery copies.
+- Main Verification passed on its first attempt in 46m 19s. The Windows
+  Setup and Linux AppImage runs each passed successful installation,
+  failed-launch rollback and saved High/fullscreen relaunch. Their next
+  ordinary launch cleared the completed stage. The macOS signed update gate
+  started from v0.58.0 and removed staging in all three transactions.
+  Saved-settings startup and three-platform Quick Play also passed.
+  [Exact-main Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48267167821)
+- The protected rollout verified the public gateway, primary and fallback
+  worker at the signed revision. Anonymous verification confirmed the latest
+  stable tag, all 39 assets and both manifest signatures. It matched 30
+  assets byte for byte to main Verification.
+  [Deployment and publication](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48275147876)
+  [Signed asset inventory](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.58.1/Blast-Circuit-release.json)
+
 # v0.58.0 delivered
 
 Blast Circuit v0.58.0, build 75, was published at 2026-12-09T04:26:33Z.
