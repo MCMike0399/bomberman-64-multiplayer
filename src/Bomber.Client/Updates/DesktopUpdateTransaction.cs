@@ -81,9 +81,7 @@ public static class DesktopUpdateTransaction
                             registration!.SetValue("DisplayVersion", request.Version);
                     }
                     // Cleanup must never turn a completed transaction into a rollback.
-                    try { if (request.AppImage) File.Delete(previous); else Directory.Delete(previous, true); }
-                    catch (IOException) { }
-                    catch (UnauthorizedAccessException) { }
+                    Discard(previous, request.AppImage);
                     return;
                 }
                 await Task.Delay(100, ct);
@@ -125,9 +123,17 @@ public static class DesktopUpdateTransaction
             DesktopProcessIdentity.WriteMarker(Path.Combine(stage, "restoredpid"), restored);
             bool quarantine=failureKind is "launch" or "health";
             WriteHistory(request.History, quarantine?"failed "+request.Version+" launch-rollback "+failureKind:"retry "+request.Version+" install-rollback");
+            if (restoreTarget == target && !Path.Exists(previous)) Discard(next, request.AppImage);
             throw;
         }
         finally { launched?.Dispose(); }
+    }
+
+    private static void Discard(string payload, bool appImage)
+    {
+        try { if (appImage) File.Delete(payload); else Directory.Delete(payload, true); }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     public static void PublishHealth(string path, string version)

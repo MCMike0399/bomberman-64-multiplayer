@@ -75,6 +75,10 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
     using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(300));
     var release = await service.Check(oldVersion, timeout.Token) ?? throw new Exception("No authenticated fixture release.");
     var prepared = await DesktopUpdateInstaller.Prepare(service, release, target, oldVersion, executable, history, timeout.Token);
+    if (File.Exists(Path.Combine(prepared.Stage, "update.zip")) ||
+        Directory.Exists(Path.Combine(prepared.Stage, "extracted")) ||
+        Directory.Exists(Path.Combine(prepared.Stage, "squashfs-root")))
+        throw new Exception("Preparing a verified update retained a duplicate installer payload.");
     string preferences = Path.Combine(runtimeFolder, "profile"); Directory.CreateDirectory(preferences);
     Environment.SetEnvironmentVariable("XDG_DATA_HOME", Path.Combine(preferences, "data"));
     Environment.SetEnvironmentVariable("XDG_CONFIG_HOME", Path.Combine(preferences, "config"));
@@ -137,8 +141,12 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
         string expected = interrupt ? "failed " + version + " launch-rollback" : "installed " + version;
         if ((await File.ReadAllTextAsync(receipt, timeout.Token)).Trim() != (interrupt?expected+" health":expected)) throw new Exception("Incorrect updater outcome.");
         while (File.Exists(Path.Combine(runtimeFolder, ".blast-update-lock"))) await Task.Delay(100, timeout.Token);
+        if (Directory.Exists(Path.Combine(prepared.Stage, "next")) || File.Exists(Path.Combine(prepared.Stage, "next.AppImage")) ||
+            Directory.Exists(Path.Combine(prepared.Stage, "previous")) || File.Exists(Path.Combine(prepared.Stage, "previous.AppImage")))
+            throw new Exception("Completed updater retained a replacement or backup payload.");
         if (!interrupt)
         {
+            File.Copy(Path.Combine(prepared.Stage, "health.json"), Path.Combine(folder, "health.json"));
             using var health = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(prepared.Stage, "health.json"), timeout.Token));
             var report = health.RootElement;
             healthReport = report.Clone();
@@ -192,10 +200,18 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
                 File.ReadAllText(note) != "Keep this unrelated file.")
                 throw new Exception("Uninstall must remove every current product file and preserve unrelated files.");
         }
+        else if (!interrupt)
+        {
+            string reopened = await Tool(target, folder, "--headless", "--", "--smoke", "--smoke-seconds=2");
+            if (!reopened.Contains("GODOT_SMOKE_OK") || reopened.Contains("ERROR:"))
+                throw new Exception("Updated AppImage did not reopen for an ordinary session.");
+        }
+        if (Directory.Exists(prepared.Stage))
+            throw new Exception("An ordinary relaunch left a completed transaction beside the installation.");
         cases.Add(new { name=testCase.Name, result = expected,
             fromVersion = oldVersion, toVersion = version, seconds = clock.Elapsed.TotalSeconds,
             oldGameplay = true, inventoryMatched = true, restoredGameplay = interrupt,
-            uninstallVerified = !image, shortcutGameplay = !image, health = healthReport });
+            uninstallVerified = !image, shortcutGameplay = !image, stagingCleaned = true, health = healthReport });
         Console.WriteLine("PASS actual " + platform + " updater: " + expected);
     }
     finally

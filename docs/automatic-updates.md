@@ -44,8 +44,9 @@ update, swaps in the new app and relaunches through Launch Services. The new app
 must report its exact version after three seconds and rendered frames. If it
 cannot launch successfully within 45 seconds, the helper restores and reopens
 the previous app. That failed version is skipped on later checks. Successful
-updates remove the parked bundle. Logs and the last result are retained under
-`user://updates`; an uninstalled staging copy is removed when the app exits.
+updates and completed rollbacks remove the staging folder. The helper keeps a
+backup if restoration is interrupted. Logs and the last result are retained
+under `user://updates`; an uninstalled staging copy is removed when the app exits.
 
 ## Publishing
 
@@ -119,8 +120,11 @@ A copied self-contained helper waits for the old game to exit, replaces the
 payload and requires version-matched health from the actual target renderer.
 The desktop cold-rendering deadline is 180 seconds. Failed launch restores and
 reopens the previous payload. Windows retains installer-owned uninstall data
-and updates its per-user Apps & Features version. Completed staging is removed
-on a later ordinary launch after the helper releases its lock.
+and updates its per-user Apps & Features version. The Windows ZIP and Linux
+inspection copy are discarded during preparation. A completed rollback
+discards the rejected payload. The next ordinary launch removes completed
+transaction folders for that installation, including those left by older
+versions. An unfinished stage or one containing a recovery copy is left alone.
 
 Windows update restarts retain a shortcut's explicit Vulkan or DirectX 12
 choice across both replacement and rollback. The launcher carries this choice
@@ -140,7 +144,8 @@ Native jobs require the complete headless and graphical game suites, all nine
 saved preset/display startup cases, and an actual signed fixture update from the
 candidate to deliberately newer game code with the same logic. They verify
 healthy relaunch, deliberate failure before health, complete rollback hashes,
-restored gameplay and Windows uninstall after updating. Fixture versions are
+restored gameplay, removal of completed staging on ordinary relaunch and
+Windows uninstall after updating. Fixture versions are
 never published. Raw diagnostics remain separate from the compact signed
 receipts. Physical device and hardware coverage remains distinct from hosted
 functional rendering. See [desktop verification](desktop-clients.md).

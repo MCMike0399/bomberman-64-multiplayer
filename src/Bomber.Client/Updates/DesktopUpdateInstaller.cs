@@ -9,21 +9,34 @@ public static class DesktopUpdateInstaller
 {
     public static void CleanupCompleted(string target, string currentVersion)
     {
-        string parent = Path.GetDirectoryName(Path.GetFullPath(target))!;
+        target = Path.GetFullPath(target);
+        string parent = Path.GetDirectoryName(target)!;
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (!Version.TryParse(currentVersion, out var installedVersion)) return;
         if (File.Exists(Path.Combine(parent, ".blast-update-lock"))) return;
-        foreach (string stage in Directory.EnumerateDirectories(parent, ".blast-update-*"))
+        const string prefix = ".blast-update-";
+        foreach (string stage in Directory.EnumerateDirectories(parent, prefix + "*"))
         {
-            if (!Guid.TryParseExact(Path.GetFileName(stage)[14..], "N", out _) || new DirectoryInfo(stage).LinkTarget is not null) continue;
+            string token = Path.GetFileName(stage)[prefix.Length..];
+            if (!Guid.TryParseExact(token, "N", out _)) continue;
             try
             {
+                if (new DirectoryInfo(stage).LinkTarget is not null) continue;
                 string path = Path.Combine(stage, "request.json");
                 if (!File.Exists(path)) continue;
                 var request = JsonSerializer.Deserialize<DesktopUpdateRequest>(File.ReadAllText(path));
-                if (request is null || request.Target != target || request.Version != currentVersion ||
-                    !File.Exists(Path.Combine(stage, "healthy")) ||
-                    File.ReadAllText(Path.Combine(stage, "healthy")).Trim() != currentVersion) continue;
-                // A Windows helper can still have its own file open briefly after
-                // releasing the transaction lock; leave that one for the next launch.
+                if (request is null || !string.Equals(request.Target, target, comparison) ||
+                    !string.Equals(request.Stage, stage, comparison) || request.Token != token ||
+                    request.AppImage != OperatingSystem.IsLinux() || !Version.TryParse(request.Version, out var stagedVersion)) continue;
+                string previous = Path.Combine(stage, request.AppImage ? "previous.AppImage" : "previous");
+                if (Path.Exists(previous)) continue; // May be the only recoverable installation.
+                string health = Path.Combine(stage, "healthy");
+                bool completed = stagedVersion <= installedVersion && File.Exists(health) &&
+                    File.ReadAllText(health).Trim() == request.Version;
+                if (!completed && !File.Exists(Path.Combine(stage, "restoredpid"))) continue;
+                // Delete the copied helper first. If Windows still has it mapped,
+                // leave the receipt intact so the next launch can retry cleanup.
+                File.Delete(Path.Combine(stage, request.AppImage ? "BlastUpdater" : "BlastUpdater.exe"));
                 Directory.Delete(stage, true);
             }
             catch (IOException) { }
@@ -106,7 +119,14 @@ public static class DesktopUpdateInstaller
             if (identity.RootElement.GetProperty("release").GetProperty("version").GetString() != release.Version ||
                 identity.RootElement.GetProperty("target").GetString() != (image ? "linux-x64" : "windows-x64"))
                 throw new InvalidDataException("Downloaded game identity differs from its signed update.");
-            if (!image) Directory.Move(payload, Path.Combine(stage, "next"));
+            if (image)
+                Directory.Delete(Path.Combine(stage, "squashfs-root"), true);
+            else
+            {
+                Directory.Move(payload, Path.Combine(stage, "next"));
+                Directory.Delete(Path.Combine(stage, "extracted"), true);
+                File.Delete(download);
+            }
             // Copy the currently installed, trusted helper out of the directory/mount being replaced.
             string helperName = image ? "BlastUpdater" : "BlastUpdater.exe";
             File.Copy(Path.Combine(Path.GetDirectoryName(installedExecutable)!, "updater", helperName), Path.Combine(stage, helperName));

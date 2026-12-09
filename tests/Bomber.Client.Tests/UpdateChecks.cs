@@ -28,6 +28,7 @@ internal static class UpdateChecks
             }
         }
         finally{Directory.Delete(writeRoot,true);}
+        checks += CheckStagingCleanup();
         using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
         string publicKey=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
         byte[] data="verified game payload"u8.ToArray();
@@ -65,6 +66,53 @@ internal static class UpdateChecks
         using var absent=new UpdateService(new Responses([]),publicKey);
         Check(await absent.Check("0.21.0",default)==null,"empty release feed is normal");
         Console.WriteLine($"PASS {checks} signed update, download and archive boundary checks");return checks;
+    }
+    private static int CheckStagingCleanup()
+    {
+        int checks = 0;
+        void Check(bool ok, string message) { if (!ok) throw new Exception("Update cleanup: " + message); checks++; }
+        string root = Directory.CreateTempSubdirectory("blast-cleanup-").FullName;
+        try
+        {
+            bool image = OperatingSystem.IsLinux();
+            string target = Path.Combine(root, image ? "Installed game.AppImage" : "Installed game");
+            if (image) File.WriteAllText(target, "installed game"); else Directory.CreateDirectory(target);
+            string next = image ? "next.AppImage" : "next";
+            string previous = image ? "previous.AppImage" : "previous";
+            string Create(string version, string targetPath, string? marker)
+            {
+                string token = Guid.NewGuid().ToString("N");
+                string stage = Directory.CreateDirectory(Path.Combine(root, ".blast-update-" + token)).FullName;
+                var request = new DesktopUpdateRequest(targetPath, stage, version, token, Path.Combine(root, "history"), 1, 1, false, image);
+                File.WriteAllText(Path.Combine(stage, "request.json"), JsonSerializer.Serialize(request));
+                if (marker is not null) File.WriteAllText(Path.Combine(stage, marker), version);
+                return stage;
+            }
+            string oldSuccess = Create("0.56.0", target, "healthy");
+            File.WriteAllText(Path.Combine(oldSuccess, "update.zip"), "retained archive");
+            string recentSuccess = Create("0.58.0", target, "healthy");
+            string rollback = Create("0.59.0", target, "restoredpid");
+            File.WriteAllText(Path.Combine(rollback, next), "failed update");
+            string recovery = Create("0.59.0", target, "restoredpid");
+            File.WriteAllText(Path.Combine(recovery, previous), "only recovery copy");
+            string pending = Create("0.59.0", target, null);
+            File.WriteAllText(Path.Combine(pending, next), "prepared update");
+            string anotherInstall = Create("0.57.0", target + "-other", "healthy");
+            string unrelated = Directory.CreateDirectory(Path.Combine(root, ".blast-update-personal")).FullName;
+            string lockPath = Path.Combine(root, ".blast-update-lock");
+            File.WriteAllText(lockPath, "");
+            DesktopUpdateInstaller.CleanupCompleted(target, "0.58.0");
+            Check(Directory.Exists(recentSuccess), "a helper holding the transaction lock prevents cleanup");
+            File.Delete(lockPath);
+            DesktopUpdateInstaller.CleanupCompleted(target, "0.58.0");
+            Check(!Directory.Exists(oldSuccess) && !Directory.Exists(recentSuccess), "an ordinary launch removes both older and current completed stages");
+            Check(!Directory.Exists(rollback), "a completed rollback leaves no abandoned update beside the restored game");
+            Check(File.Exists(Path.Combine(recovery, previous)), "leave the only recovery copy alone");
+            Check(File.Exists(Path.Combine(pending, next)), "leave an unfinished update alone");
+            Check(Directory.Exists(anotherInstall) && Directory.Exists(unrelated), "leave other installations and unrelated folders alone");
+        }
+        finally { Directory.Delete(root, true); }
+        return checks;
     }
     private sealed class Responses(Dictionary<string,byte[]> files):HttpMessageHandler
     {

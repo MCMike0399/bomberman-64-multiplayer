@@ -38,6 +38,7 @@ public static class MacUpdateInstaller
             if (await PlistValue(app, "CFBundleIdentifier", ct) != BundleId || await PlistValue(app, "CFBundleShortVersionString", ct) != release.Version || await PlistValue(app, "CFBundleExecutable", ct) != "Blast Circuit")
                 throw new InvalidDataException("Downloaded app identity or version does not match the signed release.");
             await Tool("/usr/bin/codesign", ["--verify", "--deep", "--strict", app], ct);
+            File.Delete(archive);
             using var resource = typeof(MacUpdateInstaller).Assembly.GetManifestResourceStream("BlastCircuit.UpdateInstaller")!;
             using var reader = new StreamReader(resource);
             await File.WriteAllTextAsync(Path.Combine(stage, "install.sh"), await reader.ReadToEndAsync(ct), ct);
