@@ -194,6 +194,7 @@ public partial class ArenaView : Node3D
         SetTimeOfDay(TimeOfDay);
         _camera=new Camera3D {Projection=Camera3D.ProjectionType.Perspective,Fov=36,Near=.1f,Far=180,Current=true,Attributes=_cameraAttributes};AddChild(_camera);
         _cameraRig=new BattleCameraRig(_camera);
+        AddNameplateCanvas();
         GetViewport().SizeChanged+=FitCamera;
         VisibilityChanged+=UpdateProcessing;
         UpdateProcessing();
@@ -218,6 +219,7 @@ public partial class ArenaView : Node3D
     {
         ProcessMode=IsVisibleInTree()?ProcessModeEnum.Inherit:ProcessModeEnum.Disabled;
         GetViewport().Disable3D=!IsVisibleInTree();
+        UpdateNameplateVisibility();
         if(!IsVisibleInTree())_audio?.StopAll();
         if(_camera!=null)foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }
@@ -350,6 +352,7 @@ public partial class ArenaView : Node3D
         AdvanceClosure(dt);
         if(_freeCamera?.Current==true)UpdateFreeCamera();
         _shake=Mathf.MoveToward(_shake,0,dt*.6f);_cameraRig.Shake((float)_clock,_shake);
+        if (_nameplates.Visible) _nameplates.QueueRedraw();
         _terrain?.UpdatePlayerCutaways(_freeCamera?.Current==true?_freeCamera:_camera, _livingBombers);
         foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }

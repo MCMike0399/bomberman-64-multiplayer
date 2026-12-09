@@ -26,7 +26,9 @@ public partial class PlaytestDriver
             if (!metrics) await KeyPress(Key.F3);
             var performance = AuditDescendants(_root).OfType<PerformanceBar>().Single();
             var hud = AuditDescendants(_root).OfType<BattleHud>().Single();
+            var nameplates = (CanvasItem)LightingArena.FindChild("PlayerNameplates", true, false)!;
             Check(performance.IsVisibleInTree() && hud.IsVisibleInTree(), "ordinary battle renders the HUD and enabled metrics");
+            Check(nameplates.IsVisibleInTree(), "ordinary battle shows the player nameplates");
 
             await KeyPress(Key.Escape);
             Check(_root.ScreenName == "Pause" && NamedButton("ResumeGame").HasFocus(), "Esc opens Pause on Resume");
@@ -40,9 +42,7 @@ public partial class PlaytestDriver
             await Capture("free-camera-controls");
             Check(!hud.IsVisibleInTree() && !performance.IsVisibleInTree() && _root.ThrowPreviews.Count == 0,
                 "Free camera hides the battle interface and performance overlay");
-            Check(AuditDescendants(LightingArena).OfType<Label3D>().Any(label => label.Text == "P1"
-                && (label.Layers & battle.CullMask) != 0 && (label.Layers & camera.CullMask) == 0),
-                "the free view excludes player nameplates");
+            Check(!nameplates.IsVisibleInTree(), "the free view excludes player nameplates");
 
             var overview = camera.GlobalTransform;
             await KeyPress(Key.Tab);
@@ -131,7 +131,7 @@ public partial class PlaytestDriver
             Check(_root.ScreenName == "Pause" && GetViewport().GetCamera3D() == battle
                 && NamedButton("OpenFreeCamera").HasFocus(), "Back restores the battle camera and its menu opener");
             await KeyPress(Key.Escape);
-            Check(_root.ScreenName == "Match" && hud.IsVisibleInTree() && performance.IsVisibleInTree()
+            Check(_root.ScreenName == "Match" && hud.IsVisibleInTree() && performance.IsVisibleInTree() && nameplates.IsVisibleInTree()
                 && _root.SnapshotCount > snapshots, "resuming restores the HUD and advances the local match");
             CtlButton(pad, JoyButton.LeftShoulder, true);
             CtlButton(pad, JoyButton.LeftShoulder, false);

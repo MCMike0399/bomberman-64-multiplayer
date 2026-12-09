@@ -2395,6 +2395,17 @@
       "manual": false
     },
     {
+      "id": "player-nameplates",
+      "method": "PlayerNameplates",
+      "domains": [
+        "rendering",
+        "gameplay"
+      ],
+      "headless": false,
+      "timeout": 600,
+      "manual": false
+    },
+    {
       "id": "stage-review-matrix",
       "method": "StageReviewMatrix",
       "domains": [

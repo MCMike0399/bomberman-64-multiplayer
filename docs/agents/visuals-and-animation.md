@@ -468,6 +468,13 @@ The implementation is original shader/material work; nothing is copied.
   standing-character extents. Camera changes remeasure the bounds.
   Aerial perspective stays off: a camera
   looking down would sample the dark lower sky and grey the sea. Blur is off on Low.
+- **Player nameplates.** The ordinary battle camera projects the rendered player
+  anchors onto a native-resolution canvas below the HUD. High's diorama blur
+  reads the background behind a tag, so drawing names after the 3D pass keeps
+  them sharp even over distant water. The canvas retains the model's anchors
+  and matches the former on-screen team palette and dark outline. A floor for ordinary tag sizes improves
+  distant readability without removing the existing long-name width limit.
+  Free Camera hides player names.
 - **Lacquered toys.** `ArtMaterials.Toy` adds a thin clear coat and a soft light rim to
   characters, bombs and pickups. Geometry, proportions and animation are untouched.
   The shared finish uses gentler specular highlights (.35) and coat (.35 strength,

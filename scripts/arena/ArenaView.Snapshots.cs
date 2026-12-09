@@ -77,13 +77,12 @@ public partial class ArenaView
             var color=Colors[Math.Clamp(appearance,0,Colors.Length-1)];
             if(!_entities.TryGetValue(id,out var node))
             {
-                node=new BomberModel(_art,color,PlayerNames.Display(p.GetProperty("name").GetString(),slot));_dynamic.AddChild(node);_entities[id]=node;node.Position=PositionOf(p);
+                var model=new BomberModel(_art,color,PlayerNames.Display(p.GetProperty("name").GetString(),slot));
                 var team = TeamIdentity.Read(p);
-                foreach (var label in node.GetChildren().OfType<Label3D>())
-                {
-                    label.Layers = BattleAnnotationLayer;
-                    if (team != BattleTeam.None) label.Modulate = TeamIdentity.Color(team);
-                }
+                // Keep the model-owned pose and ghost visibility, but draw the glyphs on the canvas.
+                model.Nameplate.Layers = 0;
+                model.Nameplate.Modulate = NameplateFill(team);
+                _dynamic.AddChild(model);_entities[id]=node=model;node.Position=PositionOf(p);
             }
             if (!ghost) _livingBombers.Add((BomberModel)node);
             ((BomberModel)node).SetSuitColor(color);
