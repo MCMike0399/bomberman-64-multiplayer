@@ -138,9 +138,14 @@ public partial class ArenaView
         {
             string id=h.GetProperty("id").GetString()!;
             _snapshotHazards.Add(id);
-            if(_explosions.ContainsKey(id))continue;
+            float age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
+            if(_explosions.TryGetValue(id,out var existing))
+            {
+                if(GodotObject.IsInstanceValid(existing))existing.ObserveAge(age);
+                continue;
+            }
             float y=h.TryGetProperty("y",out var yValue)?yValue.GetSingle()*TempleStageView.HeightScale:_terrain.Surface(F(h,"x"),F(h,"z"));
-            float radius=F(h,"r"),age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
+            float radius=F(h,"r");
             bool red=h.TryGetProperty("red",out var redValue)&&redValue.GetBoolean();
             bool reducedDetail=_explosions.Count>=16&&_explosions.Values.Count(GodotObject.IsInstanceValid)>=16;
             var blast=new ExplosionView(_art,radius,red,age,reducedDetail){Position=new(F(h,"x"),y+.3f,F(h,"z"))};

@@ -121,20 +121,29 @@ public partial class PlaytestDriver
             cornerCenter>radius&&cornerEdge<radius&&shieldedEdge<radius,
             "the landed sphere reaches a block corner and a player side while excluding their centers");
         ReadCover();
+        await Capture("thrown-contact-ignition",0);
+        Check(!HasCover(near)&&!HasCover(corner)&&HasCover(shielded),
+            "one thrown blast breaks both exposed blocks and leaves the block behind the shield");
+        await WaitState(s=>s.GetProperty("events").EnumerateArray().Count(e=>e.GetProperty("kind").GetString()=="death")==2,
+            "the expanding thrown blast reaches both victims",8);
         var events=State.GetProperty("events").EnumerateArray().ToArray();
         int blastTick=events.Single(e=>e.GetProperty("kind").GetString()=="blast").GetProperty("tick").GetInt32();
         var deaths=events.Where(e=>e.GetProperty("kind").GetString()=="death").ToArray();
-        Event("thrown-blast-contacts",new{hazard,rimDistance,insideDistance,cornerCenter,cornerEdge,shieldedEdge,
-            nearSurvived=HasCover(near),cornerSurvived=HasCover(corner),shieldedSurvived=HasCover(shielded),deaths});
-        await Capture("thrown-contact-blast");
-        Check(!HasCover(near)&&!HasCover(corner)&&HasCover(shielded),
-            "one thrown blast breaks both exposed blocks and leaves the block behind the shield");
+        string rimId=rim.GetProperty("id").GetString()!,insideId=inside.GetProperty("id").GetString()!;
+        int DeathTick(string id)=>deaths.Single(e=>e.GetProperty("playerId").GetString()==id).GetProperty("tick").GetInt32();
         Check(deaths.Length==2&&deaths.Select(e=>e.GetProperty("playerId").GetString()).ToHashSet()
-                .SetEquals(new[]{rim.GetProperty("id").GetString(),inside.GetProperty("id").GetString()})&&
+                .SetEquals(new[]{rimId,insideId})&&
             deaths.All(e=>e.GetProperty("reason").GetString()=="explosion"&&
-                e.GetProperty("tick").GetInt32()==blastTick&&
                 e.GetProperty("causedBy").GetString()==GrapplePlayer(0).GetProperty("id").GetString()),
             "the same blast hits both victims once and credits its thrower");
+        Check(DeathTick(rimId)>DeathTick(insideId)&&DeathTick(rimId)-blastTick<=3,
+            "the expanding blast reaches the nearer player before the rim player");
+        var effect=Presentation.GetProperty("explosions").EnumerateArray().Single();
+        Check(AimNumber(effect,"extent")>=rimDistance-BlastGeometry.PlayerRadius-.01f,
+            "the fireball reaches the rim player's body by the accepted hit snapshot");
+        Event("thrown-blast-contacts",new{hazard,effect,rimDistance,insideDistance,cornerCenter,cornerEdge,shieldedEdge,
+            nearSurvived=HasCover(near),cornerSurvived=HasCover(corner),shieldedSurvived=HasCover(shielded),deaths});
+        await Capture("thrown-contact-blast",0);
     }
 
     private async Task BlastLateEntry()

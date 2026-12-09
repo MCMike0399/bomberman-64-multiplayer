@@ -110,15 +110,12 @@ internal static class CarriedFuseChecks
                 Assert(!Player(m,1).GetProperty("stunned").GetBoolean(),"Fixture was hit by the bomb instead of just threatened by its blast.");
                 Step(m,13);
                 var victim=Player(m,1).GetProperty("id").GetString();
-                bool hit=false,blasted=false;
                 if(dodge)m.SetInput(1,new PlayerInput(1,0));
-                for(int tick=0;tick<40&&!blasted;tick++)
-                {
-                    m.Tick();
-                    blasted=Events(m).Any(e=>e.GetProperty("kind").GetString()=="blast");
-                    hit|=Events(m).Any(e=>e.GetProperty("kind").GetString()=="death"&&e.GetProperty("playerId").GetString()==victim);
-                }
-                Assert(blasted&&hit!=dodge,"Standing still should take the blast, while running away after touchdown should escape.");
+                for(int tick=0;tick<40&&!Events(m).Any(e=>e.GetProperty("kind").GetString()=="blast");tick++)m.Tick();
+                Assert(Events(m).Any(e=>e.GetProperty("kind").GetString()=="blast"),"The landed bomb did not detonate.");
+                Step(m,14); // Observe both the expanding front and the active hazard after ignition.
+                bool hit=Events(m).Any(e=>e.GetProperty("kind").GetString()=="death"&&e.GetProperty("playerId").GetString()==victim);
+                Assert(hit!=dodge,"Standing still should take the blast, while running away after touchdown should escape.");
             }
         });
         Check("creating a bomb overhead starts its spawn fuse burning",()=>{

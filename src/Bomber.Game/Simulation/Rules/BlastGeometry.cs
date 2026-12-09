@@ -8,6 +8,20 @@ public static class BlastGeometry
 {
     public const float PlayerRadius = .4f;
     public const float PlayerHeight = 1.2f;
+    public const float HazardSeconds = .4f;
+    private const float BloomRate = 24f;
+    public const float ExpansionSeconds = 3 * MathF.PI / (4 * BloomRate);
+
+    public static float BloomProgress(float age)
+    {
+        // Use only the outward part of the fireball's spring, through its first full-radius crossing.
+        if (age <= 0) return 0;
+        if (age >= ExpansionSeconds) return 1;
+        float t = BloomRate * age;
+        return 1 - MathF.Exp(-t) * (MathF.Cos(t) + MathF.Sin(t));
+    }
+
+    public static float RadiusAtAge(float radius, float age) => radius * (.35f + .65f * BloomProgress(age));
 
     /// <summary>Top Rules' raised deck sits above the reach of a ground blast, with clearance for bomb hops.</summary>
     public static float VerticalRadius(StageLayout stage, float horizontalRadius) =>

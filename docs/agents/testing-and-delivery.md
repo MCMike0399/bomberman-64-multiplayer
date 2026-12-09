@@ -544,12 +544,19 @@ maximum-level blasts, with expired-blast controls, hearts, owner attribution and
 original-cover/red-piercing regressions. The missed-hit red witness was a player
 3.30 units from a radius-4 center at age 0.33 seconds who survived because only
 ignition applied damage. Retain this temporal case separately from spatial tests.
+The outward-growth regression places players near, at the rim and beyond the
+blast. It checks the nearer hit at ignition, the rim hit three 30 Hz ticks later
+and the outside survivor for timed, remote and red bombs. A rim player who
+runs out of reach at ignition can escape. A duel verifies that the near hit
+cannot award a win before that same blast reaches the rim.
 
 The `blast-hitbox` native journey uses a seeded four-seat battle on the stock
 Temple. One ordinary aimed, timed throw breaks exposed cover at its face and
 corner, leaves shielded cover standing and credits both player hits to the thrower.
 The corner-hit block and the side-hit player have their centers outside the
-damage sphere. The touchdown and blast captures accompany the live snapshot receipt.
+damage sphere. It checks that the nearer player is hit before the rim player
+and that the visible fireball reaches the rim by its accepted hit snapshot.
+Touchdown, ignition and contact captures accompany the live snapshot receipt.
 
 The journey also walks three humans on the stock Temple, collects
 Remote, pumps/aims/throws and detonates over the victim. It checks the actual blast

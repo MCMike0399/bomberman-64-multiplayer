@@ -1003,7 +1003,9 @@ The one body is now a lumpy, noise-boiled toon sphere with crisp bands. Its band
 run from an ember rim through orange and yellow to a white-hot center. The layer
 order follows:
 
-1. a damped-spring pop, about 4% past full size;
+1. the outward part of the damped spring, from 35% to full size in about
+   0.10 seconds. The main body and faint danger shell use the same growth
+   as player damage, with no overshoot while active;
 2. a short white flash;
 3. a spinning camera-facing star, pulled toward the camera so terrain cannot clip it;
 4. a fresnel shock rim;

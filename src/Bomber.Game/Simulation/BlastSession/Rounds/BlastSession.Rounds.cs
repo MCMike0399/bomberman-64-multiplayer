@@ -202,6 +202,9 @@ public sealed partial class BlastSession
             if (survivor is not null && !IsAlly(survivor, player)) return;
             survivor = player;
         }
+        // A near hit must not freeze the round while the same bloom is still reaching an exposed finalist.
+        if (survivor is not null && _hazards.Any(h => h.Age < BlastGeometry.ExpansionSeconds &&
+            _players.Values.Any(p => BlastCanHit(h, h.Radius, p)))) return;
         if (survivor is null) EndRound(context, null, "no_survivors");
         else if (_teamRules.Enabled) EndRound(context, null, "last_team_standing", TeamOf(survivor));
         else EndRound(context, survivor.Id, "last_standing");

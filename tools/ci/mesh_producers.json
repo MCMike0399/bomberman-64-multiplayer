@@ -260,7 +260,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 168,
+      "line": 169,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",32),(\"rings\",16))",
       "callSha256": "57225ceddb5e8b543ed40890b4b1af5b932946dd2dbe272ca74e51478f072aa6",
       "domain": "SphereMesh",
@@ -271,7 +271,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:2",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 169,
+      "line": 170,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",24),(\"rings\",12))",
       "callSha256": "845af46ea5dbcbc35d940412e05d399e1d795917552c7079b5166352c752452f",
       "domain": "SphereMesh",
@@ -282,7 +282,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:3",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 170,
+      "line": 171,
       "call": "PrimitiveTemplates.Get(\"QuadMesh\",(\"size\",Vector2.One))",
       "callSha256": "617ae8a1318e6698d2c34bd006d37fc620e4db7899ee67a824c4b02fb35ef7b3",
       "domain": "QuadMesh",
@@ -293,7 +293,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:4",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 171,
+      "line": 172,
       "call": "PrimitiveTemplates.Get(\"PlaneMesh\",(\"size\",Vector2.One))",
       "callSha256": "ffdcc3a55b94e6b430201566ba75e22b36799ea48a148d7d69eef3a87dc726fe",
       "domain": "PlaneMesh",
@@ -304,7 +304,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:5",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 172,
+      "line": 173,
       "call": "PrimitiveTemplates.Get(\"CylinderMesh\",(\"top_radius\",0),(\"bottom_radius\",.19f),(\"height\",1),(\"radial_segments\",3),(\"rings\",1))",
       "callSha256": "8c5af099cd00ede278d0b8545d689578ce8af8f5f6228c8205df98fcc18c38fd",
       "domain": "CylinderMesh",
@@ -315,7 +315,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:6",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 173,
+      "line": 174,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",4),(\"rings\",2))",
       "callSha256": "9447bc691b34b2e44818da6a009ab8d6ba95ed1aeef90aea76c580e66ff1df40",
       "domain": "SphereMesh",
@@ -326,7 +326,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:7",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 174,
+      "line": 175,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",8),(\"rings\",4))",
       "callSha256": "d65034447f12948aa13bc00fed63e3fe2299dc3afe5f8166bb4a675e6895a965",
       "domain": "SphereMesh",
@@ -337,7 +337,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:Sphere:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 219,
+      "line": 220,
       "call": "Sphere(this,Vector3.Zero,Vector3.One*radius*2,_boundary)",
       "callSha256": "24ee880ef4e3c24d0e722fb8f1d21dc644e78f7077df4bfb6202295a27bb6bc4",
       "domain": "owned-generator-or-helper"
@@ -345,7 +345,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:flares.SetInstanceTransform:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 320,
+      "line": 331,
       "call": "flares.SetInstanceTransform(i,new Transform3D(basis,direction*_radius*(.7f+.2f*growth)))",
       "callSha256": "f3808079fbe484cbbc6eed4e5712c7be7b486ac183d4f3a4fd8bbfbab945d42b",
       "domain": "owned-generator-or-helper"
@@ -353,7 +353,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:sparks.SetInstanceTransform:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 334,
+      "line": 345,
       "call": "sparks.SetInstanceTransform(i,new Transform3D(t<1?basis:basis.Scaled(Vector3.Zero),position))",
       "callSha256": "81763dba0476ebca953d2bd56c3d9bc51b290ed9d195fd8d7c5dc52a2caad402",
       "domain": "owned-generator-or-helper"
@@ -361,7 +361,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:sparks.SetInstanceCustomData:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 335,
+      "line": 346,
       "call": "sparks.SetInstanceCustomData(i,new Color(1-t,t<1?1:0,0,0))",
       "callSha256": "4ca517a577d2e2d70250895ed265dcf31cc80bddab1003dabf8725da77c400cc",
       "domain": "owned-generator-or-helper"
@@ -369,7 +369,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:puffs.SetInstanceTransform:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 347,
+      "line": 358,
       "call": "puffs.SetInstanceTransform(i,new Transform3D(Basis.Identity.Scaled(Vector3.One*Math.Max(.0001f,size)),position))",
       "callSha256": "8dfeebdc57155c553de3a1e361928f34be13c33e028447ea0b7f8c9cfe1caaee",
       "domain": "owned-generator-or-helper"
@@ -377,7 +377,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:puffs.SetInstanceCustomData:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 348,
+      "line": 359,
       "call": "puffs.SetInstanceCustomData(i,new Color(Mathf.Lerp(-.1f,1.05f,Mathf.Pow(t,1.6f)),0,0,0))",
       "callSha256": "b3009016e371e8072d0229c1b2d0d17f06f2d6fd93ae986c92d4482fde5c6917",
       "domain": "owned-generator-or-helper"
@@ -13713,7 +13713,7 @@
     "scripts/arena/effects/CrushEffect.cs": "66dde113dd78783597b6d39750ca9a78f3562be929dc3fb1f3ec21675a013d49",
     "scripts/arena/effects/EffectWarmup.cs": "2b18450c827fa5be25075c8f16eb241524ec204820a39609031ecd132aa37e86",
     "scripts/arena/effects/ExitEffect.cs": "4b00bdaed054f06f96c1ae33eeca6f74d5fa36eca89f843d3702bac7e4cbb1a7",
-    "scripts/arena/effects/ExplosionView.cs": "cf5947b2ccc2e018433abe7fcdb8a090e5c7bbe1fa460dd4e97d2d70f1a1580b",
+    "scripts/arena/effects/ExplosionView.cs": "c509f0cd8543ebce4f70699a158bc70a8ece3336e78185fddbc7f2f35749d22e",
     "scripts/arena/effects/KickBurst.cs": "a98fb15ff94479816f966f655c7ae317abda3b1e29fcdc5e0cc33f81d4b5b5c4",
     "scripts/arena/effects/MeteorView.cs": "97da9d901eb10603459cfdfe274855d2ce4d9baf42ad33fc6a69aa8a2e9bec25",
     "scripts/arena/models/BombModel.cs": "a8aa25257a6f8a8bcff18a6ec038c34b95f32046b4fad101b53f500e065da781",
