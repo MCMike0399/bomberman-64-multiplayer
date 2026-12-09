@@ -3,8 +3,8 @@
 The user resumed gameplay work on 2026-10-23 for controller ergonomics, aiming
 and knockdown/blast separation (iteration19). The first eighteen iterations
 remain historical evidence. Iteration20 then rebuilt the walk. Recorded
-release baseline: **v0.57.0/build 74**, published with verified Mac, Windows,
-Linux and server archives. [Delivery receipt](../verification.md#v0570-delivered)
+release baseline: **v0.58.0/build 75**, published with verified Mac, Windows,
+Linux and server archives. [Delivery receipt](../verification.md#v0580-delivered)
 Previous runtime baseline: **v0.18.0**, commit
 `316a330d7d895a92f98c1a60be7d571ec445a8a3`. Later documentation commits may follow.
 Verify the live branch, source, tools and installed version before relying on

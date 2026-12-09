@@ -1,3 +1,38 @@
+# v0.58.0 delivered
+
+Blast Circuit v0.58.0, build 75, was published at 2026-12-09T04:26:33Z.
+The release token is `10/0.58.0/75` and the signed source is
+`e88f44a1101b4e098eef5dfd5f201bfdfb8d8cae`.
+[Downloads and player changelog](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.58.0)
+
+- #210 through #214 shipped together via #216 on the PR verification pipeline
+  from #215. The release adds Forge, expanding fireball damage, Up & Down
+  player cutaways, sharper nameplates and a new victory celebration.
+- Integration PR Verification passed all 37 checks after a same-source Quick Play
+  retry. The first attempt hit staging tunnel rate limits. Both full Mac regression
+  jobs passed on that first attempt in 49m 58s and 51m 42s.
+  [Candidate verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48203987751/attempts/2)
+- Main Verification passed on attempt 2. The original tour-18 run reached all
+  eight direct peers but the room stayed in the lobby awaiting host placement.
+  The DiveMac startup job also queued for over 52 minutes without an assignment.
+  Cancelling the stalled attempt and retrying the incomplete and failed jobs
+  retained the passing evidence. Hosted Metal passed the affected tours, all nine
+  saved-settings launches and signed install, rollback and High/fullscreen relaunch
+  from v0.57.0. Main Verification took 1h 33m 53s across both attempts. The three
+  successful Mac regression jobs took 40m 02s, 26m 23s and 36m 32s.
+  [Exact-main Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48215445567/attempts/2)
+- Windows and Linux hardware qualification passed and both receipts bound to
+  that same Verification run. The hardware jobs took 45m 13s on Windows and
+  41m 05s on Linux, and the finalizer waited for main Verification.
+  [GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48216279882)
+- The protected rollout verified placement, an advancing match and retirement
+  through the public gateway and on R11 primary and R13 fallback. The public
+  gateway reports the signed commit and build. Anonymous verification passed
+  for all 44 assets and both manifest signatures. The receipt binds 35 artifacts
+  byte for byte to trusted CI. Publication took 1h 42m 27s from merge and
+  anonymous verification completed at 04:27:45Z.
+  [Rollout and public verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48227427696)
+
 # v0.57.0 delivered
 
 Blast Circuit v0.57.0, build 74, was published at 2026-12-08T01:33:57Z.
