@@ -147,3 +147,7 @@ with Vulkan Forward+ on an RTX 2080 SUPER, from clean source
 `094cf31c093e2f781804ad8bfa8104ab3541bd87` in PR #207. The journey passed 13
 assertions and reported no runtime errors. The capture illustrates the flood
 timing from that revision, not the combined export or the GPU cost of a preset.
+
+## v0.58.0 player nameplates
+
+The [Up & Down screenshot](images/release-058/nameplates-up-and-down.png) is the original High-preset viewport from the windowed `player-nameplates` journey reviewed for PR #213. It shows the opening eight-player roster with depth of field enabled.
