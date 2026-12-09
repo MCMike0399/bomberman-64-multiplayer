@@ -35,8 +35,8 @@ public sealed partial class BlastSession
         _hazards.Clear();
         _items.Clear();
         _coverRespawns.Clear();
-        foreach(var item in _stage.InitialItems.Concat(_practice&&_tutorialLesson is null ? PracticeItems(context.Random) : []).Where(item=>_advanced.Allows(item.Type)))
-            _items.Add(new BlastItem { Id=NextItemId(),CellX=item.X,CellZ=item.Z,Tier=_stage.At(item.X,item.Z).Tier,Type=item.Type,LifeRemaining=_advanced.ItemSeconds });
+        PlaceOpeningItems(_stage.InitialItems, _stage.KeepInitialItemsUntilCollected ? -1 : _advanced.ItemSeconds);
+        if (_practice && _tutorialLesson is null) PlaceOpeningItems(PracticeItems(context.Random), _advanced.ItemSeconds);
 
         // Restore pending joiners and reset living players.
         foreach (var p in _players.Values)
@@ -155,10 +155,11 @@ public sealed partial class BlastSession
             }
         }
 
-        // Time limit: draw.
+        // Ordinary Survival draws at the time limit. Tally resolves the score leader.
         if (!_practice && timeLeft <= 0)
         {
-            EndRound(context, null, "time_up");
+            if (_tally is {} tally) EndTally(context, tally.TimeLimitWinner(_players.Values.Select(p=>p.Slot)), targetReached:false);
+            else EndRound(context, null, "time_up");
             return;
         }
 
@@ -194,6 +195,17 @@ public sealed partial class BlastSession
 
         TickTutorial(dt);
 
+        if (_tally is {} activeTally)
+        {
+            if (activeTally.TargetWinner is {} winner) { EndTally(context, winner, targetReached:true); return; }
+            foreach (var p in _players.Values)
+            {
+                if (p.Alive || !activeTally.TakeDueRespawn(p.Slot, _fightTicks)) continue;
+                RespawnPracticePlayer(p);
+                Present("respawn", p.Id, p.Id, p.X, p.Y, p.Z, reason: "tally");
+            }
+            return;
+        }
         if (_practice) return;
         BlastPlayer? survivor = null;
         foreach (var player in _players.Values)
@@ -208,6 +220,19 @@ public sealed partial class BlastSession
         if (survivor is null) EndRound(context, null, "no_survivors");
         else if (_teamRules.Enabled) EndRound(context, null, "last_team_standing", TeamOf(survivor));
         else EndRound(context, survivor.Id, "last_standing");
+    }
+
+    private void EndTally(ISessionContext context, int? winnerSlot, bool targetReached)
+    {
+        var winner = winnerSlot is {} slot ? _players.Values.First(p => p.Slot == slot) : null;
+        var reason = targetReached ? "score_limit" : winner is null ? "score_draw" : "score_time";
+        _pendingMatchResult = new MatchResult(winner is null ? "draw" : winner.IsBot ? "bot_won" : "won",
+            winner is null || winner.IsBot ? [] : [winner.Id], BuildScoreboard(reason));
+        _phase = RoundPhase.Over;
+        _coverRespawns.Clear();
+        _phaseTimer = 3f;
+        Present("round-over", playerId: winner?.Id, reason: reason, matchWon: winner is not null);
+        BroadcastState(context);
     }
 
     private bool HasBattleFlood => !_practice && _suddenDeath && _stage.RisingWater;

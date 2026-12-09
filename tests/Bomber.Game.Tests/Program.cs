@@ -48,6 +48,12 @@ if(args.Contains("--rock-garden"))
     Console.WriteLine($"Passed {count} Rock Garden integration checks.");return;
 }
 
+if(args.Contains("--forge"))
+{
+    int checks=0;
+    ForgeChecks.Run((name,check)=>{check();checks++;Console.WriteLine("PASS "+name);});
+    Console.WriteLine($"Passed {checks} Forge game integration checks.");return;
+}
 if(args.Contains("--snapshot-performance")){SnapshotPerformance.Run(args);return;}
 if(args.Contains("--snapshot-checks")){SnapshotChecks.Run((name,check)=>{check();Console.WriteLine("PASS "+name);});return;}
 if(args.Contains("--online-rooms")){OnlineRoomChecks.Run();return;}
@@ -69,6 +75,7 @@ var passed = InTheGutterChecks.Run() + LedgeDropChecks.Run() + BlizzardBattleChe
 passed+=StaleInputChecks.Run();
 passed+=ItemDensityChecks.Run();
 passed+=BlastHitboxChecks.Run();
+ForgeChecks.Run(Run);
 SnapshotChecks.Run(Run);
 passed += FallingChecks.Run();
 passed += OnlineRoomChecks.Run();

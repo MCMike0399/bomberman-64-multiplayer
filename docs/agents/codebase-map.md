@@ -67,6 +67,7 @@ its owner's inputs/results may stay beside it (`ThrowProjection` in
 | Folder | Namespace | Owns |
 | --- | --- | --- |
 | `Bomber.Game/Matches/` | `Bomber.Game.Matches` | `MatchOptions`/`AdvancedRules`/`PlayerInput`, `PlayerNames`, and the authority hosts outside the kernel: `LocalMatch` (deterministic local clock) and `PeerMatch` (elected player host) |
+| `Bomber.Game/Forge/` | `Bomber.Game.Forge` | Versioned immutable creation data, bounded JSON codec, and authored layouts compiled into battle terrain |
 | `Bomber.Game/Online/` | `Bomber.Game.Online` | Public/private lobby registrations and common `LobbyGames` contract, `WaitingRoomMatchmaker`, `OnlineProtocol` release admission, and `RoomRules` validation |
 | `Bomber.Game/Online/Rooms/` | `Bomber.Game.Online.Rooms` | `AdaptiveRoomSession` coordinates persistent membership and authority. `QuickPlayLobby` owns the public roster clock. `PartySession` and `PeerRoomSession` drive dedicated and player-hosted matches. |
 | `Bomber.Game/Tutorial/` | `Bomber.Game.Tutorial` | Lesson catalog shared by authority and the lesson browser |
@@ -77,6 +78,7 @@ its owner's inputs/results may stay beside it (`ThrowProjection` in
 | `Bomber.Game/Simulation/Rules/` | `Bomber.Game.Simulation.Rules` | Stateless shared rules: `BombThrowRules`, `BlastGeometry`, `FloodRules`, `PowerUpRules`, `BlizzardRules` |
 | `Bomber.Game/Simulation/Ai/` | `Bomber.Game.Simulation.Ai` | Internal bot helpers: navigation graph, timed danger field, difficulty profiles |
 | `Bomber.Client/Sessions/` | `Bomber.Client.Sessions` | `ISession`, `LocalSession`, `NetworkSession` (`Http`/`Socket`/`Peer` partials), settings, lobby/party status, `LocalRoster`, `PresentationCursor` |
+| `Bomber.Client/Forge/` | `Bomber.Client.Forge` | Local creation library and atomic file replacement |
 | `Bomber.Client/Peer/` | `Bomber.Client.Peer` | `IPeerLink`, `PeerRoomClient`, frame rules and packet codec |
 | `Bomber.Client/Controls/` | `Bomber.Client.Controls` | Input policies, controller seat bindings, local layouts, menu stick navigation |
 | `Bomber.Client/Navigation/` | `Bomber.Client.Navigation` | `MenuRouter`: the layered page/session/overlay trail behind every Back, Leave and Quit |
@@ -99,6 +101,7 @@ Folder names are snake_case; each namespace mirrors its folder in PascalCase.
 | `arena/effects/` | `BlastCircuit.Arena.Effects` | Explosions, kick/exit effects, throw preview, reticle, first-use warmup |
 | `rendering/` | `BlastCircuit.Rendering` | Shared geometry/material caches and graphics presets |
 | `audio/` | `BlastCircuit.Audio` | Original PCM synthesis (also linked into `Bomber.Audio.Tests`) and playback |
+| `forge/` | `BlastCircuit.Forge` | Workshop library, snapped map board, rule editing and draft history |
 | `input_devices/` | `BlastCircuit.InputDevices` | `ControllerHub` autoload, controller profiles, SDL Switch 2 USB backend, keyboard bindings |
 | `ui/` | `BlastCircuit.UI` | Theme, icons, prompt bar and reusable stamped controls |
 | `ui/menu/` | `BlastCircuit.UI.Menu` | `ArcadeMenu` (partials per screen), backdrop, roster, previews |

@@ -25,9 +25,9 @@ def playtest_command(app, scenario, origin, output, *, graphical, ci_part):
     command += ['--rendering-driver', 'metal'] if graphical else ['--headless']
     if ci_part and scenario == 'peer-capacity':
         command.append('--fixed-peer-capacity')
-    if graphical and scenario in ('shore-blast', 'tour-01'):
-        # Cold hosted Metal took 168 s to attach in tour-01. Budget that
-        # boot separately and keep the catalog deadline once the driver attaches.
+    if graphical and scenario in ('shore-blast', 'tour-01', 'controller-popups'):
+        # Cold hosted Metal took 176 s to attach in controller-popups.
+        # Budget boot separately and keep the catalog deadline for each journey.
         command += ['--startup-timeout', '240']
     if graphical and scenario == 'tour-21':
         # Hosted Metal spent 813 s in stage-scenery alone and was still

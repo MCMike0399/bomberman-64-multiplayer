@@ -84,6 +84,12 @@ public sealed partial class BlastSession
 
     // ─── items ────────────────────────────────────────────────────────────────
 
+    private void PlaceOpeningItems(IEnumerable<(int X,int Z,string Type)> items, float lifetime)
+    {
+        foreach (var item in items.Where(item=>_advanced.Allows(item.Type)))
+            _items.Add(new BlastItem { Id=NextItemId(),CellX=item.X,CellZ=item.Z,Tier=_stage.At(item.X,item.Z).Tier,Type=item.Type,LifeRemaining=lifetime });
+    }
+
     private IEnumerable<(int X,int Z,string Type)> PracticeItems(Random random)
     {
         var candidates=_stage.TrainingItems.Where(item=>_advanced.Allows(item.Type)).ToArray();

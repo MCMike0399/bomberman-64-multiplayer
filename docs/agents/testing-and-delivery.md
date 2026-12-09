@@ -229,6 +229,24 @@ same-Wi-Fi party or relay task.
 
 The `tutorial` journey covers the lesson browser, accepted-action completion/failure, saved progress, retry/next, pause and free practice. [Tutorial verification](../tutorial.md#verification) pairs it with managed ordinary-input completion of every lesson.
 
+The `forge-workshop` journey opens the editor through Mode Select, rejects an
+invalid opening, saves and reopens a creation, checks the compiled wall and
+pickup in Survival, edits and replays it in Tally, then lets real CPU bombs
+score and end the match. It checks both return routes and that playtesting
+never saves draft edits. Run it after a source build and editor import.
+
+```sh
+dotnet run --project tests/Bomber.Game.Tests -- --forge
+dotnet run --project tests/Bomber.Client.Tests -- --forge
+python3 tools/playtest/run.py --scenario forge-workshop --headless
+python3 tools/playtest/run.py --scenario forge-workshop
+```
+
+The runner owns a disposable `forge-library` under the journey output.
+Headless checks exercise keyboard controls and authority, while the windowed
+run also drives a mouse paint and captures the editor, battle and Results.
+Inspect `summary.json`, `trace.jsonl`, and the render captures separately.
+
 The windowed `free-camera` journey opens the view through Pause, checks the
 fixed battle camera, input, follow, and HUD removal, then resumes the same
 local match. `free-camera-online` uses an independent loopback server and a

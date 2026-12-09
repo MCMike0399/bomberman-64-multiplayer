@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Game.Forge;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 using System.Text.Json;
@@ -356,14 +357,24 @@ public partial class TempleStageView : Node3D
         bool temple=Layout.Id==BlastStages.SunkenTemple;
         bool garden=Layout.Id==BlastStages.CircuitGarden;
         if(garden){BuildCircuitWorkshop();return;}
+        bool forge=Layout.Id.StartsWith(ForgeCompiler.StagePrefix,StringComparison.Ordinal);
+        var forgeFloors=forge?new[]{_art.Color(new("bfab91"),.86f),_art.Color(new("718c81"),.84f),_art.Color(new("657896"),.84f)}:null;
+        var forgePit=forge?_art.Color(new("171e28"),.94f):null;
         for(int z=0;z<Depth;z++)for(int x=0;x<Width;x++)
         {
-            var c=_cells[z*Width+x];int kind=c.GetProperty("k").GetInt32();if(kind is 2 or 3)continue;
+            var c=_cells[z*Width+x];int kind=c.GetProperty("k").GetInt32();
+            if(kind is 2 or 3)
+            {
+                if(kind==2&&forgePit is not null)
+                    Box(this,new(x+.5f,-.42f,z+.5f),new(1,.04f,1),forgePit);
+                continue;
+            }
             float tier=c.GetProperty("t").GetSingle(),y=tier*HeightScale;
             bool courtyard=temple && tier==0;
             float floorBottom=-1.8f;
             Box(this,new(x+.5f,(y-.15f+floorBottom)/2,z+.5f),new(.998f,y-.15f-floorBottom, .998f),wall);
-            Box(this,new(x+.5f,y-.085f,z+.5f),new(.985f,.17f,.985f),courtyard?_cobble:_stone,.025f);
+            Box(this,new(x+.5f,y-.085f,z+.5f),new(.985f,.17f,.985f),
+                forgeFloors is not null?forgeFloors[(int)tier]:courtyard?_cobble:_stone,.025f);
             if(kind==4)
             {
                 float from=c.GetProperty("rf").GetSingle()*HeightScale,to=c.GetProperty("rt").GetSingle()*HeightScale;
