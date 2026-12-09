@@ -102,8 +102,11 @@ internal static class ProactiveTacticsChecks
             // Declared authority fixture: execute the candidate remote command even
             // when rejected, to prove that the cover really disappears before the chain.
             owner.Input=new InputState(0,0,false,false,true);f.Step();
+            if(!remote.Exploded||!chained.Exploded)
+                throw new Exception("Remote and chained bomb must both detonate on the command tick");
+            f.Step(4); // The chain detonates immediately, but its fireball takes time to reach the owner.
             Console.WriteLine($"remote cover chain: hard={hardCover}, approved={approved}, remote={remote.Exploded}, chain={chained.Exploded}, ownerAlive={owner.Alive}");
-            if(!remote.Exploded||!chained.Exploded||owner.Alive!=hardCover)
+            if(owner.Alive!=hardCover)
                 throw new Exception("Remote cover fixture must kill through destroyed cover and retain protection behind permanent terrain");
             if(approved!=hardCover)throw new Exception("CPU must reject a remote chain through destroyed soft cover while retaining safe attacks behind permanent terrain");
         }

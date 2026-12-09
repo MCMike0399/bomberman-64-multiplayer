@@ -140,16 +140,16 @@ public partial class ArcadeMenu
     {
         var screen=Screen("Quit");var box=Card(screen,new(420,300),new(600,0));
         StudioTheme.Heading(box,"Quit Blast Circuit?",42);
-        _quitHint=Copy(box,"",18);
+        _quitHint=Copy(box,"",18);_quitHint.Name="QuitHint";
         var row=StudioTheme.Row(box,14);
         var stay=StudioTheme.Button(row,"Keep playing",()=>BackRequested?.Invoke(),true);stay.Name="QuitCancel";stay.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         var quit=StudioTheme.Button(row,"Quit to desktop",()=>QuitRequested?.Invoke());quit.Name="QuitConfirm";quit.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         RegisterNavigation("Quit",[],[stay,quit]);
     }
 
-    public void ShowQuit(bool inSession,bool restoreFocus=false)
+    public void ShowQuit(bool inSession,bool restoreFocus=false,bool forgeDraft=false)
     {
-        _quitHint.Text=inSession?"Your current game ends and the app closes.":"Your settings are already saved.";
+        _quitHint.Text=forgeDraft?"Your Forge draft has unsaved changes. Return to Forge to save them before quitting.":inSession?"Your current game ends and the app closes.":"Your settings are already saved.";
         ShowScreen("Quit",restoreFocus);
     }
 
@@ -219,11 +219,11 @@ public partial class ArcadeMenu
         }
     }
 
-    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? lesson=null,bool restoreFocus=false)
+    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? lesson=null,bool restoreFocus=false,bool forgePlaytest=false)
     {
         PauseFreeCameraAvailable=allowFreeCamera;
         _pausedTutorial=training?lesson??"free":null;_retryLesson.Visible=training;
-        _pauseLeave.Text=training?"Back to lessons":online?"Leave room":"Leave game";
-        _pauseHint.Text=online?"The online match continues while this menu is open.":training?"Your lesson is paused. Retry at any time.":"The local game is paused.";ShowScreen("Pause",restoreFocus);
+        _pauseLeave.Text=forgePlaytest?"Back to Forge":training?"Back to lessons":online?"Leave room":"Leave game";
+        _pauseHint.Text=forgePlaytest?"Your playtest is paused. Returning to Forge keeps your draft.":online?"The online match continues while this menu is open.":training?"Your lesson is paused. Retry at any time.":"The local game is paused.";ShowScreen("Pause",restoreFocus);
     }
 }

@@ -1,6 +1,8 @@
 using System.Text.Json;
 using Burbuja.Realtime.Abstractions;
 using Bomber.Game.Simulation;
+using Bomber.Game.Forge;
+using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
 
 namespace Bomber.Game.Matches;
@@ -27,13 +29,32 @@ public sealed class LocalMatch
 
     public LocalMatch(MatchOptions options) : this(options, null) { }
 
-    internal LocalMatch(MatchOptions options, StageLayout? arena)
+    internal LocalMatch(MatchOptions options, StageLayout? arena) : this(options, arena, null) { }
+
+    public static LocalMatch StartForge(ForgeDocument document, int seed = 64)
+        => StartForge(document, seed, 1, document.Rules.Bots);
+
+    // Same authority path can be driven by two deterministic local inputs in managed tests.
+    internal static LocalMatch StartForge(ForgeDocument document, int seed, int humans, int bots)
+    {
+        var arena = ForgeCompiler.Compile(document);
+        if (humans + bots > arena.Spawns.Length)
+            throw new ArgumentException("The creation needs one spawn per participant.", nameof(document));
+        var rules = document.Rules;
+        bool tally = rules.Mode == ForgeMode.Tally;
+        return new LocalMatch(new MatchOptions { HumanPlayers = humans, BotPlayers = bots, BotDifficulty = rules.BotDifficulty,
+            Wins = tally ? 1 : rules.Wins, RoundSeconds = rules.RoundSeconds, SuddenDeath = !tally && rules.SuddenDeath,
+            Ghosts = !tally && rules.Ghosts, Seed = seed }, arena,
+            tally ? new TallyRound(rules.ScoreTarget, rules.RespawnSeconds * TickRate) : null);
+    }
+
+    private LocalMatch(MatchOptions options, StageLayout? arena, TallyRound? tally)
     {
         options.Validate();
         if (!options.Teams.HasOpponents(Enumerable.Range(0, options.HumanPlayers), options.BotPlayers))
             throw new ArgumentException("Choose at least two teams before starting.", nameof(options));
         _context = new LocalContext(options, Receive);
-        _session = new BlastSession(new GameSessionOptions("local", "blast", _context.Settings, options.Seed), arena, options.Practice, options.PlayerAppearances, options.TutorialLesson);
+        _session = new BlastSession(new GameSessionOptions("local", "blast", _context.Settings, options.Seed), arena, options.Practice, options.PlayerAppearances, options.TutorialLesson, tally);
         foreach (var player in _context.Players) _session.OnPlayerJoined(_context, player);
         _context.State = LobbyState.Running;
         _session.OnMatchStarted(_context);

@@ -229,6 +229,24 @@ same-Wi-Fi party or relay task.
 
 The `tutorial` journey covers the lesson browser, accepted-action completion/failure, saved progress, retry/next, pause and free practice. [Tutorial verification](../tutorial.md#verification) pairs it with managed ordinary-input completion of every lesson.
 
+The `forge-workshop` journey opens the editor through Mode Select, rejects an
+invalid opening, saves and reopens a creation, checks the compiled wall and
+pickup in Survival, edits and replays it in Tally, then lets real CPU bombs
+score and end the match. It checks both return routes and that playtesting
+never saves draft edits. Run it after a source build and editor import.
+
+```sh
+dotnet run --project tests/Bomber.Game.Tests -- --forge
+dotnet run --project tests/Bomber.Client.Tests -- --forge
+python3 tools/playtest/run.py --scenario forge-workshop --headless
+python3 tools/playtest/run.py --scenario forge-workshop
+```
+
+The runner owns a disposable `forge-library` under the journey output.
+Headless checks exercise keyboard controls and authority, while the windowed
+run also drives a mouse paint and captures the editor, battle and Results.
+Inspect `summary.json`, `trace.jsonl`, and the render captures separately.
+
 The windowed `free-camera` journey opens the view through Pause, checks the
 fixed battle camera, input, follow, and HUD removal, then resumes the same
 local match. `free-camera-online` uses an independent loopback server and a
@@ -544,12 +562,19 @@ maximum-level blasts, with expired-blast controls, hearts, owner attribution and
 original-cover/red-piercing regressions. The missed-hit red witness was a player
 3.30 units from a radius-4 center at age 0.33 seconds who survived because only
 ignition applied damage. Retain this temporal case separately from spatial tests.
+The outward-growth regression places players near, at the rim and beyond the
+blast. It checks the nearer hit at ignition, the rim hit three 30 Hz ticks later
+and the outside survivor for timed, remote and red bombs. A rim player who
+runs out of reach at ignition can escape. A duel verifies that the near hit
+cannot award a win before that same blast reaches the rim.
 
 The `blast-hitbox` native journey uses a seeded four-seat battle on the stock
 Temple. One ordinary aimed, timed throw breaks exposed cover at its face and
 corner, leaves shielded cover standing and credits both player hits to the thrower.
 The corner-hit block and the side-hit player have their centers outside the
-damage sphere. The touchdown and blast captures accompany the live snapshot receipt.
+damage sphere. It checks that the nearer player is hit before the rim player
+and that the visible fireball reaches the rim by its accepted hit snapshot.
+Touchdown, ignition and contact captures accompany the live snapshot receipt.
 
 The journey also walks three humans on the stock Temple, collects
 Remote, pumps/aims/throws and detonates over the victim. It checks the actual blast
@@ -608,6 +633,10 @@ The initial topology failure is retained in ignored task artifacts.
 inputs cross all flights/underpasses, plant beneath the ring, fall into the sea,
 and observe normal three-human play flooding the low and middle levels in order.
 Graphical mode adds battle, oblique and underside inspection captures. The
+ordinary battle-camera captures `up-and-down-low-deck` and
+`up-and-down-pier-behind-ring` check for the lower player's pink gear where
+the crown and near ring would otherwise hide it. Review the nearby upper-deck
+and unobstructed captures for intact footing and walkways. The
 combined graphical suite has a bounded catalog budget (1500 seconds since stage scenery) for the longer journey;
 the QA profile reads that deadline from the catalog, retaining outer cleanup
 headroom. The former hardcoded deadline could interrupt the expanded suite after
@@ -1524,6 +1553,14 @@ additional required tours or frame-rate measurements. The
 [final independent visual review](../history/stage-final-visual-review-20261116.md)
 returned GO and root accepted the corrected native views. Exact archived-client,
 hardware and deployment checks remain separate release gates.
+
+For distant player names, run `python3 tools/playtest/run.py --scenario player-nameplates`
+on a windowed renderer. It checks and captures the names above opening players
+on all eleven maps at each graphics preset. The matched Up & Down High capture
+with depth of field disabled is a control for the rear-rail blur. Inspect the
+captured glyphs, not just the pixel-count assertions. Bright ground captures
+check dark outline contrast, and a resized widescreen Team Battle checks the
+four on-screen team tints against the earlier rendered palette.
 
 ## QA nudge publication ownership (2026-11-16)
 

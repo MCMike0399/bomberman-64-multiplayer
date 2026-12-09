@@ -357,6 +357,25 @@ For popup tests, reach a known endpoint with real keys before testing the next
 movement: prior mouse hover can leave the last item selected. See the
 [native focus guidance](../../tools/playtest/README.md#native-focus-interruptions).
 
+## Forge editor
+
+Mode Select → Forge opens the local creation library. Paint from the left
+palette with a click or focus the board and use WASD or arrows and Enter/Space.
+A mapped controller uses its menu directions and confirm to paint, and its
+shoulders to switch between the board, palette, rules and action bar. Left and
+right change a focused Forge choice in place. Forge does not open embedded
+dropdown windows, which caused root Window signal errors in the Linux export.
+The right pane edits the arena name and rules. Use Undo and Redo on the action bar
+or Ctrl/Cmd+Z and Ctrl/Cmd+Y from the board. Save is explicit and works on drafts
+that are not ready to play. Returning to the library prompts before discarding
+unsaved edits and initially focuses Keep editing.
+
+Playtest does not overwrite a saved creation. The editor stays in memory below
+the normal local battle route, so Back to Forge from Pause or Results preserves
+the draft and its history. Quitting through the pause menu or closing the
+window warns when the draft has unsaved changes. The playtest uses ordinary
+local battle controls.
+
 ## Free Camera
 
 Open **Free camera** from the in-match menu once the arena and players are

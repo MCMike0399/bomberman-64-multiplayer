@@ -21,23 +21,20 @@ public sealed partial class BlastSession
         var y = BombY(bomb);
         PresentBomb("blast", bomb, bomb.OwnerId, bomb.EffectiveLevel);
 
-        // Create hazard sphere.
-        _hazards.Add(new BlastHazard
+        var hazard = new BlastHazard
         {
             Id = NextHazardId(),
             X = bomb.X, Z = bomb.Z, Tier = bomb.Tier, Y = y,
-            Radius = r, IsRed = bomb.IsRed,
+            Radius = r, IsRed = bomb.IsRed, IgnitionTick = _tickCount,
             OwnerId = bomb.OwnerId, OwnerTeam = bomb.OwnerTeam, CoverAtIgnition = _softBlocks.Copy(),
-        });
+        };
+        _hazards.Add(hazard);
 
-        // Resolve visibility before destroying cover: the same explosion cannot remove a shield and
-        // retroactively hit a player behind it. Chain candidates obey hard terrain/cover too.
-        var victims = _players.Values.Where(p => p.InvincibleTimer <= 0 && CanAffect(p, bomb.OwnerId, bomb.OwnerTeam) &&
-            BlastGeometry.HitsPlayer(_stage, _softBlocks, bomb.X, y, bomb.Z, r, p.X, p.Y, p.Z, bomb.IsRed)).ToArray();
+        // Cover and chain reactions still resolve at ignition, before chain visibility can change.
         var chains = _bombs.Where(other => !other.Exploded && other.State != BombState.Carried &&
             InBlast(bomb.X, bomb.Z, y, r + .5f, other.X, other.Z, BombY(other), bomb.IsRed)).ToArray();
         DestroyBlocksInBlast(context, bomb.X, bomb.Z, r, bomb.IsRed, y);
-        foreach (var player in victims) HitPlayer(context, player, "explosion", bomb.OwnerId);
+        DamagePlayersInBlast(context, hazard);
         foreach (var other in chains) ExplodeBomb(context, other);
         // A carried fuse can end overhead; the carrier no longer holds anything to throw.
         foreach (var carrier in _players.Values)
@@ -71,18 +68,28 @@ public sealed partial class BlastSession
         for (var i = _hazards.Count - 1; i >= 0; i--)
         {
             var hazard = _hazards[i];
+            // Ignition already tested the starting radius. The whole tick has not elapsed yet.
+            if (hazard.IgnitionTick == _tickCount) continue;
             hazard.LifeTimer -= dt;
-            if (hazard.LifeTimer <= 0)
+            // TickDelta is rounded to TimeSpan precision, so twelve 30 Hz ticks can leave a sub-microsecond remainder.
+            if (hazard.LifeTimer <= .000001f)
             {
                 _hazards.RemoveAt(i);
                 continue;
             }
-            // The visible bloom remains hazardous, including to players who enter after ignition.
-            // Keep the original cover instead of allowing destroyed shields to expose their occupants.
-            foreach (var player in _players.Values)
-                if (CanAffect(player, hazard.OwnerId, hazard.OwnerTeam) && BlastGeometry.HitsPlayer(_stage, hazard.CoverAtIgnition,
-                    hazard.X, hazard.Y, hazard.Z, hazard.Radius, player.X, player.Y, player.Z, hazard.IsRed))
-                    HitPlayer(context, player, "explosion", hazard.OwnerId);
+            DamagePlayersInBlast(context, hazard);
         }
     }
+
+    private void DamagePlayersInBlast(ISessionContext context, BlastHazard hazard)
+    {
+        float radius = BlastGeometry.RadiusAtAge(hazard.Radius, hazard.Age);
+        foreach (var player in _players.Values)
+            if (BlastCanHit(hazard, radius, player)) HitPlayer(context, player, "explosion", hazard.OwnerId);
+    }
+
+    private bool BlastCanHit(BlastHazard hazard, float radius, BlastPlayer player) =>
+        player.Alive && !player.Ghost && player.InvincibleTimer <= 0 && CanAffect(player, hazard.OwnerId, hazard.OwnerTeam) &&
+        BlastGeometry.HitsPlayer(_stage, hazard.CoverAtIgnition,
+            hazard.X, hazard.Y, hazard.Z, radius, player.X, player.Y, player.Z, hazard.IsRed);
 }

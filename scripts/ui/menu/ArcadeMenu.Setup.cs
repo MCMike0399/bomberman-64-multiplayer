@@ -20,6 +20,7 @@ public partial class ArcadeMenu
         var local=Mode(menu,"Local Battle","Up to eight bombers, one screen",()=>Navigation?.Invoke("Roster"),StudioTheme.Clay,PlaqueEmblem.Bomb);
         var online=Mode(menu,"Online Battle","Rooms, codes and quick play",()=>Navigation?.Invoke("Online"),StudioTheme.Teal,PlaqueEmblem.Globe);
         var tutorial=Mode(menu,"Tutorial",$"{TutorialCourse.Lessons.Count} short lessons",()=>Navigation?.Invoke("Tutorial"),StudioTheme.Slate,PlaqueEmblem.Star);
+        var forge=Mode(menu,"Forge","Build arenas and make your own rules",()=>Navigation?.Invoke("Forge"),new Color("785274"),PlaqueEmblem.Star);forge.Name="OpenForge";
         // Secondary destinations share one row of small paper keys instead of a trailing list.
         var extras=StudioTheme.Row(menu,14);extras.Alignment=BoxContainer.AlignmentMode.Center;
         Button Extra(string text,string name,string page)
@@ -43,7 +44,7 @@ public partial class ArcadeMenu
         StudioTheme.Text(badge,"NEW",13,StudioTheme.Ink).MouseFilter=MouseFilterEnum.Ignore;
         _updateBadge=badge;
         var quit=StudioTheme.Quiet(StudioTheme.Button(screen,"Quit",()=>Navigation?.Invoke("Quit")));quit.Name="OpenQuit";quit.Position=new(1215,62);quit.Size=new(140,48);
-        RegisterNavigation("Modes",[quit],[practice,controls,settings,updates],[local,online,tutorial]);
+        RegisterNavigation("Modes",[quit],[practice,controls,settings,updates],[local,online,tutorial,forge]);
     }
 
     private void BuildControls()

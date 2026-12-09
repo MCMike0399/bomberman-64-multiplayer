@@ -155,6 +155,7 @@ public partial class GameRoot : Node3D
             if(fixture is not null&&Path.IsPathFullyQualified(fixture))PreferencesPath=fixture;
             if(output is not null&&Path.IsPathFullyQualified(output))_smokeOutput=output;
         }
+        ConfigureForge(args);
         _preferences=PlayerPreferences.Load(PreferencesPath);ControllerHub.Current.Controls=_preferences.Controls;_menu.ConfigurePreferences(_preferences);_menu.TutorialProgress(_preferences.CompletedTutorials);ApplyPreferences();
         var savedPreferences=_preferences;string savedPath=PreferencesPath;
         ApplicationShutdown.Current.ConfigureSave(()=>
@@ -271,7 +272,7 @@ public partial class GameRoot : Node3D
             // Opened from Controls or Settings (including the in-game menu); Back returns there.
             case "Bindings":ControllerHub.Current.TesterActive=false;_router.ShowOverlay("Bindings");ShowOverlay("Bindings",restoreFocus);return;
         }
-        if(screen is not ("Modes" or "Tutorial" or "Controls" or "Roster" or "Setup" or "Practice" or "HostSetup" or "Online" or "Lobby" or "Match" or "Results"))throw new ArgumentException("Unknown screen.",nameof(screen));
+        if(screen is not ("Modes" or "Tutorial" or "Controls" or "Roster" or "Setup" or "Practice" or "HostSetup" or "Online" or "Lobby" or "Match" or "Results" or ForgeScreen))throw new ArgumentException("Unknown screen.",nameof(screen));
         // Session screens shown without a session (QA page audits) are ordinary pages.
         if(SessionScreen(screen)&&_session!=null)_router.EnterSession(screen);else _router.Open(screen);
         ShowPage(screen,restoreFocus,back:false);
@@ -301,7 +302,7 @@ public partial class GameRoot : Node3D
     private void ShowOverlay(string screen,bool restoreFocus)
     {
         ScreenName=screen;_hud.Visible=false;_menu.SetOverlay(_session!=null&&LatestState!=null);_menu.Visible=true;
-        if(screen=="Quit")_menu.ShowQuit(_session!=null,restoreFocus);else _menu.ShowScreen(screen,restoreFocus);
+        if(screen=="Quit")_menu.ShowQuit(_session!=null,restoreFocus,_menu.Forge.HasUnsavedChanges);else _menu.ShowScreen(screen,restoreFocus);
     }
 
     private void ShowRoomEditor(bool restoreFocus)
@@ -314,6 +315,7 @@ public partial class GameRoot : Node3D
     /// <summary>One Back press: closes the top overlay, leaves a session for its origin, or steps back a page.</summary>
     public void Back()
     {
+        if(ScreenName==ForgeScreen){_menu.Forge.RequestBack();return;}
         if(_connecting&&_router.Top.Layer!=RouteLayer.Overlay)
         {CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
         if(_session is LocalSession&&_router.Top==new MenuRoute("Results",RouteLayer.Session)){ContinueAfterResults();return;}
@@ -438,7 +440,7 @@ public partial class GameRoot : Node3D
     private void ShowPauseMenu(bool restoreFocus)
     {
         ScreenName="Pause";_hud.Visible=false;_menu.SetOverlay(LatestState!=null);_menu.Visible=true;
-        _menu.ShowPause(_session is NetworkSession,_trainingSession,CanOpenFreeCamera,_tutorialLessonId,restoreFocus);
+        _menu.ShowPause(_session is NetworkSession,_trainingSession,CanOpenFreeCamera,_tutorialLessonId,restoreFocus,InForgePlaytest);
     }
     private void ResumeGame(){_session?.ReleaseInputs();ControllerHub.Current.RearmControls();Present(_router.Dismiss("Pause"));}
     private void ShowPartyResults()
@@ -600,9 +602,9 @@ public partial class GameRoot : Node3D
                     break;
                 case "sys.lobby":_lobby=data.Clone();_menu.ShowLobby(_lobby,session.JoinCode,session.Status);break;
                 case "sys.ended":
-                    _result=data.Clone();_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,_result);break;
+                    _result=data.Clone();_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,_result,forgePlaytest:InForgePlaytest);break;
                 case "sys.closed":
-                    if(ScreenName!="Results"){_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,data);}break;
+                    if(ScreenName!="Results"){_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,data,forgePlaytest:InForgePlaytest);}break;
                 case "sys.error":
                     if(data.TryGetProperty("message",out var message))_menu.Notice(message.GetString()??"Connection error.");break;
             }
@@ -659,5 +661,5 @@ public partial class GameRoot : Node3D
     }
 
     public void RequestQuit(int exitCode=0)=>ApplicationShutdown.Current.RequestQuit(exitCode);
-    public override void _ExitTree(){DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}
+    public override void _ExitTree(){ApplicationShutdown.Current.ConfigureWindowCloseGuard(null);DisplayModeController.Current.Changed-=SaveDisplayShortcut;CancelConnection();ReleaseSession();}
 }

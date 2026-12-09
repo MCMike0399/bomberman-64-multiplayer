@@ -4,6 +4,7 @@ using Bomber.Game.Matches;
 using Bomber.Game.Tutorial;
 using System.Text.Json;
 using BlastCircuit.Arena;
+using BlastCircuit.Forge;
 using BlastCircuit.InputDevices;
 using BlastCircuit.Rendering;
 namespace BlastCircuit.UI.Menu;
@@ -101,6 +102,8 @@ public partial class ArcadeMenu : Control
     private DateTimeOffset? _countdown;
     private readonly List<Button> _onlineButtons=[];
     private PromptBar _inputFooter=null!;
+    private Control _menuFooter=null!;
+    internal ForgeEditor Forge {get;private set;}=null!;
     public int HumanCount => _practice?1:_localPlayers.Roster.Humans;
     public int[] PlayerAppearances => _practice?new[]{_localPlayers.Roster.AuthorityAppearances().FirstOrDefault()}:_localPlayers.Roster.AuthorityAppearances();
     public object ArenaPreparationDiagnostics=>_background.PreparationDiagnostics;
@@ -122,7 +125,10 @@ public partial class ArcadeMenu : Control
         _background=new ArcadeBackdrop();AddChild(_background);_background.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         _content=new Control();AddChild(_content);_content.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         BuildModes();BuildTutorial();BuildControls();BuildRoster();BuildSetup();BuildTeams();BuildAdvanced();BuildOnline();BuildLobby();BuildResults();BuildSettings();BuildUpdates();BuildBindings();BuildPause();BuildQuit();
+        var forge=Screen("Forge");
+        Forge=new ForgeEditor {Name="ForgeEditor"};forge.AddChild(Forge);Forge.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var footer=new HBoxContainer {AnchorTop=1,AnchorBottom=1,AnchorRight=1,OffsetTop=-58,OffsetBottom=-14,OffsetLeft=58,OffsetRight=-58,Alignment=BoxContainer.AlignmentMode.Center};AddChild(footer);
+        _menuFooter=footer;
         // Prompts sit on a soft charcoal pill so they read over any part of the diorama.
         var prompts=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore,SizeFlagsVertical=SizeFlags.ShrinkCenter};
         var pill=StudioTheme.Panel(new Color(StudioTheme.Night,.72f),new Color(StudioTheme.Edge,.8f),1,22,0);pill.ContentMarginLeft=pill.ContentMarginRight=16;pill.ContentMarginTop=6;pill.ContentMarginBottom=8;
@@ -158,7 +164,8 @@ public partial class ArcadeMenu : Control
     }
     public void ShowScreen(string screen,bool restoreFocus=false)
     {
-        _background.Visible=screen is not ("Pause" or "Settings" or "Updates" or "Bindings" or "Quit") || !_overlayBackground;
+        _background.Visible=screen!="Forge"&&(screen is not ("Pause" or "Settings" or "Updates" or "Bindings" or "Quit") || !_overlayBackground);
+        _menuFooter.Visible=screen!="Forge";
         if(screen=="Bindings"&&_screen!="Bindings")_bindings.Open();
         // Compact overlays keep the diorama framing of the page beneath them.
         if(screen is not ("Quit" or "Updates"))_background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();
@@ -185,7 +192,11 @@ public partial class ArcadeMenu : Control
         if(screen=="Roster"){_localPlayers.BotDifficulty=_difficulty.Selected+1;_localPlayers.Refresh();}
         foreach(var pair in _screens)pair.Value.Visible=pair.Key==_screen;
         int focusRevision=++_focusRevision;
-        Callable.From(()=>{if(IsVisibleInTree()&&_focusRevision==focusRevision)FocusScreen(restoreFocus);}).CallDeferred();
+        Callable.From(()=>
+        {
+            if(!IsVisibleInTree()||_focusRevision!=focusRevision)return;
+            if(screen=="Forge")Forge.ShowWorkshop(restoreFocus);else FocusScreen(restoreFocus);
+        }).CallDeferred();
         UpdateInputFooter();
         if(screen is "Setup" or "Practice" or "HostSetup" or "RematchSetup")ArenaDialShown?.Invoke(restoreFocus);
     }

@@ -1,53 +1,13 @@
 using Godot;
 using Bomber.Game.Simulation.Stages;
 using BlastCircuit.Rendering;
-using BlastCircuit.Arena.Models;
 using static BlastCircuit.Rendering.ArtGeometry;
 
 namespace BlastCircuit.Arena.Stages;
 
 public partial class TempleStageView
 {
-    private ShaderMaterial? _nearWallStone, _nearWallCap;
-    private readonly Vector4[] _courtCutaways = new Vector4[8];
-    private int _courtCutawayCount;
     private float _castleDeckHeight;
-
-    internal void UpdateTopRulesCutaways(Camera3D camera, List<BomberModel> bombers)
-    {
-        if (_nearWallStone is null || _nearWallCap is null) return;
-
-        Vector2 viewport = camera.GetViewport().GetVisibleRect().Size;
-        if (viewport.X <= 0 || viewport.Y <= 0) return;
-
-        int count = 0;
-        foreach (var bomber in bombers)
-        {
-            if (bomber.Position.Z < Depth - 6
-                || bomber.Position.Y >= _castleDeckHeight || camera.IsPositionBehind(bomber.GlobalPosition))
-                continue;
-            Vector3 center = bomber.ToGlobal(new(0, .70f, 0));
-            Vector2 screen = camera.UnprojectPosition(center);
-            float halfWidth = camera.UnprojectPosition(center + camera.GlobalBasis.X * (.92f * bomber.Scale.X)).X - screen.X;
-            float halfHeight = screen.Y - camera.UnprojectPosition(center + camera.GlobalBasis.Y * (1.07f * bomber.Scale.Y)).Y;
-            _courtCutaways[count++] = new(screen.X / viewport.X, screen.Y / viewport.Y,
-                viewport.X / halfWidth, viewport.Y / halfHeight);
-            if (count == _courtCutaways.Length) break;
-        }
-
-        if (count > 0)
-        {
-            Vector3 eye = camera.GetCameraTransform().Origin;
-            _nearWallStone.SetShaderParameter("court_cutaway_eye", eye);
-            _nearWallCap.SetShaderParameter("court_cutaway_eye", eye);
-            _nearWallStone.SetShaderParameter("court_cutaways", _courtCutaways);
-            _nearWallCap.SetShaderParameter("court_cutaways", _courtCutaways);
-        }
-        if (_courtCutawayCount == count) return;
-        _nearWallStone.SetShaderParameter("court_cutaway_count", count);
-        _nearWallCap.SetShaderParameter("court_cutaway_count", count);
-        _courtCutawayCount = count;
-    }
 
     /// <summary>Original procedural castle art. Thin bridge slabs leave the lower floor visible.</summary>
     private void BuildTopRules()
@@ -66,11 +26,9 @@ public partial class TempleStageView
         var stone = CastleStone(coping: false);
         var cap = CastleStone(coping: true);
         _castleWallMaterial = stone;
-        if (IncludeScenery)
-        {
-            _nearWallStone = CastleStone(coping: false, cutaway: true);
-            _nearWallCap = CastleStone(coping: true, cutaway: true);
-        }
+        var nearWallStone = IncludeScenery ? CastleStone(coping: false, cutaway: true) : stone;
+        var nearWallCap = IncludeScenery ? CastleStone(coping: true, cutaway: true) : cap;
+        if (IncludeScenery) _cutawayMaterials.AddRange([nearWallStone, nearWallCap]);
         var slate = _art.Color(new("414651"));
         var inset = _art.Color(new("6b6654"));
         var gold = _art.Color(new("a47e33"), .45f);
@@ -100,8 +58,8 @@ public partial class TempleStageView
             int kind = cell.GetProperty("k").GetInt32();
             float tier = cell.GetProperty("t").GetSingle();
             bool nearRim = z >= Depth - 2;
-            var wallStone = nearRim ? _nearWallStone ?? stone : stone;
-            var wallCap = nearRim ? _nearWallCap ?? cap : cap;
+            var wallStone = nearRim ? nearWallStone : stone;
+            var wallCap = nearRim ? nearWallCap : cap;
             if (kind == (int)CellKind.Pillar)
             {
                 // Rear and side battlements frame the castle; the near wall stays low for visibility.

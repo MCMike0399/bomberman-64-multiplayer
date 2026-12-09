@@ -9,6 +9,7 @@ public partial class ApplicationShutdown : Node
 {
     public static ApplicationShutdown Current {get;private set;}=null!;
     private Func<bool>? _save;
+    private Func<bool>? _guardWindowClose;
     private string? _cleanup;
     private string _report="";
     private Window _window=null!;
@@ -24,7 +25,11 @@ public partial class ApplicationShutdown : Node
         _report=Path.Combine(output is not null&&Path.IsPathFullyQualified(output)?output:OS.GetUserDataDir(),"shutdown.json");
     }
     public void ConfigureSave(Func<bool> save,string? cleanup){_save=save;_cleanup=cleanup;}
-    private void CloseRequested()=>RequestQuit(0);
+    public void ConfigureWindowCloseGuard(Func<bool>? guard) => _guardWindowClose=guard;
+    private void CloseRequested()
+    {
+        if(_guardWindowClose?.Invoke()!=true)RequestQuit(0);
+    }
     public void RequestQuit(int exitCode=0)
     {
         if(!_attempted)Prepare();

@@ -136,6 +136,13 @@ ID while snapshots still advertise it, including during the frozen finish.
 The `round-ending` journey checks that a deciding bomb plays once and fades
 during both round and match announcements.
 
+Victory uses the shared bomber rig. The arena plays one planted crouch, hop,
+landing and one-handed cheer for the accepted winner. Results repeats that
+move with a short rest and no idle hover over the dais. The clip leaves the
+gameplay root and leg geometry unchanged. A carrying winner keeps both hands
+on the grip. Use `round-ending` for the battle and dais poses, `reticle` for a carried bomb, and
+`results` for the CPU winner's suit and Results navigation.
+
 ## Free Camera
 
 The [free camera](../../scripts/arena/ArenaView.FreeCamera.cs) uses a second
@@ -468,6 +475,13 @@ The implementation is original shader/material work; nothing is copied.
   standing-character extents. Camera changes remeasure the bounds.
   Aerial perspective stays off: a camera
   looking down would sample the dark lower sky and grey the sea. Blur is off on Low.
+- **Player nameplates.** The ordinary battle camera projects the rendered player
+  anchors onto a native-resolution canvas below the HUD. High's diorama blur
+  reads the background behind a tag, so drawing names after the 3D pass keeps
+  them sharp even over distant water. The canvas retains the model's anchors
+  and matches the former on-screen team palette and dark outline. A floor for ordinary tag sizes improves
+  distant readability without removing the existing long-name width limit.
+  Free Camera hides player names.
 - **Lacquered toys.** `ArtMaterials.Toy` adds a thin clear coat and a soft light rim to
   characters, bombs and pickups. Geometry, proportions and animation are untouched.
   The shared finish uses gentler specular highlights (.35) and coat (.35 strength,
@@ -592,6 +606,13 @@ The setting as a place with a specific purpose draws on [Bomberman '94's Kura Ku
 and [Saturn Bomberman's MeanieLand amusement park](https://manualzz.com/doc/23194932/sega-saturn-bomberman-video-game-instruction-manual).
 
 ### Up & Down suspended arena (2026-10-24)
+
+Up & Down uses the Top Rules dithered cutaway to keep living players readable
+below the raised routes. The ring, crown, bridges and flights only open in
+front of the rendered player and above their feet, so the lower floor and
+background routes remain intact. Paving and decorative inlays use the same
+opening. The effect follows the current camera, keeps full shadows, and does
+not run in the menu miniature or change collision.
 
 [Stage contract](../up-and-down.md), [original references](../up-and-down-research.md).
 `TempleStageView.UpAndDown.cs` builds pale stone piers, recessed square friezes,
@@ -996,7 +1017,9 @@ The one body is now a lumpy, noise-boiled toon sphere with crisp bands. Its band
 run from an ember rim through orange and yellow to a white-hot center. The layer
 order follows:
 
-1. a damped-spring pop, about 4% past full size;
+1. the outward part of the damped spring, from 35% to full size in about
+   0.10 seconds. The main body and faint danger shell use the same growth
+   as player damage, with no overshoot while active;
 2. a short white flash;
 3. a spinning camera-facing star, pulled toward the camera so terrain cannot clip it;
 4. a fresnel shock rim;

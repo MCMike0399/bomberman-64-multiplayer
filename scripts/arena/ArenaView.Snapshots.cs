@@ -77,13 +77,12 @@ public partial class ArenaView
             var color=Colors[Math.Clamp(appearance,0,Colors.Length-1)];
             if(!_entities.TryGetValue(id,out var node))
             {
-                node=new BomberModel(_art,color,PlayerNames.Display(p.GetProperty("name").GetString(),slot));_dynamic.AddChild(node);_entities[id]=node;node.Position=PositionOf(p);
+                var model=new BomberModel(_art,color,PlayerNames.Display(p.GetProperty("name").GetString(),slot));
                 var team = TeamIdentity.Read(p);
-                foreach (var label in node.GetChildren().OfType<Label3D>())
-                {
-                    label.Layers = BattleAnnotationLayer;
-                    if (team != BattleTeam.None) label.Modulate = TeamIdentity.Color(team);
-                }
+                // Keep the model-owned pose and ghost visibility, but draw the glyphs on the canvas.
+                model.Nameplate.Layers = 0;
+                model.Nameplate.Modulate = NameplateFill(team);
+                _dynamic.AddChild(model);_entities[id]=node=model;node.Position=PositionOf(p);
             }
             if (!ghost) _livingBombers.Add((BomberModel)node);
             ((BomberModel)node).SetSuitColor(color);
@@ -138,9 +137,14 @@ public partial class ArenaView
         {
             string id=h.GetProperty("id").GetString()!;
             _snapshotHazards.Add(id);
-            if(_explosions.ContainsKey(id))continue;
+            float age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
+            if(_explosions.TryGetValue(id,out var existing))
+            {
+                if(GodotObject.IsInstanceValid(existing))existing.ObserveAge(age);
+                continue;
+            }
             float y=h.TryGetProperty("y",out var yValue)?yValue.GetSingle()*TempleStageView.HeightScale:_terrain.Surface(F(h,"x"),F(h,"z"));
-            float radius=F(h,"r"),age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
+            float radius=F(h,"r");
             bool red=h.TryGetProperty("red",out var redValue)&&redValue.GetBoolean();
             bool reducedDetail=_explosions.Count>=16&&_explosions.Values.Count(GodotObject.IsInstanceValid)>=16;
             var blast=new ExplosionView(_art,radius,red,age,reducedDetail){Position=new(F(h,"x"),y+.3f,F(h,"z"))};

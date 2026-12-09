@@ -5,6 +5,26 @@ bot navigation or difficulty. Use the source links for current constants; iterat
 documents explain why a rule exists and may describe superseded behavior.
 For keys, prompts and device input, read [input and UI](input-and-ui.md).
 
+## Forge creations
+
+[ForgeCompiler](../../src/Bomber.Game/Forge/ForgeCompiler.cs) validates a versioned
+map and rules document and compiles it to a fresh `StageLayout`. The authored
+terrain, ordered spawns, fixed crates and opening items use ordinary battle
+rules. Painted pickups stay available until collected or destroyed instead of
+expiring like crate drops. Ramp validation and opening paths use the same edge
+crossings as the simulation. Invalid drafts can be saved but never started.
+
+`LocalMatch.StartForge` is the only product entry point for a compiled creation.
+It starts one local human and one to seven CPUs. Forge IDs never enter room
+settings, arena discovery or the peer protocol. Survival shares the existing
+elimination, ghost and closing-wall rules. [TallyRound](../../src/Bomber.Game/Simulation/Rules/TallyRound.cs)
+owns points and respawn deadlines for Tally. Credited rival eliminations score.
+Self and environmental deaths do not. The first to the target wins, or a
+unique leader wins at time. If both reach the target on the same tick, the
+first credited elimination processed wins. A timed tie ends in a draw. Tally
+has no ghosts or Hurry and respawns through the normal protected local spawn
+recovery.
+
 ## Field of Grass (2026-11-15 source work)
 
 [Stage contract and inspected references](../field-of-grass.md) own the grassy valley,
@@ -373,8 +393,12 @@ and the input guide; older iteration tables are historical.
   Intervening cover shields against a normal blast, even when the shield breaks.
   A clear path around the shield can reach an exposed corner. Bomb chains use a
   separate proximity check.
-- Explosion damage persists for the accepted 0.4-second hazard window, including
-  players entering after ignition. The same collision cylinder and heart/respawn
+- Player damage expands with the main fireball from 35% of the maximum radius
+  at ignition to full size about 0.10 seconds later. The reached volume remains
+  dangerous through the 0.4-second window, including to players entering after
+  ignition. Cover breakage and bomb chains still use full reach at ignition.
+  A last-standing result waits if an unfinished bloom could still hit an
+  exposed survivor. The same collision cylinder and heart/respawn
   protection apply on every tick; the original owner retains kill credit. Each
   hazard retains cover at ignition so destroying a shield cannot expose players
   to that same blast later in its bloom. Red blasts still pierce soft cover.

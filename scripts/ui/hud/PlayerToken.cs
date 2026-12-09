@@ -17,13 +17,16 @@ public partial class PlayerToken : Control
     public string BombType {get;set;}="normal";
     public bool Focus {get;set;}
     public int WinTarget {get;set;}=2;
+    public int TallyTarget {get;set;}
+    public int TallyPoints {get;set;}
+    public int RespawnSeconds {get;set;}
     public TokenStatus Status {get;set;}
     private int _wins=-1;
     private float _pop;
     private BomberPortrait _portrait=null!;
     private DisplayState? _displayed;
     private readonly record struct DisplayState(Color Suit,BattleTeam Team,string Tag,string Name,int Bombs,int Fire,bool Red,bool Remote,
-        bool Heart,string BombType,bool Focus,int WinTarget,TokenStatus Status,int Wins);
+        bool Heart,string BombType,bool Focus,int WinTarget,TokenStatus Status,int Wins,int TallyTarget,int TallyPoints,int RespawnSeconds);
     public int Wins {get=>Math.Max(0,_wins);set{if(_wins>=0&&value>_wins){_pop=1;SetProcess(true);}_wins=value;}}
     public override void _Ready()
     {
@@ -33,7 +36,7 @@ public partial class PlayerToken : Control
     }
     public void Refresh()
     {
-        var state=new DisplayState(Suit,Team,Tag,PlayerName,Bombs,Fire,Red,Remote,Heart,BombType,Focus,WinTarget,Status,Wins);
+        var state=new DisplayState(Suit,Team,Tag,PlayerName,Bombs,Fire,Red,Remote,Heart,BombType,Focus,WinTarget,Status,Wins,TallyTarget,TallyPoints,RespawnSeconds);
         if(_displayed==state)return;
         _displayed=state;
         if(_portrait!=null)
@@ -56,16 +59,29 @@ public partial class PlayerToken : Control
         string tag=Team==BattleTeam.None?Tag:$"{TeamIdentity.Mark(Team)} {Tag}";
         Color tagColor=Team==BattleTeam.None?(outOfRound?ArcadeTheme.Muted:ArcadeTheme.Gold):TeamIdentity.Color(Team);
         Outlined(display,new(8,61),Fit(display,tag,13,Size.X-16),13,tagColor,5);
-        // Wins: one star per point toward the target; the newest star pops when earned.
-        // Win stars are pinned along the plate's top edge, clear of the number and name.
-        int stars=Math.Clamp(Math.Max(WinTarget,Wins),1,5);const float step=13;
-        for(int i=0;i<stars;i++)
+        if(TallyTarget>0)
         {
-            var center=new Vector2(Size.X-14-(stars-1-i)*step,16);
-            float scale=i==Wins-1?1+Mathf.Sin(_pop*Mathf.Pi)*.8f:1;
-            ArcadeIcons.Star(this,center,5.4f*scale,i<Wins?ArcadeTheme.Gold:new Color("4a403c"));
+            string score=$"{TallyPoints}/{TallyTarget}";
+            float width=display.GetStringSize(score,HorizontalAlignment.Left,-1,15).X;
+            Outlined(display,new(Size.X-9-width,22),score,15,ArcadeTheme.Gold,5);
         }
-        if(outOfRound){Stamp("Out",ArcadeTheme.Red,-.14f);return;}
+        else
+        {
+            // Round wins pop as stars along the plate's top edge.
+            int stars=Math.Clamp(Math.Max(WinTarget,Wins),1,5);const float step=13;
+            for(int i=0;i<stars;i++)
+            {
+                var center=new Vector2(Size.X-14-(stars-1-i)*step,16);
+                float scale=i==Wins-1?1+Mathf.Sin(_pop*Mathf.Pi)*.8f:1;
+                ArcadeIcons.Star(this,center,5.4f*scale,i<Wins?ArcadeTheme.Gold:new Color("4a403c"));
+            }
+        }
+        if(outOfRound)
+        {
+            if(RespawnSeconds>0)Badge($"In {RespawnSeconds}s",ArcadeTheme.Gold);
+            else Stamp("Out",ArcadeTheme.Red,-.14f);
+            return;
+        }
         if(Status==TokenStatus.Alive)Outlined(body,new(58,43),Fit(body,PlayerName,13,Size.X-64),13,ArcadeTheme.Cream,4);
         float y=80;
         ArcadeIcons.Bomb(this,new(16,y),6.5f,new Color("5a5160"),.55f);

@@ -26,7 +26,10 @@ public partial class BomberModel : Node3D
     public void RecoveryPose(bool held,bool airborne){_heldVictim=held;_airborne=airborne;}
     private float _dropPulse;
     public float PlacementPose=>_dropPulse;
-    private float _time,_walkPhase,_speed,_carryBlend,_pumpPulse,_throwPulse,_kickPulse,_liftPulse,_deathPulse,_victoryPulse;
+    private float _time,_walkPhase,_speed,_carryBlend,_pumpPulse,_throwPulse,_kickPulse,_liftPulse,_deathPulse;
+    internal const float VictoryDuration=1.42f;
+    private float _victoryAge=VictoryDuration;
+    internal bool VictoryActive=>_victoryAge<VictoryDuration;
     private int _charge;
     private readonly ArtMaterials _art;
     private readonly List<MeshInstance3D> _suitParts=[],_torsoParts=[];
@@ -107,7 +110,7 @@ public partial class BomberModel : Node3D
             case "knockdown":case "player-land":_impactPulse=1;break;
             case "recover":case "player-release":_recoverPulse=1;break;
             case "player-grab":_liftPulse=1;break;
-            case "win":case "victory":_victoryPulse=1;break;
+            case "win":case "victory":_victoryAge=0;break;
         }
     }
     public BomberModel(ArtMaterials art,Color color,string name)
@@ -320,20 +323,20 @@ public partial class BomberModel : Node3D
         float drop=Mathf.Sin(_dropPulse*Mathf.Pi);
         _kickWindupRemaining=Mathf.Max(0,_kickWindupRemaining-dt);
         _kickPulse=Mathf.MoveToward(_kickPulse,0,dt/.22f);_liftPulse=Mathf.MoveToward(_liftPulse,0,dt*3.2f);
-        _deathPulse=Mathf.MoveToward(_deathPulse,0,dt*1.8f);_victoryPulse=Mathf.MoveToward(_victoryPulse,0,dt*.7f);
+        _deathPulse=Mathf.MoveToward(_deathPulse,0,dt*1.8f);
         _impactPulse=Mathf.MoveToward(_impactPulse,0,dt/.28f);_recoverPulse=Mathf.MoveToward(_recoverPulse,0,dt/.45f);
         float pump=Mathf.Sin(_pumpPulse*Mathf.Pi),toss=Mathf.Sin(_throwPulse*Mathf.Pi);
         float kickTime=1-_kickPulse;
         float kick=_kickWinding?-.5f*(1-Mathf.Clamp(_kickWindupRemaining/(4f/30f),0,1)):
             _kickPulse<=0?0:1-Mathf.SmoothStep(0,1,kickTime);
-        float lift=Mathf.Sin(_liftPulse*Mathf.Pi),death=Mathf.Sin(_deathPulse*Mathf.Pi),victory=Mathf.Sin(_victoryPulse*Mathf.Pi);
+        float lift=Mathf.Sin(_liftPulse*Mathf.Pi),death=Mathf.Sin(_deathPulse*Mathf.Pi);
         var leftStep=FootStride(_walkPhase);var rightStep=FootStride(Mathf.PosMod(_walkPhase+.5f,1));
         float walk=(rightStep.Reach-leftStep.Reach)*.5f*_speed;
         float idle=(1-_speed)*(1-_carryBlend)*(1-death);
         float breath=BomberPresentationMath.IdleWave(_time*2.35f)*idle;
         float sway=BomberPresentationMath.IdleWave(_time*1.2f)*idle;
         _downBlend=Mathf.MoveToward(_downBlend,(_stunned||_heldVictim||_airborne)&&!_ghost?1:0,dt*8);
-        float action=Mathf.Max(Mathf.Abs(kick)*2,Mathf.Max(drop,Mathf.Max(toss,Mathf.Max(lift,Mathf.Max(death,Mathf.Max(victory,pump))))));
+        float action=Mathf.Max(Mathf.Abs(kick)*2,Mathf.Max(drop,Mathf.Max(toss,Mathf.Max(lift,Mathf.Max(death,pump)))));
         float freeStride=_speed*(1-_carryBlend*.45f)*(1-_downBlend)*(1-Mathf.Clamp(action,0,1));
         // A bouncy scamper: squash just after each heel strike, rise through
         // push-off into a brief airborne beat, then drop into the next contact.
@@ -370,13 +373,13 @@ public partial class BomberModel : Node3D
         _leftArm.Scale=new(1,1+_carryBlend*.8f,1);_rightArm.Scale=new(1,1+_carryBlend*.8f,1);
         // Forward swings reach higher and cross in toward the chest; back swings stay short.
         float leftReach=-.8f*swingLeft-.25f*swingLeft*Mathf.Abs(swingLeft),rightReach=-.8f*swingRight-.25f*swingRight*Mathf.Abs(swingRight);
-        float left=Mathf.Lerp(-.1f+leftReach+breath*.025f,-2.9f-pump*.18f,_carryBlend)-toss*1.7f-lift*.2f-victory*2.7f;
-        float right=Mathf.Lerp(-.14f+rightReach-breath*.018f,-2.9f-pump*.18f,_carryBlend)-toss*1.7f-lift*.2f-victory*2.7f;
+        float left=Mathf.Lerp(-.1f+leftReach+breath*.025f,-2.9f-pump*.18f,_carryBlend)-toss*1.7f-lift*.2f;
+        float right=Mathf.Lerp(-.14f+rightReach-breath*.018f,-2.9f-pump*.18f,_carryBlend)-toss*1.7f-lift*.2f;
         _leftArm.Rotation=new(left-kick*.35f,-.07f-swingLeft*.1f,Mathf.Lerp(-.48f+breath*.025f+swingLeft*swingLeft*.14f,-.12f-_charge*.035f,_carryBlend));
         _rightArm.Rotation=new(right+kick*.4f-drop*.45f,.07f+swingRight*.1f,Mathf.Lerp(.50f-breath*.025f-swingRight*swingRight*.14f,.12f+_charge*.035f,_carryBlend));
         float shoulderTurn=(swingLeft-swingRight)*.042f*(1-_carryBlend*.85f);
         // Squash compresses toward the planted boots rather than pushing them through the floor.
-        _body.Position=new(sway*.009f+hipWeight*.024f,bodyHop+suitSquash*.15f+breath*.009f-pump*.08f+lift*.04f+victory*.08f-death*.18f+(_ghost?.18f+Mathf.Sin(_time*3)*.08f:0),0);
+        _body.Position=new(sway*.009f+hipWeight*.024f,bodyHop+suitSquash*.15f+breath*.009f-pump*.08f+lift*.04f-death*.18f+(_ghost?.18f+Mathf.Sin(_time*3)*.08f:0),0);
         _body.Scale=new(1+pump*.06f+suitSquash*.5f,1-pump*.09f-death*.18f-suitSquash,1+pump*.06f+suitSquash*.5f);
         _body.Rotation=new(_lean.Value+low*.03f*freeStride-_carryBlend*_charge*.025f+toss*.12f,-shoulderTurn*.35f,(_stunned?Mathf.Sin(_time*9)*.22f:0)+death*.48f-hipWeight*.05f+walk*.012f+sway*.012f+_bank.Value);
         _body.Position+=new Vector3(0,-drop*.035f,kick*.045f+drop*.018f);
@@ -394,6 +397,7 @@ public partial class BomberModel : Node3D
         _head.Scale=new(1/(1+suitSquash*.5f),1/(1-suitSquash),1/(1+suitSquash*.5f));
         _head.Rotation=new(breath*.025f-_lean.Value*.55f-pump*.08f-headLag*2.2f,glance*.11f-shoulderTurn*.62f+_headTurn.Value,_headRoll.Value-sway*.025f);
         ApplyMishapHead();
+        float victoryHop=ApplyVictoryPose(dt);
         // The antenna ball trails the helmet: starts tip it back, steps make it
         // jiggle, and turns swing it outward before it settles upright again.
         float headPitch=_body.Rotation.X+_head.Rotation.X,headRoll=_body.Rotation.Z+_head.Rotation.Z;
@@ -415,9 +419,39 @@ public partial class BomberModel : Node3D
         float eyeHeight=blinkPhase>4.52f?Mathf.Max(.12f,Mathf.Abs(blinkPhase-4.61f)/.09f):1;
         foreach(var eye in _eyes)eye.Scale=new(1,eyeHeight,1);
         ApplyMishapFace();
-        _nameLabel.Position=new(0,1.87f+_carryBlend*(.65f+_charge*.35f),0);
+        _nameLabel.Position=new(0,1.87f+_carryBlend*(.65f+_charge*.35f)+victoryHop,0);
         Scale=Vector3.One*(_ghost?.85f:1.12f*StatusScale);
         if(_ghost&&_ghostFade>0){_ghostFade=Mathf.MoveToward(_ghostFade,0,dt/1.6f);SetGhostOpacity(_body,GhostTransparency(_ghostFade));}
+    }
+    private float ApplyVictoryPose(float dt)
+    {
+        if(!VictoryActive)return 0;
+        _victoryAge=Mathf.Min(VictoryDuration,_victoryAge+dt);
+        if(_ghost||_downBlend>=1)return 0;
+
+        // A planted load, a quick hop, then a landing squash and one right-hand cheer.
+        float weight=(1-_downBlend)*(1-_speed);
+        float squat=(Beat(0,.10f,.11f,.21f)+.85f*Beat(.54f,.60f,.62f,.75f))*weight;
+        float flight=Mathf.Clamp((_victoryAge-.20f)/.35f,0,1);
+        float hop=.27f*4*flight*(1-flight)*weight;
+        float cheer=Beat(.10f,.33f,.42f,.64f)*weight;
+        float salute=Beat(.64f,.82f,1.10f,VictoryDuration)*weight;
+
+        _body.Position+=Vector3.Up*hop;
+        var squash=new Vector3(1+squat*.06f,1-squat*.14f,1+squat*.06f);
+        _body.Scale*=squash;
+        _head.Scale/=squash;
+        _upperBody.Rotation+=new Vector3(squat*.25f-cheer*.08f,salute*.16f,-salute*.13f);
+        _head.Rotation+=new Vector3(-squat*.13f+cheer*.08f,-salute*.16f,salute*.11f);
+
+        // An accepted carry keeps both mitts on their grip while the body celebrates.
+        float hands=_carrying?0:1-_carryBlend;
+        _leftArm.Rotation+=new Vector3(squat*.25f-cheer*.45f-salute*.19f,0,-cheer*1.64f+salute*.15f)*hands;
+        _rightArm.Rotation+=new Vector3(squat*.25f-cheer*.45f-salute*.93f,0,cheer*1.64f+salute*1.55f)*hands;
+        return hop;
+
+        float Beat(float start,float rise,float fall,float end) =>
+            Mathf.SmoothStep(start,rise,_victoryAge)*(1-Mathf.SmoothStep(fall,end,_victoryAge));
     }
     private static float Bounce(float beat)
     {

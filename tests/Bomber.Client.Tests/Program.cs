@@ -4,6 +4,7 @@ using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 
 if(args.Contains("--menu-router")){Console.WriteLine($"PASS: {MenuRouterChecks.Run()} menu router checks");return;}
+if(args.Contains("--forge")){ForgeLibraryChecks.Run();return;}
 if(args.Contains("--movement-preview")){Console.WriteLine($"PASS: {LocalMovementPreviewChecks.Run()} movement preview checks");return;}
 if(args.Contains("--input-publication-wire")){await InputPublicationWireChecks.Run(args);return;}
 if(args.Contains("--preparation-draw-batch")){await PreparationDrawBatchChecks.Run();return;}
@@ -36,6 +37,7 @@ checks += LocalMovementPreviewChecks.Run();
 checks += FixtureInputPublicationChecks.Run();
 checks += FeedbackSteeringChecks.Run();
 checks += MenuRouterChecks.Run();
+checks += ForgeLibraryChecks.Run();
 foreach (var (alert, expected) in new (object?, string?)[]
 {
     (null, null), ("server-restart", "server-restart"), ("new-alert-code", null), (7, null),

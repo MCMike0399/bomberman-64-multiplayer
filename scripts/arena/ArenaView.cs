@@ -194,6 +194,7 @@ public partial class ArenaView : Node3D
         SetTimeOfDay(TimeOfDay);
         _camera=new Camera3D {Projection=Camera3D.ProjectionType.Perspective,Fov=36,Near=.1f,Far=180,Current=true,Attributes=_cameraAttributes};AddChild(_camera);
         _cameraRig=new BattleCameraRig(_camera);
+        AddNameplateCanvas();
         GetViewport().SizeChanged+=FitCamera;
         VisibilityChanged+=UpdateProcessing;
         UpdateProcessing();
@@ -218,6 +219,7 @@ public partial class ArenaView : Node3D
     {
         ProcessMode=IsVisibleInTree()?ProcessModeEnum.Inherit:ProcessModeEnum.Disabled;
         GetViewport().Disable3D=!IsVisibleInTree();
+        UpdateNameplateVisibility();
         if(!IsVisibleInTree())_audio?.StopAll();
         if(_camera!=null)foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }
@@ -340,7 +342,11 @@ public partial class ArenaView : Node3D
                 model.ApplyGhostPose(host, dt);
             }
             else if(entity is BombModel {CarrierId: { } carrier} bomb&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel actor)
-                bomb.Position=bomb.Position.Lerp(_dynamic.ToLocal(actor.BombSocket),carryBlend);
+            {
+                var socket=_dynamic.ToLocal(actor.BombSocket);
+                // The victory hop is already animated on the render clock, so smoothing it again separates bomb and grip.
+                bomb.Position=actor.VictoryActive?socket:bomb.Position.Lerp(socket,carryBlend);
+            }
         }
         // Finish snapshots can keep advertising a hazard after its effect has faded.
         foreach(var (id,explosion) in _explosions)
@@ -350,8 +356,8 @@ public partial class ArenaView : Node3D
         AdvanceClosure(dt);
         if(_freeCamera?.Current==true)UpdateFreeCamera();
         _shake=Mathf.MoveToward(_shake,0,dt*.6f);_cameraRig.Shake((float)_clock,_shake);
-        if (_stage == BlastStages.TopRules)
-            _terrain?.UpdateTopRulesCutaways(_freeCamera?.Current==true?_freeCamera:_camera, _livingBombers);
+        if (_nameplates.Visible) _nameplates.QueueRedraw();
+        _terrain?.UpdatePlayerCutaways(_freeCamera?.Current==true?_freeCamera:_camera, _livingBombers);
         foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }
     public override void _ExitTree(){if(_cameraRig!=null)GetViewport().SizeChanged-=FitCamera;VisibilityChanged-=UpdateProcessing;}

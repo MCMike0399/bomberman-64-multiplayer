@@ -106,11 +106,13 @@ public partial class PlaytestDriver
         }
         await Go(0,2,rearRail,4);
         await Go(0,11,rearRail,4);await Go(0,11,13,4);await Capture("up-and-down-green-crown");
-        await Go(0,11,14,4);await Go(0,5,14,2);await Go(0,5,10,2);await Go(0,11,10,0);
-        await Capture("up-and-down-low-deck");
+        await Go(0,11,14,4);await Go(0,5,14,2);await Go(0,5,10,2);await Go(0,11,10,0);await Go(0,12,10,0);
+        await UpAndDownHiddenBomberVisible(stonework,"up-and-down-low-deck");
         await Go(0,10,10,0);await Go(0,10,15,0);await Go(0,12,15,0);await Go(0,12,22,0);
         await Capture("up-and-down-low-under-ring");
-        await Go(0,13,22,0);await Go(0,13,10,0);await Go(0,18,10,2);await Go(0,18,22,2);
+        await Go(0,13,22,0);await Go(0,13,10,0);await Go(0,18,10,2);await Go(0,18,19,2);
+        await UpAndDownHiddenBomberVisible(stonework,"up-and-down-pier-behind-ring");
+        await Go(0,18,22,2);
         await Capture("up-and-down-pier-under-ring");
         await Go(0,18,21,2);await Go(0,11,21,0);await Go(0,11,23,0);
         await Go(0,11,9,0);await Go(0,5,9,2);await Go(0,5,21,2);
@@ -191,5 +193,50 @@ public partial class PlaytestDriver
         Check(GrapplePlayer(1).GetProperty("alive").GetBoolean(),"upper ring survives the middle-pier flood");
         await Capture("up-and-down-middle-piers-flooded");
         _root.Back();await Frames(3);
+    }
+
+    private async Task UpAndDownHiddenBomberVisible(Node3D stonework,string capture)
+    {
+        if (_headless) return;
+        await Capture(capture, 8);
+        using var image = Image.LoadFromFile(Path.Combine(_output, capture + ".png"));
+        var camera = GetViewport().GetCamera3D()!;
+        var center = TraversalModel(0).GlobalPosition;
+        var pixelScale = (Vector2)image.GetSize() / camera.GetViewport().GetVisibleRect().Size;
+        var first = camera.UnprojectPosition(center + new Vector3(-.55f, 1.45f, .25f)) * pixelScale;
+        var last = camera.UnprojectPosition(center + new Vector3(.55f, .04f, .25f)) * pixelScale;
+        int CountPinkGear(Image sample)
+        {
+            int count = 0;
+            for (int y = (int)first.Y; y < (int)last.Y; y++)
+            for (int x = (int)first.X; x < (int)last.X; x++)
+            {
+                var color = sample.GetPixel(x, y);
+                // The white bomber's gear is pink, warmer than the violet walkways.
+                if (color.R > color.B + .025f && color.R > color.G + .12f && color.B > color.G + .085f)
+                    count++;
+            }
+            return count;
+        }
+        // Keep the live actor and camera still, disabling only the deck openings.
+        const string openingCount = "court_cutaway_count";
+        var active = AuditDescendants(stonework).OfType<MeshInstance3D>()
+            .Select(mesh => mesh.MaterialOverride).OfType<ShaderMaterial>().Distinct()
+            .Where(material => material.GetShaderParameter("cutaway_foreground_only").AsBool())
+            .Select(material => (Material: material, Count: material.GetShaderParameter(openingCount))).ToArray();
+        string control = capture + "-closed-control";
+        try
+        {
+            foreach (var deck in active) deck.Material.SetShaderParameter(openingCount, 0);
+            await Capture(control, 4);
+        }
+        finally
+        {
+            foreach (var deck in active) deck.Material.SetShaderParameter(openingCount, deck.Count);
+        }
+        using var closed = Image.LoadFromFile(Path.Combine(_output, control + ".png"));
+        int pinkPixels = CountPinkGear(image), closedPixels = CountPinkGear(closed);
+        Event("up-and-down-hidden-bomber-visibility", new {capture, actor = center.ToString(), pinkPixels, closedPixels});
+        Check(pinkPixels >= closedPixels + 20, capture + " reveals the lower player's pink gear through the overhead deck");
     }
 }

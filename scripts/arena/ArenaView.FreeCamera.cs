@@ -26,12 +26,14 @@ public partial class ArenaView
         }
         ResetFreeCamera();
         _freeCamera.MakeCurrent();
+        UpdateNameplateVisibility();
     }
 
     public void CloseFreeCamera()
     {
         _freeCameraTarget = null;
         _camera.MakeCurrent();
+        UpdateNameplateVisibility();
     }
 
     public void ResetFreeCamera()

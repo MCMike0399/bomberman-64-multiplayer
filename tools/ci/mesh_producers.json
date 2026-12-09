@@ -260,7 +260,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 168,
+      "line": 169,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",32),(\"rings\",16))",
       "callSha256": "57225ceddb5e8b543ed40890b4b1af5b932946dd2dbe272ca74e51478f072aa6",
       "domain": "SphereMesh",
@@ -271,7 +271,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:2",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 169,
+      "line": 170,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",24),(\"rings\",12))",
       "callSha256": "845af46ea5dbcbc35d940412e05d399e1d795917552c7079b5166352c752452f",
       "domain": "SphereMesh",
@@ -282,7 +282,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:3",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 170,
+      "line": 171,
       "call": "PrimitiveTemplates.Get(\"QuadMesh\",(\"size\",Vector2.One))",
       "callSha256": "617ae8a1318e6698d2c34bd006d37fc620e4db7899ee67a824c4b02fb35ef7b3",
       "domain": "QuadMesh",
@@ -293,7 +293,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:4",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 171,
+      "line": 172,
       "call": "PrimitiveTemplates.Get(\"PlaneMesh\",(\"size\",Vector2.One))",
       "callSha256": "ffdcc3a55b94e6b430201566ba75e22b36799ea48a148d7d69eef3a87dc726fe",
       "domain": "PlaneMesh",
@@ -304,7 +304,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:5",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 172,
+      "line": 173,
       "call": "PrimitiveTemplates.Get(\"CylinderMesh\",(\"top_radius\",0),(\"bottom_radius\",.19f),(\"height\",1),(\"radial_segments\",3),(\"rings\",1))",
       "callSha256": "8c5af099cd00ede278d0b8545d689578ce8af8f5f6228c8205df98fcc18c38fd",
       "domain": "CylinderMesh",
@@ -315,7 +315,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:6",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 173,
+      "line": 174,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",4),(\"rings\",2))",
       "callSha256": "9447bc691b34b2e44818da6a009ab8d6ba95ed1aeef90aea76c580e66ff1df40",
       "domain": "SphereMesh",
@@ -326,7 +326,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:PrimitiveTemplates.Get:7",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 174,
+      "line": 175,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",8),(\"rings\",4))",
       "callSha256": "d65034447f12948aa13bc00fed63e3fe2299dc3afe5f8166bb4a675e6895a965",
       "domain": "SphereMesh",
@@ -337,7 +337,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:Sphere:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 219,
+      "line": 220,
       "call": "Sphere(this,Vector3.Zero,Vector3.One*radius*2,_boundary)",
       "callSha256": "24ee880ef4e3c24d0e722fb8f1d21dc644e78f7077df4bfb6202295a27bb6bc4",
       "domain": "owned-generator-or-helper"
@@ -345,7 +345,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:flares.SetInstanceTransform:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 320,
+      "line": 331,
       "call": "flares.SetInstanceTransform(i,new Transform3D(basis,direction*_radius*(.7f+.2f*growth)))",
       "callSha256": "f3808079fbe484cbbc6eed4e5712c7be7b486ac183d4f3a4fd8bbfbab945d42b",
       "domain": "owned-generator-or-helper"
@@ -353,7 +353,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:sparks.SetInstanceTransform:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 334,
+      "line": 345,
       "call": "sparks.SetInstanceTransform(i,new Transform3D(t<1?basis:basis.Scaled(Vector3.Zero),position))",
       "callSha256": "81763dba0476ebca953d2bd56c3d9bc51b290ed9d195fd8d7c5dc52a2caad402",
       "domain": "owned-generator-or-helper"
@@ -361,7 +361,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:sparks.SetInstanceCustomData:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 335,
+      "line": 346,
       "call": "sparks.SetInstanceCustomData(i,new Color(1-t,t<1?1:0,0,0))",
       "callSha256": "4ca517a577d2e2d70250895ed265dcf31cc80bddab1003dabf8725da77c400cc",
       "domain": "owned-generator-or-helper"
@@ -369,7 +369,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:puffs.SetInstanceTransform:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 347,
+      "line": 358,
       "call": "puffs.SetInstanceTransform(i,new Transform3D(Basis.Identity.Scaled(Vector3.One*Math.Max(.0001f,size)),position))",
       "callSha256": "8dfeebdc57155c553de3a1e361928f34be13c33e028447ea0b7f8c9cfe1caaee",
       "domain": "owned-generator-or-helper"
@@ -377,7 +377,7 @@
     {
       "id": "scripts/arena/effects/ExplosionView.cs:puffs.SetInstanceCustomData:1",
       "file": "scripts/arena/effects/ExplosionView.cs",
-      "line": 348,
+      "line": 359,
       "call": "puffs.SetInstanceCustomData(i,new Color(Mathf.Lerp(-.1f,1.05f,Mathf.Pow(t,1.6f)),0,0,0))",
       "callSha256": "b3009016e371e8072d0229c1b2d0d17f06f2d6fd93ae986c92d4482fde5c6917",
       "domain": "owned-generator-or-helper"
@@ -524,7 +524,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 128,
+      "line": 131,
       "call": "Sphere(_upperParts,new(0,.722f,0),new(.16f,.065f,.16f),art.Toy(TorsoColor(color),.46f))",
       "callSha256": "53a2177bb703293a1e1a6f7d070238027ef993a57e99d89c16da78dc82aa5dde",
       "domain": "canonical-bomber-library"
@@ -532,7 +532,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 129,
+      "line": 132,
       "call": "RoundedBox(_upperParts,new(0,.405f,.015f),new(.395f,.085f,.34f),dark)",
       "callSha256": "65d27ff9759afa0c49a5f80f3ac76f1025dbcbf84d66c15a226734a33b364b28",
       "domain": "canonical-bomber-library"
@@ -540,7 +540,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 130,
+      "line": 133,
       "call": "RoundedBox(_upperParts,new(0,.41f,.195f),new(.13f,.12f,.055f),gold,.35f)",
       "callSha256": "3ff634010cf050b153a6c75ff67f0b3de04cb854edb047b2a858984edffdad46",
       "domain": "canonical-bomber-library"
@@ -548,7 +548,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:3",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 131,
+      "line": 134,
       "call": "RoundedBox(_upperParts,new(0,.41f,.227f),new(.066f,.06f,.012f),dark,.2f)",
       "callSha256": "fed7f055b1e88cbc3fc5304e02a6dcf90b600f0b6473efb077b0b8695185f859",
       "domain": "canonical-bomber-library"
@@ -556,7 +556,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Cylinder:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 148,
+      "line": 151,
       "call": "Cylinder(_antenna,new(0,.032f,0),.058f,.1f,dark)",
       "callSha256": "a207b7d0b45c554eb5dcbd870d153953d34b9bf80db6672d295a22c07f27916a",
       "domain": "canonical-bomber-library"
@@ -564,7 +564,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 149,
+      "line": 152,
       "call": "Sphere(_antenna,new(0,.116f,0),new(.225f,.225f,.225f),pink)",
       "callSha256": "4d6a0feb8d9cd6802f9adb8c8ee373df99c8e28038661c3e893cf03cf3fa6f6b",
       "domain": "canonical-bomber-library"
@@ -572,7 +572,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:3",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 154,
+      "line": 157,
       "call": "Sphere(arm,new(0,-.073f,0),new(.13f,.19f,.13f),white)",
       "callSha256": "18f089e0e6137cd65440e02f7013e620e2937e80636b5dbce43bc3add42c367e",
       "domain": "canonical-bomber-library"
@@ -580,7 +580,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:4",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 155,
+      "line": 158,
       "call": "RoundedBox(arm,new(0,-.155f,.015f),new(.165f,.04f,.165f),pink,1)",
       "callSha256": "1b949d4b474de6a285808dd0363a4a729a6a00b992bc042c2b4e25b3829cb8a9",
       "domain": "canonical-bomber-library"
@@ -588,7 +588,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:4",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 156,
+      "line": 159,
       "call": "Sphere(arm,new(0,-.22f,.05f),new(.23f,.225f,.245f),pink)",
       "callSha256": "316ca2cf6e666dba6e93673b003f0e802d4ba31f697d4dcbbe2b51a2871ca212",
       "domain": "canonical-bomber-library"
@@ -596,7 +596,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:5",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 157,
+      "line": 160,
       "call": "Sphere(arm,new(arm==_leftArm?.09f:-.09f,-.21f,.12f),new(.105f,.14f,.12f),pink)",
       "callSha256": "ee816fcea19f167c893e202be156814ca9390894182a8c4d72fc1c661468e345",
       "domain": "canonical-bomber-library"
@@ -604,7 +604,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:6",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 162,
+      "line": 165,
       "call": "Sphere(leg,new(0,-.075f,0),new(.15f,.19f,.15f),white)",
       "callSha256": "e21b673d63a489af5540372b9197332623e35396c7812a4c262206dff3e42a46",
       "domain": "canonical-bomber-library"
@@ -612,7 +612,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:7",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 165,
+      "line": 168,
       "call": "Sphere(leg,new(outward*.11f,-.225f,leg==_leftLeg?.055f:.045f),new(.315f,.25f,.38f),pink)",
       "callSha256": "3372123c85662c140f388140c16371287c12e13e7fc4d756bb4a800d3f86a94b",
       "domain": "canonical-bomber-library"
@@ -620,7 +620,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Box:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 171,
+      "line": 174,
       "call": "Box(_stars,new(Mathf.Cos(a)*.42f,0,Mathf.Sin(a)*.42f),new(.13f,.13f,.04f),gold,.02f)",
       "callSha256": "8f49107395db326691a3864c190b39d1293b25dc3c37c88fbec523a900b5a7a1",
       "domain": "canonical-bomber-library"
@@ -628,7 +628,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Cylinder:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 176,
+      "line": 179,
       "call": "Cylinder(this,new(0,.018f,0),.34f,.008f,art.Toy(new Color(.13f,.1f,.08f,.22f)))",
       "callSha256": "53b5bdce6309ceade0e7e15aab41b427751c0fb891914cbadb57c370afea0956",
       "domain": "canonical-bomber-library"
@@ -636,7 +636,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:newSurfaceTool:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 189,
+      "line": 192,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "canonical-bomber-library"
@@ -644,7 +644,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:surface.Commit:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 248,
+      "line": 251,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "canonical-bomber-library"
@@ -652,7 +652,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:newSurfaceTool:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 259,
+      "line": 262,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "canonical-bomber-library"
@@ -660,7 +660,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:surface.Commit:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 289,
+      "line": 292,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "canonical-bomber-library"
@@ -4122,7 +4122,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:1",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 84,
+      "line": 42,
       "call": "Box(this, new(Width / 2f, -.49f, Depth / 2f), new(Width, .9f, Depth), stone)",
       "callSha256": "16e784af02a4ba5da456ceead30be78763420818f5a43a21df342d795277698b",
       "domain": "owned-generator-or-helper"
@@ -4130,7 +4130,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:2",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 95,
+      "line": 53,
       "call": "Box(this, new(Width / 2f, -.055f, Depth / 2f), new(Width - 2, .11f, Depth - 2),\n            new ShaderMaterial { Shader = _castleFloorShader ??= new Shader { Code = CastleFloorShader } })",
       "callSha256": "96c23397facb10b34f1219d8a769e0129ab5e505e294440a9c8411fe1011818a",
       "domain": "owned-generator-or-helper"
@@ -4138,7 +4138,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:3",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 109,
+      "line": 67,
       "call": "Box(this, new(x + .5f, (top - .08f) / 2, z + .5f), new(1, top + .08f, 1), wallStone)",
       "callSha256": "ce0d1043f0990d176acaba8348dd180ccd765a21df6a144225c75e7070271d74",
       "domain": "owned-generator-or-helper"
@@ -4146,7 +4146,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:4",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 110,
+      "line": 68,
       "call": "Box(this, new(x + .5f, top + .04f, z + .5f), new(1.06f, .14f, 1.06f), wallCap, .035f)",
       "callSha256": "39d2b125a72448fff2ab3f4c2bc88b2125d826e35c6dd9a53f4196b55bcd6ed9",
       "domain": "owned-generator-or-helper"
@@ -4154,7 +4154,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:5",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 122,
+      "line": 80,
       "call": "Box(this, new(x + .5f, top / 2, zz), new(.998f, top, 1f / 6), stone)",
       "callSha256": "de09b96d6639ff38ab9894c0e4115e6ebbe0e0f938dd13d12361e8f81cba36be",
       "domain": "owned-generator-or-helper"
@@ -4162,7 +4162,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:6",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 123,
+      "line": 81,
       "call": "Box(this, new(x + .5f, top - .012f, zz), new(.76f, .035f, 1f / 6), step % 2 == 0 ? carpet : carpetLight)",
       "callSha256": "3461c30c7a3f3a017fb42fbf66adb0c544c7d999623f50c72a4171de345af88e",
       "domain": "owned-generator-or-helper"
@@ -4170,7 +4170,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:7",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 124,
+      "line": 82,
       "call": "Box(this, new(x + .5f, top + .009f, zz + direction * .064f), new(.82f, .025f, .026f), ivory)",
       "callSha256": "6f877d0a7a2f2491217833bcf61bd2597a26966f45a6780cbe2993021f82289f",
       "domain": "owned-generator-or-helper"
@@ -4178,7 +4178,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:8",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 126,
+      "line": 84,
       "call": "Box(this, new(x + side, top + .025f, zz), new(.105f, .08f, 1f / 6), cap)",
       "callSha256": "a04cb8d1c485c3c57d153c412e19d81464a8f0cd1e9bc0292a7aef01b005f2d8",
       "domain": "owned-generator-or-helper"
@@ -4186,7 +4186,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:9",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 134,
+      "line": 92,
       "call": "Box(this, new(x + .5f, deck - (thickness + .08f) / 2, z + .5f), new(.999f, thickness - .08f, .999f), bridge ? slate : wallStone)",
       "callSha256": "95e1205b1011807ea3b79ec6c3dce493d9d2418c1b426b209b083ab6e36dfbf6",
       "domain": "owned-generator-or-helper"
@@ -4194,7 +4194,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:10",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 136,
+      "line": 94,
       "call": "Box(this, new(x + .5f, deck - .045f, z + .5f), new(.97f, .07f, .97f), bridge ? gold : wallCap, .018f)",
       "callSha256": "14cc4fd2870850601bdf0bedd6e426a1da41e8aeba02e30660d1a1033036d39e",
       "domain": "owned-generator-or-helper"
@@ -4202,7 +4202,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:11",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 137,
+      "line": 95,
       "call": "Box(this, new(x + .5f, deck - .015f, z + .5f), new(.87f, .03f, .87f), junction ? ivory : bridge ? inset : wallCap, .02f)",
       "callSha256": "f3b8e35f8f07a2337704d2564eba4881a9e50cdea50264c9e863609353feb1db",
       "domain": "owned-generator-or-helper"
@@ -4210,7 +4210,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:12",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 141,
+      "line": 99,
       "call": "Box(this, new(x + .5f, deck + .004f, z + .5f), new(.012f, .008f, .82f), slate)",
       "callSha256": "f3800e14bdc78e9aec191c2e4c21be17806aff6f5e6867b2daa7496e985ee5c3",
       "domain": "owned-generator-or-helper"
@@ -4218,7 +4218,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:13",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 142,
+      "line": 100,
       "call": "Box(this, new(x + .5f, deck + .004f, z + .5f), new(.82f, .008f, .012f), slate)",
       "callSha256": "9043bd086cf2b76ab7535bc8cb6e529d2b8c70d49a0100c181d94a4565ef7f48",
       "domain": "owned-generator-or-helper"
@@ -4226,7 +4226,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:14",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 147,
+      "line": 105,
       "call": "Box(this, new(x, .018f, Depth / 2f), new(.055f, .03f, Depth - 8), ember)",
       "callSha256": "a58550fb1cb2961c1eb517d2bb6877c688282c0785f1551b68078d30f00e3a4e",
       "domain": "owned-generator-or-helper"
@@ -4234,7 +4234,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:15",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 149,
+      "line": 107,
       "call": "Box(this, new(Width / 2f, .018f, z), new(Width - 6, .03f, .055f), ember)",
       "callSha256": "3ced0ca47f5e18bb9d4bc84629e7ce314ee1daeb89a2976bbe462aab53c9debc",
       "domain": "owned-generator-or-helper"
@@ -4242,7 +4242,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Cylinder:1",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 153,
+      "line": 111,
       "call": "Cylinder(this, new(x + .5f, 1.12f + upperRise / 2, 1.94f), .13f, 1.65f, cap)",
       "callSha256": "8547b31fc8062b2f1794a9e9b1ea0b6f2103fb404329852665c5b1fe7260fad8",
       "domain": "owned-generator-or-helper"
@@ -4250,7 +4250,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:16",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 155,
+      "line": 113,
       "call": "Box(this, new(x + .5f, .24f, 1.94f), new(.38f, .16f, .25f), cap)",
       "callSha256": "e94317ed965545641b6982c4a1d1dd5bed0456b49a2000907ae13f5c6cdaa539",
       "domain": "owned-generator-or-helper"
@@ -4258,7 +4258,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:17",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 156,
+      "line": 114,
       "call": "Box(this, new(x + .5f, 2.02f + upperRise, 1.94f), new(.38f, .16f, .25f), cap)",
       "callSha256": "03fee64e9d4c2954326efcd9d862806395d82964aa18b6c01a0c478c7231b409",
       "domain": "owned-generator-or-helper"
@@ -4266,7 +4266,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:18",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 161,
+      "line": 119,
       "call": "Box(this,new(x,4.15f+upperRise,6.4f),new(.055f,2.65f,2.25f),gold,.015f)",
       "callSha256": "32c2a5b0acab931d67faa68c802899a1d0c4ba19a5b0f002a492b437faad2327",
       "domain": "owned-generator-or-helper"
@@ -4274,7 +4274,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:19",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 162,
+      "line": 120,
       "call": "Box(this,new(x-side*.04f,4.15f+upperRise,6.4f),new(.025f,2.42f,2.02f),crimson)",
       "callSha256": "d66622d42b884fc19ad6c521c5c81da56a94f39479d63fb319efab43202efd01",
       "domain": "owned-generator-or-helper"
@@ -4282,7 +4282,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:20",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 166,
+      "line": 124,
       "call": "Box(this,new(x-side*.06f,4.15f+upperRise+(mark-1)*.42f,6.4f),new(.018f,.16f,1.1f),gold,.008f)",
       "callSha256": "7c626154b9b32882b699a6d485ba71462a2fc4248b484124b599779597025677",
       "domain": "owned-generator-or-helper"
@@ -4290,7 +4290,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:21",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 185,
+      "line": 143,
       "call": "Box(root, new(0, .4f, 0), new(.81f, .8f, .81f), stone, .035f)",
       "callSha256": "4f8df26a3bda4fac67e419b9a583adcefe227b6cd59f00e0d5c9358105e57f53",
       "domain": "owned-generator-or-helper"
@@ -4298,7 +4298,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.TopRules.cs:Box:22",
       "file": "scripts/arena/stages/TempleStageView.TopRules.cs",
-      "line": 186,
+      "line": 144,
       "call": "Box(root, new(0, .79f, 0), new(.84f, .06f, .84f), _art.Color(new(\"c9ccca\")), .018f)",
       "callSha256": "99033a471aa827f36775a0b70ab719b4c76b49aed14f9b3dafccc6b61983a9e1",
       "domain": "owned-generator-or-helper"
@@ -4589,39 +4589,39 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:1",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 41,
-      "call": "Box(stonework,new(12,4*HeightScale-.51f,crownZ),new(4,.66f,4),_masonry,.045f)",
-      "callSha256": "7baadd6b081678083230bf6b1940401a85d221fcbdbd5fce622d914e9166c50f",
+      "line": 56,
+      "call": "Box(stonework,new(12,4*HeightScale-.51f,crownZ),new(4,.66f,4),deckMasonry,.045f)",
+      "callSha256": "71da6e39cf38c7e190fc6f62f04b29917fdc2de3bc6d196de8b7beeb309015d3",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:2",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 54,
-      "call": "Box(stonework,new(12,4*HeightScale+.006f,crownZ),new(3.36f,.012f,3.36f),_cobble,.01f)",
-      "callSha256": "78f01583067025a23f4585f4cffec3f0392a87261d2a02de9094dfffee605b08",
+      "line": 69,
+      "call": "Box(stonework,new(12,4*HeightScale+.006f,crownZ),new(3.36f,.012f,3.36f),crownCobble,.01f)",
+      "callSha256": "e9149ddb13a67c0aa17b29564c4a5857d49d27e035b898933995f03a28f39f73",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:3",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 57,
-      "call": "Box(stonework,new(12+side*1.72f,4*HeightScale+.015f,crownZ),new(.055f,.025f,3.5f),brass,.008f)",
-      "callSha256": "7114db780821df310c4b73088cb4c1745c61e962fc0765680cda24b456e5d6d5",
+      "line": 72,
+      "call": "Box(stonework,new(12+side*1.72f,4*HeightScale+.015f,crownZ),new(.055f,.025f,3.5f),crownBrass,.008f)",
+      "callSha256": "b8131d9687902ad52d2422eef1c9260d7055ac4e5e8dfdc8bebf003c65f87a37",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:4",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 58,
-      "call": "Box(stonework,new(12,4*HeightScale+.015f,crownZ+side*1.72f),new(3.5f,.025f,.055f),brass,.008f)",
-      "callSha256": "f94add8d640acfef4dcf72a6d33b83e157601102fc0ce29affe29b3340a54480",
+      "line": 73,
+      "call": "Box(stonework,new(12,4*HeightScale+.015f,crownZ+side*1.72f),new(3.5f,.025f,.055f),crownBrass,.008f)",
+      "callSha256": "9bb4560ae908cf714a5dd592b37b9b6bd356628e0636786ffa78d9446433450d",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:5",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 63,
+      "line": 78,
       "call": "Box(stonework,new(x,.008f,z),new(.82f,.016f,.72f),violetDark,.015f)",
       "callSha256": "0a7e0c3e12c77a93a538311a177fb5e735a6b96f9c0aac0b6a19c8d65f56342b",
       "domain": "owned-generator-or-helper"
@@ -4629,7 +4629,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:6",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 64,
+      "line": 79,
       "call": "Box(stonework,new(x,.021f,z),new(.65f,.012f,.55f),purple,.012f)",
       "callSha256": "216ee5625d414f1e33fb86b62f2f3e0c841ea27416f95f6a1e70f01307c35a00",
       "domain": "owned-generator-or-helper"
@@ -4637,7 +4637,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:7",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 89,
+      "line": 104,
       "call": "Box(lamp,Vector3.Zero,new(.46f,.66f,.055f),_art.Toy(new(\"a7814c\"),.7f),.04f)",
       "callSha256": "1fc1dc92457ae7e287b46bcdebddbdd752bdfdd184dcd705593e48e9e59dd729",
       "domain": "owned-generator-or-helper"
@@ -4645,7 +4645,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:8",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 90,
+      "line": 105,
       "call": "Box(lamp,new(0,.015f,.04f),new(.27f,.43f,.035f),_pierSconceGlow,.035f)",
       "callSha256": "9dff2808b5817e15380ff40083c19c61a5ef4ec231ab73feaaf621d685ac9f14",
       "domain": "owned-generator-or-helper"
@@ -4653,7 +4653,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:9",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 99,
+      "line": 127,
       "call": "Box(stonework,new(x,(top+bottom)/2,z),new(w-1.15f,top-bottom,d-1.4f),_bedrock,.08f)",
       "callSha256": "9e28e762eaabc27cf3869afe26642b2bb1881b4fb82b686c1f98cb139d7fe91b",
       "domain": "owned-generator-or-helper"
@@ -4661,15 +4661,15 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:10",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 100,
-      "call": "Box(stonework,new(x,top-.28f,z),new(w,.4f,d),_masonry,.035f)",
-      "callSha256": "86dfdff3d020334167875265131610f75cd9925d03ad087d40b85cd4d3392a4d",
+      "line": 128,
+      "call": "Box(stonework,new(x,top-.28f,z),new(w,.4f,d),tier>0?deckMasonry:_masonry,.035f)",
+      "callSha256": "3058d8fee4ef8b6a54d277e97667200c337f4e4ca186d9a79d6e2ab4ccde8851",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Cylinder:1",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 104,
+      "line": 132,
       "call": "Cylinder(stonework,new(sx,(top+bottom)/2,sz),radius,top-bottom,_masonry)",
       "callSha256": "469fdbf2cc08a041c4b78e1a559d21afcf6ebe1be7f3f6516f49b259c3a0b708",
       "domain": "owned-generator-or-helper"
@@ -4677,7 +4677,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Cylinder:2",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 108,
+      "line": 136,
       "call": "Cylinder(stonework,new(sx+Mathf.Cos(angle)*radius*.9f,(top+bottom)/2,sz+Mathf.Sin(angle)*radius*.9f),.055f,top-bottom-.25f,_stone)",
       "callSha256": "dabf585856d0c53da6a77b35298037fbbbd1a6842b4beac6cead84d5a08fda2c",
       "domain": "owned-generator-or-helper"
@@ -4685,7 +4685,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Cylinder:3",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 110,
+      "line": 138,
       "call": "Cylinder(stonework,new(sx,band,sz),radius+.035f,.16f,_stone)",
       "callSha256": "b82612f3c178878ac544045d1863def17e3fc64570e5293240cc1bec50d43aeb",
       "domain": "owned-generator-or-helper"
@@ -4693,71 +4693,71 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:11",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 123,
-      "call": "Box(ramp,new(0,-.095f,0),new(length,.19f,.99f),pale,.015f)",
-      "callSha256": "6ce7c30a7c085ddd532cbdd000057a696bdca0b65517ccac5a15a8a5ee4f5c6f",
+      "line": 151,
+      "call": "Box(ramp,new(0,-.095f,0),new(length,.19f,.99f),deckPale,.015f)",
+      "callSha256": "39651ecc279c339960afcb186ab5b072f8a6995c0a329d15d457fefaa173dfe8",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:12",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 124,
-      "call": "Box(ramp,new(0,.009f,0),new(length,.018f,.72f),purple)",
-      "callSha256": "b14b54197870ac8cb59ae5318b4d2fb2172d6d5937637d45561783e13357b436",
+      "line": 152,
+      "call": "Box(ramp,new(0,.009f,0),new(length,.018f,.72f),deckPurple)",
+      "callSha256": "fb44938e709dfcb04c183004f894563e090c463f71027e355fab98c2e62dbde5",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:13",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 126,
-      "call": "Box(ramp,new((tread/4f-.5f)*length,.021f,0),new(.035f,.025f,.76f),purpleLight,.006f)",
-      "callSha256": "8d3cff79e3811f00673e7a330e5d112255ed3724d89a917ef9ba9d1f623533c4",
+      "line": 154,
+      "call": "Box(ramp,new((tread/4f-.5f)*length,.021f,0),new(.035f,.025f,.76f),deckTread,.006f)",
+      "callSha256": "c537aee4eede03ae0aa60c26e1a3dcfe7664bd821f8dc65a0d192dcbceb95efc",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:14",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 132,
-      "call": "Box(stonework,new(x+.5f,y-(thickness+.06f)/2,z+.5f),new(1,thickness-.06f,1),_masonry,.012f)",
-      "callSha256": "3b7ed3bd81f56240dcff37676f106a7342e71c132ff1f7d7a38d8e75628a2855",
+      "line": 160,
+      "call": "Box(stonework,new(x+.5f,y-(thickness+.06f)/2,z+.5f),new(1,thickness-.06f,1),cell.Tier>0?deckMasonry:_masonry,.012f)",
+      "callSha256": "e327bc6864e875d69e07db7c870b0390182c276722d3a9591c55ab27a43efc93",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:15",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 133,
-      "call": "Box(stonework,new(x+.5f,y-.025f,z+.5f),new(.98f,.05f,.98f),_stone,.012f)",
-      "callSha256": "b6ed8e4567d8e695dbfde505b247ac08716dbea02aff6eeec2ec0093b4aef35d",
+      "line": 161,
+      "call": "Box(stonework,new(x+.5f,y-.025f,z+.5f),new(.98f,.05f,.98f),cell.Tier>0?deckStone:_stone,.012f)",
+      "callSha256": "1d23c3ee339567bff9cde9c21528574332fa02b7e1a9b7a2af0a9d6cbf8d2ede",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:16",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 136,
-      "call": "Box(stonework,new(x+.5f,y+.004f,z+.5f),new(.79f,.008f,.79f),purple,.025f)",
-      "callSha256": "a5cf9b9cb587f936c912ccc8cb996c4376fb62c7f97f154e7b93615463db9712",
+      "line": 164,
+      "call": "Box(stonework,new(x+.5f,y+.004f,z+.5f),new(.79f,.008f,.79f),deckPurple,.025f)",
+      "callSha256": "08662709b04a6dcf43d2ac232ec5976fb6428ede4ac17d2329f65f9de94bf33c",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:17",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 137,
-      "call": "Box(stonework,new(x+.5f,y+.012f,z+.14f),new(.59f,.012f,.024f),purpleLight)",
-      "callSha256": "2cebc93092abe2b9d20a011e34a651722cccf1d4dbafdc87d03ab2ff885d62eb",
+      "line": 165,
+      "call": "Box(stonework,new(x+.5f,y+.012f,z+.14f),new(.59f,.012f,.024f),deckTread)",
+      "callSha256": "ac36950ea66173da1ef1be44852643f1e9ced1365efb1027f4855adea5427b2d",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:18",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 148,
-      "call": "Box(stonework,at,new(.72f,.018f,.66f),purple,.015f)",
-      "callSha256": "72e12f9af41b0c7c4acf996e7fb8c88024a48fe8db52087490391555930112ec",
+      "line": 176,
+      "call": "Box(stonework,at,new(.72f,.018f,.66f),elevated?deckPurple:purple,.015f)",
+      "callSha256": "7e393124810737c16ef8b77e6acd1b20172c30a7ee3fa9bc8543131ce8f72956",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:newSurfaceTool:1",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 149,
+      "line": 177,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "owned-generator-or-helper"
@@ -4765,7 +4765,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:mesh.Commit:1",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 153,
+      "line": 181,
       "call": "mesh.Commit()",
       "callSha256": "1ae16663916c4484aad2c46c317cafa7a78f1658b36840f8274d36dc07dbec0f",
       "domain": "owned-generator-or-helper"
@@ -4773,39 +4773,39 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:19",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 158,
-      "call": "Box(root,Vector3.Zero,new(.7f,.47f,.028f),_bedrock,.025f)",
-      "callSha256": "5de1711f5f8fc12b844bf622e493e9c4126f7802cd7776a3cb9b0b863c049197",
+      "line": 186,
+      "call": "Box(root,Vector3.Zero,new(.7f,.47f,.028f),elevated?friezeBedrock:_bedrock,.025f)",
+      "callSha256": "af452e93537c3196fb3d4b72fe5d0a806fd9a3d4d4754d4c8fae0ad5140ba8e7",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:20",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 161,
-      "call": "Box(root,new(side*.31f,0,.026f),new(.065f,.46f,.035f),pale,.01f)",
-      "callSha256": "ac02702d46ff2bdadb8b9d8ba44e95c031f183d5460601c34abc321b52d25746",
+      "line": 189,
+      "call": "Box(root,new(side*.31f,0,.026f),new(.065f,.46f,.035f),elevated?deckPale:pale,.01f)",
+      "callSha256": "2ce0bded667777765a1f4d6411b410a87801f3c0b87ff1445276dcdb3ad86958",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:21",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 162,
-      "call": "Box(root,new(0,side*.2f,.026f),new(.64f,.065f,.035f),pale,.01f)",
-      "callSha256": "fee181358203362be2cf4b9ef2700fb341343c648e217b9358a9e8331ed0c440",
+      "line": 190,
+      "call": "Box(root,new(0,side*.2f,.026f),new(.64f,.065f,.035f),elevated?deckPale:pale,.01f)",
+      "callSha256": "73e32e2e42983b4e4b2e112f17f52d86418ee3d297225ae194c52bf011df017b",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:22",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 164,
-      "call": "Box(root,new(0,0,.032f),new(.3f,.22f,.034f),_masonry,.018f)",
-      "callSha256": "c5310d122c912d4b8aec3017d065dfc56b8d9ce4fdecaa790807a5f6d6d25ba7",
+      "line": 192,
+      "call": "Box(root,new(0,0,.032f),new(.3f,.22f,.034f),elevated?deckMasonry:_masonry,.018f)",
+      "callSha256": "8b9556f756bd3f940a775dc1908bbb5cfc8a14d28a1df1ee51a96a85c0fc8460",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 175,
+      "line": 203,
       "call": "PrimitiveTemplates.Get(\"CylinderMesh\",(\"top_radius\",templateRadius),(\"bottom_radius\",templateRadius),(\"height\",.02f),(\"radial_segments\",96))",
       "callSha256": "1ad45faeb05f0650bd3227767edfb8aae95bae17dc93d8ee5b756d9687d3675f",
       "domain": "CylinderMesh",
@@ -4816,7 +4816,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:23",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 208,
+      "line": 236,
       "call": "Box(root,new(0,(height-.07f)/2,0),new(.8f,height-.07f,.8f),stone,.045f)",
       "callSha256": "bd1e226c09e0fbeae05b25fb11c44aa0da27e96b0d9baea1dc35c802bdbe3e12",
       "domain": "owned-generator-or-helper"
@@ -4824,7 +4824,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:24",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 209,
+      "line": 237,
       "call": "Box(root,new(0,height-.035f,0),new(.84f,.07f,.84f),edge,.025f)",
       "callSha256": "45a09fef1779799a802c3e7fee5df3aea7b2f176c84039236236c62c4466408d",
       "domain": "owned-generator-or-helper"
@@ -4832,7 +4832,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:25",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 212,
+      "line": 240,
       "call": "Box(root,new(0,height*.49f,direction*.404f),new(.54f,height*.56f,.018f),recess,.018f)",
       "callSha256": "267bc497ec38fdf7917e9ac146e67028750d347c7c41dac7afec8b00f453714d",
       "domain": "owned-generator-or-helper"
@@ -4840,7 +4840,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:26",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 213,
+      "line": 241,
       "call": "Box(root,new(direction*.404f,height*.49f,0),new(.018f,height*.56f,.54f),recess,.018f)",
       "callSha256": "b554fa597e815a350e4250f3ad40edd7e77136139c049120359ef546e8a92d28",
       "domain": "owned-generator-or-helper"
@@ -4848,7 +4848,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:27",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 214,
+      "line": 242,
       "call": "Box(root,new(0,height*.49f,direction*.416f),new(.36f,height*.38f,.012f),stone,.012f)",
       "callSha256": "04f1e93165e3ff294694aab5435e3623c796e86f994604d56209ebf184f9ae2d",
       "domain": "owned-generator-or-helper"
@@ -4856,7 +4856,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.UpAndDown.cs:Box:28",
       "file": "scripts/arena/stages/TempleStageView.UpAndDown.cs",
-      "line": 215,
+      "line": 243,
       "call": "Box(root,new(direction*.416f,height*.49f,0),new(.012f,height*.38f,.36f),stone,.012f)",
       "callSha256": "99cafe42507626b4a4299fa2488af1c49df1f82a04f81a0d74445a496c79895e",
       "domain": "owned-generator-or-helper"
@@ -4936,7 +4936,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 251,
+      "line": 299,
       "call": "PrimitiveTemplates.Get(\"PlaneMesh\",(\"size\",new Vector2(160,160)),\n        (\"subdivide_width\",180),(\"subdivide_depth\",180))",
       "callSha256": "f4d9273801d9e800886b6d10ae66bbfaab6e0e96e5e51d5de5c96ff10ade6f24",
       "domain": "PlaneMesh",
@@ -4947,7 +4947,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.cs:newArrayMesh:1",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 268,
+      "line": 316,
       "call": "new ArrayMesh()",
       "callSha256": "d512ef3079899aceb366ca53ee09922fe8721b4a8fab96a3b6a45873e6b31252",
       "domain": "owned-generator-or-helper"
@@ -4955,7 +4955,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.cs:lagoon.AddSurfaceFromArrays:1",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 269,
+      "line": 317,
       "call": "lagoon.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays)",
       "callSha256": "f0094d7e1d0577943842b783c9dd51c6646ef0d59b7f12a1d19cd7938bfb9458",
       "domain": "owned-generator-or-helper"
@@ -4963,7 +4963,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.cs:PrimitiveTemplates.Get:2",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 306,
+      "line": 354,
       "call": "PrimitiveTemplates.Get(\"BoxMesh\",(\"size\",new Vector3(160,.05f,160)))",
       "callSha256": "53fb7f4d4dfc8a5c3b956129772b2d397bcdac310b0124db1505fb3c238880f0",
       "domain": "BoxMesh",
@@ -5154,31 +5154,39 @@
     {
       "id": "scripts/arena/stages/TempleStageView.cs:Box:1",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 318,
-      "call": "Box(this,new(x+.5f,(y-.15f+floorBottom)/2,z+.5f),new(.998f,y-.15f-floorBottom, .998f),wall)",
-      "callSha256": "492aad0c9a9968ded3e2d2b29b36179a8c3909df161d5b18fc9c9e282e692f9c",
+      "line": 369,
+      "call": "Box(this,new(x+.5f,-.42f,z+.5f),new(1,.04f,1),forgePit)",
+      "callSha256": "b2f5632542f85c2b964afcb0f6485d7cad881e906f7c7d66df97a1e17599ffdf",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.cs:Box:2",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 319,
-      "call": "Box(this,new(x+.5f,y-.085f,z+.5f),new(.985f,.17f,.985f),courtyard?_cobble:_stone,.025f)",
-      "callSha256": "daaf78b9841a675e65f9e7d53dda465f358cee2b7423752382c86f35fdf9946f",
+      "line": 375,
+      "call": "Box(this,new(x+.5f,(y-.15f+floorBottom)/2,z+.5f),new(.998f,y-.15f-floorBottom, .998f),wall)",
+      "callSha256": "492aad0c9a9968ded3e2d2b29b36179a8c3909df161d5b18fc9c9e282e692f9c",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.cs:Box:3",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 331,
-      "call": "Box(this,point-Vector3.Up*treadThickness/2,new(dx==0?.99f:1f/6,h-treadThickness,dz==0?.99f:1f/6),wall)",
-      "callSha256": "97028d4a162d1baddea361233ff1de1ac59c7d23dbc7498046fe95acaccfbb7b",
+      "line": 376,
+      "call": "Box(this,new(x+.5f,y-.085f,z+.5f),new(.985f,.17f,.985f),\n                forgeFloors is not null?forgeFloors[(int)tier]:courtyard?_cobble:_stone,.025f)",
+      "callSha256": "6c75fe54b3f6def12641544eca7822b9cf6ba9acb227fa294be722fb62fe22f4",
       "domain": "owned-generator-or-helper"
     },
     {
       "id": "scripts/arena/stages/TempleStageView.cs:Box:4",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 332,
+      "line": 389,
+      "call": "Box(this,point-Vector3.Up*treadThickness/2,new(dx==0?.99f:1f/6,h-treadThickness,dz==0?.99f:1f/6),wall)",
+      "callSha256": "97028d4a162d1baddea361233ff1de1ac59c7d23dbc7498046fe95acaccfbb7b",
+      "domain": "owned-generator-or-helper"
+    },
+    {
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:5",
+      "file": "scripts/arena/stages/TempleStageView.cs",
+      "line": 390,
       "call": "Box(this,new(point.X,from+h-treadThickness/2,point.Z),new(dx==0?.99f:1f/6,treadThickness,dz==0?.99f:1f/6),cap,.006f)",
       "callSha256": "ba78a21f79ada3794215b37c1b72b764691db656623b26e858a8cc6ae1c48628",
       "domain": "owned-generator-or-helper"
@@ -5186,7 +5194,7 @@
     {
       "id": "scripts/arena/stages/TempleStageView.cs:newSurfaceTool:1",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 363,
+      "line": 421,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "owned-generator-or-helper"
@@ -5194,183 +5202,183 @@
     {
       "id": "scripts/arena/stages/TempleStageView.cs:surface.Commit:1",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 389,
+      "line": 447,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:5",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:6",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 395,
+      "line": 453,
       "call": "Box(root,new(0,.3f,.012f),new(.99f,.065f,.03f),light)",
       "callSha256": "329b48b191eff7445f5f0fc067172882948703bca8c32d270b20257c2716ff72",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:6",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:7",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 396,
+      "line": 454,
       "call": "Box(root,new(0,-.3f,.012f),new(.99f,.065f,.03f),light)",
       "callSha256": "144c06386818208fb4c87bfaef7254df7825ced97a9ca65842ce84d1863be073",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:7",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:8",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 397,
+      "line": 455,
       "call": "Box(root,new(0,0,.006f),new(.88f,.4f,.018f),dark)",
       "callSha256": "dde399f0835adf0fc7b9bdacc90c81fa68a152a9efe5af2db8ff90c82c9820fd",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:8",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:9",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 399,
+      "line": 457,
       "call": "Box(root,new(-.36f,0,.023f),new(.055f,.34f,.025f),light)",
       "callSha256": "df97b7afa7d29de5bc05c6d9b63e48193304912fb1b5e9b9472875ce1c3545f5",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:9",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:10",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 400,
+      "line": 458,
       "call": "Box(root,new(0,.15f,.023f),new(.75f,.055f,.025f),light)",
       "callSha256": "5de3040046c617787761ba697ff22ab4bdaf896c86b2124ca62ab312ae041b03",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:10",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:11",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 401,
+      "line": 459,
       "call": "Box(root,new(.35f,.01f,.023f),new(.055f,.32f,.025f),light)",
       "callSha256": "c833c5964c6f9523a79ba6bb7173be42c36eb648d8b1c93d4a106711110c9830",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:11",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:12",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 402,
+      "line": 460,
       "call": "Box(root,new(.095f,-.12f,.023f),new(.56f,.055f,.025f),light)",
       "callSha256": "5f4d1f7cdbaf22fbda3db27a10c5d6e84ec0214449ddd6457955ef2ddac7af47",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:12",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:13",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 403,
+      "line": 461,
       "call": "Box(root,new(-.16f,-.025f,.023f),new(.055f,.23f,.025f),light)",
       "callSha256": "d95fd178173fbe2350b4c2ac96b4b11869cc487a625893a329160d764acd3a33",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:13",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:14",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 404,
+      "line": 462,
       "call": "Box(root,new(.02f,.06f,.023f),new(.39f,.055f,.025f),light)",
       "callSha256": "e9fea0c001a6924dc3adecfce99e15d4a5524182043775759565966f9c0ce322",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:14",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:15",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 405,
+      "line": 463,
       "call": "Box(root,new(.19f,.005f,.023f),new(.055f,.15f,.025f),light)",
       "callSha256": "f11bd63924c1421d60cf6a4052c32702532277813953a91dc1b874342f15d911",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:15",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:16",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 411,
+      "line": 469,
       "call": "Box(this,p+new Vector3(0,.095f,0),new(.94f,.19f,.94f),highlight,.055f)",
       "callSha256": "8bde92a56a5505b7c764544f6f8f3ba870d4330f665cf344b77a5422ad79358d",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:16",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:17",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 412,
+      "line": 470,
       "call": "Box(this,p+new Vector3(0,.6f,0),new(.67f,.96f,.67f),stone,.055f)",
       "callSha256": "5126d9370f611f5bbf9fb14e6cdd1a6bd85360062dfc01ab82c3b568f393749f",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:17",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:18",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 413,
+      "line": 471,
       "call": "Box(this,p+new Vector3(0,1.13f,0),new(.9f,.16f,.9f),highlight,.045f)",
       "callSha256": "3bf9e122d4d6c4a9c91669149d2512766d084bc76bdf26a5b3b629d9fbf87091",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:18",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:19",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 414,
+      "line": 472,
       "call": "Box(this,p+new Vector3(0,.65f,.345f),new(.26f,.5f,.025f),_art.Color(new(\"856432\")),.015f)",
       "callSha256": "4e0b866cdcf2123d5f590b345c4b8fc4b74d27d891e97dd0fb8ca634a8ac6d05",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:19",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:20",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 421,
+      "line": 479,
       "call": "Box(this,new(Width*.5f,y,1.95f),new(2.7f,.02f,1.7f),gold,.015f)",
       "callSha256": "ee5bfc8f2a087956e87b95f5a66b3c4ab9d94a027ee855d96b47d935b0707223",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:20",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:21",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 422,
+      "line": 480,
       "call": "Box(this,new(Width*.5f,y+.015f,1.95f),new(2.3f,.015f,1.3f),dark,.015f)",
       "callSha256": "7348c4e6498333c50b5292e4763feefc8b83a6d973a5415b02bd8359810fda37",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:21",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:22",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 423,
+      "line": 481,
       "call": "Box(this,new(Width*.5f+i*.5f,y+.03f,1.95f),new(.2f,.015f,.8f),gold)",
       "callSha256": "3634c008c20bc0eb78bbcae83da0e00b916fb2dd3eb2375fd68d5c0083eba123",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:22",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:23",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 440,
+      "line": 498,
       "call": "Box(root,new(0,.39f,0),new(.76f,.78f,.76f),sandstone,.06f)",
       "callSha256": "4ebdf16410f0b5597e292d9e49e0629793b949f224e313bc6c37292e032106f4",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:23",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:24",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 441,
+      "line": 499,
       "call": "Box(root,new(0,.045f,0),new(.82f,.09f,.82f),edge,.025f)",
       "callSha256": "bb9f7f1afd949b71ba3bf624b6cbce1dc2c78719460c053f51359de94f43941d",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:24",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:25",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 442,
+      "line": 500,
       "call": "Box(root,new(0,.77f,0),new(.82f,.09f,.82f),edge,.025f)",
       "callSha256": "d61ae75894b18b04bbfeae2d4e8a7d24547e4618d9b905337c54c155e134415d",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:25",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:26",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 443,
+      "line": 501,
       "call": "Box(root,new(0,.39f,.383f),new(.41f,.39f,.025f),dark,.04f)",
       "callSha256": "7d2cb887b5e40c57b4a908912519a51708b327e1a8efac8b5c9a9c7c16e602da",
       "domain": "owned-generator-or-helper"
     },
     {
-      "id": "scripts/arena/stages/TempleStageView.cs:Box:26",
+      "id": "scripts/arena/stages/TempleStageView.cs:Box:27",
       "file": "scripts/arena/stages/TempleStageView.cs",
-      "line": 444,
+      "line": 502,
       "call": "Box(root,new(0,.39f,.407f),new(.23f,.23f,.028f),edge,.025f)",
       "callSha256": "6c6bec71fac60f81f152e6228d6b0f0c13f372f8a9e6700c7247d2c1f412b6d3",
       "domain": "owned-generator-or-helper"
@@ -13703,7 +13711,7 @@
     "scripts/arena/ArenaView.Closure.cs": "d66f0db3a340a4421043fc1932367e55d03e98a2795413b8061233d0c662f5ed",
     "scripts/arena/ArenaView.Presentation.cs": "110f7f16aeef9b04863bf47cfea4575e92aefac68cbd695e578cf4b81a72d012",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
-    "scripts/arena/ArenaView.cs": "3178b24d67007662f193dfc3d2229412714e6e8cbd72522f97a67a6a05ed508d",
+    "scripts/arena/ArenaView.cs": "64de4c5305b7ac952ff3b73db3dd34cbdff2bc5529115ceb905bc0579f7e087c",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
@@ -13713,13 +13721,13 @@
     "scripts/arena/effects/CrushEffect.cs": "66dde113dd78783597b6d39750ca9a78f3562be929dc3fb1f3ec21675a013d49",
     "scripts/arena/effects/EffectWarmup.cs": "2b18450c827fa5be25075c8f16eb241524ec204820a39609031ecd132aa37e86",
     "scripts/arena/effects/ExitEffect.cs": "4b00bdaed054f06f96c1ae33eeca6f74d5fa36eca89f843d3702bac7e4cbb1a7",
-    "scripts/arena/effects/ExplosionView.cs": "cf5947b2ccc2e018433abe7fcdb8a090e5c7bbe1fa460dd4e97d2d70f1a1580b",
+    "scripts/arena/effects/ExplosionView.cs": "c509f0cd8543ebce4f70699a158bc70a8ece3336e78185fddbc7f2f35749d22e",
     "scripts/arena/effects/KickBurst.cs": "a98fb15ff94479816f966f655c7ae317abda3b1e29fcdc5e0cc33f81d4b5b5c4",
     "scripts/arena/effects/MeteorView.cs": "97da9d901eb10603459cfdfe274855d2ce4d9baf42ad33fc6a69aa8a2e9bec25",
     "scripts/arena/models/BombModel.cs": "a8aa25257a6f8a8bcff18a6ec038c34b95f32046b4fad101b53f500e065da781",
     "scripts/arena/models/BomberMeshLibrary.cs": "35336275bc2891f2e0e25260cd0f265f9d292ede52a985940519f3a0453fbf37",
     "scripts/arena/models/BomberModel.Mishaps.cs": "63a4349d7180f5332b8b33bbc67148eee9dc9d4f3d40d67f6f0b60d32477bb0b",
-    "scripts/arena/models/BomberModel.cs": "aa3d46aae0708ee59f9ae6bef7133a5232ea02bc0c3dafdbb86f7b15cb6b7faf",
+    "scripts/arena/models/BomberModel.cs": "a58f6986846914a090282e677b29cc8743ae45f936ed3dbd19eb6de3419722fe",
     "scripts/arena/models/PowerupModel.cs": "44022f1b2a98bbeab5df0096603048045b272818d0b3753a5a400a56015b49d6",
     "scripts/arena/stages/TempleStageView.Blizzard.cs": "7469e440c78f7ffe074892c6e55bc21c973fe9502eb5489b8fdba20ab7ed1bf7",
     "scripts/arena/stages/TempleStageView.BlizzardExterior.cs": "79960b5e58f59cb18bd56ca0483e68fe695c171af7a10b69f8d5c43751956364",
@@ -13735,11 +13743,11 @@
     "scripts/arena/stages/TempleStageView.Scenery.cs": "9d377ea3391a2dd2b794b4762b28d47ab20af153d771f9f831b5cfc3b08cfc49",
     "scripts/arena/stages/TempleStageView.SunkenTempleExterior.cs": "613e3e30adc7c076ada769a9e4c6abf4c7b5c80c20cb4cf1497a3048deba1794",
     "scripts/arena/stages/TempleStageView.Tideglass.cs": "d9245eabde942e13ef109835dec4309f647df290bf3294a256a70d8c614efb2f",
-    "scripts/arena/stages/TempleStageView.TopRules.cs": "b9fd3601040f5c6f4b96c43eaadd491f61bb9313119d38718a472e3418892dd9",
+    "scripts/arena/stages/TempleStageView.TopRules.cs": "b81a7c90f99c65544c06f6d0fcd9cd9f26c91f982e1d9765312fa7af54c12b75",
     "scripts/arena/stages/TempleStageView.TopRulesExterior.cs": "5eebc355e0175c7c00a31daca9aa8f43b0aa5119439748b751a2eaafb043b898",
-    "scripts/arena/stages/TempleStageView.UpAndDown.cs": "fe1afae9d759280b3a7f6f68e565162c9712513ff09ac53ab030a0600018db29",
+    "scripts/arena/stages/TempleStageView.UpAndDown.cs": "bc0ec1d245a43e03220754bc602c8f03ba587930659146f715aff5d7f70ff986",
     "scripts/arena/stages/TempleStageView.UpAndDownExterior.cs": "21956c9af53fbd3ef4278a4c744cd86c704d02e23e6b304c119972128c8a594e",
-    "scripts/arena/stages/TempleStageView.cs": "e197f3f6d8cb38f355663c5799eb40f4a33fa40b268606700af2238b2129d3c5",
+    "scripts/arena/stages/TempleStageView.cs": "0fe746f40c6305e23f362146591427bdc75c3c830d471a64c4c788cbcde59bcc",
     "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierBowl.cs": "d7622fcf624c345a0d85e6b429bf362339fae72995f6659cc06f3ded7e695a47",
     "scripts/arena/stages/blizzard_battle/TempleStageView.GlacierGrottoMesh.cs": "4d9a406faf5d78d14266b2a4a9f995d0e87eb528b8f0a0eda7bca6a97a7fcd9f",
     "scripts/arena/stages/field_of_grass/TempleStageView.CutawayHollow.cs": "759200540c4176255c8346d21f19df94ed3323d3fc3b2f4d7e2a2a3f14c2223a",
@@ -13769,7 +13777,7 @@
     "scripts/ui/ArcadeModeButton.cs": "0f3acdbe7a7d9077dba141ee301dd2aabbb35d18f0687b3d3df14fa401093317",
     "scripts/ui/menu/ArcadeBackdrop.Landscape.cs": "6bfccd307507144be87350893022b4496fea542c3adc7b9192d8cf9a720969fe",
     "scripts/ui/menu/ArcadeBackdrop.cs": "6dad5196bee63fa0279be74c0c96689ef789f28719a0fe55435768e3e3bae9c9",
-    "scripts/ui/menu/CharacterPreview.cs": "d8da7f6154dd6851b53b54fb194f6ed0b54645ef91d08fc7125f33740c2bb9a8",
+    "scripts/ui/menu/CharacterPreview.cs": "9c7a024a34620dd91a981c019524f47ae30e7ee2df1b6d4f3d3062cee35e19ae",
     "scripts/ui/menu/ResultMedals.cs": "30d9ff94b7895686819efb5ca9b558edf7eb69782c8a4b149cbac3064971e860",
     "src/Bomber.Game/Simulation/Stages/BlastStages.BlizzardBattle.cs": "cc2be4d216d1267ecf1d9530be526e8b0d9859c15934865bd9e78c83cd9450c6",
     "src/Bomber.Game/Simulation/Stages/BlastStages.CircuitGarden.cs": "f2ca38d2b9657faa917221e164377c1c5644f2d597a10f10dcfe252ec57016e3",

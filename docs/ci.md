@@ -64,13 +64,14 @@ and rematch. The Mac PR suite also checks the rendered shoreline blast. The stan
 eight-player case uses a real 30 FPS cap on Windows and Linux. The hosted Mac
 uses fixed-step engine timing for this functional check. All eight clients must
 qualify a host under the normal connection limits and exchange gameplay snapshots.
-The archived Metal shoreline case and first tour each allow 240 seconds for
-engine startup. After the driver attaches, their existing scenario deadlines
-remain 120 and 300 seconds respectively. On PR #209, cold Metal used 168 seconds
-before the first tour attached. It reached the settled-layout capture with 38
-assertions before the combined 300-second deadline expired during preset
-restoration. Both startup and scenario timeouts still fail the job.
-[Mac tour receipt](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47905093287/job/146945165053)
+The archived Metal shoreline case, first tour, and controller popup journey
+each allow 240 seconds for engine startup. After the driver attaches, their
+catalog deadlines remain 120, 300, and 180 seconds respectively. Cold Metal
+used 168 seconds before the first tour attached on PR #209 and 176 seconds
+before controller-popups attached on PR #212. Both startup and scenario
+timeouts still fail the job.
+[First tour receipt](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47905093287/job/146945165053)
+· [Controller popup receipt](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48187780359/job/147910953887)
 
 The archived Metal `tour-21` watchdog is 1,200 seconds. On PR #209, its first
 leaf, `stage-scenery`, completed in 813 seconds after driver attachment.

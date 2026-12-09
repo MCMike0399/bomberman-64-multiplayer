@@ -25,6 +25,7 @@ public sealed partial class BlastSession : GameSession
 
     private readonly int[] _localAppearances;
     private readonly bool _practice;
+    private readonly TallyRound? _tally;
     private readonly TutorialLesson? _tutorialLesson;
     private readonly HashSet<string> _tutorialSignals = [];
     private int _tutorialStep, _tutorialEfforts, _tutorialBlastTick=-1, _tutorialBlastsAtTick;
@@ -96,8 +97,11 @@ public sealed partial class BlastSession : GameSession
     private string NextHazardId() => $"h{++_nextHazardId}";
     private string NextItemId()   => $"i{++_nextItemId}";
 
-    public BlastSession(GameSessionOptions options, StageLayout? arena = null, bool practice = false, IReadOnlyList<int>? appearances = null, string? tutorialLesson = null)
+    public BlastSession(GameSessionOptions options, StageLayout? arena = null, bool practice = false, IReadOnlyList<int>? appearances = null, string? tutorialLesson = null) : this(options, arena, practice, appearances, tutorialLesson, null) { }
+
+    internal BlastSession(GameSessionOptions options, StageLayout? arena, bool practice, IReadOnlyList<int>? appearances, string? tutorialLesson, TallyRound? tally)
     {
+        _tally = tally;
         _localAppearances = appearances?.ToArray() ?? [];
         _practice = practice;
         _tutorialLesson = practice && tutorialLesson is not null ? TutorialCourse.Get(tutorialLesson) : null;
