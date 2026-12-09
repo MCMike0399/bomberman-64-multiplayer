@@ -1,6 +1,7 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using BlastCircuit.Arena.Models;
 using BlastCircuit.UI.Hud;
 using System.Text.Json;
 namespace BlastCircuit.Testing;
@@ -16,12 +17,31 @@ public partial class PlaytestDriver
         await SelfBomb(false,"round-win");
         await WaitState(s=>s.GetProperty("round").GetInt32()==2,"nonfinal announcement advances to next round",150);
         Check(Announcement().Text=="Get Ready!"&&!Detail().Text.Contains("wins",StringComparison.Ordinal),"new round clears the previous winning announcement");
+        await CheckGroundedForTwentyFrames("next-round Ready stays grounded without replaying the celebration");
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"second round reaches fight",150);
         await SelfBomb(true,"match-win");
         for(int i=0;i<150&&_root.ScreenName!="Results";i++)await Frames(1);
         Check(_root.ScreenName=="Results","final announcement eventually opens Results");
         Check((_root.FindChild("Standings",true,false) as Label)!.Text.Contains("2 WINS",StringComparison.Ordinal),"Results retains both winning points");
-        await Capture("finish-match-results");_root.Back();await Frames(3);
+        await Capture("finish-match-results");
+        var preview=_root.FindChild("WinnerPreview",true,false)!;
+        var champion=preview.FindChildren("*","",true,false).OfType<BomberModel>().Single();
+        int hops=0;bool airborne=false,rootStayedOnDais=true;
+        for(int i=0;i<110;i++)
+        {
+            await Frames(1);
+            rootStayedOnDais&=champion.Position.IsZeroApprox();
+            bool lifted=BootsLifted(champion);
+            if(lifted&&!airborne)
+            {
+                hops++;
+                if(hops==1)await Capture("finish-results-hop",0);
+            }
+            if(i==24)await Capture("finish-results-cheer",0);
+            airborne=lifted;
+        }
+        Check(hops==2&&rootStayedOnDais,"Results repeats the hop twice with a planted dais anchor");
+        _root.Back();await Frames(3);
 
         _root.StartLocal(new SessionSettings(Bots:0,Wins:1,Ghosts:false,SuddenDeath:false),2);
         Input(1,default);
@@ -55,8 +75,8 @@ public partial class PlaytestDriver
         Check(Announcement().Text=="Time's Up!"&&Detail().Text=="Draw · No point awarded","timeout announces Time's Up and the draw");
         Check(_root.ScreenName=="Match"&&State.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("alive").GetBoolean()&&p.GetProperty("wins").GetInt32()==0),"timeout keeps living players and unchanged scores in arena");
         Check(Presentation.GetProperty("explosions").GetArrayLength()==0,"the clock explosion does not create an arena blast");
-        await Capture("fuse-clock-burst",2);
-        await Frames(12);await Capture("finish-time-up-draw");
+        await CheckGroundedForTwentyFrames("timeout leaves both surviving bombers grounded without a victory hop","fuse-clock-burst");
+        await Capture("finish-time-up-draw",0);
         int expiredSnapshots=_root.SnapshotCount;
         await Frames(24);
         Check(_root.SnapshotCount>expiredSnapshots&&clock.Time=="0:00"&&!clock.BurstVisible,"new timeout snapshots do not replay the burst");
@@ -78,6 +98,20 @@ public partial class PlaytestDriver
                 $"fuse length matches the accepted round time at {sample}");
         }
 
+        async Task CheckGroundedForTwentyFrames(string description,string? capture=null)
+        {
+            var actors=ArenaBombers().Where(model=>model.DisplayName.Length>0).ToArray();
+            bool grounded=actors.Length==2;
+            // The fixed 30 FPS journey observes the full takeoff and landing window.
+            for(int frame=0;frame<20;frame++)
+            {
+                grounded&=actors.All(BootsPlanted);
+                if(frame==2&&capture!=null)await Capture(capture,0);
+                await Frames(1);
+            }
+            Check(grounded,description);
+        }
+
         async Task SelfBomb(bool final,string label)
         {
             int cues=_root.BattleAudio.Counts.GetValueOrDefault("round-win");
@@ -95,21 +129,35 @@ public partial class PlaytestDriver
             var name=PlayerNames.Display(winner.GetProperty("name").GetString(),winner.GetProperty("slot").GetInt32());
             Check(Announcement().Text=="Game!"&&Detail().Text==$"{name} wins the {(final?"match":"round")}!","HUD names the accepted "+label+" winner");
             Check(_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.Hud.BattleHud>().Single().Visible,"finish HUD remains visible for "+label);
-            await Frames(12);await Capture("finish-"+label);
+            var actor=ArenaBombers().Single(model=>model.DisplayName==name);
+            var anchor=actor.Position;
+            await Frames(3);
+            Check(actor.WalkCompression>.08f&&BootsPlanted(actor),"winner crouches on planted boots for "+label);
+            await Frames(8);
+            Check(BootsLifted(actor)&&actor.Position.IsEqualApprox(anchor),"winner hops without moving the arena anchor for "+label);
+            await Capture("finish-"+label,0);
             Input(1,new PlayerInput(1,0,A:true));
-            await Frames(8);await Capture("finish-"+label+"-after-blast",0);
-            await Frames(22);Input(1,default);
+            await Frames(7);
+            Check(actor.WalkCompression>.06f&&BootsPlanted(actor),"winner lands into a squash for "+label);
+            await Capture("finish-"+label+"-after-blast",0);
+            await Frames(8);await Capture("finish-"+label+"-cheer",0);
+            await Frames(18);Input(1,default);
             Check(_root.ScreenName=="Match"&&State.GetProperty("phase").GetInt32()==3,"finish remains visible after 1.4 seconds for "+label);
             Check(Math.Abs(finishedClock.Fuse-remaining/roundDuration)<.0001f&&!finishedClock.BurstVisible,
                 "the frozen HUD fuse stays unchanged through the finish announcement for "+label);
             var still=State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==winner.GetProperty("id").GetString());
             Check(still.GetProperty("x").GetSingle()==winner.GetProperty("x").GetSingle()&&State.GetProperty("bombs").GetArrayLength()==0,"movement and bomb inputs cannot alter finished "+label);
+            Check(BootsPlanted(actor)&&Math.Abs(actor.WalkCompression)<.025f&&actor.Position.IsEqualApprox(anchor),"arena celebration settles back at the same anchor for "+label);
             Check(_root.BattleAudio.Counts.GetValueOrDefault("round-win")==cues+1,"repeated finish snapshots play one fanfare for "+label);
             int played=BlastEffects()-blastEffects;
             Check(played==1&&Presentation.GetProperty("explosions").GetArrayLength()==0,$"deciding blast expires without replay during {label} (played {played} times)");
         }
         int BlastEffects()=>Presentation.GetProperty("effects").EnumerateObject()
             .Where(effect=>effect.Name.StartsWith("blast-",StringComparison.Ordinal)).Sum(effect=>effect.Value.GetInt32());
+        IEnumerable<BomberModel> ArenaBombers()=>LightingArena.FindChildren("*","",true,false).OfType<BomberModel>()
+            .Where(model=>model.IsVisibleInTree()&&!model.IsQueuedForDeletion());
+        static bool BootsPlanted(BomberModel model)=>Mathf.Abs(model.LeftFootLift)<.055f&&Mathf.Abs(model.RightFootLift)<.055f;
+        static bool BootsLifted(BomberModel model)=>model.LeftFootLift>.16f&&model.RightFootLift>.16f;
         Label Announcement()=>(Label)_root.FindChild("RoundAnnouncement",true,false)!;
         Label Detail()=>(Label)_root.FindChild("RoundAnnouncementDetail",true,false)!;
     }

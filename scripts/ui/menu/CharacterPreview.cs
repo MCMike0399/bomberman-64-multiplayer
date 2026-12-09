@@ -90,9 +90,9 @@ public partial class CharacterPreview : RenderSurface
         }
         _clock+=delta;_untilDraw+=delta;if(_untilDraw<GraphicsQuality.MenuFrameInterval)return;
         float dt=(float)Math.Min(_untilDraw,.1);_untilDraw=0;
-        if(Celebrating){_untilCelebrate-=dt;if(_untilCelebrate<=0){_model.React("victory");_untilCelebrate=1.6f;}}
+        if(Celebrating){_untilCelebrate-=dt;if(_untilCelebrate<=0){_model.React("victory");_untilCelebrate=BomberModel.VictoryDuration+.55f;}}
         _model.Animate(dt,Selected&&EnabledSeat&&!Celebrating?dt*2.1f:0);
-        _model.Position=new(0,Mathf.Sin((float)_clock*2.3f)*.025f,0);
+        _model.Position=new(0,Celebrating?0:Mathf.Sin((float)_clock*2.3f)*.025f,0);
         _model.Rotation=new(0,Selected?Mathf.Sin((float)_clock*.7f)*.12f:0,0);
         if(_lastEnabled!=EnabledSeat){DimModel(_model,EnabledSeat?0:.77f);_lastEnabled=EnabledSeat;}
         _viewport.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;

@@ -1,7 +1,9 @@
 using Godot;
 using Bomber.Client.Sessions;
+using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 using BlastCircuit.Arena.Effects;
+using BlastCircuit.Arena.Models;
 using BlastCircuit.InputDevices;
 using BlastCircuit.UI;
 namespace BlastCircuit.Testing;
@@ -96,6 +98,23 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"ordinary opponent bomb ends the duel while survivor still carries",150);
         Check(_root.ScreenName=="Match"&&Player.GetProperty("carrying").GetString()=="bomb",
             "finish announcement keeps the actual survivor and carried-bomb snapshot in the arena");
+        var name=PlayerNames.Display(Player.GetProperty("name").GetString(),Player.GetProperty("slot").GetInt32());
+        var winner=LightingArena.FindChildren("*","",true,false).OfType<BomberModel>()
+            .Single(model=>model.IsVisibleInTree()&&model.DisplayName==name);
+        var playerId=Player.GetProperty("id").GetString();
+        var bomb=LightingArena.FindChildren("*","",true,false).OfType<BombModel>()
+            .Single(model=>model.CarrierId==playerId);
+        bool hopped=false;
+        float peakGripGap=0;
+        for(int frame=1;frame<=20;frame++)
+        {
+            await Frames(1);
+            hopped|=winner.LeftFootLift>.16f&&winner.RightFootLift>.16f;
+            peakGripGap=Math.Max(peakGripGap,bomb.GlobalPosition.DistanceTo(winner.BombSocket));
+            if(frame==11)await Capture("reticle-lifecycle-carried-victory",0);
+        }
+        // Allow less than one third of the shell radius between the bomb and its animated socket.
+        Check(hopped&&peakGripGap<.12f,$"the survivor's victory hop keeps the held bomb over the carrying pose (peak gap {peakGripGap:F3})");
         // Over now includes the ordinary three-second finish announcement.
         // Observe the real navigation before asserting its overlay cleanup.
         for(int frame=0;frame<150&&_root.ScreenName!="Results";frame++)await Frames(1);
