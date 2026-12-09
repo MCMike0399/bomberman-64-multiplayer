@@ -18,7 +18,14 @@ backup="$stage/previous.app"
 marker="$stage/healthy"
 lock="$parent/.blast-update-lock"
 if ! mkdir "$lock" 2>/dev/null; then exit 0; fi
-trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+cleanup() {
+  # Keep the stage if backup or restore was interrupted. It may hold the only working app.
+  if [[ -d "$app" && ! -e "$backup" && ! -L "$backup" ]]; then
+    rm -rf -- "$stage" || true
+  fi
+  rmdir "$lock" 2>/dev/null || true
+}
+trap cleanup EXIT
 for ((i=0; i<60; i++)); do
   if ! kill -0 "$old_pid" 2>/dev/null; then break; fi
   sleep 1
@@ -63,9 +70,5 @@ else
   mv "$backup" "$app"
   printf 'failed %s launch-rollback\n' "$version" > "$history"
   if [[ "$windowed" == windowed ]]; then /usr/bin/open -n "$app" --args --windowed -- --display-windowed; else /usr/bin/open -n "$app"; fi
-  rm -rf -- "$stage/failed.app"
 fi
-# Keep the small launch log/receipt; remove installers and verified download payload.
-rm -rf -- "$stage/extracted"
-rm -f -- "$stage/update.zip" "$stage/install.sh" "$marker"
 exit 0

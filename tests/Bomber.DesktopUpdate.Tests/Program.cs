@@ -183,6 +183,7 @@ foreach (var (failedLaunch, lockedHealth) in transactions)
         {
             using var restored = DesktopProcessIdentity.OpenMarker(Path.Combine(stage, "restoredpid"));
             Check(!restored.HasExited, "Rollback marker identifies the exact live restored process");
+            Check(!Directory.Exists(next), "Completed rollback must remove the rejected replacement payload");
         }
         while (Directory.GetFiles(root, "fixture-pid-*").Length < (failedLaunch ? 3 : 2))
             await Task.Delay(20, timeout.Token);

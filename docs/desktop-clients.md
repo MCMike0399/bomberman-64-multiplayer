@@ -55,8 +55,10 @@ replaces the complete installed folder after the old game exits. Linux replaces
 the original AppImage outside its temporary mount. A detached helper launches
 the replacement and requires a matching health token; launch failure or a
 missing response restores and relaunches the previous payload. Desktop cold
-rendering gets a bounded 180-second health window. The Mac transaction stays
-unchanged. P-256 signatures, bounded downloads and SHA-256 authenticate update
+rendering gets a bounded 180-second health window. Both platforms clean up
+completed staging on the next ordinary launch. macOS removes the staging
+folder at the end of a completed transaction. All three preserve any recovery
+copy after an interrupted restore. P-256 signatures, bounded downloads and SHA-256 authenticate update
 payloads. Preferences remain outside the installation.
 
 Installation or file-move failures relaunch the previous game and remain

@@ -73,6 +73,7 @@ async Task RunCase(string name,string archive,bool success,bool highStartup=fals
     {
         var release=await service.Check(oldVersion,timeout.Token)??throw new Exception("Missing fixture release");
         var prepared=await MacUpdateInstaller.Prepare(service,release,target,history,timeout.Token);
+        if(File.Exists(Path.Combine(prepared.Stage,"update.zip")))throw new Exception("Prepared Mac update retained its download ZIP.");
         var launch=new ProcessStartInfo(Path.Combine(target,"Contents/MacOS/Blast Circuit")){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true};
         // While the helper waits (60 s) for this running app, run it headless: first-use pipeline
         // compilation on a slow CI GPU must not decide the handoff. The relaunch always renders.
@@ -120,15 +121,15 @@ async Task RunCase(string name,string archive,bool success,bool highStartup=fals
         string expected=success?"installed "+version:"failed "+version+" launch-rollback";
         if(result!=expected)throw new Exception(name+": "+result);
         if(await MacUpdateInstaller.PlistValue(target,"CFBundleShortVersionString")!=(success?version:oldVersion))throw new Exception("Installed version does not match transaction result.");
-        // The history receipt precedes removal of previous.app/failed.app. The
-        // production helper releases its transaction lock only after cleanup.
+        // The history receipt precedes cleanup. The lock signals when cleanup is done.
         await WaitForInstaller(timeout.Token);
+        if(Directory.Exists(prepared.Stage))throw new Exception("Completed Mac update retained its staging directory.");
         await Tool("/usr/bin/codesign","--verify","--deep","--strict",target);
         // The relaunched app must outlive the installer, not disappear with its process group.
         await Task.Delay(2500,timeout.Token);
         var active=await OwnedPids(target);
         if(active.Length!=1)throw new Exception("Expected exactly one running installed app after helper exit.");
-        results.Add(new{name,result,installedVersion=success?version:oldVersion,running=true,savedHighFullscreen=highStartup,oldShutdown,seconds=elapsed.Elapsed.TotalSeconds});
+        results.Add(new{name,result,installedVersion=success?version:oldVersion,running=true,stagingCleaned=true,savedHighFullscreen=highStartup,oldShutdown,seconds=elapsed.Elapsed.TotalSeconds});
         Console.WriteLine("PASS "+name+": "+result);
     }
     finally

@@ -46,7 +46,7 @@ public partial class GameUpdater : Node
                 }
             }
             Version=_desktop?OnlineProtocol.ReleaseVersion:await MacUpdateInstaller.PlistValue(_bundle,"CFBundleShortVersionString",_stop.Token);
-            if(_desktop)DesktopUpdateInstaller.CleanupCompleted(_bundle,Version);
+            if(_desktop&&tokenArg is null&&!_recovery)DesktopUpdateInstaller.CleanupCompleted(_bundle,Version);
             Status="Updates are verified before installation.";
             string history=Path.Combine(_historyDirectory,"last-update.txt");
             if(File.Exists(history))
