@@ -608,6 +608,10 @@ The initial topology failure is retained in ignored task artifacts.
 inputs cross all flights/underpasses, plant beneath the ring, fall into the sea,
 and observe normal three-human play flooding the low and middle levels in order.
 Graphical mode adds battle, oblique and underside inspection captures. The
+ordinary battle-camera captures `up-and-down-low-deck` and
+`up-and-down-pier-behind-ring` check for the lower player's pink gear where
+the crown and near ring would otherwise hide it. Review the nearby upper-deck
+and unobstructed captures for intact footing and walkways. The
 combined graphical suite has a bounded catalog budget (1500 seconds since stage scenery) for the longer journey;
 the QA profile reads that deadline from the catalog, retaining outer cleanup
 headroom. The former hardcoded deadline could interrupt the expanded suite after

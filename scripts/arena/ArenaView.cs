@@ -350,8 +350,7 @@ public partial class ArenaView : Node3D
         AdvanceClosure(dt);
         if(_freeCamera?.Current==true)UpdateFreeCamera();
         _shake=Mathf.MoveToward(_shake,0,dt*.6f);_cameraRig.Shake((float)_clock,_shake);
-        if (_stage == BlastStages.TopRules)
-            _terrain?.UpdateTopRulesCutaways(_freeCamera?.Current==true?_freeCamera:_camera, _livingBombers);
+        _terrain?.UpdatePlayerCutaways(_freeCamera?.Current==true?_freeCamera:_camera, _livingBombers);
         foreach(var preview in _throwPreviews.Values)preview.UpdateScreen(_camera);
     }
     public override void _ExitTree(){if(_cameraRig!=null)GetViewport().SizeChanged-=FitCamera;VisibilityChanged-=UpdateProcessing;}
