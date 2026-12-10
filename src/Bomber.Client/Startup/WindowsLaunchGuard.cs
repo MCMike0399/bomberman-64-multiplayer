@@ -153,7 +153,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
     }
     private static Ready? ReadReady(string path,string token,int pid)
     {
-        try {var value=JsonSerializer.Deserialize<Ready>(File.ReadAllText(path),Json);return value is not null&&value.Token==token&&value.EnginePid==pid&&value.Driver is "vulkan" or "d3d12"?value:null;}
+        try {var value=JsonSerializer.Deserialize<Ready>(File.ReadAllText(path),Json);return value is not null&&value.Token==token&&value.EnginePid==pid&&value.Driver is "vulkan" or "d3d12" or "opengl3" or "opengl3_angle"?value:null;}
         catch(IOException){return null;}catch(JsonException){return null;}
     }
     private static bool Alive(int pid,string? identity)

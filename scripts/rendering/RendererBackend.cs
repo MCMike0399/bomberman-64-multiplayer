@@ -6,6 +6,7 @@ namespace BlastCircuit.Rendering;
 public static class RendererBackend
 {
     public const string VulkanFallbackReason = "vulkan-initialization-unavailable";
+    private const string CompatibilityFallbackReason = "rendering-device-initialization-unavailable";
     public readonly record struct Selection(string RequestedDriver, string Driver, string? FallbackReason);
 
     public static string EngineRequestedDriver()
@@ -14,7 +15,7 @@ public static class RendererBackend
         // Keep the selected engine API separate from the user's original intent:
         // a recovered launch selects D3D12 while its original intent remains Vulkan.
         string? selected=WindowsLaunchGuard.Argument(OS.GetCmdlineUserArgs(),"--launcher-engine-driver");
-        if(OS.GetName()=="Windows"&&selected is "vulkan" or "d3d12")return selected;
+        if(OS.GetName()=="Windows"&&selected is "vulkan" or "d3d12" or "opengl3" or "opengl3_angle")return selected;
         string platform = OS.GetName() switch { "Windows" => "windows", "macOS" => "macos", _ => "linuxbsd" };
         string key = "rendering/rendering_device/driver." + platform;
         string requested = ProjectSettings.HasSetting(key) ? ProjectSettings.GetSetting(key).AsString() :
@@ -45,6 +46,10 @@ public static class RendererBackend
         {
             if(intended=="vulkan"&&launchReason is VulkanFallbackReason or WindowsLaunchGuard.PreviousVulkanFailure){requested=intended;reason=launchReason;}
             else if(requested=="d3d12")reason="directx12-explicit-choice";
+        }
+        else if (OS.GetName()=="Windows" && (actual is "opengl3" or "opengl3_angle") && (requested is "vulkan" or "d3d12"))
+        {
+            reason=CompatibilityFallbackReason;
         }
         return new(requested, actual, reason);
     }

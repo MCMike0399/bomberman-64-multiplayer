@@ -35,6 +35,15 @@ class RendererPolicyTests(unittest.TestCase):
         self.assertIn('rendering_device/fallback_to_opengl3=false',config)
         self.assertIn('application/export_d3d12=1',(ROOT/'export_presets.cfg').read_text())
 
+    def test_compatibility_is_a_windows_only_last_resort(self):
+        config=(ROOT/'project.godot').read_text().splitlines()
+        settings=dict(line.split('=',1) for line in config if line.startswith('rendering_device/'))
+        self.assertEqual(
+            {key:value for key,value in settings.items() if key.startswith('rendering_device/fallback_to_opengl3')},
+            {'rendering_device/fallback_to_opengl3':'false','rendering_device/fallback_to_opengl3.windows':'true'})
+        self.assertFalse(desktop_rendering.driver_matches(
+            'windows-x64','opengl3','vulkan','rendering-device-initialization-unavailable'))
+
     def test_stale_primary_metadata_is_rejected(self):
         with tempfile.TemporaryDirectory() as name:
             root=Path(name);write_desktop(root)
