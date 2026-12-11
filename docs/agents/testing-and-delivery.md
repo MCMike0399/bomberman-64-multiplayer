@@ -233,7 +233,9 @@ The `forge-workshop` journey opens the editor through Mode Select, rejects an
 invalid opening, saves and reopens a creation, checks the compiled wall and
 pickup in Survival, edits and replays it in Tally, then lets real CPU bombs
 score and end the match. It checks both return routes and that playtesting
-never saves draft edits. Run it after a source build and editor import.
+never saves draft edits. It also restores a saved crate by repainting, creates a
+Courtyard, undoes and redoes a mirrored edit, and playtests the resulting walls.
+Run it after a source build and editor import.
 
 ```sh
 dotnet run --project tests/Bomber.Game.Tests -- --forge

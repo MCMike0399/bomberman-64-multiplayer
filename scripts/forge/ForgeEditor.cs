@@ -4,6 +4,7 @@ using System.Linq;
 using Godot;
 using Bomber.Client.Forge;
 using Bomber.Game.Forge;
+using BlastCircuit.InputDevices;
 using BlastCircuit.UI;
 
 namespace BlastCircuit.Forge;
@@ -21,10 +22,15 @@ public partial class ForgeEditor : Control
     private readonly List<ForgeLibraryEntry> _listed = new();
     private ForgeBoard _board = null!;
     private Label _status = null!, _libraryStatus = null!, _inspect = null!, _modeDescription = null!, _emptyLibrary = null!;
-    private Button _keep = null!, _open = null!, _play = null!;
+    private Label _saveState = null!, _hint = null!, _toolHint = null!, _layoutHint = null!;
+    private Label _symmetryCaption = null!, _tierCaption = null!, _directionCaption = null!, _seatCaption = null!;
+    private Panel _boardPlate = null!, _palettePlate = null!, _rulesPlate = null!;
+    private ForgeChoice _layout = null!;
+    private Button _keep = null!, _open = null!, _play = null!, _undoButton = null!, _redoButton = null!, _saveButton = null!;
+    private bool _inStroke, _strokeCommitted, _hooked;
     private SpinBox _width = null!, _height = null!;
     private LineEdit _mapName = null!, _ruleName = null!;
-    private ForgeChoice _tool = null!, _tier = null!, _direction = null!, _seat = null!, _mode = null!, _difficulty = null!;
+    private ForgeChoice _tool = null!, _symmetry = null!, _tier = null!, _direction = null!, _seat = null!, _mode = null!, _difficulty = null!;
     private SpinBox _bots = null!, _wins = null!, _time = null!, _target = null!, _respawn = null!;
     private CheckButton _sudden = null!, _ghosts = null!;
     private bool _syncing;
@@ -60,13 +66,17 @@ public partial class ForgeEditor : Control
         var b = new Button { Name = name, Text = text, CustomMinimumSize = new(0, 38) }; parent.AddChild(b); b.Pressed += action; return b;
     }
     private static Label LabelAt(Node parent, string text, int size = 17) => StudioTheme.Text(parent, text, size, StudioTheme.CreamSoft);
-    private static void Backplate(Node parent, float x, float y, float width, float height)
+    private static Panel Backplate(Node parent, float x, float y, float width, float height)
     {
         var panel = new Panel { MouseFilter = MouseFilterEnum.Ignore };
-        panel.AddThemeStyleboxOverride("panel", StudioTheme.Panel(new Color("242c32"), new Color("435058"), 1, 14, 0));
+        Highlight(panel, false);
         parent.AddChild(panel);
         Place(panel, x, y, width, height);
+        return panel;
     }
+    /// <summary>The panel holding focus gets a clay edge so a controller player can see where LB/RB landed.</summary>
+    private static void Highlight(Panel panel, bool active) =>
+        panel.AddThemeStyleboxOverride("panel", active ? StudioTheme.Panel(new Color("2a3238"), StudioTheme.Clay, 2, 14, 0) : StudioTheme.Panel(new Color("242c32"), new Color("435058"), 1, 14, 0));
     private Control Build()
     {
         var background = new ColorRect { Color = new Color("192228"), MouseFilter = MouseFilterEnum.Ignore };
@@ -85,8 +95,13 @@ public partial class ForgeEditor : Control
         Place(_emptyLibrary, 76, 236, 838, 418);
         Place(LabelAt(_libraryPane, "NEW CANVAS", 19), 974, 194, 362, 34);
         var dimensions = new HBoxContainer(); _libraryPane.AddChild(dimensions); Place(dimensions, 974, 245, 386, 42); LabelAt(dimensions, "Width"); _width = Number(dimensions, "ForgeWidth", 9, 21); _width.Value = 13; LabelAt(dimensions, "Height"); _height = Number(dimensions, "ForgeHeight", 9, 21); _height.Value = 11;
-        var canvasHelp = LabelAt(_libraryPane, "Start with an enclosed court\nand two spawn points.\n\nChoose 9–21 cells per side.", 17);
-        Place(canvasHelp, 974, 310, 362, 120);
+        var layoutColumn = StudioTheme.Column(_libraryPane, 6); Place(layoutColumn, 974, 302, 386, 150);
+        LabelAt(layoutColumn, "Starting layout");
+        _layout = Option(layoutColumn, "ForgeLayout", "Empty", "Crossroads", "Courtyard");
+        _layoutHint = LabelAt(layoutColumn, "", 16); _layoutHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _layout.SelectionChanged += ShowLayoutHint; ShowLayoutHint();
+        var canvasHelp = StudioTheme.Hint(_libraryPane, "Every layout keeps a fixed perimeter wall. Choose 9–21 cells per side.", 15);
+        Place(canvasHelp, 974, 470, 386, 80);
         _libraryStatus = LabelAt(_libraryPane, "", 17); _libraryStatus.Name = "ForgeLibraryStatus"; _libraryStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart; Place(_libraryStatus, 76, 784, 1100, 65);
         var newButton = ButtonAt(_libraryPane, "ForgeNew", "New creation", NewDraft); Place(newButton, 76, 705, 230, 52);
         _open = ButtonAt(_libraryPane, "ForgeOpen", "Open selected", OpenSelected); Place(_open, 326, 705, 230, 52);
@@ -95,19 +110,26 @@ public partial class ForgeEditor : Control
 
         _editorPane = new Control { Name = "ForgeDraft" }; AddChild(_editorPane); _editorPane.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); _editorPane.Visible = false;
         var heading = StudioTheme.Heading(_editorPane, "FORGE", 34); Place(heading, 48, 24, 400, 50);
-        var modifier = OS.GetName() == "macOS" ? "Cmd" : "Ctrl";
-        var hint = LabelAt(_editorPane, $"Click / confirm paints  •  WASD or arrows move / change a choice  •  {modifier}+Z / {modifier}+Y undo / redo  •  LB/RB switch panels", 16); Place(hint, 48, 73, 1340, 30);
-        Backplate(_editorPane, 32, 108, 254, 702); Backplate(_editorPane, 296, 108, 676, 636); Backplate(_editorPane, 982, 108, 426, 702);
+        _saveState = LabelAt(_editorPane, "", 17); _saveState.Name = "ForgeSaveState"; _saveState.HorizontalAlignment = HorizontalAlignment.Right; Place(_saveState, 640, 34, 748, 32);
+        _hint = StudioTheme.Hint(_editorPane, "", 16); _hint.Name = "ForgeHint"; Place(_hint, 48, 73, 1340, 30);
+        _palettePlate = Backplate(_editorPane, 32, 108, 254, 702); _boardPlate = Backplate(_editorPane, 296, 108, 676, 636); _rulesPlate = Backplate(_editorPane, 982, 108, 426, 702);
         _board = new ForgeBoard(); _editorPane.AddChild(_board); Place(_board, 310, 120, 650, 610); _board.PaintRequested += Paint; _board.CursorChanged += Inspect;
+        _board.StrokeStarted += () => { _inStroke = true; _strokeCommitted = false; };
+        _board.StrokeEnded += () => _inStroke = false;
         _inspect = LabelAt(_editorPane, "", 17); _inspect.Name = "ForgeInspect"; Place(_inspect, 310, 746, 650, 28);
         _status = LabelAt(_editorPane, "", 16); _status.Name = "ForgeStatus"; _status.AutowrapMode = TextServer.AutowrapMode.WordSmart; Place(_status, 310, 776, 650, 74);
         var left = new VBoxContainer(); _editorPane.AddChild(left); Place(left, 48, 120, 230, 620); left.AddThemeConstantOverride("separation", 8);
         LabelAt(left, "PAINT", 19);
-        _tool = Option(left, "ForgeTool", "Floor", "Ramp", "Wall", "Pit", "Water", "Crate", "Fire", "Bomb", "Heart", "Remote", "Spawn", "Erase prop");
-        LabelAt(left, "Floor / ramp base tier"); _tier = Option(left, "ForgeTier", "0", "1", "2");
-        LabelAt(left, "Ramp rises toward"); _direction = Option(left, "ForgeDirection", "North", "East", "South", "West");
-        LabelAt(left, "Spawn seat"); _seat = Option(left, "ForgeSeat", "1", "2", "3", "4", "5", "6", "7", "8");
-        LabelAt(left, "Floor tiers: linen 0, sage 1, blue 2. Ramp arrow points uphill. C crate · F fire · B bomb · H heart · R remote.", 15).AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _tool = Option(left, "ForgeTool", ToolNames);
+        _toolHint = LabelAt(left, "", 15); _toolHint.Name = "ForgeToolHint"; _toolHint.AutowrapMode = TextServer.AutowrapMode.WordSmart; _toolHint.CustomMinimumSize = new(0, 56);
+        _tierCaption = LabelAt(left, "Floor / ramp base tier"); _tier = Option(left, "ForgeTier", "0", "1", "2");
+        _directionCaption = LabelAt(left, "Ramp rises toward"); _direction = Option(left, "ForgeDirection", "North", "East", "South", "West");
+        _seatCaption = LabelAt(left, "Spawn seat"); _seat = Option(left, "ForgeSeat", "1", "2", "3", "4", "5", "6", "7", "8");
+        _symmetryCaption = LabelAt(left, "Brush"); _symmetry = Option(left, "ForgeSymmetry", "Single", "Mirror left-right", "Mirror top-bottom");
+        _symmetry.AddThemeFontSizeOverride("font_size", 16);
+        _symmetry.SelectionChanged += () => { _board.Symmetry = (ForgeSymmetry)_symmetry.Selected; _board.QueueRedraw(); };
+        StudioTheme.Hint(left, "Floor tiers: linen 0, sage 1, blue 2. Ramp arrow points uphill. C crate · F fire · B bomb · H heart · R remote.", 15);
+        _tool.SelectionChanged += ShowToolSettings;
         var rightScroll = new ScrollContainer { Name = "ForgeRulesScroll", HorizontalScrollMode = ScrollContainer.ScrollMode.Disabled, FollowFocus = true }; _editorPane.AddChild(rightScroll); Place(rightScroll, 999, 123, 390, 668);
         var right = new VBoxContainer { SizeFlagsHorizontal = SizeFlags.ExpandFill }; rightScroll.AddChild(right); right.AddThemeConstantOverride("separation", 5);
         LabelAt(right, "CREATION & RULES", 19);
@@ -132,9 +154,9 @@ public partial class ForgeEditor : Control
         foreach (var spin in new[] { _bots, _wins, _time, _target, _respawn }) spin.ValueChanged += _ => UpdateFields();
         _sudden.Toggled += _ => UpdateFields(); _ghosts.Toggled += _ => UpdateFields();
         var actions = new HBoxContainer(); _editorPane.AddChild(actions); Place(actions, 48, 829, 1340, 42); actions.AddThemeConstantOverride("separation", 12);
-        ButtonAt(actions, "ForgeEditorBack", "Library", RequestBack); ButtonAt(actions, "ForgeUndo", "Undo", Undo); ButtonAt(actions, "ForgeRedo", "Redo", Redo);
+        ButtonAt(actions, "ForgeEditorBack", "Library", RequestBack); _undoButton = ButtonAt(actions, "ForgeUndo", "Undo", Undo); _redoButton = ButtonAt(actions, "ForgeRedo", "Redo", Redo);
         actions.AddChild(new Control { SizeFlagsHorizontal = SizeFlags.ExpandFill });
-        ButtonAt(actions, "ForgeValidate", "Validate", Validate); ButtonAt(actions, "ForgeSave", "Save", Save);
+        ButtonAt(actions, "ForgeValidate", "Validate", Validate); _saveButton = ButtonAt(actions, "ForgeSave", "Save", Save);
         _play = StudioTheme.Button(actions, "Playtest", Play, true); _play.Name = "ForgePlay";
         _confirm = new ColorRect { Name = "ForgeConfirm", Visible = false, Color = new Color(0, 0, 0, .65f), MouseFilter = MouseFilterEnum.Stop }; AddChild(_confirm); _confirm.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
         var confirmCard = new PanelContainer(); confirmCard.AddThemeStyleboxOverride("panel", StudioTheme.Card(24, .98f)); _confirm.AddChild(confirmCard); Place(confirmCard, 420, 300, 600, 240);
@@ -143,7 +165,89 @@ public partial class ForgeEditor : Control
         var discard = ButtonAt(row, "ForgeDiscard", "Discard", () => { _confirm.Visible = false; var action = _afterDiscard; _afterDiscard = null; action?.Invoke(); });
         _keep.FocusNext = _keep.FocusPrevious = _keep.GetPathTo(discard);
         discard.FocusNext = discard.FocusPrevious = discard.GetPathTo(_keep);
+        ShowToolSettings(); ShowHint(); Hook();
         return _libraryPane;
+    }
+    private static readonly string[] ToolNames = ["Floor", "Ramp", "Wall", "Pit", "Water", "Crate", "Fire", "Bomb", "Heart", "Remote", "Spawn", "Erase prop"];
+    private static readonly string[] ToolHelp =
+    [
+        "Walkable floor at the chosen tier.",
+        "Slope rising one level toward the chosen side.",
+        "Solid block that stops bombers.",
+        "An open gap in the arena floor.",
+        "Water on the ground level.",
+        "Breakable crate on a flat floor cell.",
+        "Fire power-up on a flat floor cell.",
+        "Extra bomb on a flat floor cell.",
+        "Heart on a flat floor cell.",
+        "Remote detonator on a flat floor cell.",
+        "Starting point for the chosen seat. Moves that seat's old spawn.",
+        "Clears a prop or spawn and keeps the terrain.",
+    ];
+    private static readonly string[] LayoutHelp =
+    [
+        "An open court with two spawn points.",
+        "A grid of wall pillars with crates in the lanes and four spawn points.",
+        "A raised central yard reached by four ramps, a heart at its centre and four spawn points.",
+    ];
+    private void ShowLayoutHint() => _layoutHint.Text = LayoutHelp[_layout.Selected];
+    private void ShowToolSettings()
+    {
+        int tool = _tool.Selected;
+        bool seat = tool == 10;
+        _toolHint.Text = ToolHelp[tool];
+        _tierCaption.Visible = _tier.Visible = tool is 0 or 1;
+        _directionCaption.Visible = _direction.Visible = tool == 1;
+        _seatCaption.Visible = _seat.Visible = seat;
+        _symmetryCaption.Visible = _symmetry.Visible = !seat;
+        _board.Symmetry = seat ? ForgeSymmetry.Single : (ForgeSymmetry)_symmetry.Selected; _board.QueueRedraw();
+    }
+    private void ShowHint()
+    {
+        var hub = ControllerHub.Current;
+        var family = hub is null ? ControllerFamily.Keyboard : hub.ActiveFamily;
+        if (family == ControllerFamily.Keyboard)
+        {
+            var modifier = OS.GetName() == "macOS" ? "Cmd" : "Ctrl";
+            _hint.Text = $"Click or Enter paints (hold and drag/move for a line)  •  WASD / arrows move or change a choice  •  {modifier}+Z / {modifier}+Y undo / redo  •  Esc library";
+            return;
+        }
+        string ButtonText(JoyButton button) => ControllerProfile.ButtonName(family, button);
+        _hint.Text = $"{ButtonText(ControllerProfile.ConfirmButton(family))} paints (hold and move for a line)  •  D-pad moves or changes a choice  •  "
+            + $"{ButtonText(JoyButton.LeftShoulder)} / {ButtonText(JoyButton.RightShoulder)} panel  •  {ButtonText(JoyButton.Y)} undo  •  {ButtonText(JoyButton.X)} redo  •  {ButtonText(ControllerProfile.CancelButton(family))} library";
+    }
+    private void OnFocusChanged(Control focus)
+    {
+        if (_draft == null || !IsVisibleInTree()) return;
+        bool Within(Control area) => focus == area || area.IsAncestorOf(focus);
+        Highlight(_boardPlate, focus == _board);
+        Highlight(_palettePlate, Within(_tool.GetParent<Control>()));
+        Highlight(_rulesPlate, Within(_mode.GetParent<Control>()));
+    }
+    private void Hook()
+    {
+        if (_hooked || _libraryPane == null || !IsInsideTree()) return;
+        _hooked = true;
+        GetViewport().GuiFocusChanged += OnFocusChanged;
+        if (ControllerHub.Current is { } hub) hub.PromptChanged += ShowHint;
+    }
+    public override void _EnterTree() => Hook();
+    public override void _ExitTree()
+    {
+        if (!_hooked) return;
+        _hooked = false;
+        GetViewport().GuiFocusChanged -= OnFocusChanged;
+        if (ControllerHub.Current is { } hub) hub.PromptChanged -= ShowHint;
+    }
+    /// <summary>Shows whether the draft matches the library copy and how much history is available.</summary>
+    private void ShowState()
+    {
+        if (_draft == null) return;
+        string state = _saved == null ? "Not saved yet" : HasUnsavedChanges ? "Unsaved changes" : "Saved";
+        _saveState.Text = $"{(HasUnsavedChanges ? "●" : "✓")}  {state}   ·   {_undo.Count} undo  ·  {_redo.Count} redo";
+        _saveState.AddThemeColorOverride("font_color", HasUnsavedChanges ? StudioTheme.Butter : StudioTheme.Sage);
+        _undoButton.Disabled = _undo.Count == 0; _redoButton.Disabled = _redo.Count == 0;
+        _saveButton.Disabled = !HasUnsavedChanges;
     }
     private static ForgeChoice Option(Node parent, string name, params string[] values)
     {
@@ -164,7 +268,7 @@ public partial class ForgeEditor : Control
         if (_listed.Count > 0) _entries.Select(0);
     }
     private void FocusLibrary() => (_listed.Count == 0 ? _libraryPane.GetNode<Control>("ForgeNew") : _entries).GrabFocus();
-    private void NewDraft() { OpenDraft(ForgeDocument.Create((int)_width.Value, (int)_height.Value), false); }
+    private void NewDraft() { OpenDraft(ForgeDocument.Create((int)_width.Value, (int)_height.Value, (ForgeLayout)_layout.Selected), false); }
     private void OpenSelected()
     {
         var selected = _entries.GetSelectedItems(); if (selected.Length == 0) return;
@@ -184,7 +288,10 @@ public partial class ForgeEditor : Control
     private void Commit(ForgeDocument next, bool sync = true)
     {
         if (_draft == null || Equals(_draft, next)) return;
-        PushHistory(_undo, _draft); _redo.Clear(); _draft = next; if (sync) Sync(); else { _board.Document = _draft; _board.QueueRedraw(); }
+        // A drag or held-confirm stroke is one undo step: only its first paint records history.
+        if (!_inStroke || !_strokeCommitted) PushHistory(_undo, _draft);
+        _strokeCommitted = _inStroke;
+        _redo.Clear(); _draft = next; if (sync) Sync(); else { _board.Document = _draft; _board.QueueRedraw(); ShowState(); }
     }
     private void Sync()
     {
@@ -193,7 +300,7 @@ public partial class ForgeEditor : Control
         _mapName.Text = _draft.Map.Name; _ruleName.Text = r.Name; _mode.Select((int)r.Mode);
         _bots.Value = r.Bots; _difficulty.Select(r.BotDifficulty == "easy" ? 0 : r.BotDifficulty == "hard" ? 2 : 1);
         _wins.Value = r.Wins; _time.Value = r.RoundSeconds; _sudden.ButtonPressed = r.SuddenDeath; _ghosts.ButtonPressed = r.Ghosts; _target.Value = r.ScoreTarget; _respawn.Value = r.RespawnSeconds;
-        _syncing = false; _board.Document = _draft; _board.QueueRedraw(); Inspect(_board.CursorX, _board.CursorZ); ShowModeRules(r.Mode);
+        _syncing = false; _board.Document = _draft; _board.QueueRedraw(); Inspect(_board.CursorX, _board.CursorZ); ShowModeRules(r.Mode); ShowState();
     }
     private void UpdateFields()
     {
@@ -213,26 +320,38 @@ public partial class ForgeEditor : Control
     {
         if (_draft == null) return; var map = _draft.Map;
         if (x == 0 || z == 0 || x == map.Width - 1 || z == map.Height - 1) { Notice("The perimeter is a fixed wall."); return; }
-        int index = z * map.Width + x; var cells = map.Cells.ToBuilder(); var c = cells[index]; int tier = _tier.Selected; int tool = _tool.Selected;
+        int index = z * map.Width + x; var c = map.Cells[index]; int tier = _tier.Selected; int tool = _tool.Selected;
         if (tool is >= 5 and <= 10 && c.Terrain != ForgeTerrain.Floor)
         {
             Notice("Props and spawns need flat floor. Choose a floor cell.");
             return;
         }
-        if (tool == 0) c = new ForgeCell(ForgeTerrain.Floor, tier);
-        else if (tool == 1) { var dx = new[] { 0, 1, 0, -1 }[_direction.Selected]; var dz = new[] { -1, 0, 1, 0 }[_direction.Selected]; c = new ForgeCell(ForgeTerrain.Ramp, tier, dx, dz); }
-        else if (tool <= 4) c = new ForgeCell(tool == 2 ? ForgeTerrain.Wall : tool == 3 ? ForgeTerrain.Pit : ForgeTerrain.Water);
-        else if (tool <= 9) c = c with { Prop = (ForgeProp)(tool - 4), Spawn = 0 };
-        else if (tool == 10)
+        ForgeMap updated;
+        if (tool == 10)
         {
-            int seat = _seat.Selected + 1; for (int i = 0; i < cells.Count; i++) if (cells[i].Spawn == seat) cells[i] = cells[i] with { Spawn = 0 };
-            c = c with { Spawn = seat, Prop = ForgeProp.None };
+            // A seat has exactly one spawn, so Spawn ignores the brush and moves the seat's old marker.
+            var cells = map.Cells.ToBuilder(); int seat = _seat.Selected + 1;
+            for (int i = 0; i < cells.Count; i++) if (cells[i].Spawn == seat) cells[i] = cells[i] with { Spawn = 0 };
+            cells[index] = c with { Spawn = seat, Prop = ForgeProp.None };
+            updated = map with { Cells = cells.ToImmutable() };
         }
-        else c = c with { Prop = ForgeProp.None, Spawn = 0 };
-        cells[index] = c;
-        if (cells.SequenceEqual(map.Cells)) return;
-        Commit(_draft with { Map = map with { Cells = cells.ToImmutable() } });
-        Notice("Draft changed. Validate before playtesting.");
+        else
+        {
+            if (tool == 0) c = new ForgeCell(ForgeTerrain.Floor, tier);
+            else if (tool == 1) { var dx = new[] { 0, 1, 0, -1 }[_direction.Selected]; var dz = new[] { -1, 0, 1, 0 }[_direction.Selected]; c = new ForgeCell(ForgeTerrain.Ramp, tier, dx, dz); }
+            else if (tool <= 4) c = new ForgeCell(tool == 2 ? ForgeTerrain.Wall : tool == 3 ? ForgeTerrain.Pit : ForgeTerrain.Water);
+            else if (tool <= 9) c = c with { Prop = (ForgeProp)(tool - 4), Spawn = 0 };
+            else c = c with { Prop = ForgeProp.None, Spawn = 0 };
+            // Props and Erase only overlay the mirrored cell, so its terrain and tier survive.
+            if (!ForgeBrush.TryPaint(map, x, z, c, (ForgeSymmetry)_symmetry.Selected, tool >= 5, out updated))
+            {
+                Notice("The mirrored cell needs flat floor for this prop. Nothing changed.");
+                return;
+            }
+        }
+        if (updated.Cells.SequenceEqual(map.Cells)) return;
+        Commit(_draft with { Map = updated });
+        Notice(HasUnsavedChanges ? "Draft changed. Validate before playtesting." : "Matches the saved creation.");
     }
     private void Inspect(int x, int z)
     {
@@ -249,6 +368,7 @@ public partial class ForgeEditor : Control
         if (_draft == null || from.Count == 0) return;
         PushHistory(to, _draft);
         _draft = from[^1]; from.RemoveAt(from.Count - 1);
+        _strokeCommitted = false; // A stroke continuing after undo starts a new history step.
         Sync(); Notice(notice);
     }
     private void Undo() => MoveHistory(_undo, _redo, "Undid change.");
@@ -264,15 +384,20 @@ public partial class ForgeEditor : Control
     private void Save()
     {
         if (_draft == null || _library == null) return;
-        try { _library.Save(_draft); _saved = _draft; Notice("Saved to your local library."); }
+        try { _library.Save(_draft); _saved = _draft; ShowState(); Notice("Saved to your local library."); }
         catch (Exception e) { Notice($"Could not save this draft: {e.Message}"); }
     }
     private void Play() { if (ValidateDraft() && _draft != null) PlaytestRequested?.Invoke(_draft); }
     public override void _UnhandledInput(InputEvent e)
     {
-        if (!IsVisibleInTree() || _draft == null || _confirm.Visible
-            || e is not InputEventJoypadButton { Pressed: true, ButtonIndex: JoyButton.LeftShoulder or JoyButton.RightShoulder } button)
+        if (!IsVisibleInTree() || _draft == null || _confirm.Visible || e is not InputEventJoypadButton { Pressed: true } button) return;
+        if (button.ButtonIndex is JoyButton.Y or JoyButton.X)
+        {
+            if (button.ButtonIndex == JoyButton.Y) Undo(); else Redo();
+            GetViewport().SetInputAsHandled();
             return;
+        }
+        if (button.ButtonIndex is not (JoyButton.LeftShoulder or JoyButton.RightShoulder)) return;
         Control[] panels = [_board, _tool, _mode, _play];
         var focus = GetViewport().GuiGetFocusOwner();
         int current = Array.FindIndex(panels, panel => panel == focus || (focus is not null && panel.GetParent().IsAncestorOf(focus) && panel != _board));
