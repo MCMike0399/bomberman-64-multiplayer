@@ -42,6 +42,29 @@ static class PresentationChecks
         try{capture.DrainThrough(137);}catch(InvalidOperationException){overflowed=true;}
         check(overflowed,"A capture fails closed when its bounded event storage fills");
 
+        using var states=new NetworkSession.AuthorityStateCapture(_=>{});
+        void ReceiveState(string json)
+        {
+            using var document=JsonDocument.Parse(json);
+            states.Record(document.RootElement);
+            coalesced.Add(JsonSerializer.SerializeToElement(new {t="state",d=document.RootElement}));
+        }
+        ReceiveState("""{"round":1,"players":[{"ack":20}],"bombs":[{"id":"b1","y":0}]}""");
+        ReceiveState("""{"round":1,"players":[{"ack":23}],"bombs":[]}""");
+        ReceiveState("""{"round":2,"players":[{"ack":25}],"bombs":[]}""");
+        check(coalesced.Drain().Single().GetProperty("d").GetProperty("round").GetInt32()==2,
+            "Only the newest round remains in the display inbox");
+        var received=states.Drain();
+        check(received.Select(s=>s.GetProperty("round").GetInt32()).SequenceEqual(new[]{1,1,2})&&
+              received[0].GetProperty("bombs")[0].GetProperty("id").ValueEquals("b1")&&
+              received[1].GetProperty("players")[0].GetProperty("ack").GetInt32()==23,
+            "A scoped authority witness retains an earlier live bomb and later same-round acknowledgement across replacement");
+        check(states.Drain().Count==0,"Drained states cannot be observed twice");
+        for(int i=0;i<129;i++)states.Record(State(1));
+        overflowed=false;
+        try{states.Drain();}catch(InvalidOperationException){overflowed=true;}
+        check(overflowed,"An authority state capture fails closed at its pending-state bound");
+
         await using var local=new LocalSession(new SessionSettings(Bots:0),1,practice:true);
         var initial=Latest(local);cursor.Reset();cursor.Read(initial);
         for(var i=0;i<64;i++)local.Advance(1d/30);
