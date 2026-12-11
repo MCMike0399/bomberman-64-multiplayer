@@ -121,8 +121,13 @@ def next_job(pr_tours=None):
     if not pr_tours or any(run.get('status') in ('queued', 'in_progress', 'waiting', 'requested', 'pending')
                            for run in runs):
         return None
-    active = fetch('/actions/workflows/ci.yml/runs?event=pull_request&status=in_progress&per_page=100')['workflow_runs']
-    for run in sorted(active, key=lambda row: row['id']):
+    # GitHub can keep the whole run queued while its exact-label tour awaits a runner.
+    active = {}
+    for status in ('queued', 'in_progress'):
+        page = fetch(f'/actions/workflows/ci.yml/runs?event=pull_request&status={status}&per_page=100')
+        active.update((run['id'], run) for run in page['workflow_runs'])
+    for run_id in sorted(active):
+        run = active[run_id]
         if run.get('run_attempt') != 1 or pr_tours not in ('auto', run.get('head_sha')):
             continue
         job = workflow_jobs(run).get(TOUR)

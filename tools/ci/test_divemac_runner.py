@@ -48,6 +48,19 @@ class DiveMacRunnerTests(unittest.TestCase):
                                              'owned-guest', selected, mac.TOUR, job)
                     guest.assert_not_called()
 
+    def test_queued_workflow_can_already_have_a_tour_waiting_for_its_guest(self):
+        run = dict(RUN, event='pull_request', status='queued')
+        job = dict(JOB, name=mac.TOUR_NAME, status='queued', labels=[mac.job_label(run, mac.TOUR)])
+        def api(path):
+            if path == '/git/ref/heads/main':
+                return {'object': {'sha': SHA}}
+            if path.endswith('/jobs?per_page=100'):
+                return {'jobs': [job]}
+            return {'workflow_runs': [run] if 'status=queued&' in path else []}
+
+        with patch.object(mac, 'fetch', side_effect=api), patch.object(mac, 'pr_identity', return_value=(12, 'b'*40)):
+            self.assertEqual(mac.next_job(SHA), (dict(run, pr_number=12, merge_sha='b'*40), mac.TOUR, job))
+
     def test_queued_main_reserves_the_guest_even_before_package_is_ready(self):
         with patch.object(mac, 'fetch', side_effect=[{'object': {'sha': SHA}},
                           {'workflow_runs': [dict(RUN, status='queued')]}, {'jobs': []}]) as api:
