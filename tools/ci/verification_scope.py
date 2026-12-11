@@ -13,15 +13,14 @@ from desktop_validation import mac_ci_parts
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def fresh_heartbeat(environment, now):
-    stamp = environment.get('DIVEMAC_READY_AT', '')
+def fresh_heartbeat(stamp, now):
     return bool(re.fullmatch(r'[0-9]{10}', stamp)) and 0 <= now - int(stamp) <= 120
 
 
 def divemac_ready(environment, now):
     return (environment.get('GITHUB_REF') == 'refs/heads/main'
             and environment.get('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch')
-            and fresh_heartbeat(environment, now))
+            and fresh_heartbeat(environment.get('DIVEMAC_READY_AT', ''), now))
 
 
 def tour_slot_available(environment, now):
@@ -30,7 +29,7 @@ def tour_slot_available(environment, now):
             or environment.get('PR_BASE') != 'main' or not re.fullmatch('[0-9a-f]{40}', head)
             or environment.get('PR_REPOSITORY') != environment.get('GITHUB_REPOSITORY')
             or environment.get('DIVEMAC_PR_TOUR') not in ('auto', head)
-            or environment.get('GITHUB_RUN_ATTEMPT') != '1' or not fresh_heartbeat(environment, now)):
+            or environment.get('GITHUB_RUN_ATTEMPT') != '1' or not fresh_heartbeat(environment.get('DIVEMAC_TOUR_READY_AT', ''), now)):
         return False
     # An older active PR has first claim. Main takes priority regardless of run number.
     try:

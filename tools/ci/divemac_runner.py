@@ -41,9 +41,16 @@ def fetch(path):
     return json.loads(gh(API + path))
 
 
-def heartbeat(stamp):
+def heartbeat(stamp, publish_tour=False):
     gh('--method', 'PATCH', API + '/actions/variables/' + READY, '--input', '-',
        payload={'value': str(stamp)})
+    if publish_tour:
+        try:
+            gh('--method', 'PATCH', API + '/environments/divemac-routing/variables/BLAST_TOUR_READY_AT',
+               '--input', '-', payload={'value': str(stamp)})
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            print('DiveMac tour heartbeat update failed; previous signal expires in 120 seconds', flush=True)
+
 
 
 def eligible(run, source):
@@ -313,7 +320,7 @@ def main(argv=None):
                         available = ready(args.tart, args.base_vm)
                     finally:
                         if not available and last_beat:
-                            heartbeat(0)
+                            heartbeat(0, bool(args.pr_tours))
                             last_beat = 0
                     if available:
                         selected = next_job(args.pr_tours)
@@ -324,11 +331,11 @@ def main(argv=None):
                             # Retry a launch only while GitHub still reports that exact job queued.
                             if launches < 2:
                                 launches += 1
-                                heartbeat(0)
+                                heartbeat(0, bool(args.pr_tours))
                                 last_beat = 0
                                 serve(args, *selected)
                         elif not selected and time.monotonic() - last_beat >= 45:
-                            heartbeat(int(time.time()))
+                            heartbeat(int(time.time()), bool(args.pr_tours))
                             last_beat = time.monotonic()
                 except BlockingIOError:
                     pass
@@ -340,7 +347,7 @@ def main(argv=None):
                 time.sleep(10)
     finally:
         if last_beat:
-            heartbeat(0)
+            heartbeat(0, bool(args.pr_tours))
 
 
 def shutdown(_signum, _frame):

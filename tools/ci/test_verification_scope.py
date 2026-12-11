@@ -16,13 +16,13 @@ class DiveMacRoutingTests(unittest.TestCase):
         now = 1796080000
         head = 'a' * 40
         env = dict(GITHUB_EVENT_NAME='pull_request', DRAFT_PR='false', PR_BASE='main', PR_HEAD=head,
-                   GITHUB_RUN_ID='123', DIVEMAC_READY_AT=str(now), GITHUB_RUN_ATTEMPT='1',
+                   GITHUB_RUN_ID='123', DIVEMAC_READY_AT=str(now - 149), DIVEMAC_TOUR_READY_AT=str(now), GITHUB_RUN_ATTEMPT='1',
                    PR_REPOSITORY='owner/game', GITHUB_REPOSITORY='owner/game', DIVEMAC_PR_TOUR=head)
         for changes, active, expected in [
                 ({}, [], True), ({'DIVEMAC_PR_TOUR': 'auto'}, [], True),
                 ({'DIVEMAC_PR_TOUR': 'b' * 40}, [], False), ({'GITHUB_RUN_ATTEMPT': '2'}, [], False),
                 ({'PR_REPOSITORY': 'fork/game'}, [], False), ({'DRAFT_PR': 'true'}, [], False),
-                ({'DIVEMAC_READY_AT': str(now-121)}, [], False),
+                ({'DIVEMAC_TOUR_READY_AT': str(now-121), 'DIVEMAC_READY_AT': str(now)}, [], False),
                 ({}, [{'id': 124, 'event': 'push', 'head_branch': 'main'}], False),
                 ({'DIVEMAC_PR_TOUR': 'auto'}, [{'id': 122, 'event': 'pull_request', 'head_sha': 'b'*40}], False)]:
             with self.subTest(changes=changes, active=active), patch('subprocess.check_output', return_value=json.dumps(
