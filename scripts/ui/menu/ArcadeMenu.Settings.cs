@@ -120,18 +120,46 @@ public partial class ArcadeMenu
         RegisterNavigation("Updates",[],[back],[_menuUpdates.Check,_menuUpdates.Install]);
     }
 
+    private Label _pauseTitle=null!;
+    private PanelContainer _pauseLive=null!;
+    private bool _pauseOnline;
+    private string _pauseLeaveHelp="";
+
     private void BuildPause()
     {
-        var screen=Screen("Pause");var box=Card(screen,new(420,150),new(600,0));
-        StudioTheme.Heading(box,"Game menu",42);
-        _pauseHint=Copy(box,"",18);
-        StudioTheme.Button(box,"Resume game",()=>ResumeRequested?.Invoke(),true).Name="ResumeGame";
-        _pauseFreeCamera=StudioTheme.Button(box,"Free camera",()=>FreeCameraRequested?.Invoke());_pauseFreeCamera.Name="OpenFreeCamera";
-        _retryLesson=StudioTheme.Button(box,"Retry lesson",()=>{if(_pausedTutorial is {} id)TutorialRequested?.Invoke(id);});_retryLesson.Name="PauseRetryLesson";_retryLesson.Visible=false;
-        StudioTheme.Button(box,"Settings",()=>Navigation?.Invoke("Settings")).Name="PauseSettings";
-        _pauseLeave=StudioTheme.Button(box,"Leave game",()=>LeaveRequested?.Invoke());_pauseLeave.Name="LeaveGame";
-        StudioTheme.Quiet(StudioTheme.Button(box,"Quit to desktop",()=>Navigation?.Invoke("Quit"))).Name="PauseQuit";
-        RegisterNavigation("Pause",[],[],Choices(box));
+        var screen=Screen("Pause");var box=Card(screen,new(440,150),new(560,0));
+        _pauseTitle=StudioTheme.Heading(box,"Paused",42);
+        // Online authority keeps running: this warning stays visible whichever action is focused.
+        _pauseLive=StatusChip(box,"Live · the match keeps running",StudioTheme.Butter);_pauseLive.Name="PauseLive";_pauseLive.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;
+        var resume=StudioTheme.Button(box,"Resume",()=>ResumeRequested?.Invoke(),true);resume.Name="ResumeGame";resume.CustomMinimumSize=new(0,62);
+        var tools=StudioTheme.Column(box,10);
+        _pauseFreeCamera=StudioTheme.Button(tools,"Free camera",()=>FreeCameraRequested?.Invoke());_pauseFreeCamera.Name="OpenFreeCamera";
+        _retryLesson=StudioTheme.Button(tools,"Retry lesson",()=>{if(_pausedTutorial is {} id)TutorialRequested?.Invoke(id);});_retryLesson.Name="PauseRetryLesson";_retryLesson.Visible=false;
+        var settings=StudioTheme.Button(tools,"Settings",()=>Navigation?.Invoke("Settings"));settings.Name="PauseSettings";
+        box.AddChild(new ColorRect {Color=new Color(StudioTheme.Edge,.9f),CustomMinimumSize=new(0,2),MouseFilter=MouseFilterEnum.Ignore});
+        var exits=StudioTheme.Row(box,12);
+        _pauseLeave=StudioTheme.Button(exits,"Leave game",()=>LeaveRequested?.Invoke());_pauseLeave.Name="LeaveGame";_pauseLeave.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var quit=StudioTheme.Quiet(StudioTheme.Button(exits,"Quit to desktop",()=>Navigation?.Invoke("Quit")));quit.Name="PauseQuit";quit.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var help=HintLine(box,()=>"");help.Name="PauseHelp";
+        Control[] column=[resume,_pauseFreeCamera,_retryLesson,settings];
+        RegisterNavigation("Pause",[],[_pauseLeave,quit],column);
+        Explain(help,resume,"Return to the arena.");
+        Explain(help,_pauseFreeCamera,()=>_pauseOnline?"Look around while your bomber stands still.":"Look around the paused arena.");
+        Explain(help,_retryLesson,"Restart this lesson.");
+        Explain(help,settings,"Sound, display and controls.");
+        Explain(help,_pauseLeave,()=>_pauseLeaveHelp);
+        Explain(help,quit,"Quit after confirmation.");
+    }
+
+    /// <summary>A small rounded label for status that must stay visible, such as a live online match.</summary>
+    private static PanelContainer StatusChip(Node parent,string text,Color tone)
+    {
+        var chip=new PanelContainer {SizeFlagsVertical=SizeFlags.ShrinkCenter,MouseFilter=MouseFilterEnum.Ignore};
+        var style=StudioTheme.Panel(new Color(tone,.16f),new Color(tone,.85f),2,16,0);
+        style.ContentMarginLeft=style.ContentMarginRight=14;style.ContentMarginTop=4;style.ContentMarginBottom=6;
+        chip.AddThemeStyleboxOverride("panel",style);parent.AddChild(chip);
+        StudioTheme.Text(chip,text,15,tone).Name="ChipText";
+        return chip;
     }
 
     private Label _quitHint=null!;
@@ -219,11 +247,20 @@ public partial class ArcadeMenu
         }
     }
 
-    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? lesson=null,bool restoreFocus=false,bool forgePlaytest=false)
+    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? origin,string? lesson=null,bool restoreFocus=false,bool forgePlaytest=false)
     {
         PauseFreeCameraAvailable=allowFreeCamera;
         _pausedTutorial=training?lesson??"free":null;_retryLesson.Visible=training;
         _pauseLeave.Text=forgePlaytest?"Back to Forge":training?"Back to lessons":online?"Leave room":"Leave game";
-        _pauseHint.Text=forgePlaytest?"Your playtest is paused. Returning to Forge keeps your draft.":online?"The online match continues while this menu is open.":training?"Your lesson is paused. Retry at any time.":"The local game is paused.";ShowScreen("Pause",restoreFocus);
+        _pauseTitle.Text=online?"Game menu":"Paused";
+        _pauseLive.Visible=online;
+        _pauseOnline=online;
+        _pauseLeaveHelp=forgePlaytest?"Your draft stays in Forge.":training?"Return to lesson select.":online?"Leave this room and return to Online.":origin switch
+        {
+            "Practice"=>"Return to practice setup.",
+            "Setup"=>"End this battle and return to setup.",
+            _=>"End this session and return to mode select.",
+        };
+        ShowScreen("Pause",restoreFocus);
     }
 }

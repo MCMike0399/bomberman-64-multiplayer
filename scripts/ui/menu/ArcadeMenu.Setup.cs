@@ -75,7 +75,7 @@ public partial class ArcadeMenu
     private void BuildRoster()
     {
         var screen=Screen("Roster");var panel=new PanelContainer {Position=new(64,54),Size=new(1312,746)};panel.AddThemeStyleboxOverride("panel",StudioTheme.Panel(new Color(0,0,0,0),StudioTheme.Ink,0,0,12));screen.AddChild(panel);
-        _localPlayers=new RosterSelection();panel.AddChild(_localPlayers);_localPlayers.DifficultyChanged+=level=>_difficulty.Select(level-1);_localPlayers.LivePose=_background.Pose;_localPlayers.LineupChanged+=(slot)=>_background.ConfigureRoster(_localPlayers.Roster,slot);_localPlayers.ContinueRequested+=()=>Navigation?.Invoke("Setup");_localPlayers.BackRequested+=()=>BackRequested?.Invoke();
+        _localPlayers=new RosterSelection();panel.AddChild(_localPlayers);_localPlayers.LivePose=_background.Pose;_localPlayers.LineupChanged+=(slot)=>_background.ConfigureRoster(_localPlayers.Roster,slot);_localPlayers.ContinueRequested+=()=>Navigation?.Invoke("Setup");_localPlayers.BackRequested+=()=>BackRequested?.Invoke();
         RegisterNavigation("Roster",[(Control)screen.FindChild("RosterBack",true,false)],[(Control)screen.FindChild("RosterContinue",true,false)],_localPlayers.FocusColumns);
     }
 
@@ -85,6 +85,7 @@ public partial class ArcadeMenu
     {
         var screen=Screen("Setup");
         _setupTitle=StudioTheme.Heading(screen,"Match Setup",46);_setupTitle.Position=new(80,52);
+        _rosterSummary=StudioTheme.Text(screen,"",17,StudioTheme.CreamSoft);_rosterSummary.Position=new(84,118);
         var back=StudioTheme.Quiet(StudioTheme.Button(screen,"Back",()=>BackRequested?.Invoke()));back.Name="SetupBack";back.Position=new(1215,62);back.Size=new(140,48);
         // These native settings nodes remain the single source of truth for configure/API/harness callers.
         var state=new VBoxContainer {Name="SetupSettings",Visible=false};screen.AddChild(state);
@@ -95,32 +96,65 @@ public partial class ArcadeMenu
         _difficulty=new OptionButton {Name="Difficulty"};foreach(var title in new[]{"Easy","Medium","Hard"})_difficulty.AddItem(title);_difficulty.Select(1);state.AddChild(_difficulty);
         _sudden=new CheckButton {Name="SuddenDeath",ButtonPressed=true};state.AddChild(_sudden);
         _ghosts=new CheckButton {Name="Ghosts",ButtonPressed=true};state.AddChild(_ghosts);
-        // The arena dial and its one-line pitch sit on a paper card under the turning miniature.
+        // The arena is the page's subject: its dial and pitch sit on a card under the turning miniature.
         var arena=Card(screen,new(64,612),new(660,160));arena.AddThemeConstantOverride("separation",4);
         _stageDial=new ArcadeRuleDial {Name="StageSelector",CustomMinimumSize=new(0,70),Caption="Arena",ValueWidth=300,ReadValue=()=>_stage.GetItemText(_stage.Selected),ChangeValue=direction=>{_stage.Select((_stage.Selected+direction+StageIds.Length)%StageIds.Length);UpdateStageDescription();RoomSettingsChanged?.Invoke();}};
         arena.AddChild(_stageDial);
         var pitch=Inset(arena,22);_stageDescription=StudioTheme.Text(pitch,"",16,StudioTheme.CreamSoft);
         _stage.ItemSelected+=_=>UpdateStageDescription();
-        var rules=Card(screen,new(786,124),new(570,566));rules.AddThemeConstantOverride("separation",8);
-        _rosterSummary=StudioTheme.Text(Inset(rules,22),"",16,StudioTheme.Muted);
+        // Rules read top to bottom: how a match is won, then who the computer rivals are, then deeper pages.
+        var rules=Card(screen,new(786,112),new(570,578));rules.AddThemeConstantOverride("separation",8);
+        rules.GetParent().Name="MatchRulesCard";
         var rail=StudioTheme.Column(rules,2);
-        Dial(rail,"Wins to victory",()=>((int)_wins.Value).ToString(),direction=>_wins.Value=Cycle((int)_wins.Value,direction,1,5));
+        var wins=Dial(rail,"Wins to victory",()=>((int)_wins.Value).ToString(),direction=>_wins.Value=Cycle((int)_wins.Value,direction,1,5));
         var roundTime=Dial(rail,"Normal + sudden",()=>_sudden.ButtonPressed?$@"{TimeSpan.FromSeconds(_rounds.Value-60):m\:ss} + 1:00":TimeSpan.FromSeconds(_rounds.Value).ToString(@"m\:ss"),direction=>_rounds.Value=Cycle((int)_rounds.Value,direction*30,60,300));
         roundTime.Name="Roundtime";_sudden.Toggled+=enabled=>roundTime.Caption=enabled?"Normal + sudden":"Round time";
-        Dial(rail,"CPU level",()=>_difficulty.GetItemText(_difficulty.Selected),direction=>_difficulty.Select((_difficulty.Selected+direction+3)%3));
-        var bots=Dial(rail,"CPU rivals",()=>((int)_bots.Value).ToString(),direction=>_bots.Value=Cycle((int)_bots.Value,direction,0,7));_hostBotBox=bots;
-        Dial(rail,"Sudden death",()=>_sudden.ButtonPressed?"On":"Off",_=>_sudden.ButtonPressed=!_sudden.ButtonPressed);
-        Dial(rail,"Ghost comeback",()=>_ghosts.ButtonPressed?"On":"Off",_=>_ghosts.ButtonPressed=!_ghosts.ButtonPressed);
-        rail.AddChild(new Control {CustomMinimumSize=new(0,6)});
-        // Secondary pages read as links at the foot of the rules rather than floating labels.
-        _editPlayers=Link(rail,"Change players",()=>Navigation?.Invoke("Roster"));_editPlayers.Name="EditPlayers";
-        var more = StudioTheme.Row(rail, 18);
-        Link(more,"Advanced settings",()=>Navigation?.Invoke("Advanced")).Name="AdvancedSettings";
-        _teamSettings = Link(more,"Team Battle · Off",()=>Navigation?.Invoke("Teams"));_teamSettings.Name="TeamBattleSettings";
-        _notice=StudioTheme.Hint(Inset(rules,22),"",15);_notice.SizeFlagsVertical=SizeFlags.ExpandFill;_notice.VerticalAlignment=VerticalAlignment.Bottom;
+        var sudden=Dial(rail,"Sudden death",()=>_sudden.ButtonPressed?"On":"Off",_=>_sudden.ButtonPressed=!_sudden.ButtonPressed);
+        var ghosts=Dial(rail,"Ghost comeback",()=>_ghosts.ButtonPressed?"On":"Off",_=>_ghosts.ButtonPressed=!_ghosts.ButtonPressed);
+        // One CPU level applies to every computer rival; the group only appears when rivals can exist.
+        var cpu=StudioTheme.Column(rail,2);_cpuGroup=cpu;
+        cpu.AddChild(new Control {CustomMinimumSize=new(0,6),MouseFilter=MouseFilterEnum.Ignore});
+        GroupLabel(cpu,"Computer rivals");
+        var bots=Dial(cpu,"CPU rivals",()=>((int)_bots.Value).ToString(),direction=>{_bots.Value=Cycle((int)_bots.Value,direction,0,7);RefreshCpuLevel();});_hostBotBox=bots;
+        _cpuLevel=Dial(cpu,"CPU level",()=>_difficulty.GetItemText(_difficulty.Selected),direction=>_difficulty.Select((_difficulty.Selected+direction+3)%3));
+        rail.AddChild(new Control {CustomMinimumSize=new(0,6),MouseFilter=MouseFilterEnum.Ignore});
+        // Secondary pages read as one row of links at the foot of the rules.
+        var more=new HFlowContainer();more.AddThemeConstantOverride("h_separation",8);rail.AddChild(more);
+        _editPlayers=Link(more,"Players",()=>Navigation?.Invoke("Roster"));_editPlayers.Name="EditPlayers";
+        _teamSettings=Link(more,"Teams · Off",()=>Navigation?.Invoke("Teams"));_teamSettings.Name="TeamBattleSettings";
+        var advanced=Link(more,"Advanced",()=>Navigation?.Invoke("Advanced"));advanced.Name="AdvancedSettings";
+        rules.AddChild(new Control {SizeFlagsVertical=SizeFlags.ExpandFill,MouseFilter=MouseFilterEnum.Ignore});
+        _setupHint=HintLine(Inset(rules,22),()=>"",1);
+        _notice=StudioTheme.Hint(Inset(rules,22),"",15);
+        Explain(_setupHint,_stageDial,()=>_page=="Setup"?"Confirm to start on this arena.":"Choose the arena.");
+        Explain(_setupHint,wins,"Round wins needed to take the match.");
+        Explain(_setupHint,roundTime,()=>_sudden.ButtonPressed?"Total round length. The final minute is sudden death.":"Total round length. Time's up ends the round in a draw.");
+        Explain(_setupHint,sudden,"The final minute unleashes each arena's own hazard.");
+        Explain(_setupHint,ghosts,"Ghosts can grab a rival for a comeback.");
+        Explain(_setupHint,bots,"Computer players added to the room.");
+        Explain(_setupHint,_cpuLevel,"Applies to every computer rival.");
+        Explain(_setupHint,_editPlayers,"Seats, suits and devices.");
+        Explain(_setupHint,_teamSettings,"Team format, Team Attack and seat colours.");
+        Explain(_setupHint,advanced,"Items, blocks and stack caps.");
         _launch=new ArcadeModeButton {Name="LaunchMatch",Text="Start Battle",Position=new(786,706),Size=new(570,90),FaceColor=StudioTheme.Clay};screen.AddChild(_launch);_launch.Pressed+=()=>LocalRequested?.Invoke();
         RegisterNavigation("Setup",[back],[_launch],[_stageDial],Choices(rail));
         UpdateStageDescription();
+    }
+
+    /// <summary>A small muted heading that groups the rule dials below it.</summary>
+    private static Label GroupLabel(Node parent,string text)
+    {
+        var label=StudioTheme.Text(Inset(parent,22,4),text,14,StudioTheme.Muted,true);label.MouseFilter=MouseFilterEnum.Ignore;return label;
+    }
+
+    /// <summary>CPU level is shared by every computer rival, so it is shown only where rivals exist.</summary>
+    private void RefreshCpuLevel()
+    {
+        bool host=_hostBotBox.Visible;
+        int rivals=_practice?0:host?(int)_bots.Value:_localPlayers.Roster.CpuPlayers;
+        _cpuLevel.Visible=rivals>0;
+        _cpuGroup.Visible=!_practice&&(host||rivals>0);
+        RefreshNavigation();
     }
 
     public void UpdateMapSelection(bool leader,PartyStatus party)
@@ -133,9 +167,9 @@ public partial class ArcadeMenu
         _launch.Disabled=!editable||!party.CanStart;
         _launch.Text=party.PublicRoom?"Starting automatically":leader?"Start Battle":"Waiting for host";
         if(party.PublicRoom)_launch.Disabled=true;
-        _rosterSummary.Text=$"Same room • {party.Bots} CPU rivals";
-        _teamSettings.Text=(_teams.Enabled ? "Team Battle · On" : "Team Battle · Off");
-        _notice.Text=party.PublicRoom?"The next battle starts automatically when the room is ready.":leader?"Choose an arena and start the next battle with this room.":"The room host chooses the next arena. You stay in the same room.";
+        _rosterSummary.Text=$"Same room  ·  {party.Bots} CPU {(party.Bots==1?"rival":"rivals")}";
+        _teamSettings.Text=(_teams.Enabled ? "Teams · On" : "Teams · Off");
+        _notice.Text=party.PublicRoom?"The next battle starts automatically.":leader?"Choose the next arena for this room.":"The host chooses the next arena.";
         if (party.Alert == RoomAlerts.ServerRestart)
         {
             _launch.Text = "Battle paused";
@@ -146,51 +180,76 @@ public partial class ArcadeMenu
 
     private void BuildAdvanced()
     {
-        var screen=Screen("Advanced");var box=Card(screen,new(64,42),new(1312,758));
-        StudioTheme.Heading(box,"Advanced match settings",38);
-        Copy(box,"White particles warn that a block is about to return and crush anyone in its way.",18).Name="BlockRespawnHint";
-        var columns=StudioTheme.Row(box,40);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
-        var rules=StudioTheme.Column(columns,4);rules.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var screen=Screen("Advanced");var box=Card(screen,new(64,42),new(1312,758));box.AddThemeConstantOverride("separation",14);
+        StudioTheme.Heading(box,"Advanced Rules",38);
+        var columns=StudioTheme.Row(box,48);columns.SizeFlagsVertical=SizeFlags.ExpandFill;
+        var rules=StudioTheme.Column(columns,2);rules.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         var items=StudioTheme.Column(columns,10);items.SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        void Rule(Node parent,string name,Func<string> read,Action<int> change)
-        {parent.AddChild(new ArcadeRuleDial{Name=name.Replace(" ",""),Caption=name,ReadValue=read,ChangeValue=change,ValueWidth=125});}
-        Rule(rules,"Item drop chance",()=>$"{_advanced.DropPercent}%",d=>_advanced=_advanced with{DropPercent=Cycle(_advanced.DropPercent,d*5,0,100)});
-        Rule(rules,"Block amount",()=>$"{_advanced.BlockPercent}%",d=>_advanced=_advanced with{BlockPercent=Cycle(_advanced.BlockPercent,d*5,0,100)});
-        Rule(rules,"Block respawn",() => _advanced.BlockRespawnSeconds == 0 ? "Off" : $"{_advanced.BlockRespawnSeconds}s",
+        var dials=new List<(ArcadeRuleDial Dial,string Hint)>();
+        void Rule(string name,string hint,Func<string> read,Action<int> change)
+        {
+            var dial=new ArcadeRuleDial{Name=name.Replace(" ",""),Caption=name,ReadValue=read,ChangeValue=change,ValueWidth=125};rules.AddChild(dial);dials.Add((dial,hint));
+        }
+        GroupLabel(rules,"Arena");
+        Rule("Item drop chance","Chance that a broken block drops an item.",()=>$"{_advanced.DropPercent}%",d=>_advanced=_advanced with{DropPercent=Cycle(_advanced.DropPercent,d*5,0,100)});
+        Rule("Block amount","Share of breakable blocks placed when a round starts.",()=>$"{_advanced.BlockPercent}%",d=>_advanced=_advanced with{BlockPercent=Cycle(_advanced.BlockPercent,d*5,0,100)});
+        Rule("Block respawn","Broken blocks return after this delay. White particles warn before one lands and crushes anyone beneath.",() => _advanced.BlockRespawnSeconds == 0 ? "Off" : $"{_advanced.BlockRespawnSeconds}s",
             d => _advanced = _advanced with { BlockRespawnSeconds = Cycle(_advanced.BlockRespawnSeconds,
                 d * AdvancedRules.BlockRespawnStepSeconds, 0, AdvancedRules.MaxBlockRespawnSeconds) });
-        Rule(rules,"Item lifetime",()=>$"{_advanced.ItemSeconds}s",d=>_advanced=_advanced with{ItemSeconds=Cycle(_advanced.ItemSeconds,d*5,5,60)});
-        Rule(rules,"Blast stack cap",()=>_advanced.MaxFire.ToString(),d=>_advanced=_advanced with{MaxFire=Cycle(_advanced.MaxFire,d,1,5)});
-        Rule(rules,"Bomb stack cap",()=>_advanced.MaxBombs.ToString(),d=>_advanced=_advanced with{MaxBombs=Cycle(_advanced.MaxBombs,d,1,8)});
-        Rule(rules,"Buff / debuff duration",()=>$"{_advanced.EffectSeconds}s",d=>_advanced=_advanced with{EffectSeconds=Cycle(_advanced.EffectSeconds,d*5,5,30)});
-        // Notes line up with the dial captions, not the dial hit area.
-        Hint(Inset(rules,22,12),"Tiny: smaller and faster. Big: larger and slower. Haste and Slow change movement speed only. A new effect replaces the previous one.");
-        Section(items,"Allowed items");
+        Rule("Item lifetime","How long a dropped item waits. It blinks for its final three seconds.",()=>$"{_advanced.ItemSeconds}s",d=>_advanced=_advanced with{ItemSeconds=Cycle(_advanced.ItemSeconds,d*5,5,60)});
+        rules.AddChild(new Control {CustomMinimumSize=new(0,4),MouseFilter=MouseFilterEnum.Ignore});
+        GroupLabel(rules,"Power limits");
+        Rule("Blast stack cap","Most Blast up power one bomber can hold.",()=>_advanced.MaxFire.ToString(),d=>_advanced=_advanced with{MaxFire=Cycle(_advanced.MaxFire,d,1,5)});
+        Rule("Bomb stack cap","Most bombs one bomber can have out at once.",()=>_advanced.MaxBombs.ToString(),d=>_advanced=_advanced with{MaxBombs=Cycle(_advanced.MaxBombs,d,1,8)});
+        Rule("Buff / debuff duration","How long Tiny, Big, Haste and Slow last. A new effect replaces the previous one.",()=>$"{_advanced.EffectSeconds}s",d=>_advanced=_advanced with{EffectSeconds=Cycle(_advanced.EffectSeconds,d*5,5,30)});
+        var heading=StudioTheme.Row(items,12);
+        GroupLabel(heading,"Allowed items").SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        _itemCount=StudioTheme.Text(heading,"",14,StudioTheme.Muted,true);_itemCount.VerticalAlignment=VerticalAlignment.Bottom;
         var grid=new GridContainer{Columns=2};grid.AddThemeConstantOverride("h_separation",14);grid.AddThemeConstantOverride("v_separation",10);items.AddChild(grid);
+        var toggles=new List<(ArcadeToggle Toggle,string Hint)>();
         foreach(var type in AdvancedRules.ItemTypes)
         {
-            string label=type switch{"fire"=>"Blast up","bomb"=>"Bomb up","remote"=>"Remote","red"=>"Power bomb","bounce"=>"Bounce","heart"=>"Heart","focus"=>"Focus","tiny"=>"Tiny","big"=>"Big","haste"=>"Haste",_=>"Slow"};
+            var (label,hint)=type switch
+            {
+                "fire"=>("Blast up","Longer blasts."),"bomb"=>("Bomb up","One more bomb at a time."),"remote"=>("Remote","Bombs wait for their owner's detonation."),
+                "red"=>("Power bomb","Larger blasts that pierce breakable cover."),"bounce"=>("Bounce","Bombs ricochet and rebound after charged throws."),"heart"=>("Heart","Absorbs one blast. Water stays lethal."),
+                "focus"=>("Focus","Faster charging."),"tiny"=>("Tiny","Smaller and faster."),"big"=>("Big","Larger and slower."),
+                "haste"=>("Haste","Faster movement only."),_=>("Slow","Slower movement only."),
+            };
             var toggle=new ArcadeToggle{Name="Allow_"+type,Text=label,CustomMinimumSize=new(0,52),SizeFlagsHorizontal=SizeFlags.ExpandFill,ButtonPressed=true};grid.AddChild(toggle);
-            toggle.Toggled+=enabled=>{var disabled=AdvancedRules.ItemTypes.Where(t=>t==type?!enabled:!_advanced.Allows(t));_advanced=_advanced with{DisabledItems=string.Join(',',disabled)};};
+            toggle.Toggled+=enabled=>{var disabled=AdvancedRules.ItemTypes.Where(t=>t==type?!enabled:!_advanced.Allows(t));_advanced=_advanced with{DisabledItems=string.Join(',',disabled)};RefreshItemCount();};
+            toggles.Add((toggle,hint));
         }
-        Hint(Inset(items,0,4),"Disabled items cannot appear in blocks, training pickups or equipment drops. With every item off, blocks drop nothing.");
+        // One shared help line explains whichever rule or item is focused or under the pointer.
+        var help=new PanelContainer {MouseFilter=MouseFilterEnum.Ignore};help.AddThemeStyleboxOverride("panel",StudioTheme.Well(14));box.AddChild(help);
+        _advancedHint=HintLine(help,()=>"Only enabled items can drop.");
+        foreach(var (dial,hint) in dials)Explain(_advancedHint,dial,hint);
+        foreach(var (toggle,hint) in toggles)Explain(_advancedHint,toggle,hint);
         var actions=StudioTheme.Row(box,18);
-        var reset=StudioTheme.Quiet(StudioTheme.Button(actions,"Restore defaults",()=>{_advanced=new();foreach(string type in AdvancedRules.ItemTypes)((CheckButton)_screens["Advanced"].FindChild("Allow_"+type,true,false)).SetPressedNoSignal(true);}));
+        var reset=StudioTheme.Quiet(StudioTheme.Button(actions,"Restore defaults",()=>{_advanced=new();foreach(string type in AdvancedRules.ItemTypes)((CheckButton)_screens["Advanced"].FindChild("Allow_"+type,true,false)).SetPressedNoSignal(true);RefreshItemCount();}));
         reset.Name="ResetAdvanced";reset.CustomMinimumSize=new(240,52);
+        Explain(_advancedHint,reset,"Every rule and item returns to its default.");
         actions.AddChild(new Control {SizeFlagsHorizontal=SizeFlags.ExpandFill});
-        var back=StudioTheme.Button(actions,"Back to match settings",()=>BackRequested?.Invoke());back.Name="AdvancedBack";back.CustomMinimumSize=new(420,52);
+        var back=StudioTheme.Button(actions,"Back to match settings",()=>BackRequested?.Invoke(),true);back.Name="AdvancedBack";back.CustomMinimumSize=new(420,52);
         var itemChoices=Choices(grid);
         RegisterNavigation("Advanced",[],Choices(actions),Choices(rules),itemChoices.Where((_,i)=>i%2==0).ToArray(),itemChoices.Where((_,i)=>i%2==1).ToArray());
+        RefreshItemCount();
+    }
+
+    private void RefreshItemCount()
+    {
+        int allowed=AdvancedRules.ItemTypes.Count(_advanced.Allows);
+        _itemCount.Text=$"{allowed} of {AdvancedRules.ItemTypes.Length} on";
     }
 
     public void ShowAdvanced()
     {
         _advancedReturn=_page=="RematchSetup"?"RematchSetup":_practice?"Practice":_hostBotBox.Visible?"HostSetup":"Setup";
         ((Control)_screens["Advanced"].FindChild("Blockrespawn",true,false)).Visible=!_practice;
-        ((Control)_screens["Advanced"].FindChild("BlockRespawnHint",true,false)).Visible=!_practice;
         ShowScreen("Advanced");
         foreach(string type in AdvancedRules.ItemTypes)
             ((CheckButton)_screens["Advanced"].FindChild("Allow_"+type,true,false)).SetPressedNoSignal(_advanced.Allows(type));
+        RefreshItemCount();
     }
 
     public void CloseAdvanced()=>ShowScreen(_advancedReturn,restoreFocus:true);
@@ -215,13 +274,25 @@ public partial class ArcadeMenu
         _advanced=settings.Advanced;
         _teams=settings.Teams;
         _hostingPreference=Math.Max(0,Array.IndexOf(new[]{"auto","server","peer"},settings.Hosting));
-        _difficulty.Select(Array.IndexOf(new[]{"easy","normal","hard"},settings.BotDifficulty=="medium"?"normal":settings.BotDifficulty));_stage.Select(Math.Max(0,Array.IndexOf(StageIds,settings.Stage)));_bots.Value=settings.Bots;_wins.Value=settings.Wins;_rounds.Value=settings.RoundSeconds;_sudden.ButtonPressed=settings.SuddenDeath;_ghosts.ButtonPressed=settings.Ghosts;_localPlayers.ConfigureCounts(humans,settings.Bots);UpdateStageDescription();
+        _difficulty.Select(Array.IndexOf(new[]{"easy","normal","hard"},settings.BotDifficulty=="medium"?"normal":settings.BotDifficulty));_stage.Select(Math.Max(0,Array.IndexOf(StageIds,settings.Stage)));_bots.Value=settings.Bots;_wins.Value=settings.Wins;_rounds.Value=settings.RoundSeconds;_sudden.ButtonPressed=settings.SuddenDeath;_ghosts.ButtonPressed=settings.Ghosts;_localPlayers.ConfigureCounts(humans,settings.Bots);UpdateStageDescription();RefreshCpuLevel();
     }
 
     private void UpdateStageDescription()
     {
         _background.SelectArena(StageIds[_stage.Selected]);
         if(_onlineStage!=null){_onlineStage.StageIndex=_stage.Selected;_onlineStage.QueueRedraw();}
-        _stageDescription.Text=_stage.Selected switch {0=>"Climb the outer walkways. Send a pumped bomb\nover the ledge. Watch the water below.",1=>"An open arena with pillars and breakable blocks.\nFind an escape before lighting the fuse.",2=>"Battle over the sea on three suspended levels.\nUse purple stairs to reach the lower item decks.",4=>"Brave changing winds on a frozen snowfield.\nBreak ice cones. Escape the closing avalanches.",3=>"Rule the castle bridges or fight beneath them.\nFour corner staircases connect both floors.",6=>"Hide normal bombs in the swaying meadow.\nUse the side banks. Dodge falling fireballs.",7=>"Ride the shifting current through the lock.\nDrop when the eye marks your post.",8=>"Battle on a gently rocking pirate deck.\nUse the mast and barrels for cover.",9=>"Slide across glass or brake on rubber treads.\nWhen a beacon lights up, clear its sector.",_=>"Risk the recessed chamber for its eight blocks.\nOnly two stairways lead back to the upper court."};
+        _stageDescription.Text=_stage.Selected switch
+        {
+            0=>"Throw bombs from the walkways above the rising water.",
+            1=>"Break cover to open routes between the pillars.",
+            2=>"Purple stairs connect three decks over the sea.",
+            3=>"Four corner staircases lead up to the castle bridges.",
+            4=>"Watch the wind and escape the closing avalanches.",
+            5=>"Two stairways lead out of the sunken chamber.",
+            6=>"The tall grass hides bombs.",
+            7=>"Drop from your post as the canal current shifts.",
+            8=>"Take cover behind barrels on the rocking deck.",
+            _=>"Brake on rubber and clear the beacon’s sector.",
+        };
     }
 }

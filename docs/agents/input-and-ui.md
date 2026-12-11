@@ -693,10 +693,14 @@ player HUD; pickups blink for their final three seconds. `advanced-settings`
 exercises native navigation, toggles, ordinary pickups, size restoration and
 authoritative/rendered expiration.
 
-## Roster CPU level (2026-10-28)
+## Local battle seats and CPU level (2026-12-11)
 
-CPU-seat bomb pips are focusable buttons that cycle Easy → Medium → Hard for
-all local bots. The name appears below the pips; human/off seats cannot activate
-them. This edits the same shared difficulty as Match Setup → CPU level. The
-`roster` journey checks focus, activation, mouse cycling and setup persistence;
-`network` checks owner editing and accepted server/peer difficulty in a real room.
+Player Select assigns each seat a role and suit. Match Setup owns the shared CPU
+level and shows it when the match has CPU rivals. Returning to Player Select to change the lineup preserves that level.
+The `roster` journey exercises that round trip and launches the mixed roster.
+`setup` and `wasd-navigation` exercise the CPU dial, and `network` checks
+that the server and peer receive the private-room owner's difficulty choice.
+
+Setup, Advanced Rules, Teams, Pause and Results show help for the focused or
+hovered action. Online Pause keeps the live-match warning visible while the
+player browses actions.

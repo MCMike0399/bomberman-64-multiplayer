@@ -134,7 +134,7 @@ public partial class BattleHud : Control
     private static string Hint(JsonElement state,JsonElement[] players,string? onlinePlayerId)
     {
         var recovering=players.Where(p=>p.GetProperty("alive").GetBoolean()&&!p.GetProperty("ghost").GetBoolean()&&p.GetProperty("stunned").GetBoolean()).ToArray();
-        if(recovering.Length>0)return string.Join(", ",recovering.Select(p=>Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),p.GetProperty("slot").GetInt32())))+" dizzy: wiggle the stick and tap buttons to recover";
+        if(recovering.Length>0)return string.Join(", ",recovering.Select(p=>Bomber.Game.Matches.PlayerNames.Display(p.GetProperty("name").GetString(),p.GetProperty("slot").GetInt32())))+" dizzy · wiggle the stick and tap buttons";
         var family=ControllerHub.Current.ActiveFamily;
         string ghostHint="";
         foreach(var p in players.Where(p=>!p.GetProperty("bot").GetBoolean()&&p.GetProperty("alive").GetBoolean()))
@@ -162,15 +162,15 @@ public partial class BattleHud : Control
                 string pump=latched?carry:primaryButton;
                 var held=state.GetProperty("bombs").EnumerateArray().FirstOrDefault(b=>b.TryGetProperty("carrierId",out var id)&&id.GetString()==p.GetProperty("id").GetString());
                 if(held.ValueKind!=JsonValueKind.Undefined&&held.TryGetProperty("charging",out var charging)&&charging.GetBoolean())
-                    return $"{who}: charging {held.GetProperty("pumps").GetInt32()+1}/3 · {held.GetProperty("charge").GetSingle():P0} · {release}";
+                    return $"{who} · charge {held.GetProperty("pumps").GetInt32()+1}/3 · {held.GetProperty("charge").GetSingle():P0} · {release}";
                 string pointer=ControlPrompts.Pointer(scheme);
                 string aim=pointer.Length==0?"":$" · aim with {pointer}";
-                return $"{who}: {pump} pumps{aim} · {release}";
+                return $"{who} · {pump} pumps{aim} · {release}";
             }
             if(state.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("remote").GetBoolean()&&b.GetProperty("ownerId").GetString()==p.GetProperty("id").GetString()))
             {
                 string remote=ControlPrompts.Names(scheme,BindingAction.Remote,2);
-                return $"{who}'s remote bombs are waiting. {PromptBar.Spoken(remote)} sets them off";
+                return $"{who} · {PromptBar.Spoken(remote)} detonates remote bombs";
             }
         }
         return ghostHint;

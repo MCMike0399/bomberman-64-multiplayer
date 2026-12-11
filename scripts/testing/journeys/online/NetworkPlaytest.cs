@@ -149,9 +149,13 @@ public partial class PlaytestDriver
         Check(_root.ScreenName=="Setup"&&host.LobbyId==roomIdentity,"advanced Back preserves existing room identity");
         var rules=_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.ArcadeRuleDial>().First(d=>d.Caption=="Wins to victory");
         rules.GrabFocus();CtlKey(Key.Right,true);await Frames(1);CtlKey(Key.Right,false);await Frames(2);
+        Check(!NamedButton("CPUlevel").IsVisibleInTree(),"a private room with no CPU rivals hides CPU level");
+        NamedButton("CPUrivals").GrabFocus();await KeyPress(Key.Right);
+        Check(NamedButton("CPUlevel").IsVisibleInTree(),"adding a rival reveals the shared CPU level");
         NamedButton("CPUlevel").GrabFocus();await KeyPress(Key.Right);
         Check(AuditDescendants(_root).OfType<BlastCircuit.UI.Menu.ArcadeMenu>().Single().OnlineSettings.BotDifficulty=="hard","online owner selects Hard CPU difficulty");
         await Capture("network-difficulty-hard");
+        NamedButton("CPUrivals").GrabFocus();await KeyPress(Key.Left);
         await Capture("network-room-rules");
         await ActivateNamed("LaunchMatch");
         for(int i=0;i<180&&host.Party?.Settings?.GetValueOrDefault("wins")!="3";i++){await Frames(1);await Task.Delay(16);}

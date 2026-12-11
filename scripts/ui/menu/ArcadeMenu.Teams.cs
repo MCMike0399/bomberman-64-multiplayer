@@ -17,20 +17,21 @@ public partial class ArcadeMenu
         done.Size = new(165, 50);
 
         var rules = Card(screen, new(64, 145), new(420, 470));
-        Section(rules, "Battle rules");
+        GroupLabel(rules, "Format");
         var format = TeamDial(rules, "BattleFormat", "Format", () => _teams.Enabled ? "Teams" : "Free-for-all",
             _ => _teams = _teams with { Enabled = !_teams.Enabled });
         _teamAttack = TeamDial(rules, "TeamAttack", "Team Attack", () => _teams.TeamAttack ? "On" : "Off",
             _ => _teams = _teams with { TeamAttack = !_teams.TeamAttack });
-        Copy(rules, "The last team standing earns the round. Everyone on that team shares the point.");
-        Hint(rules, "With Team Attack off, allies cannot blast, stun or grab each other. Your own bombs and arena hazards still hurt.");
-        _teamStatus = StudioTheme.Text(rules, "", 16, StudioTheme.ButterSoft);
+        rules.AddChild(new Control { SizeFlagsVertical = SizeFlags.ExpandFill, MouseFilter = MouseFilterEnum.Ignore });
+        // The live split is the page's answer, so it sits large at the foot of the rules.
+        GroupLabel(rules, "Line-up");
+        _teamStatus = StudioTheme.Text(Inset(rules, 22), "", 20, StudioTheme.ButterSoft, true);
         _teamStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart;
 
         for (int column = 0; column < 2; column++)
         {
             var seats = Card(screen, new(510 + column * 430, 145), new(412, 470));
-            Section(seats, column == 0 ? "Seats 1–4" : "Seats 5–8");
+            GroupLabel(seats, column == 0 ? "Seats 1–4" : "Seats 5–8");
             for (int i = 0; i < 4; i++)
             {
                 int slot = column * 4 + i;
@@ -41,9 +42,17 @@ public partial class ArcadeMenu
                         ? $"Auto · {assigned}" : choice == BattleTeam.None ? "Auto" : choice.ToString();
                 }, direction => _teams = _teams.WithSeat(slot, (BattleTeam)(((int)_teams.Choice(slot) + 5 + direction) % 5)));
             }
-            Hint(seats, column == 0 ? "Auto fills the smallest team. Pick a color to put friends on the same side." :
-                "Team colors mark nameplates, not suits. Picks belong to seats and work for humans or CPUs.");
         }
+        // One help line under the cards replaces the always-on paragraphs.
+        var help = new PanelContainer { Position = new(64, 635), Size = new(1292, 0), MouseFilter = MouseFilterEnum.Ignore };
+        help.AddThemeStyleboxOverride("panel", StudioTheme.Well(14));
+        screen.AddChild(help);
+        _teamHint = HintLine(help, () => _teams.Enabled ? "The last team standing earns the round. Everyone on that team shares the point." : "Every bomber battles for themselves.");
+        Explain(_teamHint, format, "Teams share each round point. Free-for-all: every bomber for themselves.");
+        Explain(_teamHint, _teamAttack, () => _teams.TeamAttack ? "Allies can hurt each other." : "Allies cannot blast, stun or grab each other. Your own bombs and arena hazards still hurt.");
+        foreach (var seat in _teamSeats)
+            Explain(_teamHint, seat, "Auto fills the smallest team. Pick a colour to group friends. Colours mark nameplates, not suits.");
+        Explain(_teamHint, done, "Back to match setup.");
         RegisterNavigation("Teams", [], [done], [format, _teamAttack], _teamSeats[..4], _teamSeats[4..]);
     }
 
@@ -95,7 +104,7 @@ public partial class ArcadeMenu
             _teamSeats[i].TooltipText = member.Name ?? "";
             _teamSeats[i].Disabled = !_teams.Enabled || !_teamPreview.ContainsKey(i);
         }
-        _teamStatus.Text = !_teams.Enabled ? "Every bomber battles for themselves." :
+        _teamStatus.Text = !_teams.Enabled ? "Free-for-all" :
             !_teams.HasOpponents(humans, bots, members.Where(member => member.Connected).Select(member => member.Slot))
             ? "Choose at least two occupied teams before starting." :
             string.Join("  ·  ", _teamPreview.Values.GroupBy(team => team).OrderBy(group => group.Key)

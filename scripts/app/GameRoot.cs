@@ -440,7 +440,7 @@ public partial class GameRoot : Node3D
     private void ShowPauseMenu(bool restoreFocus)
     {
         ScreenName="Pause";_hud.Visible=false;_menu.SetOverlay(LatestState!=null);_menu.Visible=true;
-        _menu.ShowPause(_session is NetworkSession,_trainingSession,CanOpenFreeCamera,_tutorialLessonId,restoreFocus,InForgePlaytest);
+        _menu.ShowPause(_session is NetworkSession,_trainingSession,CanOpenFreeCamera,_router.Origin,_tutorialLessonId,restoreFocus,InForgePlaytest);
     }
     private void ResumeGame(){_session?.ReleaseInputs();ControllerHub.Current.RearmControls();Present(_router.Dismiss("Pause"));}
     private void ShowPartyResults()

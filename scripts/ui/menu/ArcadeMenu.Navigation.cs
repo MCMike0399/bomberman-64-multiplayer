@@ -79,6 +79,14 @@ public partial class ArcadeMenu
                 controls[Math.Max(0,i-1)],controls[Math.Min(controls.Length-1,i+1)]);
         }
         Horizontal(header,true);Horizontal(footer,false);
+        if(_screen=="Setup"&&columns.Length==2)
+        {
+            var links=columns[1].Where(control=>control is not ArcadeRuleDial).ToArray();
+            var lastRule=columns[1].LastOrDefault(control=>control is ArcadeRuleDial);
+            for(int i=0;i<links.Length;i++)
+                Neighbors(links[i],lastRule??(CanFocus(_stageDial)?_stageDial:links[i]),CanFocus(_launch)?_launch:links[i],
+                    i>0?links[i-1]:CanFocus(_stageDial)?_stageDial:links[i],links[Math.Min(i+1,links.Length-1)]);
+        }
     }
 
     private static void Neighbors(Control control,Control up,Control down,Control left,Control right)
