@@ -908,6 +908,8 @@ jobs:
         with:
           name: Blast-Circuit-macos-arm64-regression-diagnostics-${{ matrix.part }}-a${{ github.run_attempt }}
           path: |
+            artifacts/macos-test-display/display.json
+            artifacts/macos-test-display/runtime.log
             artifacts/Blast-Circuit-macos-arm64-regression-details/**/summary.json
             artifacts/Blast-Circuit-macos-arm64-regression-details/**/runner-summary.json
             artifacts/Blast-Circuit-macos-arm64-regression-details/**/progress.json

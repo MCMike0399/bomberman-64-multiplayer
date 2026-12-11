@@ -33,7 +33,12 @@ def main():
     (output / 'launcher.json').write_text(json.dumps({'pid': process.pid, 'marker': str(output)}))
     deadline = time.monotonic() + 20
     while not ready.exists():
-        if process.poll() is not None or time.monotonic() > deadline: raise RuntimeError('Owned virtual display failed; inspect its retained runtime.log')
+        code = process.poll()
+        if code is not None:
+            raise RuntimeError(f'Display helper exited with status {code} before publishing display.json')
+        if time.monotonic() > deadline:
+            stop_launcher(output)
+            raise RuntimeError('Display helper did not publish display.json within 20 seconds')
         time.sleep(.1)
     print(ready.read_text())
 
