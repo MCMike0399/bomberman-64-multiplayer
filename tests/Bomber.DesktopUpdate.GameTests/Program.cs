@@ -174,7 +174,11 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
         {
             if (!Inventory(target, image).SequenceEqual(initialInventory)) throw new Exception("Rollback did not restore the complete original game inventory.");
             await Task.Delay(1500, timeout.Token);
-            using var restored = DesktopProcessIdentity.OpenMarker(Path.Combine(prepared.Stage, "restoredpid"));
+            // An ordinary restored launch can already have removed its completed transaction.
+            // On Windows the unique installation path still identifies its live launcher.
+            using var restored = image
+                ? DesktopProcessIdentity.OpenMarker(Path.Combine(prepared.Stage, "restoredpid"))
+                : OpenInstalledLauncher(executable) ?? throw new IOException("Missing restored launcher in the test installation.");
             if (restored.HasExited) throw new Exception("Restored game did not remain running.");
             restored.Kill(true); await restored.WaitForExitAsync(timeout.Token);
             string restoredLog = await Tool(image ? target : executable, folder, "--headless", "--", "--smoke", "--smoke-seconds=2");
@@ -214,6 +218,11 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
             uninstallVerified = !image, shortcutGameplay = !image, stagingCleaned = true, health = healthReport });
         Console.WriteLine("PASS actual " + platform + " updater: " + expected);
     }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine($"Updater case {testCase.Name} failed before cleanup: {error}");
+        throw;
+    }
     finally
     {
         // Stop the helper first so terminating the old game cannot release it
@@ -232,6 +241,15 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
             catch (IOException) { /* Exited, malformed or reused identity: never kill it. */ }
         }
         if (!oldReleased && !old.HasExited) { old.Kill(true); await old.WaitForExitAsync(); }
+        if (!image)
+        {
+            using var remaining = OpenInstalledLauncher(executable);
+            if (remaining is not null && !remaining.HasExited)
+            {
+                remaining.Kill(entireProcessTree: true);
+                await remaining.WaitForExitAsync();
+            }
+        }
         foreach(string name in new[]{"helper-error.txt","health.json"})
             if(File.Exists(Path.Combine(prepared.Stage,name)))File.Copy(Path.Combine(prepared.Stage,name),Path.Combine(folder,name),overwrite:true);
         if(!File.Exists(Path.Combine(runtimeFolder,".blast-update-lock")))
@@ -257,6 +275,36 @@ File.WriteAllText(Path.Combine(output, "summary.json"), JsonSerializer.Serialize
     installerSha256 = image ? null : Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(Path.Combine(assets, stem + "-Setup.exe")))),
     cases }, new JsonSerializerOptions { WriteIndented = true }));
 Console.WriteLine("PASS actual desktop game updater: authenticated feed/download, running-app handoff, healthy relaunch and rollback");
+
+static Process? OpenInstalledLauncher(string executable)
+{
+    var candidates = Process.GetProcessesByName(Path.GetFileNameWithoutExtension(executable));
+    Process? match = null;
+    try
+    {
+        foreach (var process in candidates)
+        {
+            try
+            {
+                // Pin the handle before inspecting the image path or acting on the process.
+                _ = process.Handle;
+                if (!process.HasExited && string.Equals(process.MainModule?.FileName, executable, StringComparison.OrdinalIgnoreCase))
+                {
+                    match = process;
+                    break;
+                }
+            }
+            catch (InvalidOperationException) { /* The process exited during inspection. */ }
+            catch (System.ComponentModel.Win32Exception) { /* Cannot establish this process's identity. */ }
+        }
+        return match;
+    }
+    finally
+    {
+        foreach (var process in candidates)
+            if (process != match) process.Dispose();
+    }
+}
 
 static async Task<string> Tool(string file, string directory, params string[] arguments)
 {
