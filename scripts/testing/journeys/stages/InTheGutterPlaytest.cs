@@ -4,6 +4,7 @@ using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.State;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Stages;
 using BlastCircuit.Rendering;
@@ -175,6 +176,7 @@ public partial class PlaytestDriver
 
     private async Task InTheGutterNetworkTour()
     {
+        var witnesses=new List<object>();
         foreach(var hosting in new[]{"server","peer"})
         {
             var settings=new SessionSettings(Stage:BlastStages.InTheGutter,Bots:0,SuddenDeath:false)
@@ -182,16 +184,11 @@ public partial class PlaytestDriver
             await _root.StartOnlineAsync(new Uri(_server),"Waterworks host",settings,NetworkMode.CreatePrivate);
             var host=(NetworkSession)_root.ActiveSession!;
             await using var peer=await JoinStageObserver(new Uri(_server),"Waterworks observer",settings,host);
-            bool stageSeen=false,currentSeen=false,bombSeen=false;
-            bool observingAction=false;
+            bool stageSeen=false;
             using var live=KeepFixtureLive(peer,frame=>
             {
-                var kind=frame.GetProperty("t").GetString();
-                var data=frame.GetProperty("d");
-                if(kind=="stage")stageSeen|=data.GetProperty("id").GetString()==BlastStages.InTheGutter;
-                if(kind!="state"||!observingAction)return;
-                currentSeen|=data.GetProperty("gutter").ValueKind==System.Text.Json.JsonValueKind.Object;
-                bombSeen|=data.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0);
+                if(frame.GetProperty("t").ValueEquals("stage"))
+                    stageSeen|=frame.GetProperty("d").GetProperty("id").ValueEquals(BlastStages.InTheGutter);
             });
             try
             {
@@ -226,23 +223,101 @@ public partial class PlaytestDriver
                     hosting+" released walk reaches the actual clear shallow cross-channel");
                 Event("gutter-network-released-drop",new{hosting,pulses,startX,startZ,floorX,floorZ,releaseSequence,
                     ack=Player.GetProperty("ack").GetInt64(),current=State.GetProperty("gutter").GetProperty("x").GetSingle()});
-                observingAction=true;
-                long bombSequence=await NetworkPulse(host,new PlayerInput(0,0,A:true));
-                await WaitState(s=>Player.GetProperty("ack").GetInt64()>bombSequence&&s.GetProperty("bombs").EnumerateArray().Any(b=>
-                    b.GetProperty("ownerId").GetString()==host.PlayerId&&b.GetProperty("y").GetSingle()==0),
-                    hosting+" authority acknowledges ordinary primary input and a real ground bomb",180);
-                clock.Restart();
-                while(clock.Elapsed.TotalSeconds<8&&!(stageSeen&&currentSeen&&bombSeen))
-                {await Frames(1);await Task.Delay(16);}
-                Event("gutter-network-observer",new{hosting,stageSeen,currentSeen,bombSeen});
-                Check(stageSeen,hosting+" observer receives the real Gutter stage");
-                Check(currentSeen,hosting+" observer receives the accepted current schedule");
-                Check(bombSeen,hosting+" observer receives the real ground bomb");
+                await ObserveGutterBomb(hosting,host,peer,acceptedStage,()=>stageSeen,witnesses);
                 await Capture("in-the-gutter-network-"+hosting);
             }
             finally
             {
                 Input(0,default);_root.Back();await Frames(3);
+            }
+        }
+    }
+    private async Task ObserveGutterBomb(string hosting,NetworkSession host,NetworkSession peer,
+        JsonElement stage,Func<bool> stageSeen,List<object> witnesses)
+    {
+        var initial=State;
+        int round=initial.GetProperty("round").GetInt32(),width=stage.GetProperty("width").GetInt32();
+        var cells=stage.GetProperty("cells");
+        long firstEvent=initial.GetProperty("presentationSeq").GetInt64(),release=-1,maxAck=-1;
+        string owner=host.PlayerId!;
+        var party=host.Party!;
+        int hostGeneration=host.ConnectionGeneration,peerGeneration=peer.ConnectionGeneration;
+        bool MatchesSession(NetworkSession session,int generation)=>session.ConnectionGeneration==generation&&
+            session.Party is {Phase:"playing"} current&&current.Match==party.Match&&current.Epoch==party.Epoch;
+        bool SameMatch()=>MatchesSession(host,hostGeneration)&&MatchesSession(peer,peerGeneration);
+        bool Shallow(JsonElement point)
+        {
+            float x=point.GetProperty("x").GetSingle(),z=point.GetProperty("z").GetSingle();
+            if(point.GetProperty("y").GetSingle()!=0||x<0||x>=width||z<8.5f||z>=11.5f)return false;
+            var tile=cells[(int)z*width+(int)x];
+            return tile.GetProperty("k").GetInt32()==(int)CellKind.Floor&&tile.GetProperty("t").GetInt32()==0;
+        }
+
+        var actions=new Dictionary<long,JsonElement>();
+        var hostGround=new HashSet<string>();var observerGround=new HashSet<string>();
+        var hostSamples=new List<object>();var observerSamples=new List<object>();
+        bool currentSeen=false;
+        int lastHostRound=round,lastObserverRound=round;
+        string? bombId=null;
+        using var hostStates=host.CaptureAuthorityStates();
+        using var observerStates=peer.CaptureAuthorityStates();
+        var clock=System.Diagnostics.Stopwatch.StartNew();
+        try
+        {
+            release=await NetworkPulse(host,new PlayerInput(0,0,A:true));
+            do
+            {
+                Read(hostStates.Drain(),true);Read(observerStates.Drain(),false);
+                bombId=actions.Values.FirstOrDefault(e=>e.GetProperty("kind").ValueEquals("bomb-drop")&&
+                    e.GetProperty("playerId").ValueEquals(owner)&&Shallow(e)) is {ValueKind:JsonValueKind.Object} drop
+                    ?drop.GetProperty("entityId").GetString():null;
+                if(!SameMatch()||lastHostRound>round&&lastObserverRound>round||
+                    (maxAck>release&&bombId!=null&&hostGround.Contains(bombId)&&observerGround.Contains(bombId)&&stageSeen()&&currentSeen))break;
+                await Frames(1);await Task.Delay(16);
+            }while(clock.Elapsed.TotalSeconds<8);
+        }
+        finally
+        {
+            var receipt=new{hosting,party.Match,party.Epoch,round,release,maxAck,lastHostRound,lastObserverRound,bombId,
+                stageSeen=stageSeen(),currentSeen,hostGround,observerGround,actions=actions.Values,hostSamples,observerSamples};
+            witnesses.Add(receipt);
+            Event("gutter-network-bomb",receipt);
+            System.IO.File.WriteAllText(System.IO.Path.Combine(_output,"network-diagnostics.json"),JsonSerializer.Serialize(witnesses));
+        }
+        Check(SameMatch(),hosting+" primary input and observations belong to the same joined match");
+        Check(maxAck>release,hosting+" authority acknowledges input after the primary release in the action round");
+        Check(bombId!=null,hosting+" authority records a fresh host bomb drop on the shallow cross-channel tile");
+        Check(hostGround.Contains(bombId!),hosting+" host receives the live ground bomb in the action round");
+        Check(stageSeen(),hosting+" observer receives the real Gutter stage");
+        Check(currentSeen,hosting+" observer receives the accepted current schedule in the action round");
+        Check(observerGround.Contains(bombId!),hosting+" observer receives the same live ground bomb in the action round");
+
+        void Read(IReadOnlyList<JsonElement> states,bool fromHost)
+        {
+            foreach(var state in states)
+            {
+                int seenRound=state.GetProperty("round").GetInt32();
+                var actor=state.GetProperty("players").EnumerateArray().FirstOrDefault(p=>p.GetProperty("id").ValueEquals(owner));
+                long ack=actor.ValueKind==JsonValueKind.Object?actor.GetProperty("ack").GetInt64():-1;
+                var bombs=state.GetProperty("bombs").EnumerateArray().Where(b=>b.GetProperty("ownerId").ValueEquals(owner)).ToArray();
+                var samples=fromHost?hostSamples:observerSamples;
+                if(samples.Count<128)samples.Add(new{round=seenRound,ack,phase=state.GetProperty("phase"),time=state.GetProperty("serverTime"),bombs});
+                if(fromHost)
+                {
+                    lastHostRound=Math.Max(lastHostRound,seenRound);
+                    foreach(var e in state.GetProperty("events").EnumerateArray())
+                    {
+                        long sequence=e.GetProperty("seq").GetInt64();
+                        if(sequence>firstEvent&&e.GetProperty("round").GetInt32()==round)actions.TryAdd(sequence,e);
+                    }
+                }
+                else lastObserverRound=Math.Max(lastObserverRound,seenRound);
+                if(seenRound!=round)continue;
+                if(fromHost)maxAck=Math.Max(maxAck,ack);
+                else currentSeen|=state.GetProperty("gutter").ValueKind==JsonValueKind.Object;
+                var ground=fromHost?hostGround:observerGround;
+                foreach(var b in bombs)
+                    if(b.GetProperty("state").GetInt32()==(int)BombState.Resting&&Shallow(b))ground.Add(b.GetProperty("id").GetString()!);
             }
         }
     }
