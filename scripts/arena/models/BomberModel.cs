@@ -86,12 +86,23 @@ public partial class BomberModel : Node3D
     public void KickWindup(float remaining){_kickWinding=remaining>0;_kickWindupRemaining=remaining;}
     public float CarryBlend=>_carryBlend;
     public float PumpIntensity=>Mathf.Sin(_pumpPulse*Mathf.Pi);
+    private Vector3 _pickupOrigin;
+    internal void BeginBombLift(Vector3? restingPosition)
+    {
+        _pickupOrigin=restingPosition is {} from?_upperParts.ToLocal(from):new Vector3(0,0,.16f);
+    }
+
+    private float LiftReach=>.68f+(.4f+_charge*.1f)/StatusScale;
+    internal Vector3? EarlyReleaseFront=>_carryBlend<.75f
+        ?_upperParts.ToGlobal(new Vector3(0,0,LiftReach+.10f)):null;
     private Vector3 CarrySocket(float blend)
     {
         // Lift out in front of the visor, then tuck back over the antenna.
-        float front=.62f+(.4f+_charge*.1f)/StatusScale;
-        float sweep=(.65f+.35f*Mathf.SmoothStep(0,.25f,blend))*(1-Mathf.SmoothStep(.48f,1,blend));
-        return new(0,Mathf.Lerp(.035f,1.74f,Mathf.SmoothStep(0,.88f,blend))+PumpIntensity*.09f,Mathf.Lerp(.08f,front,sweep));
+        float remaining=Mathf.Max(0,1-blend/.50f);
+        var scoop=_pickupOrigin.Lerp(new Vector3(0,0,LiftReach),1-remaining*remaining);
+        scoop.Y+=1.74f*Mathf.SmoothStep(.15f,.90f,blend)+PumpIntensity*.09f;
+        scoop.Z=Mathf.Lerp(scoop.Z,.08f,Mathf.SmoothStep(.52f,1,blend));
+        return scoop;
     }
     public Vector3 BombSocket=>_upperParts.ToGlobal(CarrySocket(_carryBlend));
     public void Pump(int charge){_charge=charge;_pumpPulse=1;PumpAnimationCount++;}

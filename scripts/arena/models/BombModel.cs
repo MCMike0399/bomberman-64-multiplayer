@@ -52,6 +52,7 @@ public partial class BombModel : Node3D
         }
     }
     private float _releaseLift,_releaseAge;
+    private Vector3? _earlyReleaseFront;
     internal void FollowHands(Vector3 socket,float launchY)
     {
         Position=socket;
@@ -59,9 +60,27 @@ public partial class BombModel : Node3D
         _releaseAge=0;
     }
 
+    internal void BeginQuickThrow(Vector3 front)
+    {
+        _earlyReleaseFront=front;
+        _releaseAge=0;
+        _releaseLift=0;
+    }
+
     // Blend the visual clearance out of the flight target as the throw rises.
     internal Vector3 FlightTarget(Vector3 target,float dt)
     {
+        if(_earlyReleaseFront is {} front)
+        {
+            // Finish scooping outward before turning toward the flight path.
+            float rise=Mathf.SmoothStep(.01f,.115f,_releaseAge+dt*.5f);
+            float turn=Mathf.SmoothStep(.08f,.16f,_releaseAge);
+            var aim=front.Lerp(target,turn);
+            aim.Y=Mathf.Lerp(Position.Y,target.Y,rise);
+            _releaseAge+=dt;
+            if(_releaseAge>=.16f)_earlyReleaseFront=null;
+            return aim;
+        }
         if(_releaseLift==0)return target;
         float lift=_releaseLift*(1-Mathf.SmoothStep(0,.22f,_releaseAge));
         _releaseAge+=dt;
@@ -71,7 +90,7 @@ public partial class BombModel : Node3D
 
     public bool UpdateState(int pumps,int level,bool red,bool remote,float fuse,string? carrier,int motion=0,string mode="normal",float charge=0)
     {
-        if(motion!=(int)BombState.Flying)_releaseLift=0;
+        if(motion!=(int)BombState.Flying){_releaseLift=0;_earlyReleaseFront=null;}
         bool pumped=_pumps>=0&&pumps>_pumps;
         if(pumped)_pulse=1;
         _pumps=pumps;_remote=remote;_fuse=fuse;CarrierId=carrier;

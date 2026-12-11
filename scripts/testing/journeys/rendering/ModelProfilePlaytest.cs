@@ -78,11 +78,7 @@ public partial class PlaytestDriver
                     shell??=(MeshInstance3D)_root.FindChildren("*","",true,false).OfType<BombModel>()
                         .Single(b=>b.IsVisibleInTree()&&b.CarrierId!=null&&b.GetViewport()==player.GetViewport())
                         .FindChild("BombShell",true,false);
-                    var radii=helmet.GlobalBasis.Scale*shellRadii;
-                    float headRadius=Mathf.Max(radii.X,Mathf.Max(radii.Y,radii.Z));
-                    var size=shell.GlobalBasis.Scale*shell.Mesh.GetAabb().Size;
-                    float radius=Mathf.Max(size.X,Mathf.Max(size.Y,size.Z))*.5f;
-                    minGap=Mathf.Min(minGap,shell.GlobalPosition.DistanceTo(helmet.ToGlobal(shellCenter))-radius-headRadius);
+                    minGap=Mathf.Min(minGap,HelmetGap(helmet,shell));
                 }
                 foreach(var glove in gloves)
                 {
@@ -115,6 +111,60 @@ public partial class PlaytestDriver
             Input(0,default);arenaCamera.MakeCurrent();closeup.QueueFree();
             _root.Back();await Frames(3);
         }
+        await QuickThrowProfile(immediate:false);
+        await QuickThrowProfile(immediate:true);
+    }
+
+    private static float HelmetGap(MeshInstance3D helmet,MeshInstance3D shell)
+    {
+        static float Radius(MeshInstance3D part)
+        {
+            var size=part.GlobalBasis.Scale*part.Mesh.GetAabb().Size;
+            return Mathf.Max(size.X,Mathf.Max(size.Y,size.Z))*.5f;
+        }
+        return shell.GlobalPosition.DistanceTo(helmet.ToGlobal(helmet.Mesh.GetAabb().GetCenter()))-Radius(shell)-Radius(helmet);
+    }
+
+    private async Task QuickThrowProfile(bool immediate)
+    {
+        await HandlingPractice();
+        var player=TraversalModel(0);
+        var helmet=(MeshInstance3D)player.FindChild("HelmetShell",true,false);
+        try
+        {
+            Input(0,new PlayerInput(0,0,A:true));await Frames(3);
+            Input(0,default);
+            int placed=_root.SnapshotCount;
+            await WaitState(_=>_root.SnapshotCount>=placed+2&&HandlingBomb.GetProperty("state").GetInt32()==0,
+                "the bomb rests at the player's feet",8);
+            // Start on a snapshot boundary for a combined lift/throw, or one frame later for a visible pickup.
+            if(!immediate)await Frames(1);
+            var bomb=_root.FindChildren("*","",true,false).OfType<BombModel>()
+                .Single(b=>b.IsVisibleInTree()&&b.GetViewport()==player.GetViewport());
+            var shell=(MeshInstance3D)bomb.FindChild("BombShell",true,false);
+            var resting=shell.GlobalPosition;
+            Input(0,new PlayerInput(0,0,B:true));
+            if(immediate)await Frames(1);
+            else await WaitState(_=>bomb.CarrierId!=null&&player.CarryBlend>0,"ground pickup starts rendering",6);
+            Check(player.CarryBlend<.5f,"quick throw interrupts the first half of the lift");
+            Input(0,default);
+            float pickupStep=resting.DistanceTo(shell.GlobalPosition);
+            float minGap=float.PositiveInfinity;
+            bool sawCarry=bomb.CarrierId!=null;
+            for(int frame=0;frame<8;frame++)
+            {
+                await Frames(1);
+                sawCarry|=bomb.CarrierId!=null;
+                if(pickupStep<.01f)pickupStep=resting.DistanceTo(shell.GlobalPosition);
+                if(HandlingBomb.GetProperty("state").GetInt32()==3)minGap=Mathf.Min(minGap,HelmetGap(helmet,shell));
+            }
+            Check(HandlingBomb.GetProperty("state").GetInt32()==3,"quick release enters real flight");
+            Event("quick-throw-profile",new {immediate,sawCarry,pickupStep,minGap});
+            Check(sawCarry!=immediate,"quick throw exercises the intended snapshot sequence");
+            Check(pickupStep is >.01f and <.6f,$"pickup travels less than 0.6 cells on its first frame ({pickupStep:F3})");
+            Check(float.IsFinite(minGap)&&minGap>0,$"quick throw clears the helmet on release (gap {minGap:F3})");
+        }
+        finally {Input(0,default);_root.Back();await Frames(3);}
     }
 
     private async Task CheckGhostGripProfile(BomberModel reference)

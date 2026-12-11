@@ -248,11 +248,14 @@ and separate round gloves. The arms float with the hands. Keep that gap
 to the suit and the spring-driven swing. The dark rose sole inherits the
 existing boot roll and squash.
 
-The rendered bomb follows the hands out in front of the visor and back
-over the antenna. Avoid smoothing this path a second time, which cuts
-through the helmet. On release, `BombModel` eases the extra visual height
-out of the flight target. The simulation and landing preview keep their
-shared launch height. Inspect `model-profile` for the side-on lift and
+A ground pickup starts at the bomb's last rendered position. The hands
+scoop it forward at foot level before raising it past the visor and over
+the antenna. A second lerp would cut through the helmet. A quick throw
+can arrive in the same snapshot as the pickup, so the throw event also
+provides the forward clearance for a release below the crown.
+`BombModel` blends back into the flight path as the bomb rises.
+The simulation and landing preview keep their shared launch height.
+Inspect `model-profile` for the side-on lift and
 release, `charge-aim` for launch continuity and `mishap-feel` for player lifts.
 
 ## Ghost grip

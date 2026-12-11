@@ -24,7 +24,8 @@ public partial class ArenaView
             string kind=e.GetProperty("kind").GetString()!,reason=e.GetProperty("reason").GetString()??"";
             string? player=e.GetProperty("playerId").GetString();
             PlayerFeedback?.Invoke(kind,player);
-            if(player!=null&&_entities.TryGetValue("p:"+player,out var actor)&&actor is BomberModel model)model.React(kind);
+            var actor=player==null?null:_entities.GetValueOrDefault("p:"+player) as BomberModel;
+            actor?.React(kind);
             switch(kind)
             {
                 case "bomb-blocked":PowerupMessage(PositionOf(e),reason=="capacity"?"BOMBS OUT!":"NEED ROOM!",false);CountEffect(kind);break;
@@ -65,7 +66,11 @@ public partial class ArenaView
                     _audio.Kick();CountEffect(kind);
                     PowerupMessage(PositionOf(e),reason switch {"rolling-bomb"=>"KICK IMPACT!", "sea-surge"=>"WAVE HIT!",_=>"FALLING BOMB HIT!"},false);break;
                 case "pump":_audio.Pump((int)F(e,"magnitude"));break;
-                case "throw":_audio.Throw(F(e,"magnitude")/6);break;
+                case "throw":
+                    // A pickup and throw can arrive together, skipping the carried snapshot.
+                    if(actor?.EarlyReleaseFront is {} front&&_entities.GetValueOrDefault("b:"+e.GetProperty("entityId").GetString()) is BombModel bomb)
+                        bomb.BeginQuickThrow(_dynamic.ToLocal(front));
+                    _audio.Throw(F(e,"magnitude")/6);break;
                 case "blast":_audio.Blast(F(e,"radius"));break;
                 case "death":
                     bool water=reason is "water" or "fall";
