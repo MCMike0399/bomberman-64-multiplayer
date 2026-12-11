@@ -29,7 +29,7 @@ if(args.Contains("--fixture"))
     {
         // The parent records the child identity just after Process.Start.
         var deadline=Stopwatch.StartNew();
-        while(!WindowsLaunchGuard.ReportHealthy(args,driver,null))
+        while(!WindowsLaunchGuard.ReportHealthy(args,WindowsLaunchGuard.Argument(args,"--fixture-actual-driver")??driver,null))
         {
             if(deadline.Elapsed>TimeSpan.FromSeconds(3))return 24;
             await Task.Delay(10);
@@ -92,6 +92,19 @@ try
         using(outputHolder)
             if(outputHolder is not null)await outputHolder.WaitForExitAsync(cleanupTimeout.Token);
         await handoff;
+    }
+    foreach(string compatibilityDriver in new[]{"opengl3","opengl3_angle"})
+    {
+        var startup=new WindowsLaunchGuard(Path.Combine(root,compatibilityDriver));
+        string log=Path.Combine(root,compatibilityDriver+".txt");
+        string[] compatibilityArgs=["--fixture","--fixture-output="+log,"--fixture-healthy","--fixture-actual-driver="+compatibilityDriver];
+        Check(await startup.RunAsync(engine,compatibilityArgs,deadline.Token)==23,
+            "A crash after the Compatibility menu remains a failed process");
+        Check(await startup.RunAsync(engine,compatibilityArgs,deadline.Token)==23&&
+            File.ReadAllLines(log).SequenceEqual(new[]{"vulkan marker=True","vulkan marker=True"}),
+            "A healthy Compatibility startup does not make a later gameplay crash look like a Vulkan startup failure");
+        Check(startup.ReadPreference().Renderer=="auto",
+            "Compatibility fallback does not prevent Auto from retrying the modern APIs on the next launch");
     }
     WindowsHotkeyChecks.Run(Check,args);
     FinalizerDrainChecks.Run(Check);
