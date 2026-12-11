@@ -16,8 +16,8 @@ public partial class BomberModel
     {
         0=>_head.ToGlobal(new Vector3(0,.2f,0)),
         1=>_upperParts.ToGlobal(new Vector3(0,.53f,.1f)),
-        2=>_leftArm.ToGlobal(new Vector3(0,-.22f,.05f)),
-        3=>_rightArm.ToGlobal(new Vector3(0,-.22f,.05f)),
+        2=>_leftArm.ToGlobal(GloveCenter),
+        3=>_rightArm.ToGlobal(GloveCenter),
         4=>_leftBoot.GlobalPosition,
         _=>_rightBoot.GlobalPosition
     };
@@ -62,7 +62,6 @@ public partial class BomberModel
         _leftArm.Rotation=new(Mathf.LerpAngle(windmill,-2.95f,stiff),0,-.75f*flail-.2f*stiff);
         _rightArm.Rotation=new(Mathf.LerpAngle(windmill+Mathf.Pi,-2.95f,stiff),0,.75f*flail+.2f*stiff);
         _leftArm.Position=new(-.25f,.68f,0);_rightArm.Position=new(.25f,.68f,0);
-        _leftArm.Scale=_rightArm.Scale=Vector3.One;
         // The zap stretches the body tall; then it thrashes and finally crumbles into an ash heap.
         _body.Position=new(0,-crumble*.12f,0);
         _body.Rotation=new(-.18f*flail,Mathf.Sin(age*6)*.3f*flail,Mathf.Sin(age*9)*.22f*flail);

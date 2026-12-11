@@ -436,7 +436,7 @@
     {
       "id": "scripts/arena/models/BombModel.cs:Sphere:1",
       "file": "scripts/arena/models/BombModel.cs",
-      "line": 33,
+      "line": 34,
       "call": "Sphere(_shape,new(0,.35f,0),Vector3.One*.7f,art.Toy(new(\"222536\"),.32f))",
       "callSha256": "5d393a8e780f628c4e4983ce110e9c4032b19648fd82fd313a48886f2c34adb4",
       "domain": "owned-generator-or-helper"
@@ -444,7 +444,7 @@
     {
       "id": "scripts/arena/models/BombModel.cs:Cylinder:1",
       "file": "scripts/arena/models/BombModel.cs",
-      "line": 35,
+      "line": 37,
       "call": "Cylinder(_fuseAssembly,new(0,.69f,0),.09f,.12f,art.Toy(new(\"ac8b3a\"),.35f))",
       "callSha256": "dfaf9e60d06b9d0670ac54cf26af67d87f31e053aac2a7ade8762b4668c90925",
       "domain": "owned-generator-or-helper"
@@ -452,7 +452,7 @@
     {
       "id": "scripts/arena/models/BombModel.cs:Cylinder:2",
       "file": "scripts/arena/models/BombModel.cs",
-      "line": 36,
+      "line": 38,
       "call": "Cylinder(_fuseAssembly,new(.035f,.81f,0),.027f,.2f,art.Toy(new(\"e7c989\")))",
       "callSha256": "071ac1209a9d04c7f88759d94e998b452a04578ecbca496857c0dee6d30f3215",
       "domain": "owned-generator-or-helper"
@@ -460,7 +460,7 @@
     {
       "id": "scripts/arena/models/BombModel.cs:Sphere:2",
       "file": "scripts/arena/models/BombModel.cs",
-      "line": 37,
+      "line": 39,
       "call": "Sphere(_fuseAssembly,new(.076f,.91f,0),Vector3.One*.1f,art.Toy(new(\"ffcf51\"),.3f,true))",
       "callSha256": "f6602c2d53ac625dc3044976bd3bea47011cd1984eb38c136c7316897bf775e1",
       "domain": "owned-generator-or-helper"
@@ -468,7 +468,7 @@
     {
       "id": "scripts/arena/models/BombModel.cs:Sphere:3",
       "file": "scripts/arena/models/BombModel.cs",
-      "line": 43,
+      "line": 45,
       "call": "Sphere(_remoteIndicators,new(Mathf.Sin(angle)*.342f,.38f,Mathf.Cos(angle)*.342f),Vector3.One*.085f,indicator)",
       "callSha256": "fd0d4eca9ce5d0a5263c235c8cd08092f1741afe46fea699052c585f2619eb49",
       "domain": "owned-generator-or-helper"
@@ -476,7 +476,7 @@
     {
       "id": "scripts/arena/models/BombModel.cs:Box:1",
       "file": "scripts/arena/models/BombModel.cs",
-      "line": 48,
+      "line": 50,
       "call": "Box(_trail,new((i-1)*.16f,.18f,-.75f-i*.1f),new(.035f,.025f,.45f+i*.15f),StreakMaterial)",
       "callSha256": "0bf78f9a89646c7e16ebf82c54e8e714d6e9044ccc4606a68985efcd2e139929",
       "domain": "owned-generator-or-helper"
@@ -524,7 +524,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 132,
+      "line": 140,
       "call": "Sphere(_upperParts,new(0,.722f,0),new(.16f,.065f,.16f),art.Toy(TorsoColor(color),.46f))",
       "callSha256": "53a2177bb703293a1e1a6f7d070238027ef993a57e99d89c16da78dc82aa5dde",
       "domain": "canonical-bomber-library"
@@ -532,7 +532,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 133,
+      "line": 141,
       "call": "RoundedBox(_upperParts,new(0,.405f,.015f),new(.395f,.085f,.34f),dark)",
       "callSha256": "65d27ff9759afa0c49a5f80f3ac76f1025dbcbf84d66c15a226734a33b364b28",
       "domain": "canonical-bomber-library"
@@ -540,7 +540,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 134,
+      "line": 142,
       "call": "RoundedBox(_upperParts,new(0,.41f,.195f),new(.13f,.12f,.055f),gold,.35f)",
       "callSha256": "3ff634010cf050b153a6c75ff67f0b3de04cb854edb047b2a858984edffdad46",
       "domain": "canonical-bomber-library"
@@ -548,7 +548,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:3",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 135,
+      "line": 143,
       "call": "RoundedBox(_upperParts,new(0,.41f,.227f),new(.066f,.06f,.012f),dark,.2f)",
       "callSha256": "fed7f055b1e88cbc3fc5304e02a6dcf90b600f0b6473efb077b0b8695185f859",
       "domain": "canonical-bomber-library"
@@ -556,7 +556,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Cylinder:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 152,
+      "line": 160,
       "call": "Cylinder(_antenna,new(0,.032f,0),.058f,.1f,dark)",
       "callSha256": "a207b7d0b45c554eb5dcbd870d153953d34b9bf80db6672d295a22c07f27916a",
       "domain": "canonical-bomber-library"
@@ -564,7 +564,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 153,
+      "line": 161,
       "call": "Sphere(_antenna,new(0,.116f,0),new(.225f,.225f,.225f),pink)",
       "callSha256": "4d6a0feb8d9cd6802f9adb8c8ee373df99c8e28038661c3e893cf03cf3fa6f6b",
       "domain": "canonical-bomber-library"
@@ -572,7 +572,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:3",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 158,
+      "line": 166,
       "call": "Sphere(arm,new(0,-.073f,0),new(.13f,.19f,.13f),white)",
       "callSha256": "18f089e0e6137cd65440e02f7013e620e2937e80636b5dbce43bc3add42c367e",
       "domain": "canonical-bomber-library"
@@ -580,7 +580,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:4",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 159,
+      "line": 167,
       "call": "RoundedBox(arm,new(0,-.155f,.015f),new(.165f,.04f,.165f),pink,1)",
       "callSha256": "1b949d4b474de6a285808dd0363a4a729a6a00b992bc042c2b4e25b3829cb8a9",
       "domain": "canonical-bomber-library"
@@ -588,15 +588,15 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:4",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 160,
-      "call": "Sphere(arm,new(0,-.22f,.05f),new(.23f,.225f,.245f),pink)",
-      "callSha256": "316ca2cf6e666dba6e93673b003f0e802d4ba31f697d4dcbbe2b51a2871ca212",
+      "line": 168,
+      "call": "Sphere(arm,GloveCenter,new(.23f,.225f,.245f),pink)",
+      "callSha256": "6d0cb25c7b3b81d40689d2cc25ad6e79130f39c110f0a46de3d18fc051e76c27",
       "domain": "canonical-bomber-library"
     },
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:5",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 161,
+      "line": 169,
       "call": "Sphere(arm,new(arm==_leftArm?.09f:-.09f,-.21f,.12f),new(.105f,.14f,.12f),pink)",
       "callSha256": "ee816fcea19f167c893e202be156814ca9390894182a8c4d72fc1c661468e345",
       "domain": "canonical-bomber-library"
@@ -604,7 +604,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:6",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 166,
+      "line": 175,
       "call": "Sphere(leg,new(0,-.075f,0),new(.15f,.19f,.15f),white)",
       "callSha256": "e21b673d63a489af5540372b9197332623e35396c7812a4c262206dff3e42a46",
       "domain": "canonical-bomber-library"
@@ -612,15 +612,23 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:7",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 169,
+      "line": 178,
       "call": "Sphere(leg,new(outward*.11f,-.225f,leg==_leftLeg?.055f:.045f),new(.315f,.25f,.38f),pink)",
       "callSha256": "3372123c85662c140f388140c16371287c12e13e7fc4d756bb4a800d3f86a94b",
       "domain": "canonical-bomber-library"
     },
     {
+      "id": "scripts/arena/models/BomberModel.cs:Sphere:8",
+      "file": "scripts/arena/models/BomberModel.cs",
+      "line": 179,
+      "call": "Sphere(boot,new(0,-.32f,0),new(.84f,.41f,.87f),sole)",
+      "callSha256": "30329939e69df616e1c511f50921e921cac76362662ae037f971621e1e758571",
+      "domain": "canonical-bomber-library"
+    },
+    {
       "id": "scripts/arena/models/BomberModel.cs:Box:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 175,
+      "line": 185,
       "call": "Box(_stars,new(Mathf.Cos(a)*.42f,0,Mathf.Sin(a)*.42f),new(.13f,.13f,.04f),gold,.02f)",
       "callSha256": "8f49107395db326691a3864c190b39d1293b25dc3c37c88fbec523a900b5a7a1",
       "domain": "canonical-bomber-library"
@@ -628,7 +636,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Cylinder:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 180,
+      "line": 190,
       "call": "Cylinder(this,new(0,.018f,0),.34f,.008f,art.Toy(new Color(.13f,.1f,.08f,.22f)))",
       "callSha256": "53b5bdce6309ceade0e7e15aab41b427751c0fb891914cbadb57c370afea0956",
       "domain": "canonical-bomber-library"
@@ -636,7 +644,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:newSurfaceTool:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 193,
+      "line": 203,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "canonical-bomber-library"
@@ -644,7 +652,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:surface.Commit:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 252,
+      "line": 262,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "canonical-bomber-library"
@@ -652,7 +660,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:newSurfaceTool:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 263,
+      "line": 273,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "canonical-bomber-library"
@@ -660,7 +668,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:surface.Commit:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 293,
+      "line": 303,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "canonical-bomber-library"
@@ -14202,7 +14210,7 @@
     "scripts/arena/ArenaView.Closure.cs": "d66f0db3a340a4421043fc1932367e55d03e98a2795413b8061233d0c662f5ed",
     "scripts/arena/ArenaView.Presentation.cs": "ae5727bf1e196862b169efcf55cd252dd3f4b5a49570d6880d0ca8ad5658f6de",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
-    "scripts/arena/ArenaView.cs": "64de4c5305b7ac952ff3b73db3dd34cbdff2bc5529115ceb905bc0579f7e087c",
+    "scripts/arena/ArenaView.cs": "aa114c3ea0d1c7b4c664d54eeca0048fed2139a0e76f66a8c5d8fa0b2295b058",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
     "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
@@ -14215,10 +14223,10 @@
     "scripts/arena/effects/ExplosionView.cs": "c509f0cd8543ebce4f70699a158bc70a8ece3336e78185fddbc7f2f35749d22e",
     "scripts/arena/effects/KickBurst.cs": "a98fb15ff94479816f966f655c7ae317abda3b1e29fcdc5e0cc33f81d4b5b5c4",
     "scripts/arena/effects/MeteorView.cs": "97da9d901eb10603459cfdfe274855d2ce4d9baf42ad33fc6a69aa8a2e9bec25",
-    "scripts/arena/models/BombModel.cs": "a8aa25257a6f8a8bcff18a6ec038c34b95f32046b4fad101b53f500e065da781",
+    "scripts/arena/models/BombModel.cs": "bc03ef2932018bd81effcf98813bbb6238b43d6c656473562f6b36eced3f49e7",
     "scripts/arena/models/BomberMeshLibrary.cs": "35336275bc2891f2e0e25260cd0f265f9d292ede52a985940519f3a0453fbf37",
     "scripts/arena/models/BomberModel.Mishaps.cs": "63a4349d7180f5332b8b33bbc67148eee9dc9d4f3d40d67f6f0b60d32477bb0b",
-    "scripts/arena/models/BomberModel.cs": "a3623f90e7e430753a8dde872144b9db6de10a44cb68bf79aee00681bd9c2d80",
+    "scripts/arena/models/BomberModel.cs": "d6ac4de027aeda924d022c6a874fd7f7938f283b758142740364891d6005d803",
     "scripts/arena/models/PowerupModel.cs": "44022f1b2a98bbeab5df0096603048045b272818d0b3753a5a400a56015b49d6",
     "scripts/arena/stages/TempleStageView.Blizzard.cs": "7469e440c78f7ffe074892c6e55bc21c973fe9502eb5489b8fdba20ab7ed1bf7",
     "scripts/arena/stages/TempleStageView.BlizzardExterior.cs": "19fe945f1ad297d46250454fd5533409eebc59cbae0105524c1d1d106048a6a0",

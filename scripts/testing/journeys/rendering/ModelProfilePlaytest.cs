@@ -60,6 +60,55 @@ public partial class PlaytestDriver
                 closeup.Position=target+new Vector3(0,1.2f,4.8f);closeup.LookAt(target);
                 await Capture("model-profile-"+name);
             }
+            var gripTarget=player.GlobalPosition+Vector3.Up*1.35f;
+            closeup.LookAtFromPosition(gripTarget+new Vector3(-3.3f,.7f,5.3f),gripTarget);
+            var left=(MeshInstance3D)player.FindChild("LeftGlove",true,false);
+            var right=(MeshInstance3D)player.FindChild("RightGlove",true,false);
+            var gloves=new[]{left,right};
+            Input(0,new PlayerInput(0,0,A:true));
+            bool clear=true,round=true;
+            MeshInstance3D? shell=null;
+            float minGap=float.PositiveInfinity;
+            for(int frame=0;frame<20;frame++)
+            {
+                if(frame==14)Input(0,default);
+                await Frames(1);
+                if(player.CarryBlend>0)
+                {
+                    shell??=(MeshInstance3D)_root.FindChildren("*","",true,false).OfType<BombModel>()
+                        .Single(b=>b.IsVisibleInTree()&&b.CarrierId!=null&&b.GetViewport()==player.GetViewport())
+                        .FindChild("BombShell",true,false);
+                    var radii=helmet.GlobalBasis.Scale*shellRadii;
+                    float headRadius=Mathf.Max(radii.X,Mathf.Max(radii.Y,radii.Z));
+                    var size=shell.GlobalBasis.Scale*shell.Mesh.GetAabb().Size;
+                    float radius=Mathf.Max(size.X,Mathf.Max(size.Y,size.Z))*.5f;
+                    minGap=Mathf.Min(minGap,shell.GlobalPosition.DistanceTo(helmet.ToGlobal(shellCenter))-radius-headRadius);
+                }
+                foreach(var glove in gloves)
+                {
+                    var center=helmet.ToLocal(glove.GlobalPosition)-shellCenter;
+                    clear&=(center/shellRadii).Length()>1;
+                    var size=glove.GlobalBasis.Scale*glove.Mesh.GetAabb().Size;
+                    round&=size.Y/size.X is >.8f and <1.15f;
+                }
+            }
+            Check(float.IsFinite(minGap)&&minGap>0,$"the rendered bomb clears the helmet throughout the lift (gap {minGap:F3})");
+            Check(clear&&round,"both floating gloves stay round and clear of the helmet during the lift");
+            Check(Player.GetProperty("carrying").GetString()=="bomb"&&player.CarryBlend>.99f,
+                "the inspection camera sees the active player finish the overhead lift");
+            var leftGrip=player.ToLocal(left.GlobalPosition);
+            var rightGrip=player.ToLocal(right.GlobalPosition);
+            var socket=player.ToLocal(player.BombSocket);
+            Check(leftGrip.X<socket.X-.24f&&rightGrip.X>socket.X+.24f&&
+                leftGrip.DistanceTo(socket)<.45f&&rightGrip.DistanceTo(socket)<.45f,
+                "the floating gloves cradle opposite sides of the carried bomb");
+            await Capture("model-profile-overhead");
+            Input(0,new PlayerInput(0,0,B:true));
+            await WaitState(s=>s.GetProperty("players")[0].GetProperty("carrying").ValueKind==System.Text.Json.JsonValueKind.Null,
+                "the local throw releases the carried bomb",15);
+            Input(0,default);await Frames(16);
+            Check(player.CarryBlend==0&&player.ToLocal(left.GlobalPosition).Y<.8f&&player.ToLocal(right.GlobalPosition).Y<.8f,
+                "both floating hands settle below the helmet after throwing");
         }
         finally
         {
