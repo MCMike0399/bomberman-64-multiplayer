@@ -50,7 +50,6 @@ public partial class TempleStageView
         var trim=_art.Color(new("dfc99f"),.78f);
         var wood=_art.Color(new("735741"),.84f);
         var iron=_art.Color(new("384652"),.85f);
-        var glass=_art.Color(new("405569"),.56f);
         var sail=Cloth(new("d9ddd4"));
         var flag=Cloth(new(steam?"c5864f":"a65544"));
 
@@ -59,6 +58,7 @@ public partial class TempleStageView
         hull.Name="PaintedHull";gunwale.Name="CreamGunwale";
         if(steam)
         {
+            var glass=NightGlass(new("405569"),new("ffc67b"),.93f);
             Box(boat,new(.33f,.48f,0),new(1.49f,.47f,1.03f),trim,.07f);
             Box(boat,new(.33f,.74f,0),new(1.58f,.14f,1.12f),paint,.055f);
             for(int i=-1;i<=1;i++)foreach(int side in new[]{-1,1})

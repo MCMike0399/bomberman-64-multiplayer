@@ -31,6 +31,15 @@ public partial class TempleStageView
         _coastalLens=new StandardMaterial3D{AlbedoColor=new("fff1b5"),ShadingMode=BaseMaterial3D.ShadingModeEnum.Unshaded,
             EmissionEnabled=true,Emission=new("fff1b5"),EmissionEnergyMultiplier=1.2f,DisableFog=true};
         lighthouse.GetNode<MeshInstance3D>("LighthouseLens").MaterialOverride=_coastalLens;
+        var stairGlass=NightGlass(new("394e61"),new("ffd396"),1.1f);
+        foreach(var (yaw,y,radius) in new[]{(-.42f,1.48f,.56f),(.12f,2.30f,.52f),(.66f,3.28f,.48f)})
+        {
+            var bay=PresentationMath.Orient(Prop(lighthouse,"BeaconStairWindow",new(0,y,0)),new(0,yaw,0));
+            Box(bay,new(0,0,radius),new(.30f,.52f,.09f),cliffDark,.043f);
+            Box(bay,new(0,0,radius+.05f),new(.18f,.39f,.032f),stairGlass,.014f);
+        }
+        Box(lighthouse,new(0,.57f,.659f),new(.17f,.20f,.03f),stairGlass,.014f);
+        NightPool(lighthouse,"BeaconDoorLight",new(0,.81f,1.04f),.59f,2.58f);
         var jetty=Prop(scenery,"Jetty",islet+new Vector3(2.2f,0,2.4f),.55f);
         for(int i=0;i<6;i++)Box(jetty,new(0,.28f,i*.42f),new(.9f,.08f,.38f),plank,.015f);
         foreach(int side in new[]{-1,1})for(int post=0;post<3;post++)
@@ -53,6 +62,8 @@ public partial class TempleStageView
         var seaArch=Prop(this,"TideglassSeaArch",new(Width+3.6f,sea,-1.5f));
         seaArch.Basis=PresentationMath.Rotation(new(0,-.22f,0));
         seaArch.AddChild(new MeshInstance3D{Name="CarvedCoastalArch",Mesh=CoastalArchMesh(5.2f,2.4f),MaterialOverride=stackPaint});
+        // Keep the cool light below the arch lip so the opening reads against the sea.
+        NightPool(seaArch,"TideglassReefLight",new(0,.47f,.40f),1.42f,3.2f,new Color("5edbd6"));
         Stack(new(Width+6.2f,sea,1.4f),3.2f,1.8f,1,false);
         Stack(new(Width+3.3f,sea,12.5f),2.1f,1.6f,2,false);
         Stack(new(-3.4f,sea,9.5f),1.4f,1.4f,3,false);

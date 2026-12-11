@@ -66,8 +66,8 @@ public partial class TempleStageView
 
         // Living counterparts to the carved bloom, drifting up with the flood.
         var pad=_art.Color(new("498868"),.81f);
-        var blush=_art.Color(new("f18a95"),.77f);
-        var pearl=_art.Color(new("ffe8d2"),.76f);
+        var blush=NightGlass(new("f18a95"),new("f57099"),.37f);
+        var pearl=NightGlass(new("ffe8d2"),new("ffe3b6"),.66f);
         foreach(var (x,z,phase) in new[]{(-6.9f,7.7f,0f),(Width+3.2f,10.9f,2.3f)})
         {
             var pool=Prop(scenery,"LagoonLotus",new(x,sea,z),phase);
@@ -83,6 +83,7 @@ public partial class TempleStageView
                 PresentationMath.Orient(leaf,new(inner?-.86f:-.43f,0,0));
             }
             Bead(pool,new(0,.39f,0),new(.23f,.20f,.23f),_art.Toy(new("ffbc55"),.62f));
+            NightPool(pool,"LotusLight",new(0,.60f,0),.22f,1.97f,new Color("ff93ab"));
         }
 
         // Half-sunken colonnade off the west walkway.

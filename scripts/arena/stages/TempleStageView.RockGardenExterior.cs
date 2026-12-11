@@ -14,6 +14,7 @@ public partial class TempleStageView
         var scenery=_scenery!;
         const float ground=-.24f;
         MeadowGrass();
+        BuildFireflies(new(-2.48f,ground+1.06f,9.2f),new(Width+2.67f,ground+1.05f,9.85f));
         var stone=_art.Color(new("b9b6a2"),.95f);var mossy=_art.Color(new("8f9a76"),.95f);
         var timber=_art.Color(new("8a6542"),.85f);var rail=_art.Color(new("b38a5a"),.8f);
         var pebble=_art.Color(new("9d9a8c"),.95f);

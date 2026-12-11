@@ -687,14 +687,21 @@ sky and darker water. Its total light is now clearly below every daytime profile
 so each map's night-only lamps, windows, lanterns and beacons stand out. Bomb
 lacquer rims, explosions and characters must remain readable against it.
 
-New night lamps use [TempleStageView.NightLamps](../../scripts/arena/stages/TempleStageView.NightLamps.cs).
-`NightGlass` reads as a dark pane by day and glows warm at Night on every preset.
-`NightPool` adds a small unshadowed warm light only at Night on Medium and High.
-It is omitted from miniatures and switches off live when the preset changes to Low.
-The first set covers the Field of Grass mill hut, the Rock Garden stone lanterns
-and windmill window, the Sunken Temple gate and tide float, the Greedy Trap
-landing, the Blizzard Battle camp, and the Sea Sick mast. In the Gutter and
-Up and Down will receive theirs after their concurrent layout work lands.
+The 2026-12-11 exterior lighting pass keeps those four profiles. Use
+[TempleStageView.NightLamps](../../scripts/arena/stages/TempleStageView.NightLamps.cs)
+for local accents. `NightGlass` gives visible surfaces a daytime finish and
+night emission. `NightPool` casts a short, unshadowed pool on Medium and High
+and switches off on Low. Parent the light to its carrier so the light follows
+the rising lotus pads, the cargo barge, the work lighter and the salvage boats.
+Keep steady lamps clear of the lock's current indicators and the salvage
+platform's wave signals.
+
+Up & Down pairs the lighthouse windows with cool light inside the sea arch.
+The Top Rules telescope and moth use luminous surfaces without extra lights.
+Rock Garden and Field of Grass share one firefly batch per stage on the outer
+banks. Its drift and glow follow the pausable scenery clock. The batch stays
+hidden by day and follows the optional scenery budget on Low. Blizzard Battle
+keeps the existing contrast between the grotto, camp and blue snow.
 
 `ArenaView` supplies a procedural sky radiance map for specular reflections.
 The fill is `LightOnly` so it cannot invent a second sun. Explicit ambient color
@@ -714,7 +721,7 @@ Missing/unknown lighting from older servers falls back to Midday. An updated
 server is required for online variation; a client update alone cannot provide it.
 
 `stage-lighting` exercises the native settings dial, persistence and paused
-session continuity, all twelve stage/time combinations, nighttime bomb aiming,
+session continuity, all forty battle stage/time combinations, nighttime bomb aiming,
 and actual flooding from battle and shoreline inspection cameras. It belongs
 to graphical `all`. `network` checks both clients' shared lighting and rejects a
 personal override; managed game checks cover round cycling, seeds and reconnect.

@@ -2,6 +2,7 @@ using Godot;
 using Bomber.Client.Sessions;
 using BlastCircuit.App;
 using BlastCircuit.Arena;
+using BlastCircuit.Rendering;
 namespace BlastCircuit.Testing;
 
 public partial class PlaytestDriver
@@ -39,6 +40,19 @@ public partial class PlaytestDriver
                 {
                     await SelectLocalLighting(time);
                     Check(LightingArena.TimeOfDay==time,"active stage uses personal lighting: "+stage+" "+time);
+                    bool nightScenery=time==StageTime.Night&&GraphicsQuality.Current!=GraphicsPreset.Low;
+                    if(stage is "rock-garden" or "field-of-grass")
+                    {
+                        var flies=LightingArena.FindChild("BankFireflies",true,false) as MultiMeshInstance3D;
+                        Check(flies!=null&&flies.IsVisibleInTree()==nightScenery,
+                            $"fireflies follow the live lighting choice on {stage} at {time}");
+                    }
+                    if(stage=="up-and-down")
+                    {
+                        var arch=LightingArena.FindChild("TideglassReefLight",true,false) as OmniLight3D;
+                        Check(arch!=null&&(arch.IsVisibleInTree()&&arch.LightEnergy>0)==nightScenery,
+                            $"the arch lights up only at night on supported presets at {time}");
+                    }
                     CheckFraming(stage,GetWindow().Size);
                     await Capture($"lighting-{stage}-{StageLighting.ToWire(time)}");
                 }

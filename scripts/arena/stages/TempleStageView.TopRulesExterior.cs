@@ -243,7 +243,7 @@ void fragment(){
         var navy = _art.Toy(new("315468"), .54f);
         var brass = _art.Toy(new("c29c64"), .50f);
         var bronze = _art.Color(new("80604b"), .69f);
-        var glass = _art.Toy(new("487687"), .33f, true);
+        var glass = NightGlass(new("487687"), new("77d6ed"), .76f);
         Cone(islet, new(0, -1.2f, 0), 1.3f, 2.4f, rock, 7).Basis =
             new Basis(Vector3.Right * 1.25f, Vector3.Down, Vector3.Forward * 1.25f);
         var quay = Cylinder(islet, new(0, .02f, 0), 1.3f, .18f, navy);
@@ -253,6 +253,12 @@ void fragment(){
         rotunda.Scale = new(.58f, 2.45f, .58f);
         Sphere(islet, new(0, .76f, 0), new(1.51f, .95f, 1.51f), navy);
         Box(islet, new(0, .60f, .733f), new(.42f, .37f, .13f), bronze, .08f);
+        var window=NightGlass(new("524860"),new("ffc588"),1.06f);
+        foreach(float yaw in new[]{-.95f,-.51f,.51f,.95f})
+        {
+            var bay=PresentationMath.Orient(Prop(islet,"ObservatoryWindow",new(0,.61f,0)),new(0,yaw,0));
+            Box(bay,new(0,0,.75f),new(.18f,.28f,.05f),window,.02f);
+        }
         Box(islet, new(0, 1.18f, 0), new(.56f, .51f, .36f), brass, .09f);
 
         var telescope = Prop(islet, "ObservatoryTelescope", new(0, 1.50f, 0));
@@ -275,7 +281,7 @@ void fragment(){
         var copper = _art.Color(new("b88c68"), .68f);
         var teal = _art.Color(new("547d89"), .78f);
         var darkTeal = _art.Color(new("4a6479"), .78f);
-        var silk = _art.Color(new("bcab98"), .84f);
+        var silk = NightGlass(new("bcab98"), new("9fe4df"), .80f);
         var at = new Vector3(-6.55f, .12f, 4.7f);
         var moth = Prop(scenery, "OrreryMoth", at);
         Sphere(moth, new(0, -.10f, 0), new(.16f, .52f, .15f), copper);

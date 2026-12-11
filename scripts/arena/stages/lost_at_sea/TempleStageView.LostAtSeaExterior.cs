@@ -48,12 +48,14 @@ public partial class TempleStageView
         var bell=Prop(this,"SalvageDivingBell",new(Width+3.0f,-.42f,Depth*.62f),-.30f);
         _salvageBell=bell;
         var cobalt=_art.Toy(new("3f778b"),.68f);
-        var glass=_art.Toy(new("182e4e"),.37f);
+        var port=NightGlass(new("182e4e"),new("78d7cb"),.85f);
+        var cabin=NightGlass(new("182e4e"),new("ffda99"),1.12f);
         ShipLathe(bell,Vector3.Zero,[(-.79f,.62f),(-.50f,.80f),(.52f,.80f),(.94f,.55f),(1.20f,.22f)],orange,"salvage-bell");
         ShipLathe(bell,Vector3.Zero,[(-.42f,.83f),(-.18f,.83f)],enamel,"salvage-bell-waterline");
         ShipLathe(bell,Vector3.Zero,[(.24f,.83f),(.36f,.83f)],rubber,"salvage-bell-bumper");
         Bead(bell,new(0,.66f,.61f),new(.67f,.56f,.19f),brass);
-        Bead(bell,new(0,.67f,.69f),new(.46f,.36f,.12f),glass);
+        Bead(bell,new(0,.67f,.69f),new(.46f,.36f,.12f),port);
+        NightPool(bell,"DivingBellLight",new(0,.62f,1.04f),.52f,2.6f,new Color("76dfdf"));
         Box(bell,new(0,1.27f,0),new(.28f,.25f,.28f),brass,.05f);
         var floatBody=Prop(this,"SalvageTender",new(Width+3.5f,-.54f,Depth*.34f),.18f);
         _salvageBoat=floatBody;
@@ -61,7 +63,9 @@ public partial class TempleStageView
         Bead(floatBody,new(0,.05f,0),new(2.25f,.55f,3.45f),cobalt);
         Box(floatBody,new(0,.23f,-.16f),new(1.53f,.17f,2.20f),enamel,.08f);
         Box(floatBody,new(0,.68f,-.59f),new(1.1f,.75f,1.06f),enamel,.12f);
-        Box(floatBody,new(0,.76f,-.052f),new(.88f,.24f,.055f),glass,.023f);
+        Box(floatBody,new(0,.76f,-.052f),new(.88f,.24f,.055f),cabin,.023f);
+        Box(floatBody,new(0,.76f,-.017f),new(.055f,.27f,.03f),rubber);
+        NightPool(floatBody,"TenderDeckLight",new(0,.76f,.30f),.31f,1.88f);
         Box(floatBody,new(0,1.10f,-.63f),new(1.23f,.16f,1.19f),orange,.08f);
         Box(floatBody,new(.41f,1.40f,-.52f),new(.055f,.57f,.055f),rubber,.009f);
         Bead(floatBody,new(.41f,1.71f,-.52f),Vector3.One*.16f,enamel);

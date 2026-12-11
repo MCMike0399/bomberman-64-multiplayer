@@ -64,6 +64,13 @@ public partial class TempleStageView
                 .Basis = PresentationMath.Rotation(new(Mathf.Pi / 2, 0, 0));
         Box(lighter, new(-1.42f, .39f, .02f), new(.27f, .11f, .125f), iron, .034f).Name = "CopperLockTowCleat";
 
+        // The deck light rides the lighter, independent of the current indicators.
+        Box(lighter, new(-1.02f, .71f, -.32f), new(.10f, .80f, .10f), timber, .02f);
+        Box(lighter, new(-1.02f, 1.22f, -.32f), new(.24f, .33f, .24f),
+            NightGlass(new("747d78"), new("ffd398"), 1.28f), .038f);
+        Box(lighter, new(-1.02f, 1.41f, -.32f), new(.34f, .08f, .34f), copper, .028f);
+        NightPool(lighter, "LighterDeckLight", new(-.92f, 1.18f, -.12f), .91f, 2.37f);
+
         // A dolphin is a freestanding cluster of piles that takes the mooring load.
         var dolphin = Prop(harbor, "CopperLockMooringDolphin", at + new Vector3(-2.52f, 0, -.34f));
         foreach (var pile in new[] { new Vector3(-.25f, 0, .1f), new Vector3(.21f, 0, .10f), new Vector3(0, -.09f, -.31f) })

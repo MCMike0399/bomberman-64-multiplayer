@@ -117,6 +117,9 @@ public partial class TempleStageView
         Butterfly(_scenery,new(x,ground,z),.71f,new("b29869"),.4f,1.4f);
         Butterfly(_scenery,new(x-.47f,ground,z+1.23f),.57f,new("a89574"),2.9f,1.25f);
 
+        BuildFireflies(new(-2.55f,HollowLandscapeHeight(-2.55f,12.8f)+1.14f,12.8f),
+            new(Width+2.34f,HollowLandscapeHeight(Width+2.34f,11.2f)+.98f,11.2f));
+
         var wool=_art.Color(new("f7eed8"),.94f);
         var hoof=_art.Color(new("53454a"),.88f);
         foreach(var (sx,sz,yaw,size) in new[]{(-1.80f,13.5f,.82f,1f),(-1.29f,15.30f,-.87f,.77f)})
