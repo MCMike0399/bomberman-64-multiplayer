@@ -5,6 +5,8 @@ import zlib
 from pathlib import Path
 import re
 import struct
+import socket
+import os
 import subprocess
 import sys
 import tempfile
@@ -151,6 +153,23 @@ class PlaytestContracts(unittest.TestCase):
         stop(process)
         stop(process)
         self.assertEqual(0,process.returncode)
+
+    def test_cleanup_stops_the_player_spawned_by_a_live_launcher(self):
+        from run import stop
+        player = ("import socket, time; s=socket.socket(); s.bind(('127.0.0.1',0)); "
+                  "s.listen(); print(s.getsockname()[1],flush=True); time.sleep(15)")
+        launcher = 'import subprocess, sys; subprocess.run([sys.executable, "-c", sys.argv[1]])'
+        with subprocess.Popen([sys.executable, '-c', launcher, player], stdout=subprocess.PIPE,
+                              text=True, start_new_session=os.name == 'posix') as process:
+            try:
+                port = int(process.stdout.readline())
+                with socket.create_connection(('127.0.0.1', port), timeout=2):
+                    pass
+                stop(process)
+                with self.assertRaises(ConnectionRefusedError):
+                    socket.create_connection(('127.0.0.1', port), timeout=2)
+            finally:
+                stop(process)
 
     def test_runner_timeout_cannot_be_success(self):
         with tempfile.TemporaryDirectory() as d:
