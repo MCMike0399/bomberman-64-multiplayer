@@ -13,12 +13,44 @@ from desktop_validation import mac_ci_parts
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def divemac_ready(environment, now):
-    if environment.get('GITHUB_REF') != 'refs/heads/main' or environment.get('GITHUB_EVENT_NAME') not in (
-            'push', 'workflow_dispatch'):
-        return False
+def fresh_heartbeat(environment, now):
     stamp = environment.get('DIVEMAC_READY_AT', '')
     return bool(re.fullmatch(r'[0-9]{10}', stamp)) and 0 <= now - int(stamp) <= 120
+
+
+def divemac_ready(environment, now):
+    return (environment.get('GITHUB_REF') == 'refs/heads/main'
+            and environment.get('GITHUB_EVENT_NAME') in ('push', 'workflow_dispatch')
+            and fresh_heartbeat(environment, now))
+
+
+def tour_slot_available(environment, now):
+    head = environment.get('PR_HEAD', '')
+    if (environment.get('GITHUB_EVENT_NAME') != 'pull_request' or environment.get('DRAFT_PR') != 'false'
+            or environment.get('PR_BASE') != 'main' or not re.fullmatch('[0-9a-f]{40}', head)
+            or environment.get('PR_REPOSITORY') != environment.get('GITHUB_REPOSITORY')
+            or environment.get('DIVEMAC_PR_TOUR') not in ('auto', head)
+            or environment.get('GITHUB_RUN_ATTEMPT') != '1' or not fresh_heartbeat(environment, now)):
+        return False
+    # An older active PR has first claim. Main takes priority regardless of run number.
+    try:
+        here = int(environment['GITHUB_RUN_ID'])
+        for status in ('queued', 'in_progress', 'waiting', 'pending', 'requested'):
+            page = json.loads(subprocess.check_output(
+                ['gh', 'api', f'repos/{{owner}}/{{repo}}/actions/workflows/ci.yml/runs?status={status}&per_page=100'],
+                text=True, timeout=5))
+            if page['total_count'] > len(page['workflow_runs']):
+                return False
+            for run in page['workflow_runs']:
+                if run['id'] == here:
+                    continue
+                if ((run['event'] in ('push', 'workflow_dispatch') and run['head_branch'] == 'main')
+                        or (run['event'] == 'pull_request' and run['id'] < here
+                            and (environment['DIVEMAC_PR_TOUR'] == 'auto' or run['head_sha'] == head))):
+                    return False
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError):
+        return False
+    return True
 
 
 def changed_paths(base, root):
@@ -54,6 +86,8 @@ def main():
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write('runtime=' + str(required).lower() + '\n')
             stream.write('mac-parts=' + json.dumps(parts) + '\n')
+            tour_ready = required and tour_slot_available(os.environ, int(time.time()))
+            stream.write('divemac-tour=' + str(tour_ready).lower() + '\n')
             stream.write('divemac-ready=' + str(divemac_ready(os.environ, int(time.time()))).lower() + '\n')
     reason = 'required' if required else 'skipped (draft PR)' if draft else 'skipped (documentation only)'
     print('Trusted runtime verification: ' + reason)
