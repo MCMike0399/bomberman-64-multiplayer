@@ -31,6 +31,12 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 2
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - name: Select verification scope (unknown history requires every lane)
         id: scope
         env:

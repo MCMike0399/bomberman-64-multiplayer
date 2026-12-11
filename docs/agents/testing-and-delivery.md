@@ -447,6 +447,9 @@ split the tours after 16 and 21. Both layouts require identical client, download
 and server hashes. CI exports and
 smokes the app with `package-export`. The installed DMG owns the native
 network checks against the same server archive Windows and Linux consume.
+For a captured-input failure, inspect `inputs/<stage>/mesh-inputs-native.json`
+in the native artifact. Each arena runs in a fresh process from one verified
+installation per target.
 The Windows installer and Linux AppImage also exercise Team Battle through
 local and private results and rematch in their native headless jobs.
 For a batched release, open a ready integration PR with the combined heads, conflict
