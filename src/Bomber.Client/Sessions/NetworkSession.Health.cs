@@ -6,6 +6,51 @@ namespace Bomber.Client.Sessions;
 public sealed partial class NetworkSession
 {
     private AuthorityEventCapture? _authorityEventCapture;
+    private AuthorityStateCapture? _authorityStateCapture;
+
+    /// <summary>Keep received states before the display inbox replaces them, for one scoped QA witness.</summary>
+    public AuthorityStateCapture CaptureAuthorityStates()
+    {
+        var capture = new AuthorityStateCapture(ReleaseAuthorityStateCapture);
+        if (Interlocked.CompareExchange(ref _authorityStateCapture, capture, null) is not null)
+            throw new InvalidOperationException("An authority state capture is already active.");
+        return capture;
+    }
+
+    private void ReleaseAuthorityStateCapture(AuthorityStateCapture capture) =>
+        Interlocked.CompareExchange(ref _authorityStateCapture, null, capture);
+
+    public sealed class AuthorityStateCapture : IDisposable
+    {
+        private const int Capacity = 128;
+        private readonly Queue<JsonElement> _pending = new();
+        private readonly Action<AuthorityStateCapture> _release;
+        private bool _overflowed;
+
+        internal AuthorityStateCapture(Action<AuthorityStateCapture> release) => _release = release;
+
+        internal void Record(JsonElement state)
+        {
+            lock (_pending)
+            {
+                if (_pending.Count == Capacity) _overflowed = true;
+                if (!_overflowed) _pending.Enqueue(state.Clone());
+            }
+        }
+
+        public IReadOnlyList<JsonElement> Drain()
+        {
+            lock (_pending)
+            {
+                if (_overflowed) throw new InvalidOperationException("Authority state capture exceeded its bounded capacity.");
+                var observed = _pending.ToArray();
+                _pending.Clear();
+                return observed;
+            }
+        }
+
+        public void Dispose() => _release(this);
+    }
 
     /// <summary>Retain short-lived authority events for a scoped QA observation
     /// while the renderer consumes only the newest full snapshot.</summary>
@@ -84,6 +129,7 @@ public sealed partial class NetworkSession
             { acknowledgment = sequence; break; }
         _health.State(acknowledgment);
         Volatile.Read(ref _authorityEventCapture)?.Record(state);
+        Volatile.Read(ref _authorityStateCapture)?.Record(state);
     }
     private async Task WatchReceiveAsync(System.Net.WebSockets.ClientWebSocket socket, CancellationToken ct)
     {

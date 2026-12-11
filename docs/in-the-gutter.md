@@ -301,11 +301,16 @@ The stage-specific network fixture now uses bounded ordinary Z-input pulses to
 walk off the real elevated post into the clear shallow cross-channel. It waits
 for authority acknowledgement beyond each release, then three fresh snapshots,
 and checks a living body on an actual accepted tier-zero floor cell. Lateral
-current remains free to move X. A bounded ordinary primary pulse must produce an
-acknowledged real ground bomb, which the second client must receive together
-with the actual stage and current. Both server and peer hosting retain the same
-requirements. The common `MoveTo` settling threshold, current physics, session
-protocol and production behavior are unchanged.
+current remains free to move X. During the primary pulse, both clients retain
+received authority snapshots before the display inbox coalesces them. In the
+same round, the host must observe an acknowledgement beyond release and a fresh
+drop on a tier-zero cross-channel tile. Both clients must receive the same live
+ground bomb, and the observer must receive the actual stage and current.
+The bounded witness saves its acknowledgements, bomb positions and round changes
+in the network diagnostics. This keeps a real drop observable if it expires
+before the display check without letting a new round supply missing proof.
+Both hosting paths retain the same requirements. Movement and game rules are
+unchanged.
 
 The corrected source builds with zero errors (the existing nullable-material
 warning remains in `GutterExterior.cs`). Focused headless network validation
