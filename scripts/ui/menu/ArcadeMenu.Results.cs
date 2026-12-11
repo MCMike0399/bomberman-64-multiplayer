@@ -10,6 +10,8 @@ public partial class ArcadeMenu
     private Label _championCaption = null!;
     private Label _resultScoreCaption = null!;
     private ArcadeModeButton _resultModes = null!;
+    private Label _resultStatus = null!;
+    private bool _resultForge;
 
     private void BuildResults()
     {
@@ -20,6 +22,10 @@ public partial class ArcadeMenu
         _resultTitle.Position=new(100,48);_resultTitle.Size=new(1240,80);
         _resultTitle.HorizontalAlignment=HorizontalAlignment.Center;
         _resultTitle.ClipText=true;_resultTitle.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
+        // Room closures and lost connections explain why Map Select is unavailable; they stay visible regardless of focus.
+        _resultStatus=StudioTheme.Text(screen,"",19,StudioTheme.Butter);_resultStatus.Name="ResultsStatus";
+        _resultStatus.Position=new(100,128);_resultStatus.Size=new(1240,30);_resultStatus.HorizontalAlignment=HorizontalAlignment.Center;
+        _resultStatus.ClipText=true;_resultStatus.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;_resultStatus.Visible=false;
         var body=StudioTheme.Row(_results,55);body.SizeFlagsVertical=SizeFlags.ExpandFill;
         var champion=StudioTheme.Column(body,0);champion.CustomMinimumSize=new(475,0);
         _winnerPreview=new CharacterPreview {Name="WinnerPreview",Platform=false,ResultsPresentation=true,UseTheatreLighting=true,CustomMinimumSize=new(475,440),SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill};champion.AddChild(_winnerPreview);
@@ -34,6 +40,10 @@ public partial class ArcadeMenu
         var row=StudioTheme.Row(_results,25);
         var replay=new ArcadeModeButton {Name="ResultsContinue",Text="Map Select",CustomMinimumSize=new(590,88),FaceColor=StudioTheme.Clay,SizeFlagsHorizontal=SizeFlags.ExpandFill};replay.Pressed+=()=>ReplayRequested?.Invoke();row.AddChild(replay);_replay=replay;
         _resultModes=new ArcadeModeButton {Text="Mode Select",CustomMinimumSize=new(590,88),FaceColor=StudioTheme.Slate,SizeFlagsHorizontal=SizeFlags.ExpandFill};_resultModes.Pressed+=()=>Navigation?.Invoke("Modes");row.AddChild(_resultModes);
+        var help=HintLine(screen,()=>"",1);help.Name="ResultsHelp";
+        help.Position=new(100,762);help.Size=new(1215,26);help.HorizontalAlignment=HorizontalAlignment.Center;
+        Explain(help,_replay,()=>_resultForge?"Your draft stays in Forge.":"Keep this lineup for the next arena.");
+        Explain(help,_resultModes,"End the session.");
         RegisterNavigation("Results",[],Choices(row));
     }
 
@@ -89,6 +99,7 @@ public partial class ArcadeMenu
         }
         else if(state is { } data && data.TryGetProperty("players",out var players)) rows=players;
         _winnerPreview.Visible=false;_resultTitle.Text="Battle Complete!";
+        string? warning=null;
         bool tally=tallyEnding is not null;
         _resultScoreCaption.Text=tally?"Eliminations":"Round wins";
         _championCaption.Text=tallyEnding switch
@@ -96,7 +107,7 @@ public partial class ArcadeMenu
             "score_limit"=>"Elimination target reached",
             "score_time"=>"Most eliminations when time ran out",
             "score_draw"=>"Even scores when time ran out",
-            _=>winnerTeam==BattleTeam.None?"Last one standing":TeamIdentity.Name(winnerTeam)
+            _=>winnerTeam==BattleTeam.None?"":TeamIdentity.Name(winnerTeam)
         };
         if(tallyEnding=="score_draw")_resultTitle.Text="Draw!";
         if(rows is { } scores)
@@ -130,13 +141,15 @@ public partial class ArcadeMenu
         if(result is { } r && r.TryGetProperty("reason",out var reason))
         {
             string? cause=reason.GetString();
-            if(cause?.Contains("Connection lost",StringComparison.Ordinal)==true)_resultTitle.Text="Connection lost";
+            if(cause?.Contains("Connection lost",StringComparison.Ordinal)==true){_resultTitle.Text="Connection lost";warning=cause;}
+            else if(cause?.StartsWith("Error",StringComparison.Ordinal)==true)warning=cause;
             if (cause == RoomAlerts.RestartResult)
             {
                 _resultTitle.Text = "Server restarting";
                 _championCaption.Text = "";
                 _replay.Disabled = true;
                 cause = "The room closed for a server update. Return to Online after the update.";
+                warning = cause;
             }
             else if (cause is "closed_by_operator" or "Ended: closed_by_operator")
             {
@@ -144,10 +157,17 @@ public partial class ArcadeMenu
                 _championCaption.Text = "";
                 _replay.Disabled = true;
                 cause = "The server closed this room.";
+                warning = cause;
             }
             text+="\n\n"+(cause switch {"bot_won"=>"A CPU rival takes the match!","won"=>"Thanks for playing!","draw" when tally=>"No one led at the time limit.",_=>cause});
         }
-        _results.GetNode<Label>("Standings").Text=text;ShowScreen("Results");
+        _results.GetNode<Label>("Standings").Text=text;
+        // A disabled Map Select cannot take focus or show help, so the status line says why it is waiting.
+        string? status=warning??(party?"The next arena picker opens after the standings.":null);
+        _resultStatus.Text=status??"";_resultStatus.Visible=status is not null;
+        _resultStatus.AddThemeColorOverride("font_color",warning is null?StudioTheme.CreamSoft:StudioTheme.Butter);
+        _resultForge=forgePlaytest;
+        ShowScreen("Results");
     }
 
     private void AddResultRow(JsonElement player,int rank,bool showScore,bool tally)

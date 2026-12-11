@@ -35,7 +35,7 @@ public partial class ArcadeMenu : Control
     /// <summary>A page showing the arena dial and its miniature was presented; true restores saved focus.</summary>
     public event Action<bool>? ArenaDialShown;
     private ArcadeModeButton _replay=null!;
-    private Label _partyHint=null!,_pauseHint=null!,_settingsNotice=null!,_volumeLabel=null!;
+    private Label _partyHint=null!,_settingsNotice=null!,_volumeLabel=null!;
     private CheckButton _vibration=null!;
     private HSlider _volume=null!,_frameCap=null!;
     private Label _frameCapLabel=null!;
@@ -58,7 +58,9 @@ public partial class ArcadeMenu : Control
     private GridContainer _roster=null!;
     private OptionButton _stage=null!,_difficulty=null!;
     private Button _launch=null!;
-    private Label _setupTitle=null!,_stageDescription=null!;
+    private Label _setupTitle=null!,_stageDescription=null!,_setupHint=null!;
+    private ArcadeRuleDial _cpuLevel=null!;
+    private Control _cpuGroup=null!;
     private readonly List<ArcadeRuleDial> _ruleDials=[];
     private ArcadeRuleDial _stageDial=null!;
     private SpinBox _bots=null!,_wins=null!,_rounds=null!;
@@ -87,7 +89,12 @@ public partial class ArcadeMenu : Control
     private ArcadeRuleDial _teamAttack = null!;
     private readonly ArcadeRuleDial[] _teamSeats = new ArcadeRuleDial[8];
     private Dictionary<int, BattleTeam> _teamPreview = [];
-    private Label _teamStatus = null!;
+    private Label _teamStatus = null!, _teamHint = null!;
+    private Label _advancedHint=null!,_itemCount=null!;
+    /// <summary>One-line help per control, shown in its page's hint line on focus or pointer hover.</summary>
+    private readonly Dictionary<Control,(Label Line,Func<string> Text)> _hints=[];
+    private readonly Dictionary<Label,Func<string>> _hintFallbacks=[];
+    private Control? _hovered;
     private string _advancedReturn="Setup";
     private string _screen="Modes";
     private BindingsPanel _bindings=null!;
@@ -161,6 +168,35 @@ public partial class ArcadeMenu : Control
     public override void _Process(double delta)
     {
         if(_screen=="Results"&&_standingsBoard.IsVisibleInTree())FitStandings();
+        if(_screen is "Setup" or "Teams" or "Advanced" or "Pause" or "Results")UpdateHints();
+    }
+    /// <summary>Attach help to a control: keyboard/controller focus and mouse hover both reveal it.</summary>
+    private void Explain(Label line,Control control,Func<string> text)
+    {
+        _hints[control]=(line,text);
+        control.FocusEntered+=()=>_hovered=null;
+        control.MouseEntered+=()=>_hovered=control;
+        control.MouseExited+=()=>{if(_hovered==control)_hovered=null;};
+    }
+    private void Explain(Label line,Control control,string text)=>Explain(line,control,()=>text);
+    /// <summary>A hint line shows the hovered control, else the focused one, else the page's default.</summary>
+    private Label HintLine(Node parent,Func<string> fallback,int lines=2)
+    {
+        var line=StudioTheme.Hint(parent,"",16);line.AddThemeColorOverride("font_color",StudioTheme.CreamSoft);
+        line.CustomMinimumSize=new(0,24*lines);line.VerticalAlignment=VerticalAlignment.Top;line.MouseFilter=MouseFilterEnum.Ignore;
+        _hintFallbacks[line]=fallback;return line;
+    }
+    private void UpdateHints()
+    {
+        var focus=GetViewport().GuiGetFocusOwner();
+        foreach(var (line,fallback) in _hintFallbacks)
+        {
+            if(!line.IsVisibleInTree())continue;
+            string? text=null;
+            if(_hovered is {} hover&&hover.IsVisibleInTree()&&_hints.TryGetValue(hover,out var h)&&h.Line==line)text=h.Text();
+            else if(focus is not null&&_hints.TryGetValue(focus,out var f)&&f.Line==line)text=f.Text();
+            line.Text=text??fallback();
+        }
     }
     public void ShowScreen(string screen,bool restoreFocus=false)
     {
@@ -184,12 +220,13 @@ public partial class ArcadeMenu : Control
         foreach(var dial in _ruleDials)dial.Disabled=_practice;
         _difficulty.Disabled=_practice;_bots.Editable=!_practice;_wins.Editable=!_practice;_rounds.Editable=!_practice;_sudden.Disabled=_practice;_ghosts.Disabled=_practice;
         _hostBotBox.Visible=screen is "HostSetup" or "RematchSetup";_editPlayers.Visible=screen=="Setup";
+        if(screen is "Setup" or "Practice" or "HostSetup" or "RematchSetup")RefreshCpuLevel();
         int humans=_localPlayers.Roster.Humans,cpu=_localPlayers.Roster.CpuPlayers;
-        _rosterSummary.Text=_practice?"One bomber, free training":screen is "HostSetup" or "RematchSetup"?"Online room: you plus CPU rivals":$"{_localPlayers.Roster.Participants} bombers: {humans} {(humans==1?"human":"humans")}, {cpu} CPU";
-        if(_practice)_notice.Text="Collect the training power-ups. There is no timer and no win target.";
-        else if(screen=="Setup")_notice.Text=_teams.Enabled?"The last team standing takes the round.":"The last bomber standing takes the round.";
-        else if(screen=="HostSetup")_notice.Text="These settings apply to the server. Each online player controls one bomber.";
-        if(screen=="Roster"){_localPlayers.BotDifficulty=_difficulty.Selected+1;_localPlayers.Refresh();}
+        _rosterSummary.Text=_practice?"Solo training":screen is "HostSetup" or "RematchSetup"?"Online room":$"{_localPlayers.Roster.Participants} bombers  ·  {humans} {(humans==1?"human":"humans")}  ·  {cpu} CPU";
+        if(_practice)_notice.Text="Collect training power-ups. No timer, no win target.";
+        else if(screen=="Setup")_notice.Text="";
+        else if(screen=="HostSetup")_notice.Text="Changes apply when you save.";
+        if(screen=="Roster")_localPlayers.Refresh();
         foreach(var pair in _screens)pair.Value.Visible=pair.Key==_screen;
         int focusRevision=++_focusRevision;
         Callable.From(()=>
