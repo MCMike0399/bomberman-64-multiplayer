@@ -157,3 +157,6 @@ The [Up & Down screenshot](images/release-058/nameplates-up-and-down.png) is the
 The [Courtyard editor](images/release-0590/forge-courtyard.png) is the unedited
 1280×800 viewport from the windowed Forge workshop journey on PR #221 at
 `f301696`. It shows a mirrored wall stroke and all four protected spawn seats.
+
+The [local Match Setup](images/release-0590/local-match-setup.png) viewport is
+from PR #223 at `32e3d0a`. The windowed roster journey passed 53 assertions.
