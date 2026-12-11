@@ -570,7 +570,7 @@ jobs:
           name: Blast-Circuit-${{ matrix.target }}
           path: artifacts
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y squashfs-tools fuse3
+        run: bash tools/ci/install-ubuntu-packages.sh squashfs-tools fuse3
       - env:
           TARGET: ${{ matrix.target }}
         shell: bash
@@ -657,7 +657,7 @@ jobs:
           name: Blast-Circuit-${{ matrix.target }}-update-fixture
           path: artifacts
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 squashfs-tools fuse3 xvfb xauth openbox pulseaudio mesa-vulkan-drivers
+        run: bash tools/ci/install-ubuntu-packages.sh --no-install-recommends squashfs-tools fuse3 xvfb xauth openbox pulseaudio mesa-vulkan-drivers
       - if: runner.os == 'Windows'
         run: ./tools/packaging/windows-test-desktop.ps1
       - name: Check the launcher exits while its detached child stays alive
@@ -759,7 +759,7 @@ jobs:
           name: Blast-Circuit-${{ matrix.target }}-download
           path: artifacts
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends -o Acquire::Retries=3 squashfs-tools fuse3 xvfb xauth openbox pulseaudio mesa-vulkan-drivers
+        run: bash tools/ci/install-ubuntu-packages.sh --no-install-recommends squashfs-tools fuse3 xvfb xauth openbox pulseaudio mesa-vulkan-drivers
       - if: runner.os == 'Windows'
         run: ./tools/packaging/windows-test-desktop.ps1
       - name: Launch every saved graphics preset and display mode
@@ -1010,7 +1010,7 @@ jobs:
           name: Blast-Circuit-${{ matrix.target }}-download
           path: artifacts
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y fuse3 squashfs-tools
+        run: bash tools/ci/install-ubuntu-packages.sh fuse3 squashfs-tools
       - uses: ./.github/actions/native-contracts
         with:
           target: ${{ matrix.target }}
