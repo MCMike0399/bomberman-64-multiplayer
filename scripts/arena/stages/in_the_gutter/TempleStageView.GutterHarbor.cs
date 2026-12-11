@@ -97,5 +97,31 @@ public partial class TempleStageView
 
         RockLighter(0);
         _sceneryMotion.Add(RockLighter);
+
+        // A duck and two ducklings paddle in the quiet outer basin.
+        var cream=_art.Color(new("f8ecd1"),.8f);
+        var down=_art.Color(new("e6b553"),.8f);
+        var bill=_art.Color(new("dc793a"),.72f);
+        for(int i=0;i<3;i++)
+        {
+            float lag=i*1.27f;
+            float size=i==0?1.30f:.78f;
+            var paint=i==0?cream:down;
+            var duck=Prop(harbor,"BasinDuck",Vector3.Zero);
+            Bead(duck,new(0,.12f,0),new(.66f,.49f,.95f),paint);
+            Bead(duck,new(0,.46f,.30f),Vector3.One*.50f,paint);
+            Bead(duck,new(0,.42f,.56f),new(.26f,.12f,.28f),bill);
+            foreach(int side in new[]{-1,1})
+                Bead(duck,new(side*.17f,.52f,.47f),Vector3.One*.065f,iron);
+            void Paddle(float t)
+            {
+                float a=t*.27f-lag;
+                var (sin,cos)=PresentationMath.SinCos(a);
+                duck.Position=new(-9.0f+1.31f*cos,GutterOuterWaterline+.035f*PresentationMath.Sin(t*2+lag),1.6f+1.31f*sin);
+                duck.Basis=PresentationMath.Rotation(new(.06f*sin,-a,0),Vector3.One*size);
+            }
+            Paddle(0);
+            _sceneryMotion.Add(Paddle);
+        }
     }
 }

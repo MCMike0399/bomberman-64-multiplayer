@@ -64,6 +64,27 @@ public partial class TempleStageView
         }
         Sphere(lotus,new(0,.73f,0),new(.4f,.24f,.4f),_art.Toy(new("caa24c"),.65f));
 
+        // Living counterparts to the carved bloom, drifting up with the flood.
+        var pad=_art.Color(new("498868"),.81f);
+        var blush=_art.Color(new("f18a95"),.77f);
+        var pearl=_art.Color(new("ffe8d2"),.76f);
+        foreach(var (x,z,phase) in new[]{(-6.9f,7.7f,0f),(Width+3.2f,10.9f,2.3f)})
+        {
+            var pool=Prop(scenery,"LagoonLotus",new(x,sea,z),phase);
+            Float(pool,-.04f,phase,.025f);
+            Bead(pool,Vector3.Zero,new(1.46f,.10f,1.28f),pad);
+            Bead(pool,new(-.96f,0,.72f),new(.93f,.08f,.8f),pad);
+            Bead(pool,new(.71f,0,-.63f),new(.64f,.09f,.58f),pad);
+            for(int i=0;i<10;i++)
+            {
+                var petal=Prop(pool,"Petal",Vector3.Zero,i*Mathf.Tau/10);
+                bool inner=i%2==0;
+                var leaf=Bead(petal,new(0,inner?.30f:.20f,inner?.18f:.31f),new(.31f,.15f,.68f),inner?pearl:blush);
+                PresentationMath.Orient(leaf,new(inner?-.86f:-.43f,0,0));
+            }
+            Bead(pool,new(0,.39f,0),new(.23f,.20f,.23f),_art.Toy(new("ffbc55"),.62f));
+        }
+
         // Half-sunken colonnade off the west walkway.
         var colonnade=Prop(scenery,"SunkenColonnade",new(-2.8f-sideSpacing,sea,11.5f));
         foreach(var (z,height) in new[]{(-1.6f,2.3f),(0f,1.25f),(1.6f,.7f)})

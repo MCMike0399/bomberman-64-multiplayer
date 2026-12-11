@@ -24,6 +24,20 @@ public partial class TempleStageView
             ShipInset(root,2.4f,1.35f,frame,panel);
         }
         BuildSternLantern(dark,brass);
+        if(IncludeScenery)
+        {
+            var pane=NightGlass(new("395c6a"),new("ffbd67"),1.2f);
+            foreach(float x in new[]{2f,4f,7.5f,9.5f,11.5f,15f,17f})
+            foreach(float angle in new[]{.36f*Mathf.Pi/2,.82f*Mathf.Pi})
+            {
+                var at=TubbyPoint(x,angle);
+                var normal=TubbyNormal(x,angle);
+                var port=Prop(this,"CabinPorthole",at);
+                port.Basis=Basis.LookingAt(-normal,Vector3.Up);
+                Bead(port,Vector3.Zero,new(.63f,.63f,.17f),brass);
+                Bead(port,new(0,0,.063f),new(.44f,.44f,.10f),pane);
+            }
+        }
         // The cosmetic masthead exits the battle frame. Its visible signal
         // collar carries one pennant below the HUD, replacing the stern flag.
         var pennant=new Node3D{Name="MastSignalPennant",Position=new(9.87f,5.4f,8.5f)};AddChild(pennant);

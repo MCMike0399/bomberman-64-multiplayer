@@ -20,6 +20,52 @@ public partial class TempleStageView
         BuildTopRulesMoth(scenery);
         BuildOrbitalBackdrop();
         BuildPrismStation();
+        BuildSkyFerry(scenery);
+    }
+
+    private void BuildSkyFerry(Node3D scenery)
+    {
+        var origin=new Vector3(Width+11.25f,-9.6f,10.0f);
+        var ship=Prop(scenery,"ObservatoryFerry",origin);
+        var brass=_art.Toy(new("c19756"),.51f);
+        var silk=_art.Color(new("b85158"),.73f);
+        var navy=_art.Color(new("354062"),.77f);
+        var cream=_art.Color(new("f5d7a1"),.77f);
+        var glass=Glow(new("ffc97c"),.45f);
+        var envelope=Prop(ship,"SilkEnvelope",Vector3.Zero);
+        // Scalloped gores wrap the long axis, with a brass cap at each pole.
+        for(int i=0;i<10;i++)
+        {
+            float a=i*Mathf.Tau/10;
+            var (sin,cos)=PresentationMath.SinCos(a);
+            var gore=Bead(envelope,new(0,.39f*cos,.39f*sin),new(3.96f,1.12f,1.06f),i%2==0?silk:cream);
+            PresentationMath.Orient(gore,new(a,0,0));
+        }
+        foreach(int side in new[]{-1,1})
+        {
+            Bead(envelope,new(side*1.83f,0,0),new(.41f,1.35f,1.35f),brass);
+            foreach(int z in new[]{-1,1})
+                PresentationMath.Orient(Box(ship,new(side*.68f,-.95f,z*.28f),new(.055f,.92f,.055f),brass),new(0,0,-side*.33f));
+        }
+        RoundedBox(ship,new(0,-1.43f,0),new(1.80f,.71f,.88f),navy,.76f);
+        RoundedBox(ship,new(0,-1.20f,0),new(1.94f,.15f,.94f),brass,.44f);
+        for(int i=-1;i<=1;i++)
+            Bead(ship,new(i*.42f,-1.43f,.41f),new(.23f,.23f,.09f),glass);
+        var screw=Prop(ship,"FerryPropeller",new(2.13f,0,0));
+        Bead(screw,Vector3.Zero,new(.47f,.42f,.42f),navy);
+        for(int i=0;i<3;i++)
+        {
+            var blade=Prop(screw,"Blade",Vector3.Zero);
+            blade.Basis=PresentationMath.Rotation(new(i*Mathf.Tau/3,0,0));
+            Bead(blade,new(0,.53f,0),new(.12f,.85f,.26f),brass);
+        }
+        _sceneryMotion.Add(t=>
+        {
+            var (sin,cos)=PresentationMath.SinCos(t*.23f);
+            ship.Position=origin+new Vector3(.40f*cos,.42f*PresentationMath.Sin(t*.71f),1.15f*sin);
+            ship.Basis=PresentationMath.Rotation(new(-.36f,.28f+.18f*cos,.055f*sin));
+            screw.Basis=PresentationMath.Rotation(new(t*3.7f,0,0));
+        });
     }
 
     private void BuildPrismStation()

@@ -15,6 +15,21 @@ public partial class TempleStageView
         var scenery=_scenery!;
         const float ground=-.325f;
         var snow=_snowMaterial;var white=_art.Color(new("f4f8fb"),.6f);
+        var runner=_art.Color(new("b63d36"),.82f);
+        var pack=_art.Color(new("384b61"),.88f);
+        var sled=Prop(scenery,"CampSled",SnowfieldShelterSite(Width)+new Vector3(-1.99f,0,2.46f),-.48f);
+        var cedar=_art.Color(new("af764c"),.85f);
+        foreach(int side in new[]{-1,1})
+        {
+            float x=side*.36f;
+            Box(sled,new(x,.08f,0),new(.11f,.18f,1.94f),runner,.04f);
+            PresentationMath.Orient(Box(sled,new(x,.18f,.99f),new(.11f,.15f,.42f),runner,.035f),new(-.72f,0,0));
+        }
+        for(int i=-2;i<=2;i++)
+            Box(sled,new(0,.20f,i*.32f),new(.95f,.11f,.27f),cedar,.03f);
+        RoundedBox(sled,new(0,.46f,-.25f),new(.85f,.44f,.9f),pack,.5f);
+        Box(sled,new(0,.68f,-.25f),new(.12f,.04f,.74f),runner,.015f);
+
         var shadowSnow=_art.Color(new("dbe6f0"),.75f);
 
         // Snow carries the accepted wind across the whole diorama, beyond the court.
@@ -84,6 +99,7 @@ public partial class TempleStageView
         Box(shelter,new(0,-.181f,2.14f),new(1.17f,.17f,.70f),ice,.06f).Name="SnowfieldShelterStep";
         Box(shelter,new(.71f,.68f,2.03f),new(.19f,.35f,.19f),Glow(new("d6a975"),.62f),.032f).Name="SnowfieldCampLantern";
         NightPool(shelter,"SnowfieldCampLanternLight",new(.71f,.70f,2.35f),.8f,3.0f);
+
         for(int row=0;row<3;row++)
         {
             float radius=1.41f-row*.16f;

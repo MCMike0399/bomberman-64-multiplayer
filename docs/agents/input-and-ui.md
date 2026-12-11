@@ -293,6 +293,12 @@ visible enabled controls in reading order, including sliders and text fields.
 Never route through the hidden setup state controls. Native role popups own
 navigation/Back until dismissed.
 
+On Mode Select, Down from Forge returns to the last focused shortcut in
+the bottom row, defaulting to Practice. The menu footer shows how to
+adjust focused dials and sliders. Dials keep their Confirm prompt because
+the arena selector can launch a match. The `ui-layout` journey covers the
+shortcut return through Updates.
+
 The lobby's Start game / Room settings / Settings controls form a horizontal
 action row. Up reaches Copy code, then Leave room; if Copy code is unavailable,
 Up reaches Leave directly. The real `network` journey verifies left/right/up
@@ -611,11 +617,14 @@ actual victory with a survivor carrying; it does not forge a Results snapshot.
 
 ## UI identity and verification lookup
 
-Menus and the battle HUD use separate styles (2026-11-29 rework). Menu pages use
-[StudioTheme](../../scripts/ui/StudioTheme.cs): warm charcoal cards, plain cream
-type, light paper keys with an ink edge and lip, clay primary actions, and focus
-shown as a butter tint plus a clay ring. Page titles print with a clay offset;
-only the wordmark and victory titles use the `Sticker` style. The user rejected an
+The 2026-12-11 menu polish builds on the 0.59.0 layout. Menu pages use
+[StudioTheme](../../scripts/ui/StudioTheme.cs) for warm charcoal cards, cream
+type, beveled paper keys, clay primary actions and a butter focus ring.
+The four mode plaques pair each title with a distinct badge. The focused
+plaque has a raised arrow. Hovering a second plaque or dial keeps the
+keyboard or controller selection visible, following the
+[Xbox focus guidance](https://learn.microsoft.com/en-us/xbox/accessibility/xbox-accessibility-guidelines/113).
+Page titles print with a clay offset. Only the wordmark and victory titles use the `Sticker` style. The user rejected an
 all-light version of this pass: keep menu surfaces and the backdrop dark, and
 carry personality with warm accents and lit props, not brightness.
 [ArcadeBackdrop](../../scripts/ui/menu/ArcadeBackdrop.cs) and its `Landscape`
@@ -641,9 +650,9 @@ notices. The fuse clock and player tokens are the HUD's visual identity. Favor r
 drawn icons and clear control focus over decorative uppercase labels or glyph
 arrows. Copy changes can also require exact native harness lookup updates.
 
-Layout polish (2026-10-24): settings toggles use `ArcadeToggle`, a native
-CheckButton with one key height in both states, a tinted off face and a vector
-switch centered on the label line (the stock icon centered on the whole key and
+Settings toggles use `ArcadeToggle`, a native CheckButton with one key height
+in both states, a check or dash on the knob and a vector switch centered on the
+label line (the stock icon centered on the whole key and
 the pressed style dropped the text). Secondary copy uses muted `Hint` text.
 Results standings are positioned every frame from the 3D board's projected face
 (`ArcadeBackdrop.ResultsBoardFace`), with rows sized to the player count, because

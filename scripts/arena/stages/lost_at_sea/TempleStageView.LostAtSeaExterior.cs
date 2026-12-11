@@ -65,6 +65,11 @@ public partial class TempleStageView
         Box(floatBody,new(0,1.10f,-.63f),new(1.23f,.16f,1.19f),orange,.08f);
         Box(floatBody,new(.41f,1.40f,-.52f),new(.055f,.57f,.055f),rubber,.009f);
         Bead(floatBody,new(.41f,1.71f,-.52f),Vector3.One*.16f,enamel);
+        var diverFlag=Prop(floatBody,"DivingFlag",new(.41f,1.67f,-.52f));
+        var red=Cloth(new("c95140"));
+        Plate(diverFlag,Vector3.Zero,[new(0,0),new(1.06f,-.04f),new(1.06f,-.64f),new(0,-.60f)],.024f,red);
+        Plate(diverFlag,Vector3.Zero,[new(0,0),new(.26f,-.01f),new(1.06f,-.49f),new(1.06f,-.64f),new(.80f,-.63f),new(0,-.15f)],.033f,enamel);
+        _sceneryMotion.Add(t=>diverFlag.Basis=PresentationMath.Rotation(new(-.33f,.25f*PresentationMath.Sin(t*1.9f),.07f)));
         Box(floatBody,new(0,.57f,.92f),new(.86f,.52f,.74f),rubber,.09f);
         Box(floatBody,new(0,.65f,1.32f),new(.30f,.26f,.065f),brass,.032f);
         var tether=Prop(this,"SalvageTenderTether",new(Width+3.2f,SceneryWaterHeight+.035f,Depth*.51f));

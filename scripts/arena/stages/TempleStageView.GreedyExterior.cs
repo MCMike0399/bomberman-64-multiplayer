@@ -341,6 +341,19 @@ void fragment(){
         var barge=Prop(_greedyExterior!,"TreasuryCargoBarge",new(Width+4.0f,GreedyMoatHeight,Depth*.49f),.14f);
         Box(barge,new(0,-.10f,0),new(1.3f,.37f,2.8f),timber,.17f);
         Box(barge,new(0,.10f,0),new(1.27f,.07f,2.52f),brass,.045f);
+        _greedyFloats.Add((barge,barge.Position,1.4f));
+        var canvas=_art.Color(new("edcc91"),.87f);
+        var madder=_art.Color(new("9b4346"),.83f);
+        foreach(int side in new[]{-1,1})
+        {
+            foreach(float z in new[]{-1.03f,-.02f})
+                Box(barge,new(side*.54f,.65f,z),new(.055f,1.13f,.055f),timber);
+            for(int i=0;i<5;i++)
+            {
+                var stripe=Box(barge,new(side*.34f,1.24f,-1.10f+i*.282f),new(.75f,.082f,.28f),i%2==0?madder:canvas,.018f);
+                PresentationMath.Orient(stripe,new(0,0,-side*.34f));
+            }
+        }
         foreach(float z in new[]{-.56f,.43f})
         {
             Box(barge,new(0,.38f,z),new(.81f,.47f,.63f),_greedyMaterials[1],.06f);

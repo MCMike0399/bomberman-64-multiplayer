@@ -30,6 +30,8 @@ public partial class ArcadeMenu
             {
                 if(_screen!=screen)return;
                 _savedFocus[_page]=control;
+                if(screen=="Modes"&&footer.Contains(control))_modeShortcut=control;
+                UpdateNavigationPrompt(control);
                 for(int i=0;i<columns.Length;i++)if(columns[i].Contains(control))
                 {_activeColumn[screen]=i;_columnFocus[(screen,i)]=control;break;}
                 RefreshNavigation();
@@ -42,6 +44,8 @@ public partial class ArcadeMenu
         var header=layout.Header.Where(CanFocus).ToArray();
         var footer=layout.Footer.Where(CanFocus).ToArray();
         var columns=layout.Columns.Select(c=>c.Where(CanFocus).ToArray()).ToArray();
+        var footerEntry=_screen=="Modes"&&_modeShortcut!=null&&footer.Contains(_modeShortcut)
+            ?_modeShortcut:footer.FirstOrDefault();
         var order=header.Concat(columns.SelectMany(c=>c)).Concat(footer).ToArray();
         if(order.Length==0)return;
         // Tab follows reading order, including text fields and sliders. It never enters hidden state nodes.
@@ -69,7 +73,7 @@ public partial class ArcadeMenu
             while(right<columns.Length&&columns[right].Length==0)right++;
             Neighbors(control,
                 row>0?columns[c][row-1]:header.LastOrDefault()??control,
-                row+1<columns[c].Length?columns[c][row+1]:footer.FirstOrDefault()??control,
+                row+1<columns[c].Length?columns[c][row+1]:footerEntry??control,
                 left>=0?Entry(left,row):control,right<columns.Length?Entry(right,row):control);
         }
         void Horizontal(Control[] controls,bool isHeader)

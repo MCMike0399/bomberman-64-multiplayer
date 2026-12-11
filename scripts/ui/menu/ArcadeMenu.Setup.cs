@@ -17,10 +17,10 @@ public partial class ArcadeMenu
         float blastWidth=ArcadeTheme.Display.GetStringSize("Blast",HorizontalAlignment.Left,-1,100).X;
         wordmark.AddChild(new LitBomb {Position=new(blastWidth+8,-12),Size=new(116,116)});
         var menu=new VBoxContainer {Position=new(770,150),Size=new(580,560)};menu.AddThemeConstantOverride("separation",14);screen.AddChild(menu);
-        var local=Mode(menu,"Local Battle","Up to eight bombers, one screen",()=>Navigation?.Invoke("Roster"),StudioTheme.Clay,PlaqueEmblem.Bomb);
-        var online=Mode(menu,"Online Battle","Rooms, codes and quick play",()=>Navigation?.Invoke("Online"),StudioTheme.Teal,PlaqueEmblem.Globe);
-        var tutorial=Mode(menu,"Tutorial",$"{TutorialCourse.Lessons.Count} short lessons",()=>Navigation?.Invoke("Tutorial"),StudioTheme.Slate,PlaqueEmblem.Star);
-        var forge=Mode(menu,"Forge","Build arenas and make your own rules",()=>Navigation?.Invoke("Forge"),new Color("785274"),PlaqueEmblem.Star);forge.Name="OpenForge";
+        var local=Mode(menu,"Local Battle","Up to eight on one screen",()=>Navigation?.Invoke("Roster"),StudioTheme.Clay,PlaqueEmblem.Bomb);
+        var online=Mode(menu,"Online Battle","Rooms, codes and quick play",()=>Navigation?.Invoke("Online"),new Color("22756f"),PlaqueEmblem.Globe);
+        var tutorial=Mode(menu,"Tutorial",$"{TutorialCourse.Lessons.Count} short lessons",()=>Navigation?.Invoke("Tutorial"),new Color("406397"),PlaqueEmblem.Star);
+        var forge=Mode(menu,"Forge","Build arenas and set the rules",()=>Navigation?.Invoke("Forge"),new Color("734668"),PlaqueEmblem.Mallet);forge.Name="OpenForge";
         // Secondary destinations share one row of small paper keys instead of a trailing list.
         var extras=StudioTheme.Row(menu,14);extras.Alignment=BoxContainer.AlignmentMode.Center;
         Button Extra(string text,string name,string page)
@@ -263,6 +263,7 @@ public partial class ArcadeMenu
     private static Button Link(Node parent,string text,Action action)
     {
         var link=StudioTheme.Quiet(StudioTheme.Button(parent,text,action));link.CustomMinimumSize=new(0,44);
+        link.AddThemeStyleboxOverride("normal",StudioTheme.Well(10));
         link.AddThemeFontSizeOverride("font_size",16);link.Alignment=HorizontalAlignment.Left;link.SizeFlagsHorizontal=SizeFlags.ShrinkBegin;
         return link;
     }

@@ -99,6 +99,10 @@ public partial class PlaytestDriver
             "the icon-only Updates control has an accessible name and sits beside Settings");
         settings.GrabFocus();await Frames(1);await KeyPress(Key.Right);
         Check(opener.HasFocus(),"right from Settings reaches Updates on the bottom row");
+        await KeyPress(Key.Up);
+        Check(NamedButton("OpenForge").HasFocus(),"up from a shortcut reaches the last mode");
+        await KeyPress(Key.Down);
+        Check(opener.HasFocus(),"down returns to the last shortcut without activating it");
         await KeyPress(Key.Enter);
         Check(_root.ScreenName=="Updates"&&check.IsVisibleInTree()&&!check.Disabled&&!install.IsVisibleInTree(),
             "Updates opens a manual check directly from the main menu");

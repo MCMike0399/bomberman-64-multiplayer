@@ -104,6 +104,7 @@ public partial class ArcadeMenu : Control
     private readonly Dictionary<(string,int),Control> _columnFocus=[];
     private string _page="Modes";
     private Control? _connectionFocus;
+    private Control? _modeShortcut;
     private int _focusRevision;
 
     private DateTimeOffset? _countdown;
@@ -145,7 +146,23 @@ public partial class ArcadeMenu : Control
         StudioTheme.Text(footer,"Burbuja",15,StudioTheme.Muted).VerticalAlignment=VerticalAlignment.Center;
         ShowScreen("Modes");
     }
-    private void UpdateInputFooter(){_inputFooter.SetPrompt(ControllerProfile.Menu(ControllerHub.Current.ActiveFamily, _focusLayouts.TryGetValue(_screen,out var layout)&&layout.Columns.Length>1));RefreshTutorialPrompts();}
+    private void UpdateInputFooter()
+    {
+        UpdateNavigationPrompt(GetViewport().GuiGetFocusOwner());
+        RefreshTutorialPrompts();
+    }
+
+    private void UpdateNavigationPrompt(Control? focus)
+    {
+        bool columns=_focusLayouts.TryGetValue(_screen,out var layout)&&layout.Columns.Length>1;
+        var action=focus switch
+        {
+            Slider=>MenuAction.Slide,
+            ArcadeRuleDial=>MenuAction.Dial,
+            _=>MenuAction.Select
+        };
+        _inputFooter.SetPrompt(ControllerProfile.Menu(ControllerHub.Current.ActiveFamily,columns,action));
+    }
     public override void _ExitTree(){ControllerHub.Current.PromptChanged-=UpdateInputFooter;}
     private Control Screen(string name)
     {var control=new Control();_content.AddChild(control);control.AnchorLeft=control.AnchorRight=.5f;control.AnchorTop=control.AnchorBottom=.5f;control.OffsetLeft=-720;control.OffsetRight=720;control.OffsetTop=-450;control.OffsetBottom=450;_screens[name]=control;return control;}

@@ -31,16 +31,16 @@ judging how much of it survives play.
 
 | Arena | Current design |
 | --- | --- |
-| Rock Garden | Dry mineral mottling, broken pale veins and patchy lichen on the boulders. The orchard proportions carry the familiar silhouette. |
-| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. A level snow shelf exposes the igloo's step and footprints, with the drift behind the shelter. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
-| Sunken Temple | A closer battle camera gives the pyramid more screen width. The lagoon landmarks sit farther out, including the broken processional lintel in the west shallows. |
-| Up & Down | Both end rails have inward landings on the middle piers. Open water separates the piers and low deck between flights. All four outer rails are open to the sea. |
-| Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
-| Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
-| Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
-| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. A moored cargo lighter and timber piles balance the lockkeeper's bank across the outer water. |
-| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. |
-| Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
+| Rock Garden | Dry mineral mottling, broken pale veins and patchy lichen on the boulders. Apricots move with the crowns of the orchard trees. |
+| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. A level snow shelf holds the red sled by the igloo's step and footprints, with the drift behind the shelter. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
+| Sunken Temple | A closer battle camera gives the pyramid more screen width. The lagoon landmarks sit farther out, including the broken processional lintel in the west shallows. Two clusters of lotus pads rise with the flood. |
+| Up & Down | Both end rails have inward landings on the middle piers. Open water separates the piers and low deck between flights. All four outer rails are open to the sea. A puffin looks out from the east stack. |
+| Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, waterwheel and a bobbing cargo barge with a striped awning. |
+| Top Rules | A spiral galaxy sits behind the observatory. A striped airship sails below the prism relay and its spectral wake. A courier pauses briefly at the relay before turning away. |
+| Sea Sick | Directional wash streams aft of the rolling cutter. Brass portholes follow the hull and glow at night. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
+| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. A moored cargo lighter and timber piles balance the lockkeeper's bank across the outer water. A duck leads two ducklings in the outer basin. |
+| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. The tender flies a red and white diving flag. |
+| Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. Sheep graze on the west verge. |
 
 ## Field of Grass (2026-11-15 source work)
 
@@ -1195,7 +1195,15 @@ rendered surface is separate evidence from a node count or a numerical normal.
 The Lost at Sea glass and Grass bank fixes retain the original missing-surface
 native witness and before/after actual-mesh audits.
 
-### Orrery Keep direction (2026-11-15, current source)
+### Orrery Keep direction
+
+The 2026-12-11 scenery pass keeps the 0.59.0 court and camera. Top Rules
+uses an original procedural galaxy, two scales of stars and a blue to
+rose cloud bank on the existing sky plane. The uneven bright edge draws on
+[NASA’s Cosmic Cliffs](https://science.nasa.gov/asset/webb/cosmic-cliffs-in-the-carina-nebula-nircam-image/).
+Keep the galaxy clear of the telescope in the battle view. The painted
+sky remains on Low. The optional airship and star glints use the same
+pausable scenery clock as the observatory.
 
 The earlier planet-stripe pass is superseded by
 [Orrery Keep](../top-rules-orbital-polish.md#current-direction-orrery-keep):

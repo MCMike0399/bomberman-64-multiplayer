@@ -90,6 +90,10 @@ public partial class TempleStageView
             MaterialOverride = WindPaint(leaves)
         };
         root.AddChild(crown);
+        // The fruit inherits the same sway as the branch it grows on.
+        var fruit=_art.Toy(new(phase<2?"d97047":"e3a34d"),.62f);
+        foreach(var at in new[]{new Vector3(-.31f,.13f,.36f),new(.20f,.32f,.32f),new(.37f,.04f,-.31f),new(-.18f,.43f,-.16f)})
+            Bead(crown,at,new(.16f,.20f,.17f),fruit).Name="OrchardApricot";
         var proportions = new Vector3(1.76f, 1.35f, 1.61f);
         _sceneryMotion.Add(t => crown.Basis = PresentationMath.Rotation(new(
             PresentationMath.Sin(t * .9f + phase) * .035f,

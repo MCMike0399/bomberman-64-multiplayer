@@ -57,6 +57,23 @@ public partial class TempleStageView
         Stack(new(Width+3.3f,sea,12.5f),2.1f,1.6f,2,false);
         Stack(new(-3.4f,sea,9.5f),1.4f,1.4f,3,false);
 
+        var puffin=Prop(scenery,"ClifftopPuffin",new(Width+3.3f,sea+2.11f,12.5f),-.69f);
+        var ink=_art.Toy(new("283548"),.78f);
+        var chalk=_art.Color(new("fcf2d9"),.85f);
+        var bill=_art.Toy(new("ed793f"),.58f);
+        Bead(puffin,new(0,.46f,0),new(.67f,.88f,.65f),ink);
+        Bead(puffin,new(0,.45f,.16f),new(.53f,.68f,.48f),chalk);
+        var head=Prop(puffin,"PuffinHead",new(0,.96f,.09f));
+        Bead(head,Vector3.Zero,new(.67f,.64f,.66f),ink);
+        foreach(int side in new[]{-1,1})
+        {
+            Bead(puffin,new(side*.15f,.056f,.14f),new(.23f,.12f,.34f),bill);
+            Bead(head,new(side*.15f,.01f,.17f),new(.38f,.44f,.36f),chalk);
+            Bead(head,new(side*.18f,.07f,.334f),Vector3.One*.083f,ink);
+        }
+        Bead(head,new(0,-.05f,.44f),new(.24f,.28f,.41f),bill);
+        _sceneryMotion.Add(t=>head.Basis=PresentationMath.Rotation(new(.13f*PresentationMath.Sin(t*1.6f),.62f*PresentationMath.Sin(t*.78f),0)));
+
         BuildCoastalBellBuoy(new(-1.8f,sea,5));
         Buoy(scenery,new(Width+1.8f,sea,7),new("3f9b4f"),.8f);
         Buoy(scenery,new(-2.2f,sea,Depth-.5f),new("d8433b"),1.6f);

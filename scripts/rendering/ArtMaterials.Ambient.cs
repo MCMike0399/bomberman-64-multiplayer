@@ -122,26 +122,52 @@ float dust(vec2 p){
  f=f*f*(3.0-2.0*f);
  return mix(mix(hash(cell),hash(cell+vec2(1,0)),f.x),mix(hash(cell+vec2(0,1)),hash(cell+vec2(1)),f.x),f.y);
 }
+// A scattered pin field with a few larger four-point stars. Both layers
+// stay anchored to the sky plane when the inspection camera moves.
+vec3 starlight(vec2 p,float density){
+ vec2 cell=floor(p);
+ float seed=hash(cell+6.3);
+ vec2 offset=fract(p)-(.2+.6*vec2(hash(cell+1.7),hash(cell+11.9)));
+ float r=length(offset);
+ float aa=clamp(length(fwidth(p))*.7,.005,.14);
+ float size=mix(.010,.042,pow(seed,12.0));
+ float pin=1.0-smoothstep(size-aa*.45,size+aa*.55,r);
+ vec2 q=abs(offset);
+ float rays=exp(-min(q.x,q.y)*78.0-r*12.0);
+ float pulse=.84+.16*sin(ambient_clock*1.3+seed*380.0);
+ float flare=step(.969,seed)*pulse*(rays+.18*exp(-r*9.0));
+ vec3 hue=mix(vec3(.32,.58,.96),vec3(1.0,.76,.45),hash(cell+37.4));
+ return hue*(pin*(.26+seed*.51)+flare)*step(1.0-density,seed);
+}
+
+vec3 island_galaxy(vec2 p){
+ // A tilted whirlpool, with two broken arms and a pearl at the hub.
+ vec2 q=vec2(dot(p,vec2(.86,-.51)),dot(p,vec2(.51,.86))*1.34);
+ float r=length(q);
+ float grain=dust(q*1.5)*.65+dust(q*3.2)*.35;
+ float phase=atan(q.y,q.x+.0001)*2.0+8.0*log(1.0+r*.55)+grain*2.0;
+ float arms=smoothstep(-.55,1.0,cos(phase))*(.24+.76*grain);
+ vec3 light=mix(vec3(.48,.22,.22),vec3(.09,.29,.53),smoothstep(1.0,6.0,r));
+ return light*(.22+arms)*(1.0-smoothstep(.0,10.0,r))+vec3(.72,.50,.25)*exp(-r*1.15);
+}
+
 void vertex(){world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;}
 void fragment(){
- vec2 p=(world.xz-stage_center)*.018;
- float vertical=clamp((world.z-stage_center.y+55.0)/130.0,0.0,1.0);
- vec3 indigo=vec3(.018,.014,.052),violet=vec3(.071,.033,.105);
- float brush=.5+.5*sin(p.x*.8+p.y*.65+sin(p.y*1.7)*.35);
- vec3 paint=mix(indigo,violet,vertical*.75+brush*.12);
- vec2 drift=(world.xz-stage_center)*vec2(.060,.043);
- float plume=abs(drift.y+.43*drift.x+.48*sin(drift.x*.92)-1.2);
- float cloud=dust(drift*1.7)*.74+dust(drift*3.8)*.26;
- float nebula=(1.0-smoothstep(.21,1.40,plume))*smoothstep(.24,.76,cloud);
- paint+=mix(vec3(.016,.061,.112),vec3(.074,.025,.091),dust(drift+vec2(9.0,3.0)))*nebula;
- float envelope=1.0-smoothstep(70.0,93.0,length(world.xz-stage_center));
- vec2 star_cell=floor(drift*5.4);
- float rarity=hash(star_cell+6.3);
- vec2 center=vec2(hash(star_cell+1.7),hash(star_cell+11.9))*.62+.19;
- float star=length(fract(drift*5.4)-center);
- float aa=max(fwidth(star),.02);
- float pin=(1.0-smoothstep(.017,.017+aa,star))*step(.965,rarity);
- ALBEDO=mix(vec3(.009,.008,.027),paint,envelope)+vec3(.42,.39,.51)*pin;
+ vec2 sky=world.xz-stage_center;
+ vec2 p=vec2(sky.x,(sky.y+36.0)*.72);
+ vec2 uv=p*.077;
+ float cloud=.52*dust(uv)+.27*dust(uv*2.6)+.14*dust(uv*6.2)+.07*dust(uv*14.5);
+ float ridge=p.y*.105+.05*p.x+sin(uv.x)*.72+(cloud-.5)*3.3;
+ float edge=abs(ridge-1.06);
+ float wash=1.0-smoothstep(.0,2.75,edge);
+ float lace=(1.0-smoothstep(.0,.46,edge))*smoothstep(.29,.69,cloud);
+ vec3 ink=mix(vec3(.009,.008,.041),vec3(.046,.018,.105),cloud);
+ vec3 tint=mix(vec3(.024,.17,.28),vec3(.27,.067,.16),smoothstep(-.65,.68,sin(uv.x*1.4+1.2)+cloud-.48));
+ vec3 sky_color=ink+tint*(wash*(.10+cloud*.61)+lace*.57);
+ sky_color+=vec3(.046,.047,.15)*smoothstep(.27,.83,cloud)*(1.0-smoothstep(.0,2.0,abs(ridge+1.38)));
+ sky_color+=island_galaxy(p-vec2(-44.0,-11.0));
+ sky_color+=starlight(p*.34,.56)+starlight(p*.91+5.0,.17)*.45;
+ ALBEDO=sky_color;
 }
 """;
 }
