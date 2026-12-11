@@ -19,6 +19,9 @@ jobs:
   # reports every failing lane instead of hiding the rest behind the first red contract.
   scope:
     name: Verification scope
+    environment:
+      name: divemac-routing
+      deployment: false
     permissions:
       actions: read
       contents: read
@@ -50,6 +53,7 @@ jobs:
           PR_BASE: ${{ github.base_ref }}
           PR_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           DIVEMAC_PR_TOUR: ${{ vars.BLAST_DIVEMAC_PR_TOUR }}
+          DIVEMAC_TOUR_READY_AT: ${{ vars.BLAST_TOUR_READY_AT }}
           DIVEMAC_READY_AT: ${{ vars.BLAST_DIVEMAC_READY_AT }}
           DRAFT_PR: ${{ github.event.pull_request.draft }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"

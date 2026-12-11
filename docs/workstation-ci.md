@@ -64,6 +64,12 @@ Verification run and dispatch a fresh one after clearing the heartbeat.
 
 ### Ready-PR tour on DiveMac
 
+The secret-free `divemac-routing` GitHub environment holds the variable
+`BLAST_TOUR_READY_AT`, initially `0`. Give the controller permission to update
+that environment variable. The scope job reads it when its runner starts.
+Repository variables are captured earlier and can expire during hosted queueing.
+The separate main heartbeat keeps serving main package and startup jobs.
+
 For a pilot, install the controller outside the checkout while idle and start it
 with `--pr-tours <full PR head SHA>`. Once its heartbeat is fresh, set the
 repository variable `BLAST_DIVEMAC_PR_TOUR` to that same SHA **before** opening
