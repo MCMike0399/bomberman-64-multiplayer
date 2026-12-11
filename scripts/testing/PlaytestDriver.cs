@@ -107,6 +107,7 @@ public partial class PlaytestDriver : Node
         await Frames(1);
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=false});
         await Frames(3);
+        if(_root.DeferredGraphicsPreparing)await DeferredGraphicsPreparation();
     }
     private async Task ResizeWindow(Vector2I size)
     {
