@@ -359,7 +359,17 @@ movement: prior mouse hover can leave the last item selected. See the
 
 ## Forge editor
 
-Mode Select → Forge opens the local creation library. Paint from the left
+Mode Select → Forge opens the local creation library. Choose Empty, Crossroads
+or Courtyard and set the canvas width and height before selecting New creation.
+The Brush control can mirror across the left/right or top/bottom halves. The
+board outlines the reflected cell before painting. Drag across the board, or
+hold confirm while moving, to group a stroke into one undo step. The palette
+and board share tool pictograms. The selected tool has a name and only its
+applicable settings are shown. Open the question-mark button or press F1 for
+the control guide and icon legend. The header names the focused icon and shows saved state. Hover over the saved
+state to see the undo and redo counts. On a mapped controller the top face button
+undoes and the left face button redoes.
+Paint from the left
 palette with a click or focus the board and use WASD or arrows and Enter/Space.
 A mapped controller uses its menu directions and confirm to paint, and its
 shoulders to switch between the board, palette, rules and action bar. Left and
