@@ -128,16 +128,18 @@ internal static class ForgeChecks
         check("Mirror brushes reflect ramps and preserve each floor under painted items", () =>
         {
             var map = ForgeDocument.Create(12, 9).Map;
+            Assert(!ForgeBrush.TryPaint(map, 1, 7, new(Prop: ForgeProp.Crate), ForgeSymmetry.LeftRight,
+                true, out var protectedMap, out _) && protectedMap == map, "Mirroring onto seat 2 removed the spawn.");
             Assert(ForgeBrush.TryPaint(map, 2, 3, new(ForgeTerrain.Ramp, RampX: 1), ForgeSymmetry.LeftRight,
-                false, out var ramps) && ramps.Cells[3 * 12 + 9].RampX == -1, "Opposite ramp faces the wrong way.");
+                false, out var ramps, out _) && ramps.Cells[3 * 12 + 9].RampX == -1, "Opposite ramp faces the wrong way.");
             Assert(!ForgeBrush.TryPaint(ramps, 2, 5, new(Prop: ForgeProp.Bomb), ForgeSymmetry.TopBottom,
-                true, out var rejected) && rejected == ramps, "Rejected mirrored pickup partially painted.");
-            Assert(ForgeBrush.TryPaint(map, 2, 5, new(Tier: 2), ForgeSymmetry.Single, false, out var raised)
-                && ForgeBrush.TryPaint(raised, 2, 3, new(Prop: ForgeProp.Fire), ForgeSymmetry.TopBottom, true, out var props)
+                true, out var rejected, out _) && rejected == ramps, "Rejected mirrored pickup partially painted.");
+            Assert(ForgeBrush.TryPaint(map, 2, 5, new(Tier: 2), ForgeSymmetry.Single, false, out var raised, out _)
+                && ForgeBrush.TryPaint(raised, 2, 3, new(Prop: ForgeProp.Fire), ForgeSymmetry.TopBottom, true, out var props, out _)
                 && props.Cells[3 * 12 + 2] is { Tier: 0, Prop: ForgeProp.Fire }
                 && props.Cells[5 * 12 + 2] is { Tier: 2, Prop: ForgeProp.Fire }, "Mirrored pickup changed floor elevation.");
             Assert(ForgeBrush.TryPaint(map, 2, 4, new(ForgeTerrain.Ramp, RampZ: 1), ForgeSymmetry.TopBottom,
-                false, out var middle) && middle.Cells[4 * 12 + 2].RampZ == 1, "Centerline ramp lost its authored direction.");
+                false, out var middle, out _) && middle.Cells[4 * 12 + 2].RampZ == 1, "Centerline ramp lost its authored direction.");
         });
         ForgeTallyChecks.Run(check);
     }

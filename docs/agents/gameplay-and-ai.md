@@ -19,8 +19,8 @@ with two spawns. Crossroads and Courtyard include four seats and start with one
 CPU. Crossroads provides breakable cover between pillars. Courtyard has four
 ramps leading to a raised heart pickup. Each starter becomes ordinary editable
 cells when created. Mirror painting reflects ramp directions and keeps each
-floor's elevation under pickups. If either pickup position needs flat floor, the
-whole placement is rejected. A spawn brush moves one seat at a time.
+floor's elevation under pickups. A mirrored stroke is rejected if its reflected
+cell holds a spawn or either pickup position lacks flat floor. A spawn brush moves one seat at a time.
 
 `LocalMatch.StartForge` is the only product entry point for a compiled creation.
 It starts one local human and one to seven CPUs. Forge IDs never enter room

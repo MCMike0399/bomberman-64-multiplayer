@@ -25,7 +25,7 @@ public partial class ForgeBoard : Control
 
     public ForgeBoard()
     {
-        Name = "ForgeBoard"; FocusMode = FocusModeEnum.All; MouseFilter = MouseFilterEnum.Stop;
+        Name = "ForgeBoard"; FocusMode = FocusModeEnum.All; MouseFilter = MouseFilterEnum.Stop; AccessibilityName = "Arena board";
         FocusEntered += QueueRedraw;
         FocusExited += () => { EndStroke(); QueueRedraw(); };
     }
@@ -41,20 +41,29 @@ public partial class ForgeBoard : Control
         for (int z = 0; z < map.Height; z++) for (int x = 0; x < map.Width; x++)
         {
             var c = map.Cells[z * map.Width + x]; var p = origin + new Vector2(x, z) * s;
-            Color color = c.Terrain switch { ForgeTerrain.Wall => StudioTheme.InkSoft, ForgeTerrain.Pit => StudioTheme.Night, ForgeTerrain.Water => StudioTheme.Teal, ForgeTerrain.Ramp => StudioTheme.Butter, _ => c.Tier switch { 1 => StudioTheme.Sage, 2 => StudioTheme.Slate, _ => StudioTheme.Linen } };
-            DrawRect(new Rect2(p + Vector2.One, new Vector2(s - 2, s - 2)), color);
-            string mark = c.Spawn > 0 ? c.Spawn.ToString() : c.Prop switch { ForgeProp.Crate => "C", ForgeProp.Fire => "F", ForgeProp.Bomb => "B", ForgeProp.Heart => "H", ForgeProp.Remote => "R", _ => c.Terrain == ForgeTerrain.Ramp ? (c.RampX > 0 ? ">" : c.RampX < 0 ? "<" : c.RampZ > 0 ? "v" : "^") : c.Terrain == ForgeTerrain.Floor && c.Tier > 0 ? c.Tier.ToString() : "" };
-            if (mark.Length > 0) DrawString(StudioTheme.Display, p + new Vector2(s * .3f, s * .72f), mark, fontSize: Math.Max(12, (int)(s * .55f)), modulate: c.Spawn > 0 ? StudioTheme.ClayDeep : StudioTheme.Ink);
+            var cell = new Rect2(p + Vector2.One, new Vector2(s - 2, s - 2));
+            ForgeIcons.Terrain(this, cell, c.Terrain, c.Tier, ForgeIcons.Uphill(c.RampX, c.RampZ));
+            if (c.Spawn > 0) ForgeIcons.Spawn(this, cell.GetCenter(), s * .36f, c.Spawn);
+            else if (c.Prop != ForgeProp.None) ForgeIcons.Prop(this, cell.GetCenter(), s * .34f, c.Prop);
         }
-        // Draw the cursor last so neighbouring cells never cover its ring.
+        // Draw the cursor last so neighbouring cells never cover its ring. Each ring pairs a dark and a light
+        // stroke so it stays visible on every terrain color, including butter ramps.
         var cursor = origin + new Vector2(CursorX, CursorZ) * s;
         if (Symmetry != ForgeSymmetry.Single)
         {
             var (otherX, otherZ) = ForgeBrush.ReflectedCell(map, CursorX, CursorZ, Symmetry);
             var mirror = origin + new Vector2(otherX, otherZ) * s;
-            if (mirror != cursor) DrawRect(new Rect2(mirror + new Vector2(4, 4), new Vector2(s - 8, s - 8)), new Color(StudioTheme.Butter, .8f), false, 2);
+            if (mirror != cursor) Ring(new Rect2(mirror + new Vector2(4, 4), new Vector2(s - 8, s - 8)), StudioTheme.Paper, 2, dashed: true);
         }
-        DrawRect(new Rect2(cursor + new Vector2(2, 2), new Vector2(s - 4, s - 4)), HasFocus() ? StudioTheme.Clay : new Color(StudioTheme.Clay, .55f), false, 3);
+        Ring(new Rect2(cursor + new Vector2(2, 2), new Vector2(s - 4, s - 4)), HasFocus() ? StudioTheme.Clay : new Color(StudioTheme.Clay, .6f), 3, dashed: false);
+    }
+    /// <summary>An ink outline under a lighter inner stroke; the mirror ring is dashed so it never reads as the cursor.</summary>
+    private void Ring(Rect2 rect, Color light, float width, bool dashed)
+    {
+        DrawRect(rect, StudioTheme.Ink, false, width + 3);
+        if (!dashed) { DrawRect(rect, light, false, width); return; }
+        Vector2[] corners = [rect.Position, new(rect.End.X, rect.Position.Y), rect.End, new(rect.Position.X, rect.End.Y)];
+        for (int i = 0; i < 4; i++) DrawDashedLine(corners[i], corners[(i + 1) % 4], light, width, Math.Max(4, rect.Size.X / 6));
     }
     private bool CellAt(Vector2 position, out int x, out int z)
     {

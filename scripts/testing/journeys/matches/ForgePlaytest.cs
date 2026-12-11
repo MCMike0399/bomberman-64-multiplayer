@@ -106,10 +106,27 @@ public partial class PlaytestDriver
         await Capture("forge-library");
         await ActivateNamed("ForgeNew");
         board = ControlNamed<ForgeBoard>("ForgeBoard");
+        var help = ControlNamed<Control>("ForgeHelpCard");
+        Check(!help.IsVisibleInTree(), "the editor opens on the canvas with help folded away");
+        await KeyPress(Key.F1);
+        Check(help.IsVisibleInTree() && NamedButton("ForgeHelpClose").HasFocus(), "keyboard help reveals the icon legend");
+        await Capture("forge-icon-legend");
+        await KeyPress(Key.Escape);
+        Check(!help.IsVisibleInTree() && board.HasFocus(), "closing the legend returns to the canvas");
         await Write(ControlNamed<LineEdit>("ForgeMapName"), "Copper Court");
         await Write(ControlNamed<LineEdit>("ForgeRuleName"), "Copper Tally");
         board.GrabFocus(); await Frames(1); await KeyPress(Key.D);
         Check(board.CursorX == 2 && board.HasFocus(), "WASD moves the cursor without leaving the board");
+        if (!_headless)
+        {
+            var palette = ControlNamed<ForgeChoice>("ForgeTool");
+            var wallTile = new Vector2(palette.Size.X * 5 / 6, palette.Size.Y / 8);
+            Check(palette._GetTooltip(wallTile).Contains("Wall", StringComparison.OrdinalIgnoreCase),
+                "hover identifies the wall pictogram");
+            await MouseAt(palette, wallTile);
+            Check(palette.Selected == 2 && palette.AccessibilityName.Contains("Wall", StringComparison.OrdinalIgnoreCase),
+                "clicking the wall pictogram selects and names it");
+        }
         await Pick("ForgeTool", 5); // Crate.
         var hub = ControllerHub.Current;
         try
@@ -123,8 +140,17 @@ public partial class PlaytestDriver
             }
             await PadTap(JoyButton.DpadRight);
             Check(board.CursorX == 3 && board.HasFocus(), "mapped D-pad moves the editor cursor one cell");
+            CtlButton(QaPads[0].RuntimeId, JoyButton.A, true); await ControllerFrames(2);
+            await PadTap(JoyButton.DpadRight);
+            CtlButton(QaPads[0].RuntimeId, JoyButton.A, false); await ControllerFrames(2);
+            Check(board.Document!.Map.Cells[16].Prop == ForgeProp.Crate && board.Document.Map.Cells[17].Prop == ForgeProp.Crate,
+                "held controller confirm paints consecutive cells");
+            await PadTap(JoyButton.Y);
+            Check(board.Document.Map.Cells[16].Prop == ForgeProp.None && board.Document.Map.Cells[17].Prop == ForgeProp.None,
+                "one controller undo clears the whole stroke");
+            await PadTap(JoyButton.DpadLeft);
             await PadTap(JoyButton.A);
-            Check(board.Document!.Map.Cells[16].Prop == ForgeProp.Crate, "mapped confirm paints the current tile");
+            Check(board.Document.Map.Cells[16].Prop == ForgeProp.Crate, "mapped confirm paints the current tile");
             await PadTap(JoyButton.Y);
             Check(board.Document.Map.Cells[16].Prop == ForgeProp.None, "controller undo removes the crate");
             await PadTap(JoyButton.X);
@@ -177,6 +203,8 @@ public partial class PlaytestDriver
         await Pick("ForgeTool", 5);
         await Paint(6, 4);
         Check(!ControlNamed<ForgeEditor>("ForgeEditor").HasUnsavedChanges, "repainting the saved crate clears the unsaved state");
+        Check(NamedButton("ForgeSave").Disabled && !NamedButton("ForgeUndo").Disabled && NamedButton("ForgeRedo").Disabled,
+            "matching the saved draft disables Save while preserving history");
         var saved = library.Load(library.List().Single().Id);
         Check(saved.Map.Name == "Copper Court" && saved.Rules.Name == "Copper Tally" && saved.Map.Cells[15].Prop == ForgeProp.Fire
             && saved.Map.Cells[58].Prop == ForgeProp.Crate, "the local file contains both named rules and painted objects");
@@ -258,6 +286,10 @@ public partial class PlaytestDriver
         Check(board.Document!.Map.Cells.Count(cell => cell.Terrain == ForgeTerrain.Ramp) == 4, "Courtyard starts with four editable ramps");
         await Pick("ForgeTool", 2);
         await Pick("ForgeSymmetry", (int)ForgeSymmetry.LeftRight);
+        var beforeCorner = board.Document.Map;
+        await Paint(1, 1);
+        Check(board.Document.Map == beforeCorner && Status().Contains("seat 3", StringComparison.OrdinalIgnoreCase),
+            "mirrored corner paint protects both spawns and identifies the reflected seat");
         if (!_headless)
         {
             var map = board.Document.Map;
