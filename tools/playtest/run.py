@@ -53,24 +53,25 @@ def native_power_evidence():
 
 def stop(process):
     """Reap only the process group launched by this harness."""
-    if process.poll() is not None and os.name != 'posix':
+    if os.name == 'nt':
+        if process.poll() is None:
+            # BlastCircuit.exe launches the player in a child process. Terminating
+            # only the launcher leaves the installed assemblies mapped on timeout.
+            result = subprocess.run(['taskkill', '/PID', str(process.pid), '/T', '/F'],
+                                    capture_output=True, timeout=15)
+            if result.returncode and process.poll() is None:
+                result.check_returncode()
+            process.wait(timeout=5)
         return
     for force in (False, True):
         try:
-            if os.name == 'posix':
-                os.killpg(process.pid, signal.SIGKILL if force else signal.SIGTERM)
-            else:
-                process.kill() if force else process.terminate()
+            os.killpg(process.pid, signal.SIGKILL if force else signal.SIGTERM)
             process.wait(timeout=5)
-            if os.name == 'posix':
-                # The direct child may exit before its descendants. Reap its
-                # remaining dedicated group, too (never a shared shell group).
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except (ProcessLookupError, PermissionError):
-                    # macOS may retain a protected zombie group briefly after
-                    # its owned leader was reaped; primary errors still fail.
-                    pass
+            # The direct child may exit before its descendants.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except (ProcessLookupError, PermissionError):
+                pass
             return
         except ProcessLookupError:
             process.wait()

@@ -30,8 +30,7 @@ The Verification package job can start on DiveMac while the hosted Windows,
 Linux and server jobs run. It uses the existing package commands and uploads
 the same ZIP, DMG and receipts. A second disposable guest runs the saved-settings
 startup gate on those exact bytes. Hosted Mac regression, signed update, replay
-and crossplay consume that same package. Same-repository PRs and reruns use
-`macos-15`.
+and crossplay consume that same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
 
 The controller in [divemac_runner.py](../tools/ci/divemac_runner.py) needs a
 stopped Apple Silicon Tart guest with the macOS SDK and Python 3 available,
@@ -62,6 +61,35 @@ after two minutes. To return to hosted immediately, stop the controller and set 
 variable to `0`. If a DiveMac job failed after picking up the work,
 rerun failed jobs. If it is still queued without a runner, cancel that
 Verification run and dispatch a fresh one after clearing the heartbeat.
+
+### Ready-PR tour on DiveMac
+
+The secret-free `divemac-routing` GitHub environment holds the variable
+`BLAST_TOUR_READY_AT`, initially `0`. Give the controller permission to update
+that environment variable. The scope job reads it when its runner starts.
+Repository variables are captured earlier and can expire during hosted queueing.
+The separate main heartbeat keeps serving main package and startup jobs.
+
+For a pilot, install the controller outside the checkout while idle and start it
+with `--pr-tours <full PR head SHA>`. Once its heartbeat is fresh, set the
+repository variable `BLAST_DIVEMAC_PR_TOUR` to that same SHA **before** opening
+the PR or marking it ready. The first attempt can send tours 1–20 to the guest.
+The other shard stays hosted. The controller checks the live PR, repository,
+base branch, head, test-merge revision and exact assigned job before permitting
+checkout. Compare the resulting renderer, tour receipts, pickup time and total
+job duration with hosted runs. The tour has a 90-minute workflow limit and a
+95-minute controller watchdog.
+
+After a successful pilot, `auto` on both sides admits an eligible ready PR.
+A stale heartbeat, earlier active PR in automatic mode, active main release or
+unavailable routing API selects hosted at scope time. Main jobs have priority
+when the controller selects work. An assigned tour runs to completion on its
+single guest. A release arriving during that tour sees the withdrawn heartbeat
+and can use hosted macOS. GitHub cannot retarget a job already queued for a
+particular label. If the host disappears after selection, rerun the affected
+job on the same revision after the attempt finishes. Disarm new selections by
+clearing the repository variable; allow any already-routed job to finish
+before disabling the controller option.
 
 ## Isolation boundaries
 

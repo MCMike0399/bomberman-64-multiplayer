@@ -1,4 +1,6 @@
 using Godot;
+using Bomber.Client.Sessions;
+using Bomber.Game.Online;
 using System.Text.Json;
 using BlastCircuit.UI.Menu;
 namespace BlastCircuit.Testing;
@@ -18,7 +20,24 @@ public partial class PlaytestDriver
         AuditCards("online");
         await Capture("ui-online");
         server.Text=original;
-        _root.Navigate("Setup");await Frames(3);await ActivateNamed("AdvancedSettings");
+        var rulesCard=(Control)_root.FindChild("MatchRulesCard",true,false)!;
+        async Task CheckRulesFit(string page)
+        {
+            await Frames(3);
+            Check(rulesCard.GetGlobalRect().End.Y<NamedButton("LaunchMatch").GetGlobalRect().Position.Y,
+                $"{page} keeps the rules card clear of its primary action");
+        }
+        foreach(string page in new[]{"Practice","HostSetup","Setup"})
+        {
+            _root.Navigate(page);await CheckRulesFit(page);
+        }
+        var room=new PartyStatus("owner","lobby",1,true,3);
+        foreach(var (leader,alert) in new[]{(true,(string?)null),(false,null),(true,RoomAlerts.ServerRestart)})
+        {
+            menu.ShowScreen("RematchSetup");
+            menu.UpdateMapSelection(leader,room with {Alert=alert});await CheckRulesFit("Rematch");
+        }
+        menu.ShowScreen("Setup");await Frames(3);await ActivateNamed("AdvancedSettings");
         var big=(CheckButton)_root.FindChild("Allow_big",true,false)!;big.ButtonPressed=false;await Frames(12);
         AuditCards("advanced");
         await Capture("ui-advanced");
@@ -49,6 +68,15 @@ public partial class PlaytestDriver
             menu.ShowResults(null,result);await Frames(20);
             AuditStandings(names.Length);
             await Capture($"ui-results-{names.Length}");
+            if(names.Length==8)
+            {
+                menu.ShowResults(null,result,party:true);await Frames(3);
+                var status=(Label)_root.FindChild("ResultsStatus",true,false)!;
+                var board=(Control)_root.FindChild("StandingsBoard",true,false)!;
+                Check(status.IsVisibleInTree()&&NamedButton("ResultsContinue").Disabled&&
+                    !status.GetGlobalRect().Intersects(board.GetGlobalRect()),"online standings show the waiting message clear of the eight-player board");
+                await Capture("ui-results-waiting");
+            }
         }
         _root.Navigate("Modes");await Frames(3);
     }

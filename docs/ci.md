@@ -83,11 +83,16 @@ other platform deadlines are unchanged.
 
 Every ready same-repository runtime PR runs the full packaged Mac tours against
 the matching server. Two regression jobs can start together. The hosted PR builder
-also installs its finished DMG for the two native authority replays and seven stage
-input checks before uploading the package. The same native checks run in dedicated
-jobs on Windows and Linux and on main. The three-platform comparison requires all
+runs both native authority replays and captures every arena’s inputs from the finished
+DMG before uploading it. For stage inputs,
+each OS installs its download once, checks its archive and assembly hashes, then launches a fresh
+process for every arena in the stage catalog. A failed arena retains its own receipt
+and the suite continues collecting the remaining arenas before reporting failure. Dedicated jobs own these checks
+on Windows and Linux, and on all three platforms on main. The three-platform comparison requires all
 three collections and their exact source and download identities. Shared Quick Play
-continues to install the three player downloads and exercise a single live match.
+installs the three player downloads and exercises a single live match. Both the staged
+server and the joined match receipt must match the requested game revision, including
+when a diagnostic uses a newer test runner with an older download.
 
 For a red public contract, the job log includes bounded failure tails for the
 public boundary, CI contract, startup and desktop updater checks. A failing managed test records public test file and line locations when the .NET stack supplies them. Raw private

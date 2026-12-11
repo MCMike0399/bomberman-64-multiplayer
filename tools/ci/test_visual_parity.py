@@ -1,8 +1,10 @@
 """Feature-negative controls must preserve focus and reveal the intended effect."""
+import json
 from pathlib import Path
 import tempfile
 import unittest
 from unittest import mock
+import zipfile
 
 import visual_parity
 
@@ -40,6 +42,37 @@ class VisualControlTests(unittest.TestCase):
 
 
 class VisualCollectionTests(unittest.TestCase):
+    def test_batch_keeps_each_stage_receipt_and_fails_after_a_middle_stage_error(self):
+        stages = visual_parity.mesh_inputs.STAGES
+        revision = 'a' * 40
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            output = root / 'inputs'
+            (root / 'build-metadata.json').write_text(json.dumps({'revision': revision, 'release': {}}))
+            (root / 'Blast-Circuit-macos-arm64.dmg').write_bytes(b'download')
+            with zipfile.ZipFile(root / 'Blast-Circuit-macos-arm64.zip', 'w') as archive:
+                for name in ('Blast Circuit', 'Bomber.Game.dll', 'Bomberman64Multiplayer.dll'):
+                    archive.writestr(name, name)
+
+            def capture(folder, stage, *args, **kwargs):
+                if stage == stages[1]:
+                    raise RuntimeError('missing stage evidence')
+
+            with mock.patch.object(visual_parity.platform, 'system', return_value='Darwin'), \
+                 mock.patch.object(visual_parity.platform, 'machine', return_value='arm64'), \
+                 mock.patch.object(visual_parity.crossplay_runtime, 'install', return_value=root / 'game') as install, \
+                 mock.patch.object(visual_parity, 'capture_stage', side_effect=capture) as collect:
+                result = visual_parity.run('macos-arm64', root, output, revision, inputs_only=True,
+                                           local_mac=True, expected_adapter='fixture', stage='all')
+
+            self.assertEqual(1, result)
+            install.assert_called_once()
+            self.assertEqual([call.args[1] for call in collect.call_args_list], list(stages))
+            for stage in stages:
+                receipt = json.loads((output / stage / 'mesh-inputs-native.json').read_text())
+                self.assertEqual(receipt['stage'], stage)
+                self.assertEqual(receipt['passed'], stage != stages[1])
+
     def test_failed_dof_retains_mirror_and_baseline_results(self):
         report = {'comparisons': [], 'errors': []}
         controls = [VisualControlTests().report(focus=1), VisualControlTests().report(far=0, water=0)]

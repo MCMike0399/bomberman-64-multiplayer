@@ -20,6 +20,9 @@ permissions:
   contents: read
   actions: read
 
+env:
+  CROSSPLAY_PAYLOAD_REVISION: ${{ inputs.revision }}
+
 jobs:
   server:
     name: Staged crossplay server
@@ -31,6 +34,12 @@ jobs:
         with:
           ref: ${{ inputs.runner-revision || inputs.revision }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
         with:
           dotnet-version: 10.0.x
@@ -38,6 +47,10 @@ jobs:
         with:
           name: ${{ inputs.mode == 'candidate' && 'desktop-candidate-inputs' || 'Blast-Circuit-server-dotnet10' }}
           path: artifacts
+      - name: Check the staged server belongs to the requested game revision
+        run: |
+          jq -e --arg expected "$CROSSPLAY_PAYLOAD_REVISION" \
+            '.revision == $expected or error("Wrong staged server revision: " + .revision)' artifacts/server-build-metadata.json
       - name: Start only the disposable packaged server and HTTPS tunnel
         run: python3 tools/ci/crossplay.py server-start
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -99,6 +112,12 @@ jobs:
         with:
           ref: ${{ inputs.runner-revision || inputs.revision }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: ${{ inputs.mode == 'candidate' && 'desktop-candidate-inputs' || (matrix.target == 'macos-arm64' && 'Blast-Circuit-macos-arm64-ad-hoc' || format('Blast-Circuit-{0}', matrix.target)) }}
@@ -223,6 +242,12 @@ jobs:
         with:
           ref: ${{ inputs.runner-revision || inputs.revision }}
           persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: crossplay-windows-x64-a${{ github.run_attempt }}
@@ -235,7 +260,11 @@ jobs:
         with:
           name: crossplay-macos-arm64-a${{ github.run_attempt }}
           path: artifacts/macos-arm64
-      - run: python3 tools/ci/crossplay.py aggregate
+      - name: Verify the three-platform match for the requested game revision
+        run: |
+          python3 tools/ci/crossplay.py aggregate
+          jq -e --arg expected "$CROSSPLAY_PAYLOAD_REVISION" \
+            '.revision == $expected or error("Wrong crossplay receipt revision: " + .revision)' artifacts/Blast-Circuit-crossplay.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release-gate-crossplay

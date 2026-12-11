@@ -9,6 +9,7 @@ import platform
 import re
 import subprocess
 import sys
+import traceback
 import zipfile
 
 import authority_replay
@@ -95,8 +96,57 @@ def renderer_arguments(target, driver, *, diagnostic=False, inputs_only=False):
     return ['--rendering-driver', driver]
 
 
+def capture_stage(output, stage, executable, report, inventory, provenance_file, *,
+                  inputs_only, expected_adapter, driver_override):
+    target = report['target']
+    actual_driver = report['requestedDriver']
+    expected = report['revision']
+    os.environ.pop('APPIMAGE_EXTRACT_AND_RUN', None)
+    for index in range(1 if inputs_only else 2):
+        case = output / f'run-{index}'
+        command = [str(executable), *renderer_arguments(target, actual_driver, diagnostic=bool(driver_override), inputs_only=inputs_only), '--windowed', '--max-fps', '30',
+                   '--fixed-fps', '30', '--disable-vsync', '--', '--display-windowed', '--playtest=' + ('visual-inputs' if inputs_only else 'visual-parity'),
+                   '--playtest-output=' + str(case), '--parity-stage=' + stage]
+        if inputs_only:
+            command.insert(1, '--headless')
+        else: command += ['--parity-provenance=' + str(provenance_file)]
+        process = crossplay.launch(command, case, cwd=case)
+        try: code = process.wait(timeout=900)
+        except subprocess.TimeoutExpired:
+            crossplay.stop_launcher(case); raise RuntimeError('Full High fixture exceeded its bounded software-rendering budget')
+        finally: crossplay.stop_child(process)
+        (case / 'launcher.log').rename(case / 'runtime.log')
+        summary = json.loads((case / 'summary.json').read_text())
+        errors = crossplay_runtime.validate_summary(summary, case, 'visual-inputs' if inputs_only else 'visual-parity', inputs_only)
+        text = (case / 'runtime.log').read_text(errors='replace')
+        runtime_errors = [line for line in text.splitlines() if re.search(r'(^|\s)(ERROR:|SCRIPT ERROR:|Unhandled exception|FATAL:)', line)]
+        report['runs'].append({'index': index, 'exitCode': code, 'assertions': summary.get('assertions'), 'validationErrors': errors,
+                               'runtimeErrors': runtime_errors, 'runtimeWarnings': [line for line in text.splitlines() if 'WARNING:' in line]})
+        if code or errors or runtime_errors or summary.get('release') != dict(report['release'], revision=expected):
+            raise RuntimeError('Full High fixture failed native renderer/evidence checks')
+        if not inputs_only and (summary.get('renderingDriver') != actual_driver or summary.get('renderingMethod') != 'forward_plus'):
+            raise RuntimeError('Full High fixture used an unexpected renderer')
+        device = json.loads((case / 'visual-parity-observations.json').read_text())
+        report['runs'][-1]['device'] = {key: device[key] for key in ('driver', 'adapter', 'deviceType', 'engine')}
+        if expected_adapter and not hardware_adapter_matches(device, expected_adapter):
+            raise RuntimeError('Initialized renderer is not the explicitly selected hardware adapter')
+        mesh_inputs.scene(case, stage)
+        report['runs'][-1]['sceneMetadataValidated'] = True
+        observed = mesh_inputs.load(case)
+        if observed['header']['shared']['sourceIdentity'] != expected or observed['header']['provenance']['entryAssemblySha256'] not in inventory['Bomberman64Multiplayer.dll']:
+            raise RuntimeError('Mesh observations do not bind the archived executing module/source')
+        report['runs'][-1]['meshInputsValidated'] = True
+        if not inputs_only: compare_captures(case, f'run-{index}', report)
+    if not inputs_only:
+        repeated, code = pair(output / 'run-0/parity-base-a-0.png', output / 'run-1/parity-base-a-0.png', output / 'fresh-process')
+        report['comparisons'].append({'name': 'fresh-process', 'exitCode': code})
+        if code != 0: report['errors'].append('Controlled full High differs across fresh processes')
+
+
 def run(target, directory, output, expected, inputs_only=False, expected_adapter=None, local_mac=False, driver_override=None, stage='up-and-down'):
-    if stage not in mesh_inputs.STAGES: raise ValueError('Unknown controlled stage')
+    all_inputs = stage == 'all' and inputs_only
+    stages = mesh_inputs.STAGES if all_inputs else (stage,)
+    if not all_inputs and stage not in mesh_inputs.STAGES: raise ValueError('Unknown controlled stage')
     if driver_override and (target != 'windows-x64' or driver_override not in ('d3d12','vulkan')):
         raise ValueError('Only the explicitly diagnostic Windows API comparison may override the driver')
     actual_driver = driver_override or crossplay_runtime.SYSTEMS[target][2]
@@ -139,48 +189,27 @@ def run(target, directory, output, expected, inputs_only=False, expected_adapter
         provenance = {'sourceRevision': expected, 'entryAssemblySha256': next(iter(inventory['Bomberman64Multiplayer.dll'])),
                       'packageSha256': desktop.digest(archive), 'templateSha256': engine_sha,
                       'templateHashMeaning': 'Actual exported engine executable bytes, including embedded payload when present.'}
-        provenance_file = output / 'provenance.json'; provenance_file.write_text(json.dumps(provenance))
-        report.update(archiveSha256=desktop.digest(archive), downloadSha256=desktop.digest(directory / download_formats.FILES[target]))
-        os.environ.pop('APPIMAGE_EXTRACT_AND_RUN', None)
-        for index in range(1 if inputs_only else 2):
-            case = output / f'run-{index}'
-            command = [str(executable), *renderer_arguments(target, actual_driver, diagnostic=bool(driver_override), inputs_only=inputs_only), '--windowed', '--max-fps', '30',
-                       '--fixed-fps', '30', '--disable-vsync', '--', '--display-windowed', '--playtest=' + ('visual-inputs' if inputs_only else 'visual-parity'),
-                       '--playtest-output=' + str(case), '--parity-stage=' + stage]
-            if inputs_only:
-                command.insert(1, '--headless')
-            else: command += ['--parity-provenance=' + str(provenance_file)]
-            process = crossplay.launch(command, case, cwd=case)
-            try: code = process.wait(timeout=900)
-            except subprocess.TimeoutExpired:
-                crossplay.stop_launcher(case); raise RuntimeError('Full High fixture exceeded its bounded software-rendering budget')
-            finally: crossplay.stop_child(process)
-            (case / 'launcher.log').rename(case / 'runtime.log')
-            summary = json.loads((case / 'summary.json').read_text())
-            errors = crossplay_runtime.validate_summary(summary, case, 'visual-inputs' if inputs_only else 'visual-parity', inputs_only)
-            text = (case / 'runtime.log').read_text(errors='replace')
-            runtime_errors = [line for line in text.splitlines() if re.search(r'(^|\s)(ERROR:|SCRIPT ERROR:|Unhandled exception|FATAL:)', line)]
-            report['runs'].append({'index': index, 'exitCode': code, 'assertions': summary.get('assertions'), 'validationErrors': errors,
-                                   'runtimeErrors': runtime_errors, 'runtimeWarnings': [line for line in text.splitlines() if 'WARNING:' in line]})
-            if code or errors or runtime_errors or summary.get('release') != dict(data['release'], revision=expected):
-                raise RuntimeError('Full High fixture failed native renderer/evidence checks')
-            if not inputs_only and (summary.get('renderingDriver') != actual_driver or summary.get('renderingMethod') != 'forward_plus'):
-                raise RuntimeError('Full High fixture used an unexpected renderer')
-            device = json.loads((case / 'visual-parity-observations.json').read_text())
-            report['runs'][-1]['device'] = {key: device[key] for key in ('driver', 'adapter', 'deviceType', 'engine')}
-            if expected_adapter and not hardware_adapter_matches(device, expected_adapter):
-                raise RuntimeError('Initialized renderer is not the explicitly selected hardware adapter')
-            mesh_inputs.scene(case, stage)
-            report['runs'][-1]['sceneMetadataValidated'] = True
-            observed = mesh_inputs.load(case)
-            if observed['header']['shared']['sourceIdentity'] != expected or observed['header']['provenance']['entryAssemblySha256'] not in inventory['Bomberman64Multiplayer.dll']:
-                raise RuntimeError('Mesh observations do not bind the archived executing module/source')
-            report['runs'][-1]['meshInputsValidated'] = True
-            if not inputs_only: compare_captures(case, f'run-{index}', report)
-        if not inputs_only:
-            repeated, code = pair(output / 'run-0/parity-base-a-0.png', output / 'run-1/parity-base-a-0.png', output / 'fresh-process')
-            report['comparisons'].append({'name': 'fresh-process', 'exitCode': code})
-            if code != 0: report['errors'].append('Controlled full High differs across fresh processes')
+        report.update(archiveSha256=provenance['packageSha256'], downloadSha256=desktop.digest(directory / download_formats.FILES[target]))
+        for case_stage in stages:
+            case_output = output / case_stage if all_inputs else output
+            if all_inputs:
+                case_output.mkdir()
+            provenance_file = case_output / 'provenance.json'
+            provenance_file.write_text(json.dumps(provenance))
+            case_report = dict(report, stage=case_stage, runs=[], comparisons=[], errors=[])
+            try:
+                capture_stage(case_output, case_stage, executable, case_report, inventory, provenance_file,
+                              inputs_only=inputs_only, expected_adapter=expected_adapter, driver_override=driver_override)
+                case_report['passed'] = not case_report['errors']
+            except Exception as error:
+                traceback.print_exc()
+                case_report['errors'].append(str(error))
+            if all_inputs:
+                (case_output / 'mesh-inputs-native.json').write_text(json.dumps(case_report, indent=2) + '\n')
+                if not case_report['passed']:
+                    report['errors'].append(f"{case_stage}: {case_report['errors']}")
+            else:
+                report = case_report
         report['passed'] = not report['errors']
     except (OSError, ValueError, RuntimeError, KeyError, TypeError, subprocess.SubprocessError) as error:
         report['errors'].append(str(error))
@@ -189,7 +218,10 @@ def run(target, directory, output, expected, inputs_only=False, expected_adapter
             try: subprocess.run([str(executable.parent / 'unins000.exe'), '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART'], check=True, timeout=120)
             except subprocess.SubprocessError as error:
                 report['passed'] = False; report['errors'].append('Owned uninstall failed: ' + str(error))
-        (output / ('mesh-inputs-native.json' if inputs_only else 'visual-parity-native.json')).write_text(json.dumps(report, indent=2) + '\n')
+        receipt = 'mesh-inputs-native.json' if inputs_only else 'visual-parity-native.json'
+        if all_inputs:
+            receipt = 'mesh-inputs-batch.json'
+        (output / receipt).write_text(json.dumps(report, indent=2) + '\n')
     print(json.dumps({'target': target, 'passed': report['passed'], 'errors': report['errors']}))
     return 0 if report['passed'] else 1
 
@@ -200,12 +232,15 @@ def main():
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--expected-revision', required=True)
-    parser.add_argument('--stage', choices=mesh_inputs.STAGES, default='up-and-down')
+    parser.add_argument('--stage', choices=(*mesh_inputs.STAGES, 'all'), default='up-and-down',
+                        help='Arena to capture, or all arenas for --inputs-only')
     parser.add_argument('--diagnostic-windows-driver', choices=('d3d12','vulkan'), help='Diagnostic only; product API default is unchanged')
     parser.add_argument('--local-mac', action='store_true', help='Explicit packaged local Apple Silicon measurement, recorded separately from CI; requires --expected-adapter')
     parser.add_argument('--inputs-only', action='store_true', help='Collect builder input diagnostics only; no High/feature/image qualification')
     parser.add_argument('--expected-adapter', help='Require this initialized hardware adapter; reject software fallback')
     args = parser.parse_args()
+    if args.stage == 'all' and not args.inputs_only:
+        parser.error('--stage all requires --inputs-only')
     if not re.fullmatch('[0-9a-f]{40}', args.expected_revision): parser.error('Expected an exact source SHA')
     return run(args.target, args.directory.resolve(), args.output.resolve(), args.expected_revision, args.inputs_only, args.expected_adapter, args.local_mac, args.diagnostic_windows_driver, args.stage)
 

@@ -3,6 +3,7 @@ using System.Text.Json;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.State;
 using static BlastCircuit.Rendering.ArtGeometry;
 using BlastCircuit.Arena.Effects;
 using BlastCircuit.Arena.Models;
@@ -16,7 +17,7 @@ public partial class ArenaView
 {
     private void CountEffect(string key)=>_effectCounts[key]=_effectCounts.GetValueOrDefault(key)+1;
 
-    private void Present(IReadOnlyList<JsonElement> events)
+    private void Present(IReadOnlyList<JsonElement> events,RoundPhase phase)
     {
         foreach(var e in events)
         {
@@ -113,7 +114,9 @@ public partial class ArenaView
                 case "waterfall":_audio.Splash();CountEffect("water-rise");break;
                 case "round-over":
                     if(player is null)_audio.RoundDraw();else _audio.RoundWin();
-                    if(player!=null&&_entities.TryGetValue("p:"+player,out var winner)&&winner is BomberModel bomber)bomber.React("victory");break;
+                    if(phase==RoundPhase.Over&&e.GetProperty("round").GetInt32()==_lastRound&&
+                        player!=null&&_entities.TryGetValue("p:"+player,out var winner)&&winner is BomberModel bomber)bomber.StartVictory();
+                    break;
             }
         }
     }

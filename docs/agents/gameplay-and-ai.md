@@ -14,6 +14,14 @@ rules. Painted pickups stay available until collected or destroyed instead of
 expiring like crate drops. Ramp validation and opening paths use the same edge
 crossings as the simulation. Invalid drafts can be saved but never started.
 
+New canvases use the same version 1 document as existing creations. Empty starts
+with two spawns. Crossroads and Courtyard include four seats and start with one
+CPU. Crossroads provides breakable cover between pillars. Courtyard has four
+ramps leading to a raised heart pickup. Each starter becomes ordinary editable
+cells when created. Mirror painting reflects ramp directions and keeps each
+floor's elevation under pickups. A mirrored stroke is rejected if its reflected
+cell holds a spawn or either pickup position lacks flat floor. A spawn brush moves one seat at a time.
+
 `LocalMatch.StartForge` is the only product entry point for a compiled creation.
 It starts one local human and one to seven CPUs. Forge IDs never enter room
 settings, arena discovery or the peer protocol. Survival shares the existing

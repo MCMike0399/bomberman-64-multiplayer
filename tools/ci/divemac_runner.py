@@ -21,6 +21,8 @@ API = 'repos/' + REPO
 WORKFLOW = '.github/workflows/ci.yml'
 JOBS = {'package': 'Trusted Apple Silicon package',
         'startup-gate': 'Release gate: saved-settings startup'}
+TOUR = 'pr-tour'
+TOUR_NAME = 'Exported macos-arm64 regression (tours-1)'
 READY = 'BLAST_DIVEMAC_READY_AT'
 RUNNER_HOME = '/Users/admin/blast-ci-runner'
 RUNNER_TOOLS = RUNNER_HOME + '/network-tools'
@@ -39,9 +41,16 @@ def fetch(path):
     return json.loads(gh(API + path))
 
 
-def heartbeat(stamp):
+def heartbeat(stamp, publish_tour=False):
     gh('--method', 'PATCH', API + '/actions/variables/' + READY, '--input', '-',
        payload={'value': str(stamp)})
+    if publish_tour:
+        try:
+            gh('--method', 'PATCH', API + '/environments/divemac-routing/variables/BLAST_TOUR_READY_AT',
+               '--input', '-', payload={'value': str(stamp)})
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
+            print('DiveMac tour heartbeat update failed; previous signal expires in 120 seconds', flush=True)
+
 
 
 def eligible(run, source):
@@ -52,6 +61,39 @@ def eligible(run, source):
             and (run.get('head_repository') or {}).get('full_name') == REPO)
 
 
+def pr_identity(run):
+    """Bind the Actions head, current ready PR and GitHub's test merge separately."""
+    pulls = run.get('pull_requests', [])
+    if (run.get('event') != 'pull_request' or run.get('path') != WORKFLOW
+            or run.get('run_attempt') != 1 or len(pulls) != 1
+            or (run.get('head_repository') or {}).get('full_name') != REPO):
+        return None
+    number = pulls[0].get('number')
+    if type(number) is not int or number <= 0:
+        return None
+    pr = fetch(f'/pulls/{number}')
+    head, base = pr.get('head') or {}, pr.get('base') or {}
+    if (pr.get('state') != 'open' or pr.get('draft') is not False
+            or (head.get('repo') or {}).get('full_name') != REPO
+            or (base.get('repo') or {}).get('full_name') != REPO or base.get('ref') != 'main'
+            or head.get('sha') != run.get('head_sha') or head.get('ref') != run.get('head_branch')
+            or not re.fullmatch(r'[0-9a-f]{40}', head.get('sha') or '')):
+        return None
+    merge = fetch(f'/git/ref/pull/{number}/merge')['object']['sha']
+    if merge != pr.get('merge_commit_sha') or not re.fullmatch(r'[0-9a-f]{40}', merge):
+        return None
+    return number, merge
+
+
+def current_candidate(run, stage):
+    current = fetch(f"/actions/runs/{run['id']}")
+    if current.get('id') != run['id'] or current.get('head_sha') != run['head_sha']:
+        return False
+    if stage == TOUR:
+        return pr_identity(current) == (run['pr_number'], run['merge_sha'])
+    return eligible(current, fetch('/git/ref/heads/main')['object']['sha'])
+
+
 def job_label(run, stage):
     return f"blast-divemac-{stage}-{run['id']}"
 
@@ -59,7 +101,8 @@ def job_label(run, stage):
 def workflow_jobs(run):
     jobs = fetch(f"/actions/runs/{run['id']}/attempts/1/jobs?per_page=100")['jobs']
     result = {}
-    for stage, name in JOBS.items():
+    stages = {TOUR: TOUR_NAME} if run.get('event') == 'pull_request' else JOBS
+    for stage, name in stages.items():
         matches = [job for job in jobs if job.get('name') == name and job.get('labels') == [job_label(run, stage)]
                    and job.get('head_sha') == run['head_sha']]
         if len(matches) == 1:
@@ -67,7 +110,7 @@ def workflow_jobs(run):
     return result
 
 
-def next_job():
+def next_job(pr_tours=None):
     source = fetch('/git/ref/heads/main')['object']['sha']
     runs = fetch(f'/actions/workflows/ci.yml/runs?branch=main&head_sha={source}')['workflow_runs']
     for run in runs:
@@ -75,10 +118,33 @@ def next_job():
             for stage, job in workflow_jobs(run).items():
                 if job['status'] == 'queued':
                     return run, stage, job
+    if not pr_tours or any(run.get('status') in ('queued', 'in_progress', 'waiting', 'requested', 'pending')
+                           for run in runs):
+        return None
+    # GitHub can keep the whole run queued while its exact-label tour awaits a runner.
+    active = {}
+    for status in ('queued', 'in_progress'):
+        page = fetch(f'/actions/workflows/ci.yml/runs?event=pull_request&status={status}&per_page=100')
+        active.update((run['id'], run) for run in page['workflow_runs'])
+    for run_id in sorted(active):
+        run = active[run_id]
+        if run.get('run_attempt') != 1 or pr_tours not in ('auto', run.get('head_sha')):
+            continue
+        job = workflow_jobs(run).get(TOUR)
+        if job and job['status'] == 'queued':
+            identity = pr_identity(run)
+            if identity:
+                number, merge = identity
+                return dict(run, pr_number=number, merge_sha=merge), TOUR, job
     return None
 
 
 def guest_hook(run, stage):
+    ref = f"refs/pull/{run['pr_number']}/merge" if stage == TOUR else 'refs/heads/main'
+    sha = run['merge_sha'] if stage == TOUR else run['head_sha']
+    job = 'mac-regression-parts' if stage == TOUR else stage
+    event = ('"${GITHUB_EVENT_NAME-}" == pull_request' if stage == TOUR else
+             '( "${GITHUB_EVENT_NAME-}" == push || "${GITHUB_EVENT_NAME-}" == workflow_dispatch )')
     return f"""#!/bin/bash
 set -euo pipefail
 # An ordinary hook failure can still leave always() steps eligible.
@@ -86,11 +152,11 @@ deny() {{
   /usr/bin/pkill -KILL -x Runner.Worker
   exit 1
 }}
-[[ "${{GITHUB_REPOSITORY-}}" == {REPO} && "${{GITHUB_REF-}}" == refs/heads/main &&
-   "${{GITHUB_SHA-}}" == {run['head_sha']} && "${{GITHUB_RUN_ID-}}" == {run['id']} &&
-   "${{GITHUB_RUN_ATTEMPT-}}" == 1 && "${{GITHUB_JOB-}}" == {stage} &&
-   "${{GITHUB_WORKFLOW_REF-}}" == {REPO}/{WORKFLOW}@refs/heads/main &&
-   ( "${{GITHUB_EVENT_NAME-}}" == push || "${{GITHUB_EVENT_NAME-}}" == workflow_dispatch ) ]] || deny
+[[ "${{GITHUB_REPOSITORY-}}" == {REPO} && "${{GITHUB_REF-}}" == {ref} &&
+   "${{GITHUB_SHA-}}" == {sha} && "${{GITHUB_RUN_ID-}}" == {run['id']} &&
+   "${{GITHUB_RUN_ATTEMPT-}}" == 1 && "${{GITHUB_JOB-}}" == {job} &&
+   "${{GITHUB_WORKFLOW_REF-}}" == {REPO}/{WORKFLOW}@{ref} &&
+   {event} ]] || deny
 for ((i=0; i<{PERMIT_SECONDS}; i++)); do
   [[ ! -f {RUNNER_HOME}/permit ]] || exit 0
   sleep 1
@@ -123,15 +189,13 @@ def await_assignment(tart, vm, runner, name, run, stage, job):
             current = fetch(f"/actions/jobs/{job['id']}")
             if (current.get('id') != job['id'] or current.get('run_id') != run['id']
                     or current.get('run_attempt') != 1 or current.get('head_sha') != run['head_sha']
-                    or current.get('name') != JOBS[stage] or current.get('labels') != [job_label(run, stage)]
+                    or current.get('name') != (TOUR_NAME if stage == TOUR else JOBS[stage]) or current.get('labels') != [job_label(run, stage)]
                     or current.get('status') == 'completed'):
                 break
             if current.get('status') == 'in_progress' and current.get('runner_name'):
                 if current['runner_name'] != name:
                     break
-                current_run = fetch(f"/actions/runs/{run['id']}")
-                source = fetch('/git/ref/heads/main')['object']['sha']
-                if current_run.get('id') != run['id'] or not eligible(current_run, source):
+                if not current_candidate(run, stage):
                     break
                 if time.monotonic() < deadline and runner.poll() is None:
                     confirmed = True
@@ -143,7 +207,7 @@ def await_assignment(tart, vm, runner, name, run, stage, job):
     if confirmed:
         guest_command(tart, vm, '/usr/bin/touch', RUNNER_HOME + '/permit')
         return
-    raise RuntimeError('GitHub did not assign the selected main job to this guest')
+    raise RuntimeError('GitHub did not assign the selected job to this guest')
 
 
 def start_runner(tart, vm, encoded):
@@ -192,15 +256,15 @@ chmod 700 {RUNNER_TOOLS}/ssh
         with guest_egress(args.tart, name):
             if fetch('/actions/permissions/fork-pr-contributor-approval')['approval_policy'] != 'all_external_contributors':
                 raise RuntimeError('Public fork workflows must require outside-contributor approval')
-            if not eligible(fetch(f"/actions/runs/{run['id']}"), fetch('/git/ref/heads/main')['object']['sha']):
-                raise RuntimeError('Main moved while the guest was booting')
+            if not current_candidate(run, stage):
+                raise RuntimeError('Candidate changed while the guest was booting')
             registration = json.loads(gh('--method', 'POST', API + '/actions/runners/generate-jitconfig',
                                          '--input', '-', payload={'name': name, 'runner_group_id': 1,
                                                                   'labels': [job_label(run, stage)]}))
             runner = start_runner(args.tart, name, registration['encoded_jit_config'])
             await_assignment(args.tart, name, runner, name, run, stage, job)
             print(f"Assigned {stage} job {job['id']} to {name}", flush=True)
-            if runner.wait(timeout=JOB_SECONDS):
+            if runner.wait(timeout=95 * 60 if stage == TOUR else JOB_SECONDS):
                 raise RuntimeError('GitHub runner exited unsuccessfully')
     finally:
         if machine and machine.poll() is None:
@@ -241,7 +305,10 @@ def main(argv=None):
     parser.add_argument('--tart', required=True)
     parser.add_argument('--base-vm', required=True)
     parser.add_argument('--runner-archive', type=Path, required=True)
+    parser.add_argument('--pr-tours', metavar='SHA_OR_AUTO', help='Admit a PR head SHA for the pilot, or auto')
     args = parser.parse_args(argv)
+    if args.pr_tours and args.pr_tours != 'auto' and not re.fullmatch('[0-9a-f]{40}', args.pr_tours):
+        parser.error('--pr-tours requires an exact PR head SHA or auto')
     if not args.runner_archive.is_file() or not shutil.which('softnet'):
         parser.error('Install the verified runner archive and isolated Softnet launcher first')
     lock_path = Path(tempfile.gettempdir()) / f'blast-circuit-gpu-{os.getuid()}.lock'
@@ -258,10 +325,10 @@ def main(argv=None):
                         available = ready(args.tart, args.base_vm)
                     finally:
                         if not available and last_beat:
-                            heartbeat(0)
+                            heartbeat(0, bool(args.pr_tours))
                             last_beat = 0
                     if available:
-                        selected = next_job()
+                        selected = next_job(args.pr_tours)
                         if selected:
                             if selected[2]['id'] != attempted_job:
                                 attempted_job = selected[2]['id']
@@ -269,11 +336,11 @@ def main(argv=None):
                             # Retry a launch only while GitHub still reports that exact job queued.
                             if launches < 2:
                                 launches += 1
-                                heartbeat(0)
+                                heartbeat(0, bool(args.pr_tours))
                                 last_beat = 0
                                 serve(args, *selected)
                         elif not selected and time.monotonic() - last_beat >= 45:
-                            heartbeat(int(time.time()))
+                            heartbeat(int(time.time()), bool(args.pr_tours))
                             last_beat = time.monotonic()
                 except BlockingIOError:
                     pass
@@ -285,7 +352,7 @@ def main(argv=None):
                 time.sleep(10)
     finally:
         if last_beat:
-            heartbeat(0)
+            heartbeat(0, bool(args.pr_tours))
 
 
 def shutdown(_signum, _frame):

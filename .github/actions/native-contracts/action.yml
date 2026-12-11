@@ -7,32 +7,23 @@ inputs:
 runs:
   using: composite
   steps:
-    - name: Execute shipped replay and CPU-input inventory
+    - name: Run both shipped authority replays
       shell: bash
       env:
         TARGET: ${{ inputs.target }}
         SOURCE: ${{ github.sha }}
       run: |
-        python3 - <<'PY'
-        import os
-        from pathlib import Path
-        import subprocess
-        import sys
-
-        sys.path.insert(0, 'tools/ci')
-        import mesh_inputs
-
-        target = os.environ['TARGET']
-        root = Path('artifacts/native-contracts') / target
-        common = ['--target', target, '--expected-revision', os.environ['SOURCE']]
-        commands = [[sys.executable, 'tools/ci/authority_replay.py', 'run', *common,
-                     '--output', str(root / 'replay')]]
-        for stage in mesh_inputs.STAGES:
-            commands.append([sys.executable, 'tools/ci/visual_parity.py', *common, '--inputs-only',
-                             '--stage', stage, '--output', str(root / 'inputs' / stage)])
-        results = [subprocess.run(command).returncode for command in commands]
-        sys.exit(int(any(results)))
-        PY
+        python3 tools/ci/authority_replay.py run --target "$TARGET" --expected-revision "$SOURCE" \
+          --output "artifacts/native-contracts/$TARGET/replay"
+    - name: Capture every arena from one verified installation
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        TARGET: ${{ inputs.target }}
+        SOURCE: ${{ github.sha }}
+      run: |
+        python3 tools/ci/visual_parity.py --target "$TARGET" --expected-revision "$SOURCE" \
+          --inputs-only --stage all --output "artifacts/native-contracts/$TARGET/inputs"
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       if: always()
       with:
@@ -40,8 +31,9 @@ runs:
         path: |
           artifacts/native-contracts/${{ inputs.target }}/
           !artifacts/native-contracts/${{ inputs.target }}/replay/installed/**
+          !artifacts/native-contracts/${{ inputs.target }}/replay/dmg-volume/**
           !artifacts/native-contracts/${{ inputs.target }}/inputs/installed/**
-          !artifacts/native-contracts/${{ inputs.target }}/inputs/**/installed/**
+          !artifacts/native-contracts/${{ inputs.target }}/inputs/dmg-volume/**
         if-no-files-found: error
         overwrite: true
         retention-days: 14

@@ -107,6 +107,7 @@ public partial class PlaytestDriver : Node
         await Frames(1);
         Godot.Input.ParseInputEvent(new InputEventKey {WindowId=InputWindow(),Keycode=key,PhysicalKeycode=key,AltPressed=alt,Pressed=false});
         await Frames(3);
+        if(_root.DeferredGraphicsPreparing)await DeferredGraphicsPreparation();
     }
     private async Task ResizeWindow(Vector2I size)
     {
@@ -136,6 +137,7 @@ public partial class PlaytestDriver : Node
     private Button NamedButton(string name) => _root.FindChild(name,true,false) as Button ?? throw new InvalidOperationException("Button not found: "+name);
     private async Task ActivateNamed(string name)
     {
+        if(_root.DeferredGraphicsPreparing)await Frames(1);
         var button=NamedButton(name);
         Check(button.IsVisibleInTree()&&!button.Disabled,"named button visible: "+name);
         button.GrabFocus();await Frames(1);await KeyPress(Key.Enter);

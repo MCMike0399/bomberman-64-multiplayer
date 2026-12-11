@@ -108,6 +108,39 @@ internal static class ForgeChecks
             Assert(Player(match).GetProperty("alive").GetBoolean() && Player(match).GetProperty("x").GetSingle() == 1.5f, "Player did not return to the authored spawn.");
             Assert(!match.IsEnded, "An elimination without score incorrectly ended Tally.");
         });
+        check("Every starter layout has connected spawns at every supported canvas size", () =>
+        {
+            foreach (var layout in Enum.GetValues<ForgeLayout>())
+            for (int height = 9; height <= 21; height++)
+            for (int width = 9; width <= 21; width++)
+            {
+                var draft = ForgeDocument.Create(width, height, layout);
+                if (layout != ForgeLayout.Empty) draft = draft with { Rules = draft.Rules with { Bots = 3 } };
+                Assert(ForgeCompiler.Validate(draft).Count == 0, $"Unplayable {width}×{height} {layout}.");
+            }
+            var crossroads = ForgeDocument.Create(13, 11, ForgeLayout.Crossroads);
+            var court = ForgeDocument.Create(13, 11, ForgeLayout.Courtyard);
+            Assert(crossroads.Map.Cells.Any(c => c.Prop == ForgeProp.Crate), "Crossroads has no destructible cover.");
+            Assert(court.Map.Cells.Count(c => c.Terrain == ForgeTerrain.Ramp) == 4 &&
+                court.Map.Cells.Any(c => c is { Tier: 1, Prop: ForgeProp.Heart }), "Courtyard has no accessible prize platform.");
+            Assert(ForgeCodec.Decode(ForgeCodec.Encode(court)) == court, "Reloading changed the creation.");
+        });
+        check("Mirror brushes reflect ramps and preserve each floor under painted items", () =>
+        {
+            var map = ForgeDocument.Create(12, 9).Map;
+            Assert(!ForgeBrush.TryPaint(map, 1, 7, new(Prop: ForgeProp.Crate), ForgeSymmetry.LeftRight,
+                true, out var protectedMap, out _) && protectedMap == map, "Mirroring onto seat 2 removed the spawn.");
+            Assert(ForgeBrush.TryPaint(map, 2, 3, new(ForgeTerrain.Ramp, RampX: 1), ForgeSymmetry.LeftRight,
+                false, out var ramps, out _) && ramps.Cells[3 * 12 + 9].RampX == -1, "Opposite ramp faces the wrong way.");
+            Assert(!ForgeBrush.TryPaint(ramps, 2, 5, new(Prop: ForgeProp.Bomb), ForgeSymmetry.TopBottom,
+                true, out var rejected, out _) && rejected == ramps, "Rejected mirrored pickup partially painted.");
+            Assert(ForgeBrush.TryPaint(map, 2, 5, new(Tier: 2), ForgeSymmetry.Single, false, out var raised, out _)
+                && ForgeBrush.TryPaint(raised, 2, 3, new(Prop: ForgeProp.Fire), ForgeSymmetry.TopBottom, true, out var props, out _)
+                && props.Cells[3 * 12 + 2] is { Tier: 0, Prop: ForgeProp.Fire }
+                && props.Cells[5 * 12 + 2] is { Tier: 2, Prop: ForgeProp.Fire }, "Mirrored pickup changed floor elevation.");
+            Assert(ForgeBrush.TryPaint(map, 2, 4, new(ForgeTerrain.Ramp, RampZ: 1), ForgeSymmetry.TopBottom,
+                false, out var middle, out _) && middle.Cells[4 * 12 + 2].RampZ == 1, "Centerline ramp lost its authored direction.");
+        });
         ForgeTallyChecks.Run(check);
     }
 

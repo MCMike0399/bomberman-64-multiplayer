@@ -44,5 +44,5 @@ public partial class PlaytestDriver
         await Run(name,[]);
     }
     private void ProgressCheckpoint()=>File.WriteAllText(Path.Combine(_output,"progress.json"),JsonSerializer.Serialize(new
-        {schemaVersion=1,scenario=_scenario,activeScenario=_activeScenario,frame=_frame,assertions=_checks.Count,screen=_root.ScreenName,seconds=_clock.Elapsed.TotalSeconds}));
+        {schemaVersion=1,scenario=_scenario,activeScenario=_activeScenario,frame=_frame,assertions=_checks.Count,lastAssertion=_checks.LastOrDefault(),screen=_root.ScreenName,seconds=_clock.Elapsed.TotalSeconds}));
 }

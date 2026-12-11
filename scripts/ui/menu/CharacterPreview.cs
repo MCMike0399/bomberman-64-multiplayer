@@ -16,7 +16,6 @@ public partial class CharacterPreview : RenderSurface
     private int _appearance;
     private bool? _lastEnabled;
     private double _clock,_untilDraw;
-    private float _untilCelebrate;
     public bool Celebrating {get;private set;}
     public bool Selected {get;set;}
     public bool EnabledSeat {get;set;}=true;
@@ -27,7 +26,7 @@ public partial class CharacterPreview : RenderSurface
     public int Appearance=>_appearance;
     public float WalkPose=>_model?.WalkPose??0;
     public float BobHeight=>_model?.Position.Y??0;
-    public void Celebrate(){Celebrating=true;_untilCelebrate=0;}
+    public void Celebrate(){Celebrating=true;_model?.StartVictory();}
     public void SetAppearance(int appearance)
     {
         _appearance=Math.Clamp(appearance,0,7);
@@ -71,6 +70,7 @@ public partial class CharacterPreview : RenderSurface
     {
         if(_model!=null){_world.RemoveChild(_model);_model.QueueFree();}
         _model=new BomberModel(Materials,ArtMaterials.PlayerColors[_appearance],"");_world.AddChild(_model);_model.ShowName(false);_lastEnabled=null;
+        if(Celebrating)_model.StartVictory();
     }
     private static void DimModel(Node node,float opacity)
     {
@@ -90,7 +90,6 @@ public partial class CharacterPreview : RenderSurface
         }
         _clock+=delta;_untilDraw+=delta;if(_untilDraw<GraphicsQuality.MenuFrameInterval)return;
         float dt=(float)Math.Min(_untilDraw,.1);_untilDraw=0;
-        if(Celebrating){_untilCelebrate-=dt;if(_untilCelebrate<=0){_model.React("victory");_untilCelebrate=BomberModel.VictoryDuration+.55f;}}
         _model.Animate(dt,Selected&&EnabledSeat&&!Celebrating?dt*2.1f:0);
         _model.Position=new(0,Celebrating?0:Mathf.Sin((float)_clock*2.3f)*.025f,0);
         _model.Rotation=new(0,Selected?Mathf.Sin((float)_clock*.7f)*.12f:0,0);

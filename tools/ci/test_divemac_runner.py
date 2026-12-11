@@ -22,6 +22,51 @@ STARTUP = {'id': 457, 'name': mac.JOBS['startup-gate'], 'head_sha': SHA, 'status
 
 
 class DiveMacRunnerTests(unittest.TestCase):
+    def test_pr_permit_binds_head_merge_job_and_runner_separately(self):
+        merge = 'b' * 40
+        run = {**RUN, 'event': 'pull_request', 'head_branch': 'feature', 'pull_requests': [{'number': 12}]}
+        pr = {'state': 'open', 'draft': False, 'merge_commit_sha': merge,
+              'base': {'ref': 'main', 'repo': {'full_name': mac.REPO}},
+              'head': {'ref': 'feature', 'sha': SHA, 'repo': {'full_name': mac.REPO}}}
+        selected = dict(run, pr_number=12, merge_sha=merge)
+        job = dict(JOB, name=mac.TOUR_NAME, labels=[mac.job_label(run, mac.TOUR)])
+        for candidate, permit in ((pr, True), (dict(pr, draft=True), False),
+                                  (dict(pr, head=dict(pr['head'], sha=merge)), False),
+                                  (dict(pr, base=dict(pr['base'], ref='dev')), False),
+                                  (dict(pr, head=dict(pr['head'], repo={'full_name': 'fork/repo'})), False),
+                                  (dict(pr, merge_commit_sha='c' * 40), False)):
+            responses = [job, run, candidate, {'object': {'sha': merge}}]
+            with (self.subTest(candidate=candidate), patch.object(mac, 'fetch', side_effect=responses),
+                  patch.object(mac, 'guest_command') as guest):
+                if permit:
+                    mac.await_assignment('tart', 'vm', Mock(**{'poll.return_value': None}),
+                                         'owned-guest', selected, mac.TOUR, job)
+                    guest.assert_called_once()
+                else:
+                    with self.assertRaises(RuntimeError):
+                        mac.await_assignment('tart', 'vm', Mock(**{'poll.return_value': None}),
+                                             'owned-guest', selected, mac.TOUR, job)
+                    guest.assert_not_called()
+
+    def test_queued_workflow_can_already_have_a_tour_waiting_for_its_guest(self):
+        run = dict(RUN, event='pull_request', status='queued')
+        job = dict(JOB, name=mac.TOUR_NAME, status='queued', labels=[mac.job_label(run, mac.TOUR)])
+        def api(path):
+            if path == '/git/ref/heads/main':
+                return {'object': {'sha': SHA}}
+            if path.endswith('/jobs?per_page=100'):
+                return {'jobs': [job]}
+            return {'workflow_runs': [run] if 'status=queued&' in path else []}
+
+        with patch.object(mac, 'fetch', side_effect=api), patch.object(mac, 'pr_identity', return_value=(12, 'b'*40)):
+            self.assertEqual(mac.next_job(SHA), (dict(run, pr_number=12, merge_sha='b'*40), mac.TOUR, job))
+
+    def test_queued_main_reserves_the_guest_even_before_package_is_ready(self):
+        with patch.object(mac, 'fetch', side_effect=[{'object': {'sha': SHA}},
+                          {'workflow_runs': [dict(RUN, status='queued')]}, {'jobs': []}]) as api:
+            self.assertIsNone(mac.next_job('auto'))
+            self.assertEqual(api.call_count, 3)
+
     def test_controller_revokes_readiness_before_the_next_sleep_when_host_becomes_busy(self):
         polls = []
 

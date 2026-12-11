@@ -359,7 +359,17 @@ movement: prior mouse hover can leave the last item selected. See the
 
 ## Forge editor
 
-Mode Select → Forge opens the local creation library. Paint from the left
+Mode Select → Forge opens the local creation library. Choose Empty, Crossroads
+or Courtyard and set the canvas width and height before selecting New creation.
+The Brush control can mirror across the left/right or top/bottom halves. The
+board outlines the reflected cell before painting. Drag across the board, or
+hold confirm while moving, to group a stroke into one undo step. The palette
+and board share tool pictograms. The selected tool has a name and only its
+applicable settings are shown. Open the question-mark button or press F1 for
+the control guide and icon legend. The header names the focused icon and shows saved state. Hover over the saved
+state to see the undo and redo counts. On a mapped controller the top face button
+undoes and the left face button redoes.
+Paint from the left
 palette with a click or focus the board and use WASD or arrows and Enter/Space.
 A mapped controller uses its menu directions and confirm to paint, and its
 shoulders to switch between the board, palette, rules and action bar. Left and
@@ -683,10 +693,14 @@ player HUD; pickups blink for their final three seconds. `advanced-settings`
 exercises native navigation, toggles, ordinary pickups, size restoration and
 authoritative/rendered expiration.
 
-## Roster CPU level (2026-10-28)
+## Local battle seats and CPU level (2026-12-11)
 
-CPU-seat bomb pips are focusable buttons that cycle Easy → Medium → Hard for
-all local bots. The name appears below the pips; human/off seats cannot activate
-them. This edits the same shared difficulty as Match Setup → CPU level. The
-`roster` journey checks focus, activation, mouse cycling and setup persistence;
-`network` checks owner editing and accepted server/peer difficulty in a real room.
+Player Select assigns each seat a role and suit. Match Setup owns the shared CPU
+level and shows it when the match has CPU rivals. Returning to Player Select to change the lineup preserves that level.
+The `roster` journey exercises that round trip and launches the mixed roster.
+`setup` and `wasd-navigation` exercise the CPU dial, and `network` checks
+that the server and peer receive the private-room owner's difficulty choice.
+
+Setup, Advanced Rules, Teams, Pause and Results show help for the focused or
+hovered action. Online Pause keeps the live-match warning visible while the
+player browses actions.

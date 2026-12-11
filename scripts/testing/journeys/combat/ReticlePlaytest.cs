@@ -93,7 +93,7 @@ public partial class PlaytestDriver
         Input(0,new Bomber.Game.Matches.PlayerInput(0,0,B:true));await Frames(3);
         Check(Player.GetProperty("carrying").GetString()=="bomb"&&_root.ThrowPreviews.Count==1,
             "normal survivor holds an actual bomb with an owned marker before match end");
-        var held=_root.FindChildren("*","",true,false).OfType<BombThrowPreview>().Single();
+        var held=_root.FindChildren("*","",true,false).OfType<BombThrowPreview>().Single(view=>view.EndpointMarkerVisible);
         await Capture("reticle-lifecycle-carried-before-results",0);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"ordinary opponent bomb ends the duel while survivor still carries",150);
         Check(_root.ScreenName=="Match"&&Player.GetProperty("carrying").GetString()=="bomb",
@@ -104,17 +104,18 @@ public partial class PlaytestDriver
         var playerId=Player.GetProperty("id").GetString();
         var bomb=LightingArena.FindChildren("*","",true,false).OfType<BombModel>()
             .Single(model=>model.CarrierId==playerId);
-        bool hopped=false;
+        int hops=0;bool planted=true;
         float peakGripGap=0;
-        for(int frame=1;frame<=20;frame++)
+        for(int frame=1;frame<=45;frame++)
         {
             await Frames(1);
-            hopped|=winner.LeftFootLift>.16f&&winner.RightFootLift>.16f;
+            if(planted&&winner.LeftFootLift>.16f&&winner.RightFootLift>.16f){hops++;planted=false;}
+            if(Mathf.Abs(winner.LeftFootLift)<.055f&&Mathf.Abs(winner.RightFootLift)<.055f)planted=true;
             peakGripGap=Math.Max(peakGripGap,bomb.GlobalPosition.DistanceTo(winner.BombSocket));
             if(frame==11)await Capture("reticle-lifecycle-carried-victory",0);
         }
         // Allow less than one third of the shell radius between the bomb and its animated socket.
-        Check(hopped&&peakGripGap<.12f,$"the survivor's victory hop keeps the held bomb over the carrying pose (peak gap {peakGripGap:F3})");
+        Check(hops>=2&&peakGripGap<.12f,$"the survivor's repeated victory hops keep the held bomb over the carrying pose ({hops} hops, peak gap {peakGripGap:F3})");
         // Over now includes the ordinary three-second finish announcement.
         // Observe the real navigation before asserting its overlay cleanup.
         for(int frame=0;frame<150&&_root.ScreenName!="Results";frame++)await Frames(1);

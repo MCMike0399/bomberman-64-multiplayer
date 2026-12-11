@@ -33,13 +33,16 @@ int main(int argc, const char **argv) {
         if (argc != 2 || ![NSProcessInfo.processInfo.environment[@"GITHUB_ACTIONS"] isEqualToString:@"true"]) return 2;
         signal(SIGTERM, stopDisplay); signal(SIGINT, stopDisplay);
         CGDirectDisplayID original = CGMainDisplayID(), selected = original;
+        fprintf(stderr, "Initial main display %u: %zu x %zu\n", original,
+            CGDisplayPixelsWide(original), CGDisplayPixelsHigh(original));
         __strong BCDisplay *virtualDisplay = nil;
         NSArray *modes = CFBridgingRelease(CGDisplayCopyAllDisplayModes(original,
             (__bridge CFDictionaryRef)@{(__bridge NSString *)kCGDisplayShowDuplicateLowResolutionModes: @YES}));
         CGDisplayModeRef best = NULL;
         for (id object in modes) {
             CGDisplayModeRef mode = (__bridge CGDisplayModeRef)object;
-            if (CGDisplayModeGetPixelWidth(mode) >= 1920 && CGDisplayModeGetPixelHeight(mode) >= 1200 &&
+            // A Retina mode can have enough backing pixels but too little usable desktop space.
+            if (CGDisplayModeGetWidth(mode) >= 1920 && CGDisplayModeGetHeight(mode) >= 1200 &&
                 (!best || CGDisplayModeGetPixelWidth(mode) * CGDisplayModeGetPixelHeight(mode) < CGDisplayModeGetPixelWidth(best) * CGDisplayModeGetPixelHeight(best))) best = mode;
         }
         if (best) {
@@ -71,7 +74,11 @@ int main(int argc, const char **argv) {
         }
         for (int attempt = 0; attempt < 50 && (CGMainDisplayID() != selected || CGDisplayPixelsWide(selected) < 1920 || CGDisplayPixelsHigh(selected) < 1200); attempt++)
             [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:.1]];
-        if (CGMainDisplayID() != selected || CGDisplayPixelsWide(selected) < 1920 || CGDisplayPixelsHigh(selected) < 1200) return 9;
+        if (CGMainDisplayID() != selected || CGDisplayPixelsWide(selected) < 1920 || CGDisplayPixelsHigh(selected) < 1200) {
+            fprintf(stderr, "Expected primary display %u at 1920 x 1200 or larger; main=%u selected=%zu x %zu\n",
+                selected, CGMainDisplayID(), CGDisplayPixelsWide(selected), CGDisplayPixelsHigh(selected));
+            return 9;
+        }
         NSDictionary *report = @{@"displayId": @(selected), @"width": @(CGDisplayPixelsWide(selected)),
             @"height": @(CGDisplayPixelsHigh(selected)), @"virtual": @(virtualDisplay != nil)};
         NSData *data = [NSJSONSerialization dataWithJSONObject:report options:NSJSONWritingPrettyPrinted error:nil];
