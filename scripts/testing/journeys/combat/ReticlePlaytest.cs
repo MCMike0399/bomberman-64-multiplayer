@@ -93,7 +93,7 @@ public partial class PlaytestDriver
         Input(0,new Bomber.Game.Matches.PlayerInput(0,0,B:true));await Frames(3);
         Check(Player.GetProperty("carrying").GetString()=="bomb"&&_root.ThrowPreviews.Count==1,
             "normal survivor holds an actual bomb with an owned marker before match end");
-        var held=_root.FindChildren("*","",true,false).OfType<BombThrowPreview>().Single();
+        var held=_root.FindChildren("*","",true,false).OfType<BombThrowPreview>().Single(view=>view.EndpointMarkerVisible);
         await Capture("reticle-lifecycle-carried-before-results",0);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==3,"ordinary opponent bomb ends the duel while survivor still carries",150);
         Check(_root.ScreenName=="Match"&&Player.GetProperty("carrying").GetString()=="bomb",
