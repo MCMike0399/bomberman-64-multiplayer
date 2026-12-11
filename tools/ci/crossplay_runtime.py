@@ -87,7 +87,7 @@ def serve(directory, target, output, origin_path):
         raise
     finally:
         if process is not None: crossplay.stop_child(process)
-        (output / 'exit.json').write_text(json.dumps(result) + '\n')
+        crossplay.publish_json(output / 'exit.json', result)
 
 
 def phase(output, name, started):

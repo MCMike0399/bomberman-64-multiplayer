@@ -1117,6 +1117,11 @@ that frozen witness. A lobby transition during teardown cannot rewrite recorded
 cluster hosting; an actual auto-hosted witness is still rejected. The diagnostic
 `crossplay-witness-lifetime` regression mutates the source after commit.
 
+The crossplay launchers publish `origin.json`, `server-summary.json` and
+`exit.json` by replacing the final path after the write closes. The other
+process takes existence as its signal to proceed. In [run 48880082387](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48880082387/job/150324183305)
+the Mac finish step read an empty exit status during a direct write.
+
 The `visual-parity` fixture uses the full production ArenaView at original
 High/native scale/2×MSAA/Circle-jitter-on/SSIL. It records fresh render-buffer
 history, explicit zero-step draws/readbacks, actual resource inventories and
