@@ -193,7 +193,7 @@ public partial class ArcadeMenu : Control
         {
             if(!line.IsVisibleInTree())continue;
             string? text=null;
-            if(_hovered is {} hover&&hover.IsVisibleInTree()&&_hints.TryGetValue(hover,out var h)&&h.Line==line)text=h.Text();
+            if(_hovered is {} hover&&hover.IsVisibleInTree()&&hover is not BaseButton {Disabled:true}&&_hints.TryGetValue(hover,out var h)&&h.Line==line)text=h.Text();
             else if(focus is not null&&_hints.TryGetValue(focus,out var f)&&f.Line==line)text=f.Text();
             line.Text=text??fallback();
         }
@@ -213,7 +213,7 @@ public partial class ArcadeMenu : Control
         _launch.Disabled=false;_stageDial.Disabled=false;
         _teamSettings.Disabled=false;
         _teamSettings.Visible=!_practice;
-        _teamSettings.Text = _teams.Enabled ? "Team Battle · On" : "Team Battle · Off";
+        _teamSettings.Text = _teams.Enabled ? "Teams · On" : "Teams · Off";
         _stageDial.ConfirmValue=screen=="Setup"?()=>LocalRequested?.Invoke():null;
         ((Button)_screens["Setup"].FindChild("AdvancedSettings",true,false)).Disabled=false;
         _launch.Text=screen=="RematchSetup"?"Start Battle":screen=="HostSetup"?"Save Room Settings":_practice?"Start Practice":"Start Battle";

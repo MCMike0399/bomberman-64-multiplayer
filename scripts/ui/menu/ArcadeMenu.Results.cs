@@ -24,8 +24,8 @@ public partial class ArcadeMenu
         _resultTitle.ClipText=true;_resultTitle.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         // Room closures and lost connections explain why Map Select is unavailable; they stay visible regardless of focus.
         _resultStatus=StudioTheme.Text(screen,"",19,StudioTheme.Butter);_resultStatus.Name="ResultsStatus";
-        _resultStatus.Position=new(100,128);_resultStatus.Size=new(1240,30);_resultStatus.HorizontalAlignment=HorizontalAlignment.Center;
-        _resultStatus.ClipText=true;_resultStatus.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;_resultStatus.Visible=false;
+        _resultStatus.Position=new(625,558);_resultStatus.Size=new(690,80);_resultStatus.HorizontalAlignment=HorizontalAlignment.Center;
+        _resultStatus.AutowrapMode=TextServer.AutowrapMode.WordSmart;_resultStatus.VerticalAlignment=VerticalAlignment.Center;_resultStatus.Visible=false;
         var body=StudioTheme.Row(_results,55);body.SizeFlagsVertical=SizeFlags.ExpandFill;
         var champion=StudioTheme.Column(body,0);champion.CustomMinimumSize=new(475,0);
         _winnerPreview=new CharacterPreview {Name="WinnerPreview",Platform=false,ResultsPresentation=true,UseTheatreLighting=true,CustomMinimumSize=new(475,440),SizeFlagsHorizontal=SizeFlags.ExpandFill,SizeFlagsVertical=SizeFlags.ExpandFill};champion.AddChild(_winnerPreview);

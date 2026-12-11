@@ -136,6 +136,7 @@ public partial class PlaytestDriver : Node
     private Button NamedButton(string name) => _root.FindChild(name,true,false) as Button ?? throw new InvalidOperationException("Button not found: "+name);
     private async Task ActivateNamed(string name)
     {
+        if(_root.DeferredGraphicsPreparing)await Frames(1);
         var button=NamedButton(name);
         Check(button.IsVisibleInTree()&&!button.Disabled,"named button visible: "+name);
         button.GrabFocus();await Frames(1);await KeyPress(Key.Enter);

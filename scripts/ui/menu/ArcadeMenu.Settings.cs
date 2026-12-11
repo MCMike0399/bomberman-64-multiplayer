@@ -143,6 +143,7 @@ public partial class ArcadeMenu
         var help=HintLine(box,()=>"");help.Name="PauseHelp";
         Control[] column=[resume,_pauseFreeCamera,_retryLesson,settings];
         RegisterNavigation("Pause",[],[_pauseLeave,quit],column);
+        Explain(help,resume,"Return to the arena.");
         Explain(help,_pauseFreeCamera,()=>_pauseOnline?"Look around while your bomber stands still.":"Look around the paused arena.");
         Explain(help,_retryLesson,"Restart this lesson.");
         Explain(help,settings,"Sound, display and controls.");
@@ -246,7 +247,7 @@ public partial class ArcadeMenu
         }
     }
 
-    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? lesson=null,bool restoreFocus=false,bool forgePlaytest=false)
+    public void ShowPause(bool online,bool training,bool allowFreeCamera,string? origin,string? lesson=null,bool restoreFocus=false,bool forgePlaytest=false)
     {
         PauseFreeCameraAvailable=allowFreeCamera;
         _pausedTutorial=training?lesson??"free":null;_retryLesson.Visible=training;
@@ -254,7 +255,12 @@ public partial class ArcadeMenu
         _pauseTitle.Text=online?"Game menu":"Paused";
         _pauseLive.Visible=online;
         _pauseOnline=online;
-        _pauseLeaveHelp=forgePlaytest?"Your draft stays in Forge.":training?"Return to lesson select.":online?"Leave this room and return to Online.":"End this battle and return to setup.";
+        _pauseLeaveHelp=forgePlaytest?"Your draft stays in Forge.":training?"Return to lesson select.":online?"Leave this room and return to Online.":origin switch
+        {
+            "Practice"=>"Return to practice setup.",
+            "Setup"=>"End this battle and return to setup.",
+            _=>"End this session and return to mode select.",
+        };
         ShowScreen("Pause",restoreFocus);
     }
 }

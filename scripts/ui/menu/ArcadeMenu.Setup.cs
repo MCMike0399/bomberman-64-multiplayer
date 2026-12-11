@@ -105,7 +105,6 @@ public partial class ArcadeMenu
         // Rules read top to bottom: how a match is won, then who the computer rivals are, then deeper pages.
         var rules=Card(screen,new(786,112),new(570,578));rules.AddThemeConstantOverride("separation",8);
         var rail=StudioTheme.Column(rules,2);
-        GroupLabel(rail,"Match");
         var wins=Dial(rail,"Wins to victory",()=>((int)_wins.Value).ToString(),direction=>_wins.Value=Cycle((int)_wins.Value,direction,1,5));
         var roundTime=Dial(rail,"Normal + sudden",()=>_sudden.ButtonPressed?$@"{TimeSpan.FromSeconds(_rounds.Value-60):m\:ss} + 1:00":TimeSpan.FromSeconds(_rounds.Value).ToString(@"m\:ss"),direction=>_rounds.Value=Cycle((int)_rounds.Value,direction*30,60,300));
         roundTime.Name="Roundtime";_sudden.Toggled+=enabled=>roundTime.Caption=enabled?"Normal + sudden":"Round time";
@@ -120,17 +119,17 @@ public partial class ArcadeMenu
         rail.AddChild(new Control {CustomMinimumSize=new(0,6),MouseFilter=MouseFilterEnum.Ignore});
         // Secondary pages read as one row of links at the foot of the rules.
         var more=new HFlowContainer();more.AddThemeConstantOverride("h_separation",8);rail.AddChild(more);
-        _editPlayers=Link(more,"Change players",()=>Navigation?.Invoke("Roster"));_editPlayers.Name="EditPlayers";
-        _teamSettings=Link(more,"Team Battle · Off",()=>Navigation?.Invoke("Teams"));_teamSettings.Name="TeamBattleSettings";
+        _editPlayers=Link(more,"Players",()=>Navigation?.Invoke("Roster"));_editPlayers.Name="EditPlayers";
+        _teamSettings=Link(more,"Teams · Off",()=>Navigation?.Invoke("Teams"));_teamSettings.Name="TeamBattleSettings";
         var advanced=Link(more,"Advanced",()=>Navigation?.Invoke("Advanced"));advanced.Name="AdvancedSettings";
         rules.AddChild(new Control {SizeFlagsVertical=SizeFlags.ExpandFill,MouseFilter=MouseFilterEnum.Ignore});
-        _setupHint=HintLine(Inset(rules,22),()=>"");
+        _setupHint=HintLine(Inset(rules,22),()=>"",1);
         _notice=StudioTheme.Hint(Inset(rules,22),"",15);
-        Explain(_setupHint,_stageDial,()=>_page=="Setup"?"Confirm to start on this arena.":"");
+        Explain(_setupHint,_stageDial,()=>_page=="Setup"?"Confirm to start on this arena.":_stageDial.Disabled?"The host chooses the next arena.":"Choose the arena.");
         Explain(_setupHint,wins,"Round wins needed to take the match.");
         Explain(_setupHint,roundTime,()=>_sudden.ButtonPressed?"Total round length. The final minute is sudden death.":"Total round length. Time's up ends the round in a draw.");
         Explain(_setupHint,sudden,"The final minute unleashes each arena's own hazard.");
-        Explain(_setupHint,ghosts,"Eliminated bombers return as ghosts that latch onto living rivals.");
+        Explain(_setupHint,ghosts,"Ghosts can grab a rival for a comeback.");
         Explain(_setupHint,bots,"Computer players added to the room.");
         Explain(_setupHint,_cpuLevel,"Applies to every computer rival.");
         Explain(_setupHint,_editPlayers,"Seats, suits and devices.");
@@ -168,7 +167,7 @@ public partial class ArcadeMenu
         _launch.Text=party.PublicRoom?"Starting automatically":leader?"Start Battle":"Waiting for host";
         if(party.PublicRoom)_launch.Disabled=true;
         _rosterSummary.Text=$"Same room  ·  {party.Bots} CPU {(party.Bots==1?"rival":"rivals")}";
-        _teamSettings.Text=(_teams.Enabled ? "Team Battle · On" : "Team Battle · Off");
+        _teamSettings.Text=(_teams.Enabled ? "Teams · On" : "Teams · Off");
         _notice.Text=party.PublicRoom?"The next battle starts automatically when the room is ready.":leader?"Choose an arena and start the next battle with this room.":"The room host chooses the next arena. You stay in the same room.";
         if (party.Alert == RoomAlerts.ServerRestart)
         {
@@ -281,6 +280,18 @@ public partial class ArcadeMenu
     {
         _background.SelectArena(StageIds[_stage.Selected]);
         if(_onlineStage!=null){_onlineStage.StageIndex=_stage.Selected;_onlineStage.QueueRedraw();}
-        _stageDescription.Text=_stage.Selected switch {0=>"Climb the outer walkways. Send a pumped bomb\nover the ledge. Watch the water below.",1=>"An open arena with pillars and breakable blocks.\nFind an escape before lighting the fuse.",2=>"Battle over the sea on three suspended levels.\nUse purple stairs to reach the lower item decks.",4=>"Brave changing winds on a frozen snowfield.\nBreak ice cones. Escape the closing avalanches.",3=>"Rule the castle bridges or fight beneath them.\nFour corner staircases connect both floors.",6=>"Hide normal bombs in the swaying meadow.\nUse the side banks. Dodge falling fireballs.",7=>"Ride the shifting current through the lock.\nDrop when the eye marks your post.",8=>"Battle on a gently rocking pirate deck.\nUse the mast and barrels for cover.",9=>"Slide across glass or brake on rubber treads.\nWhen a beacon lights up, clear its sector.",_=>"Risk the recessed chamber for its eight blocks.\nOnly two stairways lead back to the upper court."};
+        _stageDescription.Text=_stage.Selected switch
+        {
+            0=>"Throw bombs from the walkways above the rising water.",
+            1=>"Break cover to open routes between the pillars.",
+            2=>"Purple stairs connect three decks over the sea.",
+            3=>"Four corner staircases lead up to the castle bridges.",
+            4=>"Watch the wind and escape the closing avalanches.",
+            5=>"Two stairways lead out of the sunken chamber.",
+            6=>"The tall grass hides bombs.",
+            7=>"Drop from your post as the canal current shifts.",
+            8=>"Take cover behind barrels on the rocking deck.",
+            _=>"Brake on rubber and clear the beacon’s sector.",
+        };
     }
 }

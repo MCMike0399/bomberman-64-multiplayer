@@ -49,6 +49,15 @@ public partial class PlaytestDriver
             menu.ShowResults(null,result);await Frames(20);
             AuditStandings(names.Length);
             await Capture($"ui-results-{names.Length}");
+            if(names.Length==8)
+            {
+                menu.ShowResults(null,result,party:true);await Frames(3);
+                var status=(Label)_root.FindChild("ResultsStatus",true,false)!;
+                var board=(Control)_root.FindChild("StandingsBoard",true,false)!;
+                Check(status.IsVisibleInTree()&&NamedButton("ResultsContinue").Disabled&&
+                    !status.GetGlobalRect().Intersects(board.GetGlobalRect()),"online standings show the waiting message clear of the eight-player board");
+                await Capture("ui-results-waiting");
+            }
         }
         _root.Navigate("Modes");await Frames(3);
     }
