@@ -1,16 +1,16 @@
 {
   "schemaVersion": 1,
   "producer": {
-    "sourceRevision": "444b1d189375265df7f585020466629b85e8a4f8",
+    "sourceRevision": "56fd3c86e1f230c3ff2f86337d429f178978faeb",
     "platform": "macOS",
     "engine": "ed1daf0bf001b61586d9930840f2f1394092c079"
   },
   "sourceFiles": {
-    "scripts/arena/models/BomberModel.cs": "d6ac4de027aeda924d022c6a874fd7f7938f283b758142740364891d6005d803",
+    "scripts/arena/models/BomberModel.cs": "48d0985287d051171302806c5d57f69fcd53a992e21d4428e57c17a446e3b944",
     "scripts/arena/models/BomberModel.Mishaps.cs": "63a4349d7180f5332b8b33bbc67148eee9dc9d4f3d40d67f6f0b60d32477bb0b",
     "scripts/arena/models/BomberMeshLibrary.cs": "35336275bc2891f2e0e25260cd0f265f9d292ede52a985940519f3a0453fbf37"
   },
-  "librarySha256": "020ee8f982b00edb29b3a61c07a365bb65b550024c0dc7b66c0542b20e09a424",
+  "librarySha256": "3122ae38014dbf3bc070b7a425cbcd6c7fec1156a747494e9aff08a5bcce7a93",
   "meshes": [
     {
       "key": "eye-left",
