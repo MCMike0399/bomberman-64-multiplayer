@@ -104,6 +104,7 @@ public partial class ArcadeMenu
         _stage.ItemSelected+=_=>UpdateStageDescription();
         // Rules read top to bottom: how a match is won, then who the computer rivals are, then deeper pages.
         var rules=Card(screen,new(786,112),new(570,578));rules.AddThemeConstantOverride("separation",8);
+        rules.GetParent().Name="MatchRulesCard";
         var rail=StudioTheme.Column(rules,2);
         var wins=Dial(rail,"Wins to victory",()=>((int)_wins.Value).ToString(),direction=>_wins.Value=Cycle((int)_wins.Value,direction,1,5));
         var roundTime=Dial(rail,"Normal + sudden",()=>_sudden.ButtonPressed?$@"{TimeSpan.FromSeconds(_rounds.Value-60):m\:ss} + 1:00":TimeSpan.FromSeconds(_rounds.Value).ToString(@"m\:ss"),direction=>_rounds.Value=Cycle((int)_rounds.Value,direction*30,60,300));
@@ -125,7 +126,7 @@ public partial class ArcadeMenu
         rules.AddChild(new Control {SizeFlagsVertical=SizeFlags.ExpandFill,MouseFilter=MouseFilterEnum.Ignore});
         _setupHint=HintLine(Inset(rules,22),()=>"",1);
         _notice=StudioTheme.Hint(Inset(rules,22),"",15);
-        Explain(_setupHint,_stageDial,()=>_page=="Setup"?"Confirm to start on this arena.":_stageDial.Disabled?"The host chooses the next arena.":"Choose the arena.");
+        Explain(_setupHint,_stageDial,()=>_page=="Setup"?"Confirm to start on this arena.":"Choose the arena.");
         Explain(_setupHint,wins,"Round wins needed to take the match.");
         Explain(_setupHint,roundTime,()=>_sudden.ButtonPressed?"Total round length. The final minute is sudden death.":"Total round length. Time's up ends the round in a draw.");
         Explain(_setupHint,sudden,"The final minute unleashes each arena's own hazard.");
@@ -168,7 +169,7 @@ public partial class ArcadeMenu
         if(party.PublicRoom)_launch.Disabled=true;
         _rosterSummary.Text=$"Same room  ·  {party.Bots} CPU {(party.Bots==1?"rival":"rivals")}";
         _teamSettings.Text=(_teams.Enabled ? "Teams · On" : "Teams · Off");
-        _notice.Text=party.PublicRoom?"The next battle starts automatically when the room is ready.":leader?"Choose an arena and start the next battle with this room.":"The room host chooses the next arena. You stay in the same room.";
+        _notice.Text=party.PublicRoom?"The next battle starts automatically.":leader?"Choose the next arena for this room.":"The host chooses the next arena.";
         if (party.Alert == RoomAlerts.ServerRestart)
         {
             _launch.Text = "Battle paused";

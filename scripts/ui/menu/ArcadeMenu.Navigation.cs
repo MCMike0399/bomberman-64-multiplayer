@@ -84,8 +84,8 @@ public partial class ArcadeMenu
             var links=columns[1].Where(control=>control is not ArcadeRuleDial).ToArray();
             var lastRule=columns[1].LastOrDefault(control=>control is ArcadeRuleDial);
             for(int i=0;i<links.Length;i++)
-                Neighbors(links[i],lastRule??_stageDial,_launch,
-                    i>0?links[i-1]:_stageDial,links[Math.Min(i+1,links.Length-1)]);
+                Neighbors(links[i],lastRule??(CanFocus(_stageDial)?_stageDial:links[i]),CanFocus(_launch)?_launch:links[i],
+                    i>0?links[i-1]:CanFocus(_stageDial)?_stageDial:links[i],links[Math.Min(i+1,links.Length-1)]);
         }
     }
 

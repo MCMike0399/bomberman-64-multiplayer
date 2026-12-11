@@ -25,6 +25,7 @@ public partial class ArcadeMenu
         // Room closures and lost connections explain why Map Select is unavailable; they stay visible regardless of focus.
         _resultStatus=StudioTheme.Text(screen,"",19,StudioTheme.Butter);_resultStatus.Name="ResultsStatus";
         _resultStatus.Position=new(625,558);_resultStatus.Size=new(690,80);_resultStatus.HorizontalAlignment=HorizontalAlignment.Center;
+        _resultStatus.MaxLinesVisible=2;_resultStatus.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
         _resultStatus.AutowrapMode=TextServer.AutowrapMode.WordSmart;_resultStatus.VerticalAlignment=VerticalAlignment.Center;_resultStatus.Visible=false;
         var body=StudioTheme.Row(_results,55);body.SizeFlagsVertical=SizeFlags.ExpandFill;
         var champion=StudioTheme.Column(body,0);champion.CustomMinimumSize=new(475,0);
@@ -164,7 +165,7 @@ public partial class ArcadeMenu
         _results.GetNode<Label>("Standings").Text=text;
         // A disabled Map Select cannot take focus or show help, so the status line says why it is waiting.
         string? status=warning??(party?"The next arena picker opens after the standings.":null);
-        _resultStatus.Text=status??"";_resultStatus.Visible=status is not null;
+        _resultStatus.TooltipText=status??"";_resultStatus.Text=status??"";_resultStatus.Visible=status is not null;
         _resultStatus.AddThemeColorOverride("font_color",warning is null?StudioTheme.CreamSoft:StudioTheme.Butter);
         _resultForge=forgePlaytest;
         ShowScreen("Results");
