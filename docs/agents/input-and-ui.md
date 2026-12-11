@@ -366,8 +366,8 @@ board outlines the reflected cell before painting. Drag across the board, or
 hold confirm while moving, to group a stroke into one undo step. The palette
 and board share tool pictograms. The selected tool has a name and only its
 applicable settings are shown. Open the question-mark button or press F1 for
-the control guide and icon legend. The header shows saved state. Undo and redo
-counts are available in their tooltips. On a mapped controller the top face button
+the control guide and icon legend. The header names the focused icon and shows saved state. Hover over the saved
+state to see the undo and redo counts. On a mapped controller the top face button
 undoes and the left face button redoes.
 Paint from the left
 palette with a click or focus the board and use WASD or arrows and Enter/Space.

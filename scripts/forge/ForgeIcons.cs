@@ -148,7 +148,7 @@ public static class ForgeIcons
             c.DrawRect(step, i <= tier ? Ink : new Color(Ink, .35f), false, line);
         }
     }
-    /// <summary>A 4×4 grid with the painted cell and, when mirrored, its reflection across a butter line.</summary>
+    /// <summary>A 4×4 grid with the painted cell and, when mirrored, its reflection across the mirror axis.</summary>
     public static void Symmetry(CanvasItem c, Vector2 center, float s, ForgeSymmetry symmetry)
     {
         float cell = s * .44f, line = Math.Max(1.5f, s * .06f);

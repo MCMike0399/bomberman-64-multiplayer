@@ -157,6 +157,11 @@ public partial class PlaytestDriver
             Check(board.Document.Map.Cells[16].Prop == ForgeProp.Crate, "controller redo restores the crate");
             await PadTap(JoyButton.RightShoulder);
             Check(NamedButton("ForgeTool").HasFocus(), "a controller can leave the board for the palette");
+            var caption = ControlNamed<Label>("ForgeFocusCaption");
+            Check(caption.Text.Contains("Crate", StringComparison.Ordinal), "controller focus identifies the active paint tool");
+            await PadTap(JoyButton.RightShoulder);
+            Check(caption.Text.Contains("Survival", StringComparison.Ordinal), "controller focus identifies the mode icon");
+            await PadTap(JoyButton.LeftShoulder);
             await PadTap(JoyButton.DpadLeft);
             Check(ControlNamed<ForgeChoice>("ForgeTool").Selected == 4, "mapped D-pad adjusts the inline palette choice");
             await PadTap(JoyButton.DpadRight);

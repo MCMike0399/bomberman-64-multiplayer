@@ -22,6 +22,7 @@ public partial class ForgeEditor : Control
     private readonly List<ForgeLibraryEntry> _listed = new();
     private ForgeBoard _board = null!;
     private Label _status = null!, _libraryStatus = null!, _inspect = null!, _emptyLibrary = null!;
+    private Label _focusCaption = null!;
     private Label _saveState = null!, _hint = null!, _toolName = null!, _layoutHint = null!;
     private Panel _boardPlate = null!, _palettePlate = null!, _rulesPlate = null!;
     private Control _paletteArea = null!, _rulesArea = null!, _actions = null!, _help = null!;
@@ -103,7 +104,7 @@ public partial class ForgeEditor : Control
         _layout = Option(layoutColumn, "ForgeLayout", "Empty", "Crossroads", "Courtyard");
         _layoutHint = LabelAt(layoutColumn, "", 16); _layoutHint.AutowrapMode = TextServer.AutowrapMode.WordSmart;
         _layout.SelectionChanged += ShowLayoutHint; ShowLayoutHint();
-        var canvasHelp = StudioTheme.Hint(_libraryPane, "Every layout keeps a fixed perimeter wall. Choose 9–21 cells per side.", 15);
+        var canvasHelp = StudioTheme.Hint(_libraryPane, "9–21 cells per side.\nThe outer wall is fixed.", 15);
         Place(canvasHelp, 974, 470, 386, 80);
         _libraryStatus = LabelAt(_libraryPane, "", 17); _libraryStatus.Name = "ForgeLibraryStatus"; _libraryStatus.AutowrapMode = TextServer.AutowrapMode.WordSmart; Place(_libraryStatus, 76, 784, 1100, 65);
         var newButton = ButtonAt(_libraryPane, "ForgeNew", "New creation", NewDraft); Place(newButton, 76, 705, 230, 52);
@@ -113,6 +114,9 @@ public partial class ForgeEditor : Control
 
         _editorPane = new Control { Name = "ForgeDraft" }; AddChild(_editorPane); _editorPane.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect); _editorPane.Visible = false;
         var heading = StudioTheme.Heading(_editorPane, "FORGE", 34); Place(heading, 48, 24, 400, 50);
+        _focusCaption = LabelAt(_editorPane, "", 18); _focusCaption.Name = "ForgeFocusCaption";
+        _focusCaption.HorizontalAlignment = HorizontalAlignment.Center;
+        Place(_focusCaption, 310, 34, 650, 32);
         _saveState = LabelAt(_editorPane, "", 17); _saveState.Name = "ForgeSaveState"; _saveState.HorizontalAlignment = HorizontalAlignment.Right; _saveState.MouseFilter = MouseFilterEnum.Pass; Place(_saveState, 640, 34, 748, 32);
         _palettePlate = Backplate(_editorPane, 32, 92, 254, 718); _boardPlate = Backplate(_editorPane, 296, 92, 676, 676); _rulesPlate = Backplate(_editorPane, 982, 92, 426, 718);
         _board = new ForgeBoard(); _editorPane.AddChild(_board); Place(_board, 310, 104, 650, 652); _board.PaintRequested += Paint; _board.CursorChanged += Inspect;
@@ -179,6 +183,8 @@ public partial class ForgeEditor : Control
         var discard = ButtonAt(row, "ForgeDiscard", "Discard", () => { _confirm.Visible = false; var action = _afterDiscard; _afterDiscard = null; action?.Invoke(); });
         _keep.FocusNext = _keep.FocusPrevious = _keep.GetPathTo(discard);
         discard.FocusNext = discard.FocusPrevious = discard.GetPathTo(_keep);
+        foreach (var choice in new ForgeChoice[] { _tool, _tier, _direction, _seat, _symmetry, _mode, _difficulty })
+            choice.SelectionChanged += () => { if (choice.HasFocus()) _focusCaption.Text = choice.AccessibilityName; };
         ShowToolSettings(); ShowHint(); Hook();
         return _libraryPane;
     }
@@ -295,6 +301,7 @@ public partial class ForgeEditor : Control
     {
         if (_draft == null || !IsVisibleInTree()) return;
         bool Within(Control area) => focus == area || area.IsAncestorOf(focus);
+        _focusCaption.Text = focus == _board || Within(_help) || Within(_confirm) ? "" : focus.AccessibilityName;
         Highlight(_boardPlate, focus == _board);
         Highlight(_palettePlate, Within(_paletteArea));
         Highlight(_rulesPlate, Within(_rulesArea));
@@ -515,6 +522,7 @@ public partial class ForgeEditor : Control
         if (!IsVisibleInTree() || _draft == null || _confirm.Visible || _help.Visible || e is not InputEventJoypadButton { Pressed: true } button) return;
         if (button.ButtonIndex is JoyButton.Y or JoyButton.X)
         {
+            if (ControllerHub.Current?.Devices.Any(pad => pad.Mapped && pad.Device.RuntimeId == button.Device) != true) return;
             if (button.ButtonIndex == JoyButton.Y) Undo(); else Redo();
             GetViewport().SetInputAsHandled();
             return;
