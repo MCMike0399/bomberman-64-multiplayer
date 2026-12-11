@@ -26,21 +26,24 @@ public partial class PlaytestDriver
         await Capture("finish-match-results");
         var preview=_root.FindChild("WinnerPreview",true,false)!;
         var champion=preview.FindChildren("*","",true,false).OfType<BomberModel>().Single();
-        int hops=0;bool airborne=false,rootStayedOnDais=true;
+        int hops=0;bool planted=true,rootStayedOnDais=true;
         for(int i=0;i<110;i++)
         {
             await Frames(1);
             rootStayedOnDais&=champion.Position.IsZeroApprox();
-            bool lifted=BootsLifted(champion);
-            if(lifted&&!airborne)
+            if(planted&&BootsLifted(champion))
             {
                 hops++;
-                if(hops==1)await Capture("finish-results-hop",0);
+                planted=false;
+                if(hops<=2)await Capture(hops==1?"finish-results-hop":"finish-results-next-hop",0);
             }
-            if(i==24)await Capture("finish-results-cheer",0);
-            airborne=lifted;
+            if(!planted&&BootsPlanted(champion))
+            {
+                planted=true;
+                if(hops==1)await Capture("finish-results-landing",0);
+            }
         }
-        Check(hops==2&&rootStayedOnDais,"Results repeats the hop twice with a planted dais anchor");
+        Check(hops>=4&&rootStayedOnDais,$"Results keeps hopping from the same dais anchor ({hops} hops)");
         _root.Back();await Frames(3);
 
         _root.StartLocal(new SessionSettings(Bots:0,Wins:1,Ghosts:false,SuddenDeath:false),2);
@@ -140,14 +143,25 @@ public partial class PlaytestDriver
             await Frames(7);
             Check(actor.WalkCompression>.06f&&BootsPlanted(actor),"winner lands into a squash for "+label);
             await Capture("finish-"+label+"-after-blast",0);
-            await Frames(8);await Capture("finish-"+label+"-cheer",0);
-            await Frames(18);Input(1,default);
-            Check(_root.ScreenName=="Match"&&State.GetProperty("phase").GetInt32()==3,"finish remains visible after 1.4 seconds for "+label);
+            int moreHops=0;bool planted=true,sameAnchor=true;
+            for(int frame=0;frame<45;frame++)
+            {
+                await Frames(1);
+                sameAnchor&=actor.Position.IsEqualApprox(anchor);
+                if(planted&&BootsLifted(actor))
+                {
+                    moreHops++;planted=false;
+                    if(moreHops==1)await Capture("finish-"+label+"-next-hop",0);
+                }
+                if(BootsPlanted(actor))planted=true;
+            }
+            Input(1,default);
+            Check(_root.ScreenName=="Match"&&State.GetProperty("phase").GetInt32()==3,"finish remains visible through the repeated hops for "+label);
+            Check(moreHops>=2&&sameAnchor,$"arena winner keeps hopping at the same anchor for {label} ({moreHops} more hops)");
             Check(Math.Abs(finishedClock.Fuse-remaining/roundDuration)<.0001f&&!finishedClock.BurstVisible,
                 "the frozen HUD fuse stays unchanged through the finish announcement for "+label);
             var still=State.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==winner.GetProperty("id").GetString());
             Check(still.GetProperty("x").GetSingle()==winner.GetProperty("x").GetSingle()&&State.GetProperty("bombs").GetArrayLength()==0,"movement and bomb inputs cannot alter finished "+label);
-            Check(BootsPlanted(actor)&&Math.Abs(actor.WalkCompression)<.025f&&actor.Position.IsEqualApprox(anchor),"arena celebration settles back at the same anchor for "+label);
             Check(_root.BattleAudio.Counts.GetValueOrDefault("round-win")==cues+1,"repeated finish snapshots play one fanfare for "+label);
             int played=BlastEffects()-blastEffects;
             Check(played==1&&Presentation.GetProperty("explosions").GetArrayLength()==0,$"deciding blast expires without replay during {label} (played {played} times)");

@@ -4,6 +4,7 @@ using System.Text.Json;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 using Bomber.Game.Simulation.Stages;
+using Bomber.Game.Simulation.State;
 using static BlastCircuit.Rendering.ArtGeometry;
 using BlastCircuit.Arena.Effects;
 using BlastCircuit.Arena.Models;
@@ -22,9 +23,15 @@ public partial class ArenaView
         if(PrimeFirstUseGeometry)PrimeInArena();
         _snapshotTick=tick<0?_snapshotTick+2:tick;
         int round=(int)F(data,"round");
-        if(round!=_lastRound){_lastRound=round;_wasHurry=false;_pickups.Clear();}
+        if(round!=_lastRound)
+        {
+            _lastRound=round;_wasHurry=false;_pickups.Clear();
+            foreach(var entity in _entities.Values)
+                if(entity is BomberModel model)model.StopVictory();
+        }
         bool eventsAvailable=data.TryGetProperty("events",out _);
-        bool hurry=(int)F(data,"phase")==2;
+        var phase=(RoundPhase)F(data,"phase");
+        bool hurry=phase==RoundPhase.Hurry;
         if(!eventsAvailable&&hurry&&!_wasHurry)_audio.Hurry();_wasHurry=hurry;
         if(data.TryGetProperty("waterLevel",out var water))_terrain.SetWaterLevel(water.GetSingle());
         string encoding=data.GetProperty("softBlocks").GetString()!;
@@ -185,7 +192,7 @@ public partial class ArenaView
         }
         _staleEntities.Clear();
         UpdateThrowPreviews(data,_softBlockBits);
-        Present(_presentation.Read(data));
+        Present(_presentation.Read(data),phase);
         if(data.TryGetProperty("blizzard",out var weather))_terrain.SetBlizzard(weather);
         if(data.TryGetProperty("gutter",out var current))_terrain.SetGutter(current);
         _terrain.SetSeaSurge(data.TryGetProperty("seaSurge",out var surge)?surge:default);
