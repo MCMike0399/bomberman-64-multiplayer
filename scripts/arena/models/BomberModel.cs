@@ -27,9 +27,11 @@ public partial class BomberModel : Node3D
     private float _dropPulse;
     public float PlacementPose=>_dropPulse;
     private float _time,_walkPhase,_speed,_carryBlend,_pumpPulse,_throwPulse,_kickPulse,_liftPulse,_deathPulse;
-    internal const float VictoryDuration=1.42f;
-    private float _victoryAge=VictoryDuration;
-    internal bool VictoryActive=>_victoryAge<VictoryDuration;
+    private const float VictoryHopPeriod=.75f;
+    private float? _victoryAge;
+    internal bool VictoryActive=>_victoryAge.HasValue;
+    internal void StartVictory()=>_victoryAge=0;
+    internal void StopVictory()=>_victoryAge=null;
     private int _charge;
     private readonly ArtMaterials _art;
     private readonly List<MeshInstance3D> _suitParts=[],_torsoParts=[];
@@ -110,7 +112,6 @@ public partial class BomberModel : Node3D
             case "knockdown":case "player-land":_impactPulse=1;break;
             case "recover":case "player-release":_recoverPulse=1;break;
             case "player-grab":_liftPulse=1;break;
-            case "win":case "victory":_victoryAge=0;break;
         }
     }
     public BomberModel(ArtMaterials art,Color color,string name)
@@ -425,33 +426,32 @@ public partial class BomberModel : Node3D
     }
     private float ApplyVictoryPose(float dt)
     {
-        if(!VictoryActive)return 0;
-        _victoryAge=Mathf.Min(VictoryDuration,_victoryAge+dt);
+        if(_victoryAge is not float age)return 0;
+        _victoryAge=age=(age+dt)%VictoryHopPeriod;
         if(_ghost||_downBlend>=1)return 0;
 
-        // A planted load, a quick hop, then a landing squash and one right-hand cheer.
+        // Each hop lands and releases its squash before the next takeoff.
         float weight=(1-_downBlend)*(1-_speed);
-        float squat=(Beat(0,.10f,.11f,.21f)+.85f*Beat(.54f,.60f,.62f,.75f))*weight;
-        float flight=Mathf.Clamp((_victoryAge-.20f)/.35f,0,1);
+        float squat=(Beat(0,.10f,.11f,.21f)+.85f*Beat(.54f,.60f,.62f,VictoryHopPeriod))*weight;
+        float flight=Mathf.Clamp((age-.20f)/.35f,0,1);
         float hop=.27f*4*flight*(1-flight)*weight;
-        float cheer=Beat(.10f,.33f,.42f,.64f)*weight;
-        float salute=Beat(.64f,.82f,1.10f,VictoryDuration)*weight;
+        float armSwing=Beat(.10f,.33f,.42f,.64f)*weight;
 
         _body.Position+=Vector3.Up*hop;
         var squash=new Vector3(1+squat*.06f,1-squat*.14f,1+squat*.06f);
         _body.Scale*=squash;
         _head.Scale/=squash;
-        _upperBody.Rotation+=new Vector3(squat*.25f-cheer*.08f,salute*.16f,-salute*.13f);
-        _head.Rotation+=new Vector3(-squat*.13f+cheer*.08f,-salute*.16f,salute*.11f);
+        _upperBody.Rotation+=new Vector3(squat*.25f-armSwing*.08f,0,0);
+        _head.Rotation+=new Vector3(-squat*.13f+armSwing*.08f,0,0);
 
         // An accepted carry keeps both mitts on their grip while the body celebrates.
         float hands=_carrying?0:1-_carryBlend;
-        _leftArm.Rotation+=new Vector3(squat*.25f-cheer*.45f-salute*.19f,0,-cheer*1.64f+salute*.15f)*hands;
-        _rightArm.Rotation+=new Vector3(squat*.25f-cheer*.45f-salute*.93f,0,cheer*1.64f+salute*1.55f)*hands;
+        _leftArm.Rotation+=new Vector3(squat*.25f-armSwing*.45f,0,-armSwing*1.64f)*hands;
+        _rightArm.Rotation+=new Vector3(squat*.25f-armSwing*.45f,0,armSwing*1.64f)*hands;
         return hop;
 
         float Beat(float start,float rise,float fall,float end) =>
-            Mathf.SmoothStep(start,rise,_victoryAge)*(1-Mathf.SmoothStep(fall,end,_victoryAge));
+            Mathf.SmoothStep(start,rise,age)*(1-Mathf.SmoothStep(fall,end,age));
     }
     private static float Bounce(float beat)
     {

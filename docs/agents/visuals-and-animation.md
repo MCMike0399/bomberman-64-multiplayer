@@ -136,12 +136,13 @@ ID while snapshots still advertise it, including during the frozen finish.
 The `round-ending` journey checks that a deciding bomb plays once and fades
 during both round and match announcements.
 
-Victory uses the shared bomber rig. The arena plays one planted crouch, hop,
-landing and one-handed cheer for the accepted winner. Results repeats that
-move with a short rest and no idle hover over the dais. The clip leaves the
-gameplay root and leg geometry unchanged. A carrying winner keeps both hands
-on the grip. Use `round-ending` for the battle and dais poses, `reticle` for a carried bomb, and
-`results` for the CPU winner's suit and Results navigation.
+Victory uses the shared bomber rig. The accepted winner loops a planted crouch,
+hop and landing with no separate salute. The arena clears the loop for the next
+round. The Results winner keeps hopping from the same dais with no idle hover.
+The loop leaves the gameplay root and leg geometry unchanged. A carrying winner
+keeps both hands on the grip. Use `round-ending` for the battle and dais poses,
+`reticle` for a carried bomb, and `results` for the CPU winner's suit and Results
+navigation.
 
 ## Free Camera
 
