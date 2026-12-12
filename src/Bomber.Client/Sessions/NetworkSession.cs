@@ -72,6 +72,20 @@ public sealed partial class NetworkSession : ISession
     public PartyStatus? Party => Volatile.Read(ref _party);
     public RoomMessage? LatestRoomMessage => Volatile.Read(ref _roomMessage);
     public bool IsLeader => Party is { LeaderId: not null } party && party.LeaderId == PlayerId;
+    private long _nextChat;
+    public bool TrySendChat(string text)
+    {
+        if (Status != "Connected" || Party?.Chat != true || !RoomChat.Valid(text)) return false;
+        lock (_inputGate)
+        {
+            long now = Environment.TickCount64;
+            if (now < _nextChat) return false;
+            _nextChat = now + 1000;
+            QueueControl("room.chat", new { text });
+            return true;
+        }
+    }
+
     public void RequestStart() { if (IsLeader && Party is {CanStart:true,PublicRoom:false}) Interlocked.Exchange(ref _startPending, 1); }
     public void ReleaseInputs()
     {

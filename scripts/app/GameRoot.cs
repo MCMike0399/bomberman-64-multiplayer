@@ -74,6 +74,7 @@ public partial class GameRoot : Node3D
         {
             if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
             _screenName=value;
+            if (EditingChat && !ChatAvailable) CloseChat(restore: false);
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
             _arena?.SetBattleActive(value=="Match",value==FreeCameraScreen&&_session is NetworkSession);
             if(_performanceBar!=null)_performanceBar.Visible=_preferences.PerformanceMetrics&&value!=FreeCameraScreen;
@@ -360,6 +361,9 @@ public partial class GameRoot : Node3D
     }
     public override void _Input(InputEvent @event)
     {
+        if (_preparingGraphics && EditingChat) { GetViewport().SetInputAsHandled(); return; }
+        if (ChatInput(@event)) { GetViewport().SetInputAsHandled(); return; }
+        if (EditingChat) return;
         if(@event is InputEventKey {Pressed:true,Echo:false,Keycode:Key.F3,AltPressed:false,CtrlPressed:false,MetaPressed:false,ShiftPressed:false})
         {
             _menu.ConfigurePerformanceMetrics(!_preferences.PerformanceMetrics);SavePreferences();
@@ -409,7 +413,7 @@ public partial class GameRoot : Node3D
     }
     public override void _UnhandledInput(InputEvent @event)
     {
-        if(_preparingGraphics||ScreenName==FreeCameraScreen||_menu.HasOpenPopup)return;
+        if(EditingChat||_preparingGraphics||ScreenName==FreeCameraScreen||_menu.HasOpenPopup)return;
         bool start=@event is InputEventJoypadButton {Pressed:true,ButtonIndex:JoyButton.Start};
         bool cancel=@event is InputEventKey {Pressed:true,Echo:false,Keycode:Key.Escape}
             || (ScreenName!="Controls"&&(ScreenName!="Match"||_tutorialLessonId is not null&&_tutorialHud.Finished)&&@event.IsActionPressed("ui_cancel"));
@@ -532,7 +536,7 @@ public partial class GameRoot : Node3D
         var session=_session;if(session==null)return;
         if(session is NetworkSession reconnecting&&reconnecting.ConnectionGeneration!=_networkGeneration)
         {_networkGeneration=reconnecting.ConnectionGeneration;_fixtureInputPublication.Invalidate();session.ReleaseInputs();ControllerHub.Current.RearmControls();}
-        bool takesInput = ScreenName=="Match" && !_preparingStageForPlay && !(_tutorialLessonId is not null && _tutorialHud.Finished);
+        bool takesInput = ScreenName=="Match" && !EditingChat && !_preparingStageForPlay && !(_tutorialLessonId is not null && _tutorialHud.Finished);
         var previewSession = PreviewOnlineMovement && takesInput &&
             session is NetworkSession { Party: { Hosting: "cluster", Phase: "playing" }, Status: "Connected", ConnectionNotice: null } dedicated
             ? dedicated : null;
@@ -564,6 +568,7 @@ public partial class GameRoot : Node3D
                     LatestState=data.Clone();SnapshotCount++;ApplyStageLighting();_arena.State(data,envelope.TryGetProperty("k",out var stateTick)&&stateTick.ValueKind==JsonValueKind.Number?stateTick.GetInt64():-1);_hud.State(data,(session as NetworkSession)?.PlayerId);TutorialState(data);
                     if(ScreenName=="Lobby")EnterMatch();
                     break;
+                case "room.chat": ReceiveChat(data); break;
                 case "party.status":
                     LatestParty=data.Clone();
                     var party=PartyStatus.Parse(data);_menu.ShowParty(data,(session as NetworkSession)?.PlayerId);
@@ -614,6 +619,7 @@ public partial class GameRoot : Node3D
         if(session is NetworkSession networkHealth&&networkHealth.ConnectionNotice is {} notice)connection=notice;
         var roomMessage = (session as NetworkSession)?.LatestRoomMessage;
         UpdateRoomMessages(!session.IsEnded || roomMessage?.Code == RoomAlerts.Restarting ? roomMessage : null);
+        UpdateChat();
         _hud.Connection(connection,session.JoinCode,_practice);_menu.UpdateConnection(session.Status);
         if(session.IsEnded&&session.Status.StartsWith("Error",StringComparison.Ordinal)&&ScreenName!="Results")
         {_router.EnterSession("Results");ScreenName="Results";_hud.Visible=false;_menu.Visible=true;_menu.ShowResults(LatestState,JsonSerializer.SerializeToElement(new {reason=session.Status}));}
@@ -632,6 +638,7 @@ public partial class GameRoot : Node3D
         };
         _roomMessages.AddThemeStyleboxOverride("panel", ArcadeTheme.Panel(ArcadeTheme.Night, ArcadeTheme.Gold, 2, 12, 10));
         layer.AddChild(_roomMessages);
+        BuildChat(layer);
         var lines = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _roomMessages.AddChild(lines);
         ArcadeTheme.Text(lines, "Server", 15, ArcadeTheme.Gold).MouseFilter = Control.MouseFilterEnum.Ignore;
