@@ -54,6 +54,40 @@ public partial class TempleStageView : Node3D
     private readonly Vector2[] _cutawayBounds = new Vector2[8];
     private int _cutawayCount;
     private static Shader? _castleFloorShader;
+
+    // Implicit string conversions allocate a native name wrapper on every uniform write.
+    private static class Uniform
+    {
+        public static readonly StringName AmbientClock=new("ambient_clock");
+        public static readonly StringName CourtCutawayEye=new("court_cutaway_eye"),
+            CourtCutaways=new("court_cutaways"),
+            CutawayBounds=new("cutaway_bounds"),
+            CourtCutawayCount=new("court_cutaway_count");
+        public static readonly StringName ShipInverse=new("ship_inverse"),
+            ShipRoll=new("ship_roll"),
+            SwellClock=new("swell_clock"),
+            WakeClock=new("wake_clock"),
+            LifeClock=new("life_clock");
+        public static readonly StringName WeatherClock=new("weather_clock"),
+            Wind=new("wind"),
+            AcceptedWind=new("accepted_wind");
+        public static readonly StringName WaterClock=new("water_clock"),
+            ReservoirClock=new("reservoir_clock"),
+            RaceClock=new("race_clock"),
+            OrbitClock=new("orbit_clock");
+        public static readonly StringName Current=new("current"),
+            CurrentClock=new("current_clock"),
+            Flow=new("flow"),
+            DistanceTravelled=new("distance_travelled");
+        public static readonly StringName SwimPhase=new("swim_phase"),
+            Brace=new("brace"),
+            ZoneSize=new("zone_size"),
+            Inward=new("inward"),
+            Impact=new("impact"),
+            Blast=new("blast"),
+            Progress=new("progress");
+    }
+
     // One Shader per constant stage source, as the shared ArtMaterials shaders do.
     // Rebuilding an arena then reuses compiled shader variants and pipelines
     // instead of compiling and freeing new ones each match. Main thread only.
@@ -238,15 +272,18 @@ public partial class TempleStageView : Node3D
             if (!_castle) _cutawayBounds[count] = new((intoView * center).Z, bomber.GlobalPosition.Y + .05f);
             if (++count == _cutawayOpenings.Length) break;
         }
+        // Pack once per camera update. All materials use the same openings this frame.
+        using var openings = count > 0 ? Variant.From(_cutawayOpenings) : default;
+        using var bounds = count > 0 && !_castle ? Variant.From(_cutawayBounds) : default;
         foreach (var material in _cutawayMaterials)
         {
             if (count > 0)
             {
-                material.SetShaderParameter("court_cutaway_eye", pose.Origin);
-                material.SetShaderParameter("court_cutaways", _cutawayOpenings);
-                if (!_castle) material.SetShaderParameter("cutaway_bounds", _cutawayBounds);
+                material.SetShaderParameter(Uniform.CourtCutawayEye, pose.Origin);
+                material.SetShaderParameter(Uniform.CourtCutaways, openings);
+                if (!_castle) material.SetShaderParameter(Uniform.CutawayBounds, bounds);
             }
-            if (count != _cutawayCount) material.SetShaderParameter("court_cutaway_count", count);
+            if (count != _cutawayCount) material.SetShaderParameter(Uniform.CourtCutawayCount, count);
         }
         _cutawayCount = count;
     }
