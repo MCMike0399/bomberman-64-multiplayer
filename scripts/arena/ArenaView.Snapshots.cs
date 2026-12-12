@@ -144,7 +144,11 @@ public partial class ArenaView
             }
         }
         _snapshotHazards.Clear();
-        bool live=phase is RoundPhase.Fight or RoundPhase.Hurry;
+        // Lessons can freeze the deciding blast without leaving Fight.
+        bool lessonFinished=data.TryGetProperty("tutorial",out var lesson)&&lesson.ValueKind==JsonValueKind.Object&&
+            (lesson.TryGetProperty("failed",out var failed)&&failed.ValueKind==JsonValueKind.True||
+             lesson.TryGetProperty("complete",out var complete)&&complete.ValueKind==JsonValueKind.True);
+        bool live=(phase is RoundPhase.Fight or RoundPhase.Hurry)&&!lessonFinished;
         foreach(var h in data.GetProperty("hazards").EnumerateArray())
         {
             string id=h.GetProperty("id").GetString()!;

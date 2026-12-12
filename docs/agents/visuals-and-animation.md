@@ -134,8 +134,8 @@ animation assertion pass while the visible player remains wrong.
 During Fight and Hurry, an explosion animates up to one snapshot interval
 ahead of its accepted age. Keep the danger shell visible until the hazard
 disappears, even across a local pause or delayed snapshot. The first safe
-snapshot starts cosmetic vapor. At round end the render clock runs freely
-so the deciding blast can fade while the final snapshot is frozen.
+snapshot starts cosmetic vapor. When a round ends or a tutorial succeeds
+or fails, the deciding blast can fade while the final snapshot is frozen.
 The arena remembers its hazard ID while snapshots still advertise it.
 The `round-ending` journey checks that a deciding bomb plays once and fades
 during both round and match announcements.
