@@ -299,6 +299,11 @@ adjust focused dials and sliders. Dials keep their Confirm prompt because
 the arena selector can launch a match. The `ui-layout` journey covers the
 shortcut return through Updates.
 
+Lobby rows follow player IDs and render in slot order. Keep each player's
+3D portrait alive across roster and party updates. Rebuilding all eight
+viewports for every status can stall the same thread that polls peer links.
+`ui-layout` checks animation continuity, appearance, seat order and departures.
+
 The lobby's Start game / Room settings / Settings controls form a horizontal
 action row. Up reaches Copy code, then Leave room; if Copy code is unavailable,
 Up reaches Leave directly. The real `network` journey verifies left/right/up
