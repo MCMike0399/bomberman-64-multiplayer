@@ -90,7 +90,7 @@ public partial class TempleStageView
         if(_scenery==null||!_scenery.Visible||!WeatherActive)return;
         _sceneryClock+=delta;
         foreach(var motion in _sceneryMotion)motion(_sceneryClock);
-        foreach(var material in _ambientMaterials)material.SetShaderParameter("ambient_clock",_sceneryClock);
+        foreach(var material in _ambientMaterials)material.SetShaderParameter(Uniform.AmbientClock,_sceneryClock);
     }
 
     /// <summary>The visible surface floating props ride, including a rising flood.</summary>
