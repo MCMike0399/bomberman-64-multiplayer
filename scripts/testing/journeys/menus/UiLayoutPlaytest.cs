@@ -56,10 +56,30 @@ public partial class PlaytestDriver
         _root.Navigate("Modes");await Frames(3);
         // A full eight-seat room fixture: long names and a reconnecting seat at the widest status text.
         string[] seats=["Maximiliano Supreme","P2","Wobbly Bomber Deluxe","P4","Explosive Grandma","P6","Captain Kaboom","P8"];
-        var lobby=JsonSerializer.SerializeToElement(new {state="open",joinCode="7F449R",players=seats.Select((name,i)=>new {playerId="seat"+i,displayName=name,slot=i,connected=i!=5})});
-        menu.ShowScreen("Lobby");menu.ShowLobby(lobby,"7F449R","Connected");await Frames(12);
+        JsonElement Lobby(int count)=>JsonSerializer.SerializeToElement(new {state="open",joinCode="7F449R",
+            players=seats.Take(count).Select((name,i)=>new {playerId="seat"+i,displayName=name,slot=i,connected=i!=5})});
+        CharacterPreview[] Portraits()=>AuditDescendants(menu).OfType<CharacterPreview>().Where(p=>p.IsVisibleInTree()).ToArray();
+        menu.ShowScreen("Lobby");menu.ShowLobby(Lobby(7),"7F449R","Connected");await Frames(12);
+        var beforeJoin=Portraits().Select(p=>p.AnimationTime).ToArray();
+        menu.ShowLobby(Lobby(8),"7F449R","Connected");await Frames(3);
+        var joined=Portraits();
+        Check(beforeJoin.Length==7&&joined.Length==8&&beforeJoin.Select((time,i)=>joined[i].AnimationTime>=time).All(ok=>ok),
+            "joining an eighth player keeps the seven existing lobby animations running");
         AuditCards("lobby");
         await Capture("ui-lobby-8");
+        menu.SetLobbyAppearance("seat1",6);
+        menu.ShowLobby(Lobby(8),"7F449R","Connected");await Frames(3);
+        var refreshed=Portraits();
+        Check(refreshed[1].Appearance==6&&refreshed[1].AnimationTime>=beforeJoin[1],
+            "a party status refresh preserves the chosen suit and animation");
+        var changed=JsonSerializer.SerializeToElement(new {state="open",players=new[]{
+            new {playerId="seat1",displayName="Returning",slot=0,connected=false},
+            new {playerId="seat0",displayName="Leader",slot=1,connected=true}}});
+        menu.ShowLobby(changed,"7F449R","Connected");await Frames(3);
+        var remaining=Portraits();
+        Check(remaining.Length==2&&remaining[0].Appearance==6&&!remaining[0].Selected&&remaining[1].Selected&&
+            VisibleText(menu).Contains("Returning")&&!VisibleText(menu).Contains(seats[6]),
+            "lobby departures, seat order, names and connection changes update the visible rows");
         menu.ResetLobby();_root.Navigate("Modes");await Frames(3);
         foreach(var names in new[]{new[]{"Bot 2","P1","Bot 1","Bot 3"},new[]{"Maximiliano Supreme","Bot 1","Wobbly Bomber Deluxe","Bot 3","P2","Bot 5","Explosive Grandma","Bot 7"}})
         {

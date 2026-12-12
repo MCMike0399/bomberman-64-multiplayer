@@ -39,14 +39,30 @@ Applications location, outside App Translocation. No credentials are needed on
 players' Macs. Ad-hoc code signing remains distinct from the update signature;
 this does not claim Apple notarization.
 
-A helper waits for the running app to quit, parks its bundle beside the staged
+The Mac app waits for the helper to confirm it holds the installation lock
+before quitting. A busy helper leaves the game open. The game allows ten
+seconds for acknowledgment and sends the install command only after it
+arrives. A lock bearing a dead helper’s PID and transaction token can be
+reclaimed. Older locks without ownership evidence stay in place. A failed backup or file
+move can be retried on the same version. The helper waits for the running
+app to quit, parks its bundle beside the staged
 update, swaps in the new app and relaunches through Launch Services. The new app
-must report its exact version after three seconds and rendered frames. If it
-cannot launch successfully within 45 seconds, the helper restores and reopens
-the previous app. That failed version is skipped on later checks. Successful
+must finish graphics preparation, draw frames and report its exact version
+after at least three seconds. The helper allows 45 seconds for the new app
+to identify its process and up to 180 seconds total for a live app to finish
+startup. A failed launch restores and reopens the previous app. That failed
+version is skipped on later checks. Successful
 updates and completed rollbacks remove the staging folder. The helper keeps a
 backup if restoration is interrupted. Logs and the last result are retained
 under `user://updates`; an uninstalled staging copy is removed when the app exits.
+
+Older installed Mac helpers have a single 45-second deadline. On the first
+upgrade from a helper without a preparation receipt, the candidate renders
+Mode Select before preparing arena miniatures and battle effects. The arena
+dial and first battle use deferred preparation for that session. A Forge
+playtest prepares effects without loading a built-in arena. The same
+three-second and rendered-frame checks still apply. Keep this path while
+pre-receipt Mac installations can upgrade from the public feed.
 
 ## Publishing
 
@@ -118,17 +134,33 @@ player-facing Windows Setup EXE and Mac DMG are bound into the delivery inventor
 
 A copied self-contained helper waits for the old game to exit, replaces the
 payload and requires version-matched health from the actual target renderer.
-The desktop cold-rendering deadline is 180 seconds. Failed launch restores and
+Loading frames alone cannot confirm an update. The desktop cold-rendering
+deadline is 180 seconds. Failed launch restores and
 reopens the previous payload. Windows retains installer-owned uninstall data
 and updates its per-user Apps & Features version. The Windows ZIP and Linux
 inspection copy are discarded during preparation. A completed rollback
 discards the rejected payload. The next ordinary launch removes completed
 transaction folders for that installation, including those left by older
-versions. An unfinished stage or one containing a recovery copy is left alone.
+versions. Cleanup takes the same installation lock before inspecting stages.
+On Linux both cleanup and installation can reuse an empty lock file left by
+a killed helper while excluding another active installer.
+
+On all three platforms a new download records the target, transaction token
+and game PID before writing the archive. An ordinary launch can remove that
+download once its owner has exited. The installer holds the lock through
+handoff. Windows and Linux retain the receipt until a successful install
+or a confirmed restart of the restored game. On macOS it remains with the
+stage until cleanup. Unidentified partial downloads
+from older versions, active preparations and recovery copies stay in place.
 
 Windows update restarts retain a shortcut's explicit Vulkan or DirectX 12
 choice across both replacement and rollback. The launcher carries this choice
 for the current session. An ordinary launch still reads the saved preference.
+Candidate crash markers stay in the update folder. An automatic renderer
+change is saved only after a healthy installation has discarded its backup.
+Rollback keeps the previous game’s renderer choice. A player selection
+made during startup takes precedence over automatic recovery, even when
+the player switches back to Auto.
 The update uses the launcher and helper shipped with the installed version.
 If an older release closes without installing, or starts from its recovery
 copy, close any running game and run the official Windows Setup in the original

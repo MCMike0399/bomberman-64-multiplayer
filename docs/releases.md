@@ -333,13 +333,15 @@ Metal and a logged-in desktop):
 | `Release gate: saved-settings startup` | `tools/qa/startup_gate.py` starts the bundle with no engine overrides from an isolated user-data directory containing saved preferences: Low/Medium/High × fullscreen/windowed to the menu, plus a local match per preset in fullscreen. Each launch must finish its smoke, save a real viewport capture and report the applied preset, window mode, size and GPU adapter; any engine error, crash or software renderer fails. | `release-gate-startup` |
 | `Release gate: update from published` | `tools/ci/update_from_published.py` downloads the latest stable release anonymously, authenticates it through the signed updater manifest, and runs the production installer (`tests/Bomber.Update.Tests`) from it to the candidate: successful relaunch, deliberate failed-launch rollback, and relaunch with saved High/fullscreen before layout. | `release-gate-update` |
 
-The update fixture warms the candidate once at its actual installation path, and the
-fixture's old app runs headless while the helper waits for it. First-use
-pipeline compilation on a fresh hosted GPU takes 60–110 s, which would
-otherwise decide the installer's 60 s handoff. The product installer's 60 s
-handoff and 45 s health deadline are unchanged. On hosted runners a healthy
-relaunch still occasionally misses that health deadline, so a failed attempt
-**without a native crash report** is retried, up to three attempts. Any crash
+The Mac update fixture first checks that a legacy handoff reaches Mode
+Select within 45 seconds. It then exercises replacement before its gameplay
+warmup. The old app runs headless for that handoff so first-use pipeline
+compilation cannot consume the 60 s exit budget. Other jobs may already
+have populated the shader cache. The helper waits up to 45 s for the new PID
+and up to 180 s total for a live game to finish graphics preparation.
+[Hosted Metal measurements](verification.md) include 55 s of preparation
+on a first launch. A failed attempt **without a native crash report** is
+retried, up to three attempts. Any crash
 report fails the gate immediately, and every failed attempt stays in the receipt.
 Changing the runner alone does not prove that retries can be removed.
 

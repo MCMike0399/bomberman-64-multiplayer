@@ -86,6 +86,21 @@ public partial class ArcadeMenu
         RegisterNavigation("Lobby",[leave],Choices(actions),[_copyCode]);
     }
 
+    private LobbyRow CreateLobbyRow()
+    {
+        var style=StudioTheme.Well(6);style.ContentMarginLeft=8;style.ContentMarginRight=16;
+        var panel=new PanelContainer {CustomMinimumSize=new(440,70)};
+        panel.AddThemeStyleboxOverride("panel",style);_roster.AddChild(panel);
+        var row=StudioTheme.Row(panel,12);
+        var preview=new CharacterPreview {CustomMinimumSize=new(60,66)};row.AddChild(preview);
+        var seat=StudioTheme.Text(row,"",18,StudioTheme.Clay,true);
+        var name=StudioTheme.Text(row,"",18);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.ClipText=true;
+        var team=StudioTheme.Text(row,"",15);
+        var state=StudioTheme.Text(row,"",14);
+        seat.VerticalAlignment=name.VerticalAlignment=team.VerticalAlignment=state.VerticalAlignment=VerticalAlignment.Center;
+        return new(panel,preview,seat,name,team,state);
+    }
+
     public void ShowLobby(JsonElement? lobby,string? code,string connection)
     {
         _roomCode=string.IsNullOrWhiteSpace(code)?null:code;_joinCode.Text=_roomCode??"Matchmaking";
@@ -94,22 +109,36 @@ public partial class ArcadeMenu
         if(lobby is not { } data)return;
         var status=LobbyStatus.Parse(data);
         if(status.JoinCode is { } roomCode){_roomCode=roomCode;_joinCode.Text=roomCode;_copyCode.Disabled=false;_copyCode.FocusMode=FocusModeEnum.All;}
-        foreach(var child in _roster.GetChildren()){_roster.RemoveChild(child);child.QueueFree();}_lobbyPreviews.Clear();
+        // Each portrait owns a 3D world. Keep it across lobby and party messages.
+        foreach(string id in _lobbyRows.Keys.Except(status.Players.Select(p=>p.Id)).ToArray())
+        {
+            var panel=_lobbyRows[id].Panel;
+            _lobbyRows.Remove(id);_roster.RemoveChild(panel);panel.QueueFree();
+        }
         var rules = _party is { } partyData ? PartyStatus.Parse(partyData) : null;
         var members = TeamMembers(_party);
         var slots = members.Select(p => p.Slot).ToArray();
         var teams = rules?.Settings is { } settings ? TeamRules.FromSettings(settings) : new();
         var sides = teams.Assign(slots.Concat(TeamRules.BotSlots(slots, rules?.Bots ?? 0)));
-        foreach(var member in status.Players)
+        for(int index=0;index<status.Players.Count;index++)
         {
-            var seatStyle=StudioTheme.Well(6);seatStyle.ContentMarginLeft=8;seatStyle.ContentMarginRight=16;
-            var panel=new PanelContainer {CustomMinimumSize=new(440,70)};panel.AddThemeStyleboxOverride("panel",seatStyle);_roster.AddChild(panel);
-            var row=StudioTheme.Row(panel,12);var preview=new CharacterPreview {CustomMinimumSize=new(60,66),Selected=member.Connected};row.AddChild(preview);preview.SetAppearance(_lobbyAppearances.TryGetValue(member.Id,out int appearance)?appearance:member.Slot%8);_lobbyPreviews[member.Id]=preview;
-            var seat=StudioTheme.Text(row,$"P{member.Slot+1}",18,StudioTheme.Clay,true);seat.VerticalAlignment=VerticalAlignment.Center;
-            var name=StudioTheme.Text(row,member.Name,18);name.SizeFlagsHorizontal=SizeFlags.ExpandFill;name.ClipText=true;name.VerticalAlignment=VerticalAlignment.Center;
-            if (sides.GetValueOrDefault(member.Slot) is var side && side != BattleTeam.None)
-                StudioTheme.Text(row, TeamIdentity.Name(side), 15, TeamIdentity.Color(side)).VerticalAlignment=VerticalAlignment.Center;
-            var state=StudioTheme.Text(row,member.Connected?"Connected":"Reconnecting",14,member.Connected?StudioTheme.Teal:StudioTheme.Clay);state.VerticalAlignment=VerticalAlignment.Center;
+            var member=status.Players[index];
+            if(!_lobbyRows.TryGetValue(member.Id,out var row))
+                _lobbyRows.Add(member.Id,row=CreateLobbyRow());
+            if(row.Panel.GetIndex()!=index)_roster.MoveChild(row.Panel,index);
+            row.Preview.Selected=member.Connected;
+            row.Preview.SetAppearance(_lobbyAppearances.GetValueOrDefault(member.Id,member.Slot%8));
+            row.Seat.Text=$"P{member.Slot+1}";
+            row.Name.Text=member.Name;
+            var side=sides.GetValueOrDefault(member.Slot);
+            row.Team.Visible=side!=BattleTeam.None;
+            if(row.Team.Visible)
+            {
+                row.Team.Text=TeamIdentity.Name(side);
+                row.Team.AddThemeColorOverride("font_color",TeamIdentity.Color(side));
+            }
+            row.State.Text=member.Connected?"Connected":"Reconnecting";
+            row.State.AddThemeColorOverride("font_color",member.Connected?StudioTheme.Teal:StudioTheme.Clay);
         }
         _countdown=_party is null?status.CountdownEndsAt:null;
         _lobbyStatus.Text=status.State switch {"countdown"=>"The battle is about to begin!","running"=>"Entering the arena...",_=>"Waiting for players..."};
@@ -124,7 +153,7 @@ public partial class ArcadeMenu
     public void ResetLobby()
     {
         _party=null;_localPlayer=null;_countdown=null;_roomCode=null;_copyCode.Disabled=true;_copyCode.FocusMode=FocusModeEnum.None;_startRoom.Disabled=true;_startRoom.Visible=false;_roomRules.Visible=false;
-        _lobbyAppearances.Clear();_lobbyPreviews.Clear();
+        _lobbyAppearances.Clear();_lobbyRows.Clear();
         foreach(var child in _roster.GetChildren()){_roster.RemoveChild(child);child.QueueFree();}
     }
 
@@ -132,7 +161,7 @@ public partial class ArcadeMenu
     {
         if(appearance is <0 or >7)return;
         _lobbyAppearances[playerId]=appearance;
-        if(_lobbyPreviews.TryGetValue(playerId,out var preview)&&GodotObject.IsInstanceValid(preview))preview.SetAppearance(appearance);
+        if(_lobbyRows.TryGetValue(playerId,out var row))row.Preview.SetAppearance(appearance);
     }
 
     public void UpdateConnection(string connection)
@@ -149,8 +178,7 @@ public partial class ArcadeMenu
     public void ShowParty(JsonElement data,string? localPlayer)
     {
         _party=data.Clone();_localPlayer=localPlayer;_countdown=null;
-        // Each rebuild recreates every member's 3D preview viewport. Several
-        // statuses can arrive in one slow frame; render only the latest, once.
+        // Several statuses can arrive in one frame. Apply only the latest one.
         if(_partyRefreshQueued)return;
         _partyRefreshQueued=true;Callable.From(RefreshParty).CallDeferred();
     }

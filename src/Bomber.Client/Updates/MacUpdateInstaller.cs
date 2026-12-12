@@ -30,6 +30,7 @@ public static class MacUpdateInstaller
         Directory.CreateDirectory(stage);File.SetUnixFileMode(stage, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         try
         {
+            DesktopUpdateInstaller.MarkPreparing(stage, target, token);
             string archive = Path.Combine(stage, "update.zip");await service.Download(release, archive, ct);
             ValidateArchive(archive);
             string extracted = Path.Combine(stage, "extracted");Directory.CreateDirectory(extracted);
@@ -62,15 +63,68 @@ public static class MacUpdateInstaller
         }
         if (zip.GetEntry("Blast Circuit.app/Contents/Info.plist") is null) throw new InvalidDataException("Update archive has no app bundle.");
     }
-    public static Task Schedule(PreparedUpdate update, int currentPid, CancellationToken ct, bool windowed = false)
+    internal static void ReclaimLock(string path)
+    {
+        if (!Directory.Exists(path) || new DirectoryInfo(path).LinkTarget is not null) return;
+        var entries = Directory.GetDirectories(path, "owner-*");
+        if (entries.Length != 1) return;
+        string[] parts = Path.GetFileName(entries[0]).Split('-');
+        if (parts.Length != 3 || !int.TryParse(parts[1], out int pid) || pid <= 0 ||
+            !Guid.TryParseExact(parts[2], "N", out _)) return;
+        try { using var helper = Process.GetProcessById(pid); }
+        catch (ArgumentException)
+        {
+            // Serialize reclaimers inside this unique owner directory. Retire
+            // the entire lock before deleting anything, even if cleanup crashes.
+            if (new DirectoryInfo(entries[0]).LinkTarget is not null) return;
+            string retired = path + "-retired-" + parts[2];
+            using (new FileStream(Path.Combine(entries[0], "claim"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                Directory.Move(path, retired);
+            string owner = Path.Combine(retired, Path.GetFileName(entries[0]));
+            File.Delete(Path.Combine(owner, "claim"));
+            Directory.Delete(owner);
+            Directory.Delete(retired);
+        }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    public static async Task Schedule(PreparedUpdate update, int currentPid, CancellationToken ct, bool windowed = false)
     {
         ct.ThrowIfCancellationRequested();
-        // An independent helper outlives a normal game quit; Launch Services owns the new app.
-        var start = new ProcessStartInfo("/usr/bin/nohup") { UseShellExecute = false, CreateNoWindow = true };
+        string gate = Path.Combine(Path.GetDirectoryName(update.Target)!, ".blast-update-lock");
+        ReclaimLock(gate);
+        if (Path.Exists(gate)) throw new IOException("Another update is in progress.");
+        var start = new ProcessStartInfo("/usr/bin/nohup")
+        {
+            UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardInput = true
+        };
         foreach(var argument in new[]{"/bin/bash",Path.Combine(update.Stage,"install.sh"),update.Target,update.Stage,update.Version,update.Token,currentPid.ToString(),update.History,windowed?"windowed":"normal"})
             start.ArgumentList.Add(argument);
         using var process=Process.Start(start)??throw new IOException("Could not start update installer.");
-        return Task.CompletedTask;
+        string pending = Path.Combine(update.Stage, "lock-" + Guid.NewGuid().ToString("N"));
+        string owner = $"owner-{process.Id}-{update.Token}";
+        try
+        {
+            // Publish the lock and helper identity together before allowing any work.
+            DesktopProcessIdentity.WriteMarker(Path.Combine(update.Stage, "helperpid"), process);
+            Directory.CreateDirectory(Path.Combine(pending, owner));
+            Directory.Move(pending, gate);
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            await process.StandardInput.WriteLineAsync(update.Token);
+            if (await process.StandardOutput.ReadLineAsync(timeout.Token) != update.Token)
+                throw new IOException("The Mac installer could not start.");
+            timeout.Token.ThrowIfCancellationRequested();
+            await process.StandardInput.WriteLineAsync("install");
+        }
+        catch
+        {
+            if (!process.HasExited) process.Kill(true);
+            await process.WaitForExitAsync();
+            ReclaimLock(gate);
+            throw;
+        }
+        finally { if (Directory.Exists(pending)) Directory.Delete(pending, true); }
     }
     private static async Task<string> Tool(string file, string[] arguments, CancellationToken ct)
     {

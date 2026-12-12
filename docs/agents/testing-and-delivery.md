@@ -512,6 +512,16 @@ room owner after its countdown cancels; the private-host editor remains availabl
 
 ## Automatic updater checks
 
+Run `dotnet run --project tests/Bomber.Client.Tests` for interrupted download
+cleanup and the Unix Mac helper lock fixture. Run
+`dotnet run --project tests/Bomber.DesktopUpdate.Tests` on Linux for abandoned
+and live installer locks and the Windows candidate fixture that crashes
+twice before reaching Compatibility in a single transaction. The startup suite exercises consecutive Vulkan and
+DirectX failures, Compatibility restarts and resetting to Auto with child
+processes. These fixtures do not exercise a physical legacy GPU or Mac bundle
+replacement. See [desktop startup](../desktop-clients.md) and
+[update ownership](../automatic-updates.md).
+
 The launcher and desktop updater tests share
 [fixture cleanup](../../tests/Bomber.DesktopUpdate.Tests/DesktopFixtureCleanup.cs).
 After owned processes exit, Windows can keep an executable mapped briefly.
@@ -840,7 +850,14 @@ since a real round can advance while graphics pipelines prepare.
 
 The eight-peer native capacity fixture gives each guest one paced
 `KeepFixtureLive` owner from join to teardown. It waits for eight connected
-members in each accepted roster. Polling one of seven guests per 30 FPS frame
+members in each accepted roster. After one Start request, wait for the
+server to publish the playing phase and a peer host before timing the direct
+fight snapshots. Both waits use the existing 20-second policy. The authority
+clock still starts at the request. In [Mac tour 18](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49011401895/job/150755019887)
+qualification took 19.863 seconds, leaving less than a second for direct
+connections and the fight countdown under the former shared deadline.
+
+Polling one of seven guests per 30 FPS frame
 made the private-room path report roughly 267 ms of loopback latency and
 left the room waiting for a qualified host despite seven direct links.
 The fixture must represent independent client cadence even though the
@@ -857,13 +874,18 @@ multi-second hold on software renderers, and a held A charges a throw. Use
 `NetworkTap`: it sends the press edge immediately and releases it 100 ms
 later in wall time.
 For crossplay movement use `NetworkNudge`: one owner controls the injected
-provider and socket intent until two matching socket input samples have actually
-been sent. `LatestInputSend` publishes immutable progress; capture/allocation
-alone never counts as a successful send. A dedicated QA observer releases input
+provider and socket intent until three matching partial-stick samples have
+been sent. The full-stick diagnostic uses two samples. `LatestInputSend`
+publishes immutable progress. Capturing input alone never counts as a
+successful send. A dedicated QA observer releases input
 without engine calls or dependence on a rendered frame. The safety cutoff begins
-at the first captured movement sample and is derived from the verified 1.25-cell
-corridor; a final spatial check rejects overruns. An unsampled intent has a
-separate bounded wait and cannot claim delivery. The provider cannot resurrect
+at the first captured movement sample and reserves 0.25 cells of the verified
+1.25-cell corridor for jitter. At ordinary speed the one-cell budget is about
+222 ms at full stick and 370 ms at 60% stick. A final spatial check rejects
+overruns. In [the Mac Quick Play failure](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49016566678/job/150772274789)
+only two samples had been sent when the full-stick timer cut off the slower
+movement. An unsampled intent has a separate bounded wait and cannot
+claim delivery. The provider cannot resurrect
 released input on a late frame. Observe an authority acknowledgement beyond the
 release sequence before judging movement. This instrumentation does not change
 normal input queues, wire messages or send cadence. `network-input-pulse`

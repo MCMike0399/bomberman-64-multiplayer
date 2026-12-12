@@ -1,6 +1,7 @@
 using Godot;
 using System.Text.Json;
 using Bomber.Client.Sessions;
+using Bomber.Client.Startup;
 using Bomber.Game.Simulation.Stages;
 using BlastCircuit.App;
 using BlastCircuit.Arena;
@@ -274,6 +275,30 @@ public partial class PlaytestDriver
 
     private async Task GraphicsSettings()
     {
+        string scratch=Path.Combine(_output,"launcher-state");
+        if(ArcadeMenu.WindowsRendererRows && WindowsLaunchGuard.Argument(OS.GetCmdlineUserArgs(),"--launcher-state-dir")==scratch)
+        {
+            var launcher=new WindowsLaunchGuard(scratch);
+            string initial=launcher.ReadPreference().Renderer;
+            string recovered=initial=="d3d12"?"vulkan":"d3d12";
+            try
+            {
+                launcher.SelectRenderer(recovered);
+                _root.Navigate("Settings");await Frames(4);
+                var dial=NamedButton("RendererChoice");
+                Check(AuditDescendants(dial).OfType<Label>().Any(label=>label.Text==(recovered=="d3d12"?"DirectX 12":"Vulkan")),
+                    "Settings reflects a launcher recovery committed after menu construction");
+                launcher.SelectRenderer("auto");
+                await Frames(15);
+                Check(AuditDescendants(dial).OfType<Label>().Any(label=>label.Text=="Auto"),
+                    "Settings reflects a renderer change while open");
+                dial.GrabFocus();await KeyPress(Key.Right);await Frames(3);
+                Check(launcher.ReadPreference().Renderer=="vulkan"&&
+                    AuditDescendants(dial).OfType<Label>().Any(label=>label.Text=="Vulkan"),
+                    "The next adjustment starts from the refreshed renderer");
+            }
+            finally {launcher.SelectRenderer(initial);_root.Back();await Frames(4);}
+        }
         await HudRedrawCaching();
         _root.Navigate("Modes");
         await ResizeWindow(new Vector2I(1600,1000));

@@ -7,6 +7,22 @@ namespace Bomber.Client.Updates;
 /// <summary>Replace only after the old process exits; restore the previous payload if health never arrives.</summary>
 public static class DesktopUpdateTransaction
 {
+    internal static FileStream AcquireLock(string parent)
+    {
+        string lockPath = Path.Combine(parent, ".blast-update-lock");
+        // SIGKILL can leave the Linux filename behind. FileShare.None still
+        // excludes a live helper when reopening the abandoned lock.
+        var mode = FileMode.CreateNew;
+        if (!OperatingSystem.IsWindows())
+        {
+            var existing = new FileInfo(lockPath);
+            if (existing.LinkTarget is not null || existing.Exists && existing.Length != 0)
+                throw new IOException("Unexpected installation lock.");
+            mode = FileMode.OpenOrCreate;
+        }
+        return new FileStream(lockPath, mode, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+    }
+
     public static async Task Run(string requestPath, CancellationToken ct)
     {
         var request = JsonSerializer.Deserialize<DesktopUpdateRequest>(await File.ReadAllTextAsync(requestPath, ct))
@@ -23,9 +39,7 @@ public static class DesktopUpdateTransaction
             throw new InvalidDataException("Invalid Windows update renderer override.");
         string next = Path.Combine(stage, request.AppImage ? "next.AppImage" : "next");
         string previous = Path.Combine(stage, request.AppImage ? "previous.AppImage" : "previous");
-        string lockPath = Path.Combine(parent, ".blast-update-lock");
-        // DeleteOnClose releases the lock after a normal exit or a helper crash.
-        using var transaction = new FileStream(lockPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        using var transaction = AcquireLock(parent);
         if (!(request.AppImage ? File.Exists(next) : Directory.Exists(next)))
             throw new InvalidDataException("Staged replacement is missing.");
         // Publish readiness atomically; the waiting game polls for this file.
@@ -81,7 +95,7 @@ public static class DesktopUpdateTransaction
                             registration!.SetValue("DisplayVersion", request.Version);
                     }
                     // Cleanup must never turn a completed transaction into a rollback.
-                    Discard(previous, request.AppImage);
+                    Discard(stage, previous, request.AppImage);
                     return;
                 }
                 await Task.Delay(100, ct);
@@ -123,15 +137,21 @@ public static class DesktopUpdateTransaction
             DesktopProcessIdentity.WriteMarker(Path.Combine(stage, "restoredpid"), restored);
             bool quarantine=failureKind is "launch" or "health";
             WriteHistory(request.History, quarantine?"failed "+request.Version+" launch-rollback "+failureKind:"retry "+request.Version+" install-rollback");
-            if (restoreTarget == target && !Path.Exists(previous)) Discard(next, request.AppImage);
+            if (restoreTarget == target && !Path.Exists(previous)) Discard(stage, next, request.AppImage);
             throw;
         }
         finally { launched?.Dispose(); }
     }
 
-    private static void Discard(string payload, bool appImage)
+    private static void Discard(string stage, string payload, bool appImage)
     {
-        try { if (appImage) File.Delete(payload); else Directory.Delete(payload, true); }
+        try
+        {
+            // Keep ownership through restoration until health or restoredpid
+            // can identify a completed transaction on the next launch.
+            if (appImage) File.Delete(payload); else Directory.Delete(payload, true);
+            File.Delete(Path.Combine(stage, "preparing.json"));
+        }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }

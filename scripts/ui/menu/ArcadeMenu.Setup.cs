@@ -1,4 +1,5 @@
 using Godot;
+using BlastCircuit.Rendering;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Online;
@@ -11,6 +12,13 @@ public partial class ArcadeMenu
     private void BuildModes()
     {
         var screen=Screen("Modes");
+        if(RendererBackend.State=="compatibility-reduced")
+        {
+            var notice=new Label {Name="CompatibilityNotice",Text="Compatibility renderer: reduced graphics",HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore};
+            screen.AddChild(notice);notice.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);notice.OffsetTop=8;notice.OffsetBottom=44;
+            notice.AddThemeFontSizeOverride("font_size",22);notice.AddThemeColorOverride("font_color",new Color("ffdb72"));
+            notice.AddThemeColorOverride("font_outline_color",new Color("141426"));notice.AddThemeConstantOverride("outline_size",5);
+        }
         // The wordmark is a tilted sticker, with a lit bomb hanging off "Blast" as its one moving part.
         var wordmark=new Control {Position=new(98,70),Rotation=-.045f,MouseFilter=MouseFilterEnum.Ignore};screen.AddChild(wordmark);
         var title=StudioTheme.Sticker(wordmark,"Blast\nCircuit",100);title.AddThemeConstantOverride("line_spacing",-30);
