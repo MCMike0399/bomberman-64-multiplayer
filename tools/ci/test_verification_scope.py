@@ -56,21 +56,45 @@ class VerificationScopeTests(unittest.TestCase):
         self.base = self.git('rev-parse', 'HEAD').strip()
 
     def runtime_required(self, base):
-        return verification_plan('push', base, False, self.root)[0]
+        return verification_plan('push', base, False, self.root)[0] != 'public'
 
     def test_ready_pr_selects_the_full_candidate_diff_against_its_base(self):
         def plan(base):
             return verification_plan('pull_request', base, False, self.root)
 
         self.commit('docs/start.md', 'changed')
-        self.assertFalse(plan(self.base)[0])
+        self.assertEqual(('public', 'full'), plan(self.base))
         self.commit('src/Rules.cs', 'runtime')
-        all_parts = ['tours-1', 'tours-2', 'other-cases']
-        self.assertEqual((True, all_parts), plan(self.base))
-        self.assertEqual((True, all_parts), plan(''))
+        self.assertEqual(('game', 'pr'), plan(self.base))
+        self.assertEqual(('game', 'full'), plan(''))
         self.commit('Release.props', 'new release')
         self.commit('README.md', 'describe changes')
-        self.assertEqual((True, all_parts), plan(self.base))
+        self.assertEqual(('game', 'pr'), plan(self.base))
+        self.commit('scripts/arena/stages/Garden.cs', 'scenery')
+        self.assertEqual(('game', 'pr-scenery'), plan(self.base))
+        self.commit('tools/packaging/verify-mac-archive.py', 'installation')
+        self.assertEqual(('game', 'full'), plan(self.base))
+
+    def test_post_release_desktop_fixtures_keep_native_checks_but_cannot_ship(self):
+        def plan(base, event='push', published=True):
+            return verification_plan(event, base, False, self.root, published=published, divemac=event != 'pull_request')
+
+        for path in ('tests/Bomber.DesktopUpdate.GameTests/Program.cs',
+                     'tests/Bomber.DesktopUpdate.Tests/DesktopFixtureCleanup.cs',
+                     'tests/Bomber.Startup.Tests/Bomber.Startup.Tests.csproj', 'docs/verification.md'):
+            self.commit(path, 'test')
+        self.assertEqual(('desktop', 'full'), plan(self.base))
+        self.assertEqual(('desktop', 'full'), plan(self.base, 'pull_request', False))
+        for base in ('', '0' * 40, 'f' * 40):
+            self.assertEqual(('game', 'wide'), plan(base))
+        self.assertEqual(('game', 'wide'), plan(self.base, published=False))
+        self.assertEqual(('game', 'wide'), plan(self.base, 'workflow_dispatch'))
+        self.commit('src/Bomber.Client/Updates/Installer.cs', 'actual runtime')
+        self.assertEqual(('game', 'wide'), plan(self.base))
+        previous = self.git('rev-parse', 'HEAD').strip()
+        self.git('mv', 'src/Bomber.Client/Updates/Installer.cs', 'tests/Bomber.Startup.Tests/Moved.cs')
+        self.git('commit', '-qm', 'rename product code into tests')
+        self.assertEqual(('game', 'wide'), plan(previous))
 
     def git(self, *args):
         return subprocess.check_output(['git', *args], cwd=self.root, stderr=subprocess.DEVNULL, text=True)

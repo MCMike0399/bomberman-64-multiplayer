@@ -73,8 +73,9 @@ The separate main heartbeat keeps serving main package and startup jobs.
 For a pilot, install the controller outside the checkout while idle and start it
 with `--pr-tours <full PR head SHA>`. Once its heartbeat is fresh, set the
 repository variable `BLAST_DIVEMAC_PR_TOUR` to that same SHA **before** opening
-the PR or marking it ready. The first attempt can send tours 1–16 to the guest.
-The other two parts stay hosted. The controller checks the live PR, repository,
+the PR or marking it ready. The first attempt can send `tours-1` from the
+[selected Mac plan](ci.md#installed-mac-coverage) to the guest.
+The remaining parts stay hosted. The controller checks the live PR, repository,
 base branch, head, test-merge revision and exact assigned job before permitting
 checkout. Compare the resulting renderer, tour receipts, pickup time and total
 job duration with hosted runs. The tour has a 90-minute workflow limit and a

@@ -175,6 +175,35 @@ class CrossplayTests(unittest.TestCase):
                         for name, scenarios in validation.mac_ci_parts(pull_request=True).items()}
             expected_pr = dict(merged, prExtraCases=[cases['team-battle'], cases['shore-blast']])
             self.assertEqual(expected_pr, validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True))
+            for layout in ('pr', 'pr-scenery', 'wide'):
+                pr = layout != 'wide'
+                plan = validation.mac_ci_parts(pull_request=pr, layout=layout)
+                split = {name: {**full, 'scope': name, 'cases': [cases[case] for case in scenarios]}
+                         for name, scenarios in plan.items()}
+                def join(receipts):
+                    return validation.merge_mac_main(receipts, SHA, RELEASE, pull_request=pr, layout=layout)
+                result = join(split)
+                if pr:
+                    self.assertEqual('pr-regression', result['scope'])
+                    with self.assertRaisesRegex(RuntimeError, 'Complete Mac'):
+                        validation.inspect_mac(result, SHA, RELEASE, full['archiveSha256'],
+                                               full['downloadSha256'], full['serverSha256'])
+                else:
+                    self.assertEqual(merged, result)
+                broken = copy.deepcopy(split)
+                broken['other-cases']['nativePeerRepeats'].pop()
+                with self.assertRaisesRegex(RuntimeError, 'peer repeats'):
+                    join(broken)
+                broken = copy.deepcopy(split)
+                broken['tours-1']['cases'][0]['runtimeErrors'] = ['render failure']
+                with self.assertRaisesRegex(RuntimeError, 'gameplay evidence'):
+                    join(broken)
+                broken = copy.deepcopy(split)
+                broken['tours-1']['downloadSha256'] = 'b' * 64
+                with self.assertRaisesRegex(RuntimeError, 'mismatched'):
+                    join(broken)
+                with self.assertRaisesRegex(RuntimeError, 'all Mac'):
+                    join({k: v for k, v in split.items() if k != 'tours-1'})
             cases['shore-blast']['screenshots'] = []
             with self.assertRaisesRegex(RuntimeError, 'renderer/adapter/captures'):
                 validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True)

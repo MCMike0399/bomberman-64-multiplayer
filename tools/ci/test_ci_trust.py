@@ -68,7 +68,7 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertEqual(2,startup.count('startup-desktop.py --target "$TARGET"'))
         self.assertIn('linux-desktop.py -- python tools/packaging/startup-desktop.py',startup)
         self.assertIn("BLAST_QA_WINDOWS_DRIVER: ${{ matrix.target == 'windows-x64' && 'd3d12' || '' }}",startup)
-        self.assertEqual({'desktop-download'},self.needs('desktop-startup'))
+        self.assertEqual({'scope','desktop-download'},self.needs('desktop-startup'))
         self.assertEqual({'desktop-download','desktop-native','desktop-startup'},self.needs('desktop-smoke'))
         smoke=self.job('desktop-smoke')
         for artifact in ('native','startup'):
@@ -78,13 +78,15 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertEqual({'scope','package','startup-gate'},self.needs('update-gate'))
         self.assertEqual({'scope','package','server'},self.needs('mac-regression-parts'))
 
-    def test_mac_regression_uses_full_event_plan_without_a_label(self):
+    def test_mac_regression_uses_same_plan_for_runners_and_join(self):
         regression=self.job('mac-regression-parts')
         self.assertIn('fromJSON(needs.scope.outputs.mac-parts)', regression)
         scope = self.job('scope')
         self.assertIn('github.event.pull_request.base.sha || github.event.before', scope)
         self.assertNotIn("labels", scope)
-        self.assertNotIn("pr-smoke", self.job("mac-regression"))
+        for job in ('mac-regression-parts', 'mac-regression'):
+            self.assertIn('BLAST_MAC_LAYOUT: ${{ needs.scope.outputs.mac-layout }}', self.job(job))
+        self.assertIn('Blast-Circuit-macos-arm64-pr-regression', self.job('mac-regression'))
 
     def test_network_fault_campaign_exercises_the_same_pr_merge_as_verification(self):
         network = WORKFLOW.with_name('network-interruption.yml').read_text()
@@ -97,7 +99,9 @@ class FunctionalWorkflowTrust(unittest.TestCase):
           ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
            (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))"""
         for job in ('server','managed','headless','package','windows-package','linux-package'):
-            with self.subTest(job=job):self.assertEqual(condition(text,job),''.join(expected.split()))
+            gate = 'game' if job in ('managed','headless','package') else 'runtime'
+            with self.subTest(job=job):
+                self.assertEqual(condition(text,job), ''.join(expected.replace('outputs.runtime', 'outputs.' + gate).split()))
         self.assertNotRegex(text,re.compile(r'^  pull_request_target:',re.M))
 
     def test_self_hosted_graphics_and_mac_update_gates_stay_main_only(self):
@@ -117,7 +121,7 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertIn("format('Blast-Circuit-{0}-smoke', matrix.target)", crossplay)
         self.assertIn('name: Exported macos-arm64 regression', text)
         self.assertIn('name: Exported ${{ matrix.target }} smoke', text)
-        for part in ('tours-1', 'tours-2', 'other-cases'):
+        for part in ('tours-1', 'tours-2', 'tours-3', 'other-cases'):
             self.assertIn(f'name: Blast-Circuit-macos-arm64-regression-{part}\n          path: artifacts/{part}', text)
         self.assertNotIn('--functional-only', text)
         self.assertIn("- run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts", text)
@@ -129,7 +133,7 @@ class FunctionalWorkflowTrust(unittest.TestCase):
 
     def test_promotion_downloads_exclude_mac_diagnostics_and_installer_fixtures(self):
         text = WORKFLOW.read_text()
-        self.assertRegex(text, r'name: Blast-Circuit-macos-arm64-regression\n +path: artifacts/Blast-Circuit-macos-arm64-regression.json\n')
+        self.assertRegex(text, r"name: .*'Blast-Circuit-macos-arm64-regression' \}\}\n +path: artifacts/Blast-Circuit-macos-arm64-regression.json\n")
         self.assertRegex(text, r'name: Blast-Circuit-macos-arm64-regression-diagnostics-.*\n +path: \|')
         for target in ('windows-x64', 'linux-x64'):
             with self.subTest(target=target):

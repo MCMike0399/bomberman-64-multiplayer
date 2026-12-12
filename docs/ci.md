@@ -46,7 +46,7 @@ and review workflow/tool changes. The self-hosted Metal job and Mac release
 startup/update gates remain main-only.
 
 Draft PRs run the public profile while their author iterates. Marking a same-repository
-PR ready starts full Verification for its current head. It also starts the
+PR ready selects checks for the diff against its base. It also starts the
 network interruption workflow if the changed paths affect that workflow.
 All network interruption jobs check out the PR test merge, including stacked PRs.
 Windows and macOS each run both short network fault campaigns on one native
@@ -56,7 +56,17 @@ own evidence. A failure in either variant fails the job.
 Measurement artifact names include the run attempt so retries preserve
 earlier evidence.
 
-Ready runtime PRs build managed/network and headless suites, all three
+When only C# or project files directly under `Bomber.Startup.Tests`,
+`Bomber.DesktopUpdate.Tests` or `Bomber.DesktopUpdate.GameTests` change
+with optional Markdown docs, run public contracts and the real Windows
+and Linux native jobs with fresh packages, downloads and a server. This
+includes Windows launcher checks and installed updates and rollback. This
+path excludes Mac work, GPU dispatch, full managed, saved-startup sweeps
+and crossplay. On main it requires a match to the latest published version.
+A mixed product change or unknown base keeps normal game verification.
+Manual dispatch always requests all lanes.
+
+Ready game PRs build managed/network and headless suites, all three
 packages, Windows/Linux native headless, startup, renderer recovery and updater
 cases, the installed Mac functional and graphical suites, and the real three-OS
 staged match. All three installed clients play local and private Team Battle through the result
@@ -64,8 +74,9 @@ and rematch. The Mac PR suite also checks the rendered shoreline blast. The stan
 eight-player case uses a real 30 FPS cap on Windows and Linux. The hosted Mac
 uses fixed-step engine timing for this functional check. All eight clients must
 qualify a host under the normal connection limits and exchange gameplay snapshots.
-The archived Metal shoreline case, first tour, and controller popup journey
-each allow 240 seconds for engine startup. After the driver attaches, their
+The first graphical case on each Mac desktop gets a separate 240-second cold
+boot budget. The shoreline, first tour and controller popup cases keep that
+allowance even on a warm desktop. After the driver attaches, their
 catalog deadlines remain 120, 300, and 180 seconds respectively. Cold Metal
 used 168 seconds before the first tour attached on PR #209 and 176 seconds
 before controller-popups attached on PR #212. Both startup and scenario
@@ -81,8 +92,30 @@ only for this Metal archive run. All three leaves, their assertions and the
 other platform deadlines are unchanged.
 [Scenery tour diagnostics](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47920951438/job/146989149598)
 
-Every ready same-repository runtime PR runs the full packaged Mac tours against
-the matching server. Three regression jobs can start together. The hosted PR builder
+## Installed Mac coverage
+
+[Verification scope](../tools/ci/verification_scope.py) reads the complete
+push or PR range, including both sides of renames. The producer and join
+use the same [tour plan](../tools/ci/desktop_validation.py). Each part
+installs the DMG and runs against the matching server.
+
+- Ready game PRs run tours 01, 04, 07–09, 11–15, 17 and 18 plus the
+  functional, menu, water, Team Battle and shoreline cases. This includes
+  movement, bomb actions, results, rematch, lighting and real eight-player
+  host selection. Stage code and stage journeys add tour 21 on its own
+  desktop. Missing history, catalog, graphics-settings, selector, playtest
+  tooling or packaging changes select full coverage.
+- A focused result has scope `pr-regression`. PR joins upload
+  `Blast-Circuit-macos-arm64-pr-regression`. Promotion requires the full
+  main receipt from the exact source revision and rejects partial cases.
+- Main uses four parts when DiveMac takes startup. Tours 1–9, 10–19 and
+  20–21 run separately. The last part runs tours 22 onward with the other
+  cases. Hosted startup leaves three parts split after 16 and 21. Both
+  layouts require all 25 tours in catalog order, three fresh peer repeats,
+  consistent hashes and zero runtime errors. The selected layout survives
+  individual job retries.
+
+The hosted PR builder
 runs both native authority replays and captures every arena’s inputs from the finished
 DMG before uploading it. For stage inputs,
 each OS installs its download once, checks its archive and assembly hashes, then launches a fresh
@@ -114,11 +147,11 @@ run 46786713754, three local trials took 20.0–20.2 seconds, down from
 the failing Windows Greedy Trap comparison. Hosted workflow wall time has its
 own runner and artifact-transfer costs.
 
-On main, three Mac jobs run the catalog tours against the same DMG and
-server. Tours 1–16 and 17–21 run separately. The third job covers tours 22–25
-and the remaining graphical, functional and native peer cases. A hosted join requires all three exact-source receipts.
-Promotion checks the complete regression receipt
-against the bytes it will sign. Crossplay uses the original player-download and
+Before signing, promotion checks the complete Mac regression and requires
+the successful native comparison job and one unexpired
+`native-contract-comparison` artifact. Its replay status, complete stage list
+and all three archive and download bindings must match the candidate.
+Crossplay uses the original player-download and
 server artifacts alongside these checks. The Windows and Linux packaged updater
 fixtures are separate outputs of their package jobs and are consumed by the
 native updater gates.

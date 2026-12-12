@@ -29,6 +29,8 @@ jobs:
     timeout-minutes: 5
     outputs:
       runtime: ${{ steps.scope.outputs.runtime }}
+      game: ${{ steps.scope.outputs.game }}
+      mac-layout: ${{ steps.scope.outputs.mac-layout }}
       mac-parts: ${{ steps.scope.outputs.mac-parts }}
       already-published: ${{ steps.baseline.outputs.already-published }}
       divemac-ready: ${{ steps.scope.outputs.divemac-ready }}
@@ -37,16 +39,29 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          fetch-depth: 2
+          # Include the before SHA of multi-commit pushes. Missing history still runs every lane.
+          fetch-depth: 32
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
             !/docs/images/
             !/docs/media/
             !/docs/videos/
+      - name: Select runner for signed update verification
+        id: baseline
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if candidate=$(python3 tools/ci/release_identity.py --json | jq -er .version) &&
+             latest=$(timeout 15s gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) &&
+             [[ "$latest" == "v$candidate" ]]; then
+            echo 'already-published=true' >> "$GITHUB_OUTPUT"
+          fi
       - name: Select verification scope (unknown history requires every lane)
         id: scope
         env:
+          ALREADY_PUBLISHED: ${{ steps.baseline.outputs.already-published }}
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.token }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
@@ -57,17 +72,6 @@ jobs:
           DIVEMAC_READY_AT: ${{ vars.BLAST_DIVEMAC_READY_AT }}
           DRAFT_PR: ${{ github.event.pull_request.draft }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"
-      - name: Select runner for signed update verification
-        id: baseline
-        if: steps.scope.outputs.runtime == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if candidate=$(python3 tools/ci/release_identity.py --json | jq -er .version) &&
-             latest=$(timeout 15s gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name) &&
-             [[ "$latest" == "v$candidate" ]]; then
-            echo 'already-published=true' >> "$GITHUB_OUTPUT"
-          fi
 
   public:
     name: Public contracts and audio
@@ -176,7 +180,7 @@ jobs:
     name: Trusted managed and network
     needs: [scope, server]
     if: >-
-      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.game == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
@@ -217,7 +221,7 @@ jobs:
     name: Trusted Godot headless
     needs: scope
     if: >-
-      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.game == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
@@ -251,7 +255,7 @@ jobs:
   graphical:
     name: Trusted macOS Metal journey
     needs: scope
-    if: needs.scope.outputs.runtime == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true' && vars.MACOS_QA_ENABLED == 'true'
+    if: needs.scope.outputs.game == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true' && vars.MACOS_QA_ENABLED == 'true'
     runs-on: [self-hosted, macOS, ARM64, blast-metal]
     timeout-minutes: 30
     steps:
@@ -287,7 +291,7 @@ jobs:
     # A failed-job rerun can reuse earlier scope outputs. Always use hosted for retries.
     needs: scope
     if: >-
-      needs.scope.outputs.runtime == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
+      needs.scope.outputs.game == 'true' && vars.KERNEL_CI_ENABLED == 'true' &&
       ((github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository) ||
        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main'))
     runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-ready == 'true' && format('blast-divemac-package-{0}', github.run_id) || 'macos-15' }}
@@ -613,10 +617,10 @@ jobs:
   # major/minor release; GPU finalization still requires this whole run to succeed.
   gpu-start:
     name: Start workstation GPU qualification
-    needs: [server, desktop-download]
+    needs: [scope, server, desktop-download]
     # Safe to rerun: it never dispatches while a qualification of this run is running or has passed.
     # Not a gate itself: without a qualification, promotion of a major/minor fails closed.
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
+    if: needs.scope.outputs.game == 'true' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
     continue-on-error: true
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -754,7 +758,8 @@ jobs:
   # 26 min, software-rendered). They need only the package, so they run beside the native checks.
   desktop-startup:
     name: Exported ${{ matrix.target }} saved startups
-    needs: desktop-download
+    needs: [scope, desktop-download]
+    if: needs.scope.outputs.game == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -888,6 +893,8 @@ jobs:
   mac-regression-parts:
     name: Exported macos-arm64 regression (${{ matrix.part }})
     needs: [scope, package, server]
+    env:
+      BLAST_MAC_LAYOUT: ${{ needs.scope.outputs.mac-layout }}
     runs-on: ${{ matrix.part == 'tours-1' && github.event_name == 'pull_request' && github.run_attempt == 1 && needs.scope.outputs.divemac-tour == 'true' && format('blast-divemac-pr-tour-{0}', github.run_id) || 'macos-15' }}
     timeout-minutes: 90
     strategy:
@@ -965,6 +972,8 @@ jobs:
   mac-regression:
     name: Exported macos-arm64 regression
     needs: [scope, mac-regression-parts]
+    env:
+      BLAST_MAC_LAYOUT: ${{ needs.scope.outputs.mac-layout }}
     if: ${{ !cancelled() && needs.mac-regression-parts.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -987,9 +996,15 @@ jobs:
           name: Blast-Circuit-macos-arm64-regression-tours-1
           path: artifacts/tours-1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: contains(fromJSON(needs.scope.outputs.mac-parts), 'tours-2')
         with:
           name: Blast-Circuit-macos-arm64-regression-tours-2
           path: artifacts/tours-2
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: contains(fromJSON(needs.scope.outputs.mac-parts), 'tours-3')
+        with:
+          name: Blast-Circuit-macos-arm64-regression-tours-3
+          path: artifacts/tours-3
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-macos-arm64-regression-other-cases
@@ -997,7 +1012,7 @@ jobs:
       - run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: Blast-Circuit-macos-arm64-regression
+          name: ${{ github.event_name == 'pull_request' && 'Blast-Circuit-macos-arm64-pr-regression' || 'Blast-Circuit-macos-arm64-regression' }}
           path: artifacts/Blast-Circuit-macos-arm64-regression.json
           retention-days: 14
           if-no-files-found: error

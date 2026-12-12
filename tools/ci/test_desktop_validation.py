@@ -28,10 +28,10 @@ class DesktopValidationTests(unittest.TestCase):
                     self.assertTrue(all(isinstance(case, str) for case in cases))
 
     def test_mac_tour_parts_cover_every_tour_once_in_order(self):
-        for pr in (True, False):
-            parts = validation.mac_ci_parts(pull_request=pr)
-            with self.subTest(pull_request=pr):
-                self.assertEqual(3, len(parts))
+        for pr, layout, slots in [(True, 'full', 3), (False, 'full', 3), (False, 'wide', 4)]:
+            parts = validation.mac_ci_parts(pull_request=pr, layout=layout)
+            with self.subTest(pull_request=pr, layout=layout):
+                self.assertEqual(slots, len(parts))
                 self.assertFalse(any("tour-21" in shard and "menu-preview" in shard for shard in parts.values()))
                 cases = [case for shard in parts.values() for case in shard]
                 expected = [*validation.HEADLESS, *validation.SHARDED_GRAPHICAL]
@@ -39,6 +39,21 @@ class DesktopValidationTests(unittest.TestCase):
                     expected.extend(('team-battle', 'shore-blast'))
                 self.assertCountEqual(cases, expected)
                 self.assertEqual(validation.TOURS, tuple(case for case in cases if case in validation.TOURS))
+
+    def test_pr_covers_real_local_and_peer_matches_and_changed_scenery(self):
+        for layout in ('pr', 'pr-scenery'):
+            parts = validation.mac_ci_parts(pull_request=True, layout=layout)
+            cases = [case for group in parts.values() for case in group]
+            self.assertEqual(len(cases), len(set(cases)))
+            self.assertTrue(set(validation.HEADLESS) <= set(cases))
+            leaves = {leaf for case in cases if case not in validation.DESKTOP_HEADLESS
+                      for leaf in validation.expanded(case, validation.catalog())}
+            self.assertTrue({'model-profile', 'movement', 'bomb-handling', 'charge-aim', 'ui-layout', 'setup',
+                             'controllers', 'stage-lighting', 'team-battle', 'shore-blast', 'post-match',
+                             'network', 'adaptive-rooms', 'peer-rooms', 'menu-preview'} <= leaves)
+            self.assertEqual('stage-scenery' in leaves, layout == 'pr-scenery')
+            with self.assertRaises(ValueError):
+                validation.mac_ci_parts(pull_request=False, layout=layout)
 
     def test_graphics_and_saved_startup_cannot_be_omitted_from_promotion(self):
         with tempfile.TemporaryDirectory() as temporary:

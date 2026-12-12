@@ -129,10 +129,10 @@ candidate once and avoids a second runner allocation and duplicate match cycle.
 Public anonymous-download verification still follows publication.
 
 Documentation-only pushes (`README.md` and `docs/**/*.md`) run public contracts
-without trusted builds or release gates. Missing/unknown history, source,
-assets, instructions and workflow changes require every trusted lane; manual
-Verification dispatch also requests every lane. No candidate is released when
-packaging was skipped. Only public controller libraries/licenses are cached,
+without trusted builds or release gates. Desktop test fixtures can select
+only the affected platforms on an already-published version. Missing
+history and manual dispatch keep all trusted main lanes. Promotion requires
+the full main evidence even if an earlier PR had an identical tree. Only public controller libraries/licenses are cached,
 keyed by OS, architecture, SDK and controller tools; their native initialization,
 deployment target and exported-bundle checks still run after a cache hit.
 `python3 tools/ci/release.py status` shows elapsed durations for verification
@@ -156,12 +156,16 @@ acquired it. The version was already public. That case now checks the signed
 baseline on Linux. A new version still runs install, rollback and saved High/fullscreen
 relaunch on a disposable Mac. Promotion requires evidence of all three transactions.
 
-Ready same-repository runtime PRs, including release PRs, now use the same
-three-way split as main. In [build 78](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48861794516)
-the scenery tour took 918 seconds and menu preview took 693. Separating them
-also lets DiveMac take the first 16 tours while hosted runners take the rest. The Mac join checks
-the expected parts for the event and verifies all tours, all three native peer
-repeats and the package hashes before emitting the complete receipt.
+#### Verification scope after v0.60.0
+
+The [integration PR](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48909354415)
+and [release](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48915079275)
+used the same source tree but embedded different revisions. Both ran
+all 25 tours. A [desktop test and documentation follow-up](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48921677026)
+ran all 25 again and needed a retry after no peer met the normal host latency
+limit. The [current plan](ci.md#installed-mac-coverage) separates PR feedback
+from the signed main candidate and uses the free hosted slot when DiveMac
+handles startup. Never substitute PR bytes for a release archive.
 
 #### 2026-11-29 rework: one automatic pass for a minor release
 

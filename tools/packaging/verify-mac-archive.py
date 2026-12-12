@@ -19,13 +19,13 @@ from promote_release import inspect_package, inspect_server
 from release_identity import check_exports
 
 
-def playtest_command(app, scenario, origin, output, *, graphical, ci_part):
+def playtest_command(app, scenario, origin, output, *, graphical, ci_part, cold=False):
     command = [sys.executable, str(ROOT / 'tools/playtest/run.py'), '--app', str(app),
                '--scenario', scenario, '--server', origin, '--desktop', 'shared', '--output', str(output)]
     command += ['--rendering-driver', 'metal'] if graphical else ['--headless']
     if ci_part and scenario == 'peer-capacity':
         command.append('--fixed-peer-capacity')
-    if graphical and scenario in ('shore-blast', 'tour-01', 'controller-popups'):
+    if graphical and (cold or scenario in ('shore-blast', 'tour-01', 'controller-popups')):
         # Cold hosted Metal took 176 s to attach in controller-popups.
         # Budget boot separately and keep the catalog deadline for each journey.
         command += ['--startup-timeout', '240']
@@ -45,7 +45,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--directory', type=Path, default=ROOT / 'artifacts')
     pull_request = os.environ.get('GITHUB_EVENT_NAME') == 'pull_request'
-    parts_plan = validation.mac_ci_parts(pull_request=pull_request)
+    layout = os.environ.get('BLAST_MAC_LAYOUT', 'full')
+    parts_plan = validation.mac_ci_parts(pull_request=pull_request, layout=layout)
     modes = parser.add_mutually_exclusive_group()
     modes.add_argument('--functional-only',action='store_true',help='Installed headless/native network journeys only; never graphical qualification')
     modes.add_argument('--ci-part', choices=(*parts_plan, 'pr-smoke'), help='One part of the CI archive regression')
@@ -56,7 +57,7 @@ def main():
     if args.merge_ci_parts:
         parts = {name: json.loads((directory / name / validation.MAC_RECEIPT).read_text())
                  for name in parts_plan}
-        receipt = validation.merge_mac_main(parts, os.environ['GITHUB_SHA'], check_exports(), pull_request=pull_request)
+        receipt = validation.merge_mac_main(parts, os.environ['GITHUB_SHA'], check_exports(), pull_request=pull_request, layout=layout)
         (directory / validation.MAC_RECEIPT).write_text(json.dumps(receipt, indent=2) + '\n')
         print('PASS joined Mac archive regression for the exact CI source and archives')
         return
@@ -88,11 +89,13 @@ def main():
         verifier.extract(directory / 'Blast-Circuit-server-dotnet10.zip', output)
         suite = qa.Suite('mac-archive', output, 'unused', desktop='shared')
         with suite.server(dll=output / 'Blast-Circuit-server-dotnet10/Bomber.Server.dll') as origin:
+            cold = True
             for scenario in scenarios:
                 for repeat in range(args.peer_room_repeats if scenario == 'peer-rooms' else 1):
                     previous = set(output.iterdir())
                     graphical = scenario == 'shore-blast' or scenario in validation.GRAPHICAL or scenario in validation.TOURS
-                    command = playtest_command(app, scenario, origin, output, graphical=graphical, ci_part=args.ci_part)
+                    command = playtest_command(app, scenario, origin, output, graphical=graphical, ci_part=args.ci_part, cold=cold and bool(args.ci_part))
+                    if graphical: cold = False
                     completed = subprocess.run(command, cwd=ROOT, check=False, timeout=3900 if scenario == 'all' else 1800)
                     reports = [p / 'summary.json' for p in output.iterdir() if p not in previous and (p / 'summary.json').exists()]
                     if len(reports) != 1:

@@ -49,16 +49,33 @@ MAC_FUNCTIONAL_CASES = (*HEADLESS, *(case for case in GRAPHICAL if case != 'all'
 MAC_PR_EXTRA_CASES = ('team-battle', 'shore-blast')
 
 
-def mac_ci_parts(*, pull_request):
-    # Keep the scenery tour and menu previews on separate Metal desktops.
+def mac_ci_parts(*, pull_request, layout='full'):
     extra = MAC_PR_EXTRA_CASES if pull_request else ()
-    first = TOURS.index('tour-16') + 1
-    second = TOURS.index('tour-21') + 1
-    return {
-        'tours-1': TOURS[:first],
-        'tours-2': TOURS[first:second],
-        'other-cases': (*MAC_FUNCTIONAL_CASES, *extra, *TOURS[second:]),
-    }
+    if layout in ('pr', 'pr-scenery'):
+        if not pull_request:
+            raise ValueError('Focused Mac checks require a pull request')
+        # First-use rendering, setup, input, movement, combat, results and online play.
+        parts = {'tours-1': ('tour-01', 'tour-04', 'tour-07', 'tour-08', 'tour-09',
+                             'tour-11', 'tour-12', 'tour-13', 'tour-14', 'tour-15', 'tour-17'),
+                 'other-cases': (*MAC_FUNCTIONAL_CASES, *extra, 'tour-18')}
+        if layout == 'pr-scenery':
+            parts['tours-2'] = ('tour-21',)
+        return parts
+    if layout == 'wide':
+        # DiveMac owns startup. Four hosted desktops leave one for Quick Play.
+        cuts = ('tour-09', 'tour-19', 'tour-21')
+    elif layout == 'full':
+        cuts = ('tour-16', 'tour-21')
+    else:
+        raise ValueError('Unknown Mac regression layout')
+    parts = {}
+    start = 0
+    for index, last in enumerate(cuts, 1):
+        end = TOURS.index(last) + 1
+        parts[f'tours-{index}'] = TOURS[start:end]
+        start = end
+    parts['other-cases'] = (*MAC_FUNCTIONAL_CASES, *extra, *TOURS[start:])
+    return parts
 
 
 def catalog_digest():
@@ -178,6 +195,11 @@ def inspect_mac(receipt, revision, release, archive_sha, download_sha, server_sh
     if sharded and [leaf for case in cases if case['scenario'] in TOURS
                     for leaf in case['completedScenarios']] != expanded('all', catalog()):
         raise RuntimeError('Mac regression tours do not cover the complete all-suite in order')
+    inspect_peer_repeats(receipt, revision, release, allow_legacy_native_repeats)
+    return receipt
+
+
+def inspect_peer_repeats(receipt, revision, release, allow_legacy_native_repeats=False):
     requested = receipt.get('nativePeerRepeatsRequested')
     repeats = receipt.get('nativePeerRepeats')
     if not allow_legacy_native_repeats and (type(requested) is not int or requested != 3):
@@ -189,11 +211,10 @@ def inspect_mac(receipt, revision, release, archive_sha, download_sha, server_sh
             if row.get('index') != index or row.get('revision') != revision or row.get('passed') is not True:
                 raise RuntimeError('Mac native peer repeat failed or changed source')
             inspect_report(row.get('report', {}), 'peer-rooms', {'os': 'macOS', 'driver': 'metal'}, revision, release, False)
-    return receipt
 
 
-def merge_mac_main(parts, revision, release, *, pull_request=False):
-    plan = mac_ci_parts(pull_request=pull_request)
+def merge_mac_main(parts, revision, release, *, pull_request=False, layout='full'):
+    plan = mac_ci_parts(pull_request=pull_request, layout=layout)
     if parts.keys() != plan.keys():
         raise RuntimeError('Expected all Mac regression parts')
     other = parts['other-cases']
@@ -210,6 +231,12 @@ def merge_mac_main(parts, revision, release, *, pull_request=False):
                 [case.get('scenario') for case in part.get('cases', [])] != list(expected)):
             raise RuntimeError('Mac regression part is incomplete or mismatched: ' + name)
         cases.update((case['scenario'], case) for case in part['cases'])
+    if layout in ('pr', 'pr-scenery'):
+        for name, case in cases.items():
+            inspect_report(case, name, {'os': 'macOS'}, revision, release,
+                           graphical=name not in HEADLESS and name != 'team-battle')
+        inspect_peer_repeats(other, revision, release)
+        return {**other, 'scope': 'pr-regression', 'graphicsQualified': False, 'cases': list(cases.values())}
     merged = {**other, 'scope': 'sharded-regression',
               'cases': [cases[scenario] for scenario in (*HEADLESS, *SHARDED_GRAPHICAL)]}
     if pull_request:

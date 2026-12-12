@@ -29,6 +29,14 @@ class MacArchiveCommands(unittest.TestCase):
         self.assertNotIn('--startup-timeout', command)
         self.assertNotIn('--timeout', self.command('tour-21', graphical=False))
 
+    def test_new_metal_desktops_have_a_separate_boot_budget(self):
+        for scenario in ('tour-10', 'tour-20', 'tour-21'):
+            command = mac.playtest_command(Path('Blast Circuit.app'), scenario, 'http://127.0.0.1:1',
+                                           Path('receipts'), graphical=True, ci_part=True, cold=True)
+            self.assertEqual(command[command.index('--startup-timeout') + 1], '240')
+            if scenario == 'tour-21':
+                self.assertEqual(command[command.index('--timeout') + 1], '1200')
+
     def test_other_mac_cases_keep_their_existing_timing(self):
         for scenario in ('tour-02', 'peer-capacity', 'all'):
             with self.subTest(scenario=scenario):
