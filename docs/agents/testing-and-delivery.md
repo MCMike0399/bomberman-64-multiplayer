@@ -869,13 +869,18 @@ multi-second hold on software renderers, and a held A charges a throw. Use
 `NetworkTap`: it sends the press edge immediately and releases it 100 ms
 later in wall time.
 For crossplay movement use `NetworkNudge`: one owner controls the injected
-provider and socket intent until two matching socket input samples have actually
-been sent. `LatestInputSend` publishes immutable progress; capture/allocation
-alone never counts as a successful send. A dedicated QA observer releases input
+provider and socket intent until three matching partial-stick samples have
+been sent. The full-stick diagnostic uses two samples. `LatestInputSend`
+publishes immutable progress. Capturing input alone never counts as a
+successful send. A dedicated QA observer releases input
 without engine calls or dependence on a rendered frame. The safety cutoff begins
-at the first captured movement sample and is derived from the verified 1.25-cell
-corridor; a final spatial check rejects overruns. An unsampled intent has a
-separate bounded wait and cannot claim delivery. The provider cannot resurrect
+at the first captured movement sample and reserves 0.25 cells of the verified
+1.25-cell corridor for jitter. At ordinary speed the one-cell budget is about
+222 ms at full stick and 370 ms at 60% stick. A final spatial check rejects
+overruns. In [the Mac Quick Play failure](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49016566678/job/150772274789)
+only two samples had been sent when the full-stick timer cut off the slower
+movement. An unsampled intent has a separate bounded wait and cannot
+claim delivery. The provider cannot resurrect
 released input on a late frame. Observe an authority acknowledgement beyond the
 release sequence before judging movement. This instrumentation does not change
 normal input queues, wire messages or send cadence. `network-input-pulse`

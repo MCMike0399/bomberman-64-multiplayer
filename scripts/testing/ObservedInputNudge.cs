@@ -4,12 +4,17 @@ using Bomber.Game.Matches;
 namespace BlastCircuit.Testing;
 
 /// <summary>QA-only movement ownership: release on observed sends, with a corridor-derived cutoff.</summary>
-internal sealed class ObservedInputNudge(PlayerInput press,int generation,long baselineSamples,long started,long pendingTicks,long corridorTicks,int requiredSamples=2)
+internal sealed class ObservedInputNudge(PlayerInput press,int generation,long baselineSamples,long started,long pendingTicks,long fullStickTicks,int requiredSamples=2)
 {
     // A partial stick pulse leaves room for delay before neutral reaches the
     // authority. A third sent sample keeps the shorter steps observable.
     internal const int CrossplaySamples=3;
-    internal static PlayerInput CrossplayPress(float x,float z)=>new(x*.6f,z*.6f);
+    private const float CrossplayStrength=.6f;
+    internal static PlayerInput CrossplayPress(float x,float z)=>new(x*CrossplayStrength,z*CrossplayStrength);
+
+    // Ground speed scales with stick magnitude. Bound even a weaker input
+    // by the slowest pulse the fixture has verified.
+    internal long CorridorTicks {get;}=(long)(fullStickTicks/Math.Clamp(double.Hypot(press.X,press.Z),CrossplayStrength,1d));
 
     internal sealed record Release(string Reason,bool Delivered,long Timestamp,InputSendObservation? Observation);
     private Release? _release;
@@ -23,7 +28,7 @@ internal sealed class ObservedInputNudge(PlayerInput press,int generation,long b
         if(progress is { } sample&&sample.Generation==generation&&sample.Input.X==press.X&&sample.Input.Z==press.Z&&sample.CapturedAt>=started)
             Interlocked.CompareExchange(ref _firstCapture,Math.Max(started,sample.RunStartedAt),0);
         long first=Volatile.Read(ref _firstCapture);
-        if(now>=(first==0?started+pendingTicks:first+corridorTicks))
+        if(now>=(first==0?started+pendingTicks:first+CorridorTicks))
         {Finish(first==0?"sender-timeout":"corridor-cutoff",false,now,progress);return false;}
         if(progress is { } sent&&sent.CapturedAt>=started&&sent.ContainsNewSends(press,generation,baselineSamples,requiredSamples))
         {Finish(requiredSamples==2?"two-sent-samples":$"{requiredSamples}-sent-samples",true,now,progress);return false;}
