@@ -131,8 +131,12 @@ Bomberman assets. Menus and matches reuse the same character. Locate the actual
 node/viewport being inspected: a hidden preview instance can make a geometry or
 animation assertion pass while the visible player remains wrong.
 
-An explosion effect fades on the render clock. The arena remembers its hazard
-ID while snapshots still advertise it, including during the frozen finish.
+During Fight and Hurry, an explosion animates up to one snapshot interval
+ahead of its accepted age. Keep the danger shell visible until the hazard
+disappears, even across a local pause or delayed snapshot. The first safe
+snapshot starts cosmetic vapor. When a round ends or a tutorial succeeds
+or fails, the deciding blast can fade while the final snapshot is frozen.
+The arena remembers its hazard ID while snapshots still advertise it.
 The `round-ending` journey checks that a deciding bomb plays once and fades
 during both round and match announcements.
 

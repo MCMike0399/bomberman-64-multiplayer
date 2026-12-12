@@ -113,6 +113,15 @@ public partial class PlaytestDriver
             Check(_root.LatestStage?.GetProperty("id").GetString()=="circuit-garden","tutorial owns a separate authored arena");
         }
         bool Cleared()=>State.GetProperty("tutorial").GetProperty("complete").GetBoolean();
+        async Task CheckLessonBlastFade(string outcome)
+        {
+            Check(Presentation.GetProperty("explosions").GetArrayLength()==1,
+                $"the deciding blast appears in the {outcome} lesson");
+            await Frames(30);
+            Check(State.GetProperty("tutorial").GetProperty(outcome).GetBoolean()&&
+                State.GetProperty("hazards").GetArrayLength()==1&&Presentation.GetProperty("explosions").GetArrayLength()==0,
+                $"the deciding blast fades while the {outcome} lesson stays frozen");
+        }
         await Lesson("move");
         await Capture("tutorial-garden-move");
         for(int frame=0;frame<70&&!Cleared();frame++){Input(0,new(1,0));await Frames(1);}
@@ -126,10 +135,11 @@ public partial class PlaytestDriver
         Check(NamedButton("TutorialNext").HasFocus()&&_root.ScreenName=="Match","Start on lesson clear focuses Next without opening pause");
         await ActivateNamed("TutorialNext");
         await WaitState(s=>s.GetProperty("tutorial").GetProperty("id").GetString()=="bomb"&&s.GetProperty("phase").GetInt32()==1,"next enters bomb lesson",150);
-        Input(0,new(0,0,A:true));await Frames(2);Input(0,default);await Frames(90);
-        Check(State.GetProperty("tutorial").GetProperty("failed").GetBoolean(),"being caught fails the safety objective");
+        Input(0,new(0,0,A:true));await Frames(2);Input(0,default);
+        await WaitState(s=>s.GetProperty("tutorial").GetProperty("failed").GetBoolean(),"being caught fails the safety objective",100);
         CtlButton(0,JoyButton.Start,true);await Frames(1);CtlButton(0,JoyButton.Start,false);await Frames(2);
         Check(NamedButton("TutorialRetry").HasFocus()&&_root.ScreenName=="Match","Start on failed lesson focuses Retry");
+        await CheckLessonBlastFade("failed");
         await Capture("tutorial-retry");
         await ActivateNamed("TutorialRetry");
         await WaitState(s=>!s.GetProperty("tutorial").GetProperty("failed").GetBoolean()&&s.GetProperty("phase").GetInt32()==1,"retry rebuilds a clean lesson",150);
@@ -166,6 +176,10 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("hazards").GetArrayLength()>0,"power bomb creates a real blast",150);
         await Capture("tutorial-power-blast");
         await WaitState(_=>Cleared(),"power lesson clears only after its blast destroys cover",60);
+        await Lesson("heart");await MoveTo(9.5f,12.5f,100);
+        Input(0,new(0,0,A:true));await Frames(2);Input(0,default);
+        await WaitState(_=>Cleared(),"a heart absorbs the blast and completes the lesson",100);
+        await CheckLessonBlastFade("complete");
         await Lesson("expiry");await MoveTo(9.5f,12.5f,100);
         Check(VisibleText(_root).Contains("Tiny 10s"),"tutorial shows the promised live Tiny countdown");
         await Frames(45);Check(!VisibleText(_root).Contains("Tiny 10s")&&VisibleText(_root).Contains("Tiny "),"tutorial status countdown decreases while effect is active");

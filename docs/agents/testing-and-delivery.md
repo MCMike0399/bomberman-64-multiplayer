@@ -572,6 +572,8 @@ elevated players, hard terrain, soft cover, red piercing and solid decks. Both
 directions of cover shielding are checked at tile boundaries. A two-bomb match
 checks that overlapping explosions consume one heart and the player survives
 both active hazards. The AI suite checks the overhead danger interval.
+The expiry check walks the same runner across the same rim one tick apart.
+Entry 11 ticks after ignition hits. Entry at 12 ticks (0.4 seconds) is safe.
 
 The focused suite also walks players into already-active small, three-pump and
 maximum-level blasts, with expired-blast controls, hearts, owner attribution and
@@ -596,7 +598,10 @@ The journey also walks three humans on the stock Temple, collects
 Remote, pumps/aims/throws and detonates over the victim. It checks the actual blast
 event's position and death, and captures the held bomb, overhead flight and
 explosion. It also enters small and three-pump blooms after surviving ignition,
-checks the actual death position/age and captures ignition and contact. It belongs
+checks the actual death position/age and captures ignition, contact and the
+first safe snapshot. The small blast pauses for 30 frames before entry.
+Compare the `blast-resume` capture and trace with the still-live hazard.
+Both sizes must show the fireball until expiry, followed by harmless vapor. It belongs
 to `all` and `core-headless`; graphical evidence uses the isolated desktop.
 
 ## Ledge fall verification

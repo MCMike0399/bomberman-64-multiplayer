@@ -391,7 +391,9 @@ and the input guide; older iteration tables are historical.
   now belongs to Haste. The `motionRate` snapshot field remains a constant 1 for
   peer-frame compatibility.
   Bouncing bombs reflect from walls, roll normally when kicked, and rebound up
-  to three times when thrown with charge. Uncharged throws settle on first
+  to three times when thrown with charge. Each ground rebound sheds 9–12%
+  of horizontal speed across one to three pumps. Keep the throw guide and
+  authority on `BombThrowRules.GroundRebound`. Uncharged throws settle on first
   landing. Stop cancels kicked travel while gravity can still settle a bomb over
   a drop. Do not restore automatic hopping during ordinary rolls.
 - Each charge level increases gravity by 20%. Head contacts cap upward rebound
@@ -440,6 +442,10 @@ and the input guide; older iteration tables are historical.
   Billiard transfer preserves fuse/mode; impact knockdown uses capped impulses.
 - A kicked bomb can leave a downward lip, fall and resume rolling on landing.
   `ResumeRollingAfterFall` distinguishes that behavior from ordinary carried throws.
+  The short launch hop continues over a lip and contributes to the displayed
+  and detonation height. Keep it out of the falling terrain sweep so a kick
+  cannot skip a shallow stair corner. Gravity advances independently of the
+  number of horizontal collision steps, even when Stop removes all drift.
   Ignore only the existing trailing ledge overlap; preserve uphill and pillar collision.
   Shallow diagonal ramp entries need the same escaping-overlap check while still rolling:
   the center may descend less than the falling threshold before its rear clears the upper

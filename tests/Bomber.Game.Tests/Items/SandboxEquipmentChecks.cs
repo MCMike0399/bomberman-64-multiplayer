@@ -103,12 +103,22 @@ internal static class SandboxEquipmentChecks
             Assert(B(m).GetProperty("state").GetInt32()==0&&F(B(m),"z")==stopped&&F(B(m),"fuse")<fuse,"Stop failed to stop the ricochet or paused its fuse.");
         });
         Check("ground bounces require a charged throw and agree with the advisory",()=>{
-            foreach(int pumps in new[]{0,1}){
+            foreach(int pumps in new[]{0,1,3}){
                 var m=Match([(5,5,"bounce")]);Lift(m);
-                if(pumps>0){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,16);}
+                for(int i=0;i<pumps;i++){m.SetInput(0,new PlayerInput(0,0,A:true));Step(m,2);m.SetInput(0,default);Step(m,16);}
                 var p=P(m);var projection=BombThrowRules.Project(new(F(p,"x"),F(p,"y")+BombThrowRules.LaunchHeight,F(p,"z")),BombThrowRules.Velocity(0,1,0,pumps),(x,z)=>0,_=>false,bounce:true,gravityScale:BombThrowRules.Weight(pumps),pumps:pumps);
                 m.SetInput(0,new PlayerInput(0,0,B:true));Step(m,2);m.SetInput(0,default);
-                for(int i=0;i<44&&B(m).GetProperty("state").GetInt32()!=0;i++)Step(m,2);
+                float? incoming=null,rebound=null;
+                for(int i=0;i<44&&B(m).GetProperty("state").GetInt32()!=0;i++)
+                {
+                    var before=B(m);Step(m,2);var after=B(m);
+                    if(before.GetProperty("bounces").GetInt32()!=after.GetProperty("bounces").GetInt32())continue;
+                    float travel=F(after,"z")-F(before,"z");
+                    if(after.GetProperty("bounces").GetInt32()==0)incoming=travel;
+                    if(after.GetProperty("bounces").GetInt32()==1)rebound=travel;
+                }
+                if(pumps>0)Assert(rebound>incoming*.80f&&rebound<incoming*.97f,
+                    $"First rebound should shed a little forward speed: incoming={incoming}, rebound={rebound}.");
                 Assert(B(m).GetProperty("bounces").GetInt32()==(pumps>0?3:0),"Charged throw bounce limit or uncharged landing is incorrect.");
                 Assert(Math.Abs(F(B(m),"z")-projection.Last.Z)<.02f,$"Bounce landing disagrees with shared guide: pumps={pumps}, expected={projection.Last}, actual={B(m)}.");
             }
