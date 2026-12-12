@@ -62,7 +62,7 @@ public partial class ArcadeMenu
         player.AddChild(lighting);
         Hint(player,"Online rounds use the server's lighting.",14);
         _performanceMetrics=new ArcadeToggle {Name="PerformanceMetrics",Text="Performance metrics · F3",CustomMinimumSize=new(460,56),
-            TooltipText="FPS, frame timing, video memory and draw calls. CPU temperature is unavailable: Godot has no portable sensor API."};player.AddChild(_performanceMetrics);
+            TooltipText="FPS, timing, VRAM, draw calls and local CPU/GPU temperatures. N/A means no readable sensor."};player.AddChild(_performanceMetrics);
         _performanceMetrics.Toggled+=_=>SettingsChanged?.Invoke();
         var mapping=StudioTheme.Button(player,"Button mapping",()=>Navigation?.Invoke("Bindings"));mapping.Name="SettingsBindings";
         mapping.CustomMinimumSize=new(460,52);mapping.TooltipText="Choose the keys and buttons for each action.";

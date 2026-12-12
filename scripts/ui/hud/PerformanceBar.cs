@@ -1,3 +1,4 @@
+using Bomber.Client.Telemetry;
 using Godot;
 using System.Globalization;
 namespace BlastCircuit.UI.Hud;
@@ -14,19 +15,33 @@ public partial class PerformanceBar : Control
     public double ProcessMilliseconds {get;private set;}
     public double VideoMemoryBytes {get;private set;}
     public long DrawCalls {get;private set;}
-    private readonly string[] _captions=["FPS","FRAME","PROCESS","PHYSICS","VRAM","DRAWS","CPU TEMP"];
-    private readonly string[] _values=["—","—","—","—","—","—","N/A"];
+    private readonly TemperatureSampler _temperatures=new();
+    public Temperatures Temperatures {get;private set;}
+    public string CpuTemperatureText=>_values[6];
+    public string GpuTemperatureText=>_values[7];
+    private readonly string[] _captions=["FPS","FRAME","PROCESS","PHYSICS","VRAM","DRAWS","CPU TEMP","GPU TEMP"];
+    private readonly string[] _values=["—","—","—","—","—","—","N/A","N/A"];
 
     public override void _Ready()
     {
         MouseFilter=MouseFilterEnum.Ignore;FocusMode=FocusModeEnum.None;
         AnchorRight=1;OffsetBottom=BarHeight;
-        VisibilityChanged+=()=>{_sampleSeconds=0;_frames=0;SetProcess(Visible);};
-        SetProcess(Visible);
+        VisibilityChanged+=()=>
+        {
+            _sampleSeconds=0;_frames=0;
+            if(!IsVisibleInTree())
+            {
+                _temperatures.Hide();Temperatures=default;
+                _values[6]=_values[7]="N/A";
+            }
+            SetProcess(IsVisibleInTree());
+        };
+        SetProcess(IsVisibleInTree());
     }
 
     public override void _Process(double delta)
     {
+        _temperatures.Poll(System.Environment.TickCount64);
         _sampleSeconds+=delta;_frames++;
         if(_sampleSeconds<.5)return;
         // Actual engine frames, rather than a fixed simulation tick or 1 / process time.
@@ -41,9 +56,12 @@ public partial class PerformanceBar : Control
         // Some renderers return zero for unsupported memory counters. Never imply zero usage.
         _values[4]=VideoMemoryBytes>0?Number(VideoMemoryBytes/(1024*1024),"0")+" MiB":"N/A";
         _values[5]=DrawCalls.ToString(CultureInfo.InvariantCulture);
+        Temperatures=_temperatures.Current;
+        _values[6]=Temperature(Temperatures.Cpu);_values[7]=Temperature(Temperatures.Gpu);
         SampleCount++;_sampleSeconds=0;_frames=0;QueueRedraw();
     }
 
+    private static string Temperature(double? value)=>value is double degrees?Number(degrees,"0")+" °C":"N/A";
     private static string Number(double value,string format)=>double.IsFinite(value)&&value>=0?value.ToString(format,CultureInfo.InvariantCulture):"N/A";
     private static string Milliseconds(double value)=>Number(value,"0.0")+" ms";
 

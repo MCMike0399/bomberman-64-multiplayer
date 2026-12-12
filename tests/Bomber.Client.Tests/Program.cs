@@ -18,6 +18,7 @@ if(args.Contains("--network-journey-cleanup")){await NetworkJourneyScopeChecks.R
 if(args.Contains("--retained-failure-evidence")){await RetainedFailureObservationChecks.Run();return;}
 
 var checks = await PreparationDrawBatchChecks.Run();
+checks += TemperatureChecks.Run();
 checks += await UpdateChecks.Run();
 checks += await ServerCompatibilityChecks.Run();
 checks += PeerFrameChecks.Run();
