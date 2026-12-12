@@ -3,11 +3,13 @@ import hashlib
 import json
 from pathlib import Path, PurePosixPath
 import stat
+import tempfile
 import zipfile
 from desktop_rendering import DRIVERS
 import desktop_validation
 import desktop_update_gates
 
+NATIVE_COMPARISON = 'native-contract-comparison'
 PROJECT_NOTICE = 'Blast-Circuit-GPL-3.0.txt'
 HISTORICAL_PROJECT_NOTICE = 'Blast-Circuit-MIT.txt'
 # Exact signed identities used by the pinned fault baseline and latest-stable
@@ -65,13 +67,14 @@ def artifacts(targets=None):
     values = [names(target)[key] for target in (TARGETS if targets is None else targets) for key in ('artifact', 'smoke_artifact')]
     if targets is None:
         import crossplay
-        values += [desktop_validation.MAC_ARTIFACT, crossplay.ARTIFACT]
+        values += [desktop_validation.MAC_ARTIFACT, crossplay.ARTIFACT, NATIVE_COMPARISON]
     return values
 
 
 def jobs():
     return ({f'Trusted {target} package' for target in TARGETS} | {f'Exported {target} smoke' for target in TARGETS} |
-            {'Exported macos-arm64 regression', 'Cross-platform Quick Play / Three-platform parity'})
+            {'Exported macos-arm64 regression', 'Cross-platform Quick Play / Three-platform parity',
+             'Exact observable replay and captured-input equality'})
 
 
 def digest(path):
@@ -181,9 +184,33 @@ def inspect(directory, revision, release, targets=None, *, include_graphics=True
         crossplay.inspect_summary(json.loads((directory / crossplay.RECEIPT).read_text()), revision, release, directory)
 
 
-def download(repository, run_id, directory, gh):
-    for artifact in artifacts():
-        gh('run', 'download', str(run_id), '--repo', repository, '--name', artifact, '--dir', str(directory))
+def inspect_comparison(evidence, revision, directory):
+    """Bind the native comparison to the exact candidate before signing."""
+    import mesh_inputs
+    from download_formats import FILES
+    cohort = json.loads((evidence / 'cohort.json').read_text())
+    scenes = json.loads((evidence / 'scene-inputs/stages.json').read_text())
+    stages = scenes.get('stages', [])
+    if (cohort.get('schemaVersion') != 1 or cohort.get('passed') is not True or
+            cohort.get('replayExitCode') != 0 or scenes.get('passed') is not True or
+            cohort.get('stages') != stages or [row.get('stage') for row in stages] != list(mesh_inputs.STAGES) or
+            any(row.get('passed') is not True for row in stages)):
+        raise RuntimeError('Missing or failed native replay or arena comparison')
+    expected = {target: {'revision': revision,
+                         'archiveSha256': digest(directory / names(target)['archive']),
+                         'downloadSha256': digest(directory / FILES[target])}
+                for target in ('macos-arm64', *TARGETS)}
+    if scenes.get('bindings') != expected:
+        raise RuntimeError('Native comparison source, archive or download differs from candidate')
+
+
+def download(repository, run_id, directory, gh, *, revision):
+    # Keep diagnostic traces out of the directory passed to the release signer.
+    with tempfile.TemporaryDirectory(prefix='blast-comparison-') as temporary:
+        for artifact in artifacts():
+            destination = temporary if artifact == NATIVE_COMPARISON else directory
+            gh('run', 'download', str(run_id), '--repo', repository, '--name', artifact, '--dir', str(destination))
+        inspect_comparison(Path(temporary), revision, directory)
 
 
 def present(directory):

@@ -174,7 +174,7 @@ def main(argv=None):
         archive = inspect_package(directory, revision, args.version)
         inspect_gates(args.repository, args.run_id, args.version)
         server = inspect_server(directory, revision, args.version)
-        desktop_packages.download(args.repository, args.run_id, directory, gh)
+        desktop_packages.download(args.repository, args.run_id, directory, gh, revision=revision)
         release_gpu_policy.bind(directory,args.repository,args.version,revision,args.run_id,gh,fetch=True,gpu_run_id=args.gpu_run_id)
         signer = Path(__file__).resolve().parents[1] / 'updates/sign_release.py'
         signed = subprocess.run([sys.executable, str(signer), '--archive', str(archive), '--key', str(args.signing_key),

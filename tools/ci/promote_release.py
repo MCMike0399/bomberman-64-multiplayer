@@ -413,7 +413,7 @@ def main(argv=None):
         inspect_gates(args.repository, args.run_id, version)
         gh('run', 'download', args.run_id, '--repo', args.repository, '--name', SERVER_ARTIFACT, '--dir', str(directory))
         server = inspect_server(directory, revision, version)
-        desktop_packages.download(args.repository, args.run_id, directory, gh)
+        desktop_packages.download(args.repository, args.run_id, directory, gh, revision=revision)
         release_gpu_policy.bind(directory,args.repository,version,revision,args.run_id,gh,fetch=True,gpu_run_id=args.gpu_run_id)
         if args.signing_key:
             signer = Path(__file__).resolve().parents[1] / 'updates/sign_release.py'

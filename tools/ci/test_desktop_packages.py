@@ -368,6 +368,21 @@ class DesktopPackageTests(unittest.TestCase):
             promote_release.inspect_run('example/game', '12')
         with patch.object(promote_release, 'gh', side_effect=responses(True, False)), self.assertRaisesRegex(RuntimeError, 'tested artifact'):
             promote_release.inspect_run('example/game', '12')
+        job = 'Exact observable replay and captured-input equality'
+        artifact = 'native-contract-comparison'
+        for missing in (job, artifact):
+            data = responses(True)
+            if missing == job:
+                listing = json.loads(data[1])
+                for row in listing['jobs']:
+                    if row['name'] == job:
+                        row['conclusion'] = 'skipped'
+                data[1] = json.dumps(listing)
+            else:
+                data[2] = json.dumps({'artifacts': [row for row in json.loads(data[2])['artifacts']
+                                                     if row['name'] != artifact]})
+            with self.subTest(missing=missing), patch.object(promote_release, 'gh', side_effect=data), self.assertRaises(RuntimeError):
+                promote_release.inspect_run('example/game', '12')
         with patch.object(promote_release, 'gh', side_effect=responses(True)):
             self.assertEqual(SHA, promote_release.inspect_run('example/game', '12'))
 

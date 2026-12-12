@@ -64,6 +64,18 @@ def write_gate(directory, name, version='0.15.0', build='10', **changes):
     (directory / 'summary.json').write_text(json.dumps(receipt))
 
 
+def write_comparison(evidence, directory):
+    import mesh_inputs
+    stages = [{'stage': stage, 'passed': True} for stage in mesh_inputs.STAGES]
+    bindings = {target: {'revision': SHA,
+                         'archiveSha256': desktop_packages.digest(directory / desktop_packages.names(target)['archive']),
+                         'downloadSha256': desktop_packages.digest(directory / download_formats.FILES[target])}
+                for target in ('macos-arm64', 'windows-x64', 'linux-x64')}
+    (evidence / 'cohort.json').write_text(json.dumps(dict(schemaVersion=1, passed=True, replayExitCode=0, stages=stages)))
+    (evidence / 'scene-inputs').mkdir(exist_ok=True)
+    (evidence / 'scene-inputs/stages.json').write_text(json.dumps(dict(passed=True, stages=stages, bindings=bindings)))
+
+
 def write_server(directory):
     files = {name: b'fixture' for name in ('Bomber.Server.dll', 'Bomber.Server.deps.json', 'Bomber.Server.runtimeconfig.json')}
     archive = directory / promotion.SERVER_ARCHIVE
@@ -175,14 +187,40 @@ class PromotionTests(unittest.TestCase):
         self.connection_probe = probe.start()
         self.addCleanup(probe.stop)
 
+    def fixture_download(self, arguments):
+        destination = Path(arguments[arguments.index('--dir') + 1])
+        name = arguments[arguments.index('--name') + 1]
+        if name == promotion.ARTIFACT:
+            self.candidate = destination
+            write_package(destination)
+        elif name == desktop_packages.NATIVE_COMPARISON:
+            write_comparison(destination, self.candidate)
+        elif name == promotion.SERVER_ARTIFACT:
+            write_server(destination)
+
+    def test_native_comparison_rejects_a_different_revision_archive_or_download(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            write_package(root)
+            write_comparison(root, root)
+            desktop_packages.inspect_comparison(root, SHA, root)
+            path = root / 'scene-inputs/stages.json'
+            original = path.read_text()
+            for target in ('macos-arm64', 'windows-x64', 'linux-x64'):
+                for key in ('revision', 'archiveSha256', 'downloadSha256'):
+                    data = json.loads(original)
+                    data['bindings'][target][key] = '0' * (40 if key == 'revision' else 64)
+                    path.write_text(json.dumps(data))
+                    with self.subTest(target=target, key=key), self.assertRaisesRegex(RuntimeError, 'comparison source'):
+                        desktop_packages.inspect_comparison(root, SHA, root)
+
     def test_new_release_upload_failure_never_exposes_incomplete_public_release(self):
         calls = []
         def github(*arguments):
             calls.append(arguments)
             if arguments[0] == 'api': return '[]'
             if arguments[:2] == ('run', 'download'):
-                destination = Path(arguments[arguments.index('--dir') + 1])
-                write_package(destination) if arguments[arguments.index('--name') + 1] == promotion.ARTIFACT else write_server(destination)
+                self.fixture_download(arguments)
             if arguments[:2] == ('release', 'create'):
                 raise RuntimeError('upload interrupted')
             return ''
@@ -197,8 +235,7 @@ class PromotionTests(unittest.TestCase):
         def github(*arguments):
             if arguments[0] == 'api': return '[]'
             if arguments[:2] == ('run', 'download'):
-                destination = Path(arguments[arguments.index('--dir') + 1])
-                write_package(destination) if arguments[arguments.index('--name') + 1] == promotion.ARTIFACT else write_server(destination)
+                self.fixture_download(arguments)
             return ''
         with patch.object(promotion, 'inspect_run', return_value=SHA), patch.object(promotion, 'gh', side_effect=github), patch.object(promotion.subprocess, 'run'):
             with self.assertRaisesRegex(RuntimeError, 'deployment'):
@@ -313,8 +350,7 @@ class PromotionTests(unittest.TestCase):
             if arguments[:2] == ('run', 'download'):
                 name = arguments[arguments.index('--name') + 1]
                 self.assertIn(name, (promotion.ARTIFACT, promotion.SERVER_ARTIFACT, *desktop_packages.artifacts()))
-                destination = Path(arguments[arguments.index('--dir') + 1])
-                write_package(destination) if name == promotion.ARTIFACT else write_server(destination)
+                self.fixture_download(arguments)
             return ''
         with patch.object(promotion, 'inspect_run', return_value=SHA), patch.object(promotion, 'gh', side_effect=github), contextlib.redirect_stdout(io.StringIO()):
             promotion.main(['--run-id', '12', '--version', 'v0.15.0', '--repository', REPO, '--expected-sha', SHA])
@@ -331,8 +367,7 @@ class PromotionTests(unittest.TestCase):
             calls.append(arguments)
             if arguments[0] == 'api': return '[]'
             if arguments[:2] == ('run', 'download'):
-                destination = Path(arguments[arguments.index('--dir') + 1])
-                write_package(destination) if arguments[arguments.index('--name') + 1] == promotion.ARTIFACT else write_server(destination)
+                self.fixture_download(arguments)
             return ''
         with patch.object(promotion, 'inspect_run', return_value=SHA), patch.object(promotion, 'gh', side_effect=github), patch.dict(os.environ, {'BLAST_RELEASE_SERVER_URLS': '{"public":"https://game.example"}', 'BLAST_RELEASE_PLACEMENTS': '{"public":{"serverId":"primary","region":"primary"}}'}):
             with self.assertRaisesRegex(RuntimeError, 'signing-key'):
@@ -345,8 +380,7 @@ class PromotionTests(unittest.TestCase):
             calls.append(arguments)
             if arguments[0] == 'api': return '[]'
             if arguments[:2] == ('run', 'download'):
-                destination = Path(arguments[arguments.index('--dir') + 1])
-                write_package(destination) if arguments[arguments.index('--name') + 1] == promotion.ARTIFACT else write_server(destination)
+                self.fixture_download(arguments)
             return ''
         with patch.object(promotion, 'inspect_run', return_value=SHA), patch.object(promotion, 'gh', side_effect=github), patch.object(promotion.subprocess, 'run') as signer, patch.dict(os.environ, {'BLAST_RELEASE_SERVER_URLS': '{"public":"https://game.example"}', 'BLAST_RELEASE_PLACEMENTS': '{"public":{"serverId":"primary","region":"primary"}}'}), patch.object(promotion, 'verify') as deployed, patch.object(promotion, 'require_current_main', side_effect=RuntimeError('main advanced')), contextlib.redirect_stdout(io.StringIO()):
             promotion.main(['--run-id', '12', '--version', '0.15.0', '--repository', REPO, '--publish', '--signing-key', '/fixture/private-key'])

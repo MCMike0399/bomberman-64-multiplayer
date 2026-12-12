@@ -15,7 +15,7 @@ import release_gpu_policy
 import deploy_release
 import promote_release
 from deployment_state import Journal, locked
-from test_promotion import RELEASE, SHA, FINGERPRINT, write_package, write_server, bind_server_receipts
+from test_promotion import RELEASE, SHA, FINGERPRINT, write_package, write_server, bind_server_receipts, write_comparison
 
 TARGETS = {'public': 'https://public.example', 'primary': 'https://primary.example', 'fallback': 'https://fallback.example'}
 
@@ -79,6 +79,9 @@ class ReleaseCutoverTests(unittest.TestCase):
             directory = Path(args[args.index('--dir') + 1])
             if args[args.index('--name') + 1] == promote_release.ARTIFACT:
                 write_package(directory)
+                self.candidate = directory
+            elif args[args.index('--name') + 1] == desktop_packages.NATIVE_COMPARISON:
+                write_comparison(directory, self.candidate)
             else:
                 write_server(directory)
                 # The production rollout also requires both runtime plugins.
