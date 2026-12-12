@@ -184,6 +184,7 @@ public partial class ArcadeMenu : Control
     private VBoxContainer _results=null!;
     public override void _Process(double delta)
     {
+        if (Visible) _menuFooter.Visible = _screen != "Forge" && !ExternalTextFocused;
         if(_screen=="Results"&&_standingsBoard.IsVisibleInTree())FitStandings();
         if(_screen is "Setup" or "Teams" or "Advanced" or "Pause" or "Results")UpdateHints();
     }
@@ -218,7 +219,6 @@ public partial class ArcadeMenu : Control
     public void ShowScreen(string screen,bool restoreFocus=false)
     {
         _background.Visible=screen!="Forge"&&(screen is not ("Pause" or "Settings" or "Updates" or "Bindings" or "Quit") || !_overlayBackground);
-        _menuFooter.Visible=screen!="Forge";
         if(screen=="Bindings"&&_screen!="Bindings")_bindings.Open();
         // Compact overlays keep the diorama framing of the page beneath them.
         if(screen is not ("Quit" or "Updates"))_background.Page=screen=="RematchSetup"?"HostSetup":screen;_background.Quiet=screen=="Roster";_background.Results=screen=="Results";_background.QueueRedraw();

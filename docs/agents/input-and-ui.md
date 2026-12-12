@@ -428,6 +428,16 @@ inside the existing room and code. Only the room owner can edit rules or start;
 guests see accepted settings and wait there. Ownership changes update these
 permissions. Public rooms keep their authoritative automatic countdown.
 Online Back leaves the room. Mode Select remains available on Results.
+
+[Room chat](../../scripts/app/GameRoot.Chat.cs) uses the first available
+physical key among T, Y and Delete on Keyboard 1. Plain Enter sends and Esc
+cancels. Alt+Enter stays with the display controller. Keep the entry
+focused through automatic match, results and map transitions. Release gameplay
+input on open and rearm it on close. A single-line preview appears for five
+seconds. Opening the field shows the last three messages received in this
+session. Leaving clears them. The windowed `network` journey checks lobby
+focus, match controls, room changes and Quick Play.
+
 The lower-left room message box shows server notices in the lobby and
 through play, pause, Results and map selection. During maintenance it
 counts down to server-controlled room closure. The box leaves controls

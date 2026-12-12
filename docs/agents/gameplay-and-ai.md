@@ -215,6 +215,16 @@ Hash comparisons establish unchanged outcomes; the local benchmark includes
 input, delivery and retained state, while the legacy benchmark includes text
 inspection and must not be substituted for actual local-session costs.
 
+## Room chat
+
+`AdaptiveRoomSession` advertises chat in party status and broadcasts live
+`room.chat` messages from connected members across both authority modes.
+The coordinator assigns the seat and name, validates one line of up to 120
+Unicode code points and limits each sender to one message per 750 ms.
+The client spaces sends by one second. Player text stays out of the server
+alert history, match snapshots and lobby traces. Late joiners receive only new
+messages. See [input and UI](input-and-ui.md) for controls.
+
 ## Adaptive rooms (v0.29)
 
 [Adaptive multiplayer](../smart-multiplayer.md) owns the current online flow.

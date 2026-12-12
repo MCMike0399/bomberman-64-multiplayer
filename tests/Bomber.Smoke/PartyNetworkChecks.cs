@@ -23,10 +23,12 @@ internal static class PartyNetworkChecks
         await using var peer=await NetworkSession.ConnectAsync(origin,"Party guest",settings,NetworkMode.JoinCode,host.JoinCode);
         string? room=host.LobbyId,code=host.JoinCode;
         await Until(()=>peer.Party is not null,"guest party status arrives");
+        await Chat(peer, host, "Party guest", "ready?");
         peer.RequestStart();await Task.Delay(200);
         if(host.Party?.Phase!="lobby")throw new Exception("Guest started party.");
         await Start(host);
         await State(host,s=>s.GetProperty("phase").GetInt32()==1);
+        await Chat(host, peer, "Party leader", "go!");
         host.SendInput(0,new PlayerInput(0,0,A:true));await Task.Delay(100);host.SendInput(0,default);
         var finish=await State(peer,s=>s.GetProperty("phase").GetInt32()==3);
         if(peer.Party?.Phase!="playing"||finish.GetProperty("players").EnumerateArray().Single(p=>p.GetProperty("id").GetString()==peer.PlayerId).GetProperty("wins").GetInt32()!=1)
@@ -50,6 +52,15 @@ internal static class PartyNetworkChecks
         await KickStopAndNames(origin);
         Console.WriteLine("PASS persistent private party: manual leader start, real match end, same-code lobby return, rematch and leader transfer");
     }
+    private static async Task Chat(NetworkSession sender, NetworkSession recipient, string name, string text)
+    {
+        if (!sender.TrySendChat(text)) throw new Exception("Connected player could not send room chat.");
+        foreach (var client in new[] { sender, recipient })
+            await Until(() => client.DrainMessages().Any(m => m.GetProperty("t").ValueEquals("room.chat") &&
+                m.GetProperty("d").GetProperty("name").ValueEquals(name) &&
+                m.GetProperty("d").GetProperty("text").ValueEquals(text)), "room chat reaches both players");
+    }
+
     private static async Task AdvancedRoom(Uri origin)
     {
         var settings=new SessionSettings(Bots:0,SuddenDeath:false){Advanced=new AdvancedRules{BlockRespawnSeconds=25}};

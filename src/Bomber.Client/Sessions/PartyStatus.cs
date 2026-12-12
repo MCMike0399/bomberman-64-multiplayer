@@ -7,6 +7,7 @@ public sealed record PartyStatus(string? LeaderId, string Phase, int Match, bool
 {
     public string? HostId { get; init; }
     public string? AuthorityId => HostId ?? LeaderId;
+    public bool Chat { get; init; }
     public bool Adaptive { get; init; }
     public bool PublicRoom { get; init; }
     public bool TeamsReady { get; init; } = true;
@@ -24,6 +25,7 @@ public sealed record PartyStatus(string? LeaderId, string Phase, int Match, bool
         Alert = data.TryGetProperty("alert", out var alert) && alert.ValueKind == JsonValueKind.String &&
             alert.GetString() == RoomAlerts.ServerRestart ? RoomAlerts.ServerRestart : null,
         HostId = data.TryGetProperty("hostId", out var host) && host.ValueKind == JsonValueKind.String ? host.GetString() : null,
+        Chat = data.TryGetProperty("chat", out var chat) && chat.ValueKind == JsonValueKind.True,
         Adaptive = data.TryGetProperty("adaptive", out var adaptive) && adaptive.ValueKind == JsonValueKind.True,
         TeamsReady = !data.TryGetProperty("teamsReady", out var ready) || ready.ValueKind != JsonValueKind.False,
         PublicRoom = data.TryGetProperty("publicRoom", out var pub) && pub.ValueKind == JsonValueKind.True,

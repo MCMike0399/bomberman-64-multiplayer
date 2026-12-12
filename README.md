@@ -142,6 +142,8 @@ Use **Online Battle** with `https://blast.burbuja-lab.dev`, then choose **Play o
 
 Create a room, use **Copy code**, and have other players join with that code. The leader can edit room settings before starting. After results, everyone returns to the same room; leadership transfers if the leader leaves. Your name and server address are saved between launches; choose your suit before joining. Private hosting offers **Automatic**, **Server only** and **Player hosted**. Automatic chooses dedicated or qualified player authority using capacity and measured routes. Server only keeps authority on the cluster. Automatic and Server only support one human with CPUs; Player hosted needs two humans.
 
+Press **T** for room chat in a multiplayer lobby or match, **Enter** to send and **Esc** to cancel. If you mapped T to a gameplay action on Keyboard 1, the lobby shows the alternate key (**Y**, then **Delete** if both letters are taken). Everyone in the room can read your messages, including opponents. The match continues while you type.
+
 The shared service runs independently of players’ computers. Peer rooms support direct/relay connections and return-to-lobby host takeover. [Peer hosting](docs/peer-hosting.md) · [Adaptive rooms](docs/smart-multiplayer.md) · [Server hosting](docs/online-server.md).
 
 ![Online battle menu](docs/images/current/online.png)
