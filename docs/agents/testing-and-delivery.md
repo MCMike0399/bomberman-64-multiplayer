@@ -440,13 +440,13 @@ cycle. Before calling a red job a flake, check whether it has ever passed on tha
 branch; a job that an earlier failure used to skip has no history. The Mac job
 runs the installed functional/menu cases plus a rendered shoreline blast and Team Battle through the rematch. The
 standalone eight-player room uses a real 30 FPS cap on Windows and Linux.
-The hosted Mac uses the fixed-step functional case. Every ready same-repository
-runtime PR runs the full installed suite on its test merge. Three Mac jobs split the 25 tours after 16 and 21 on both PRs and main.
-The first part can run on DiveMac for ready PRs. The third part also runs
-the native peer repeats, functional and menu cases, plus standalone Team
-Battle and the rendered shoreline blast on PRs. Review the joined receipt
-for all tours and both PR-specific cases. Both layouts require identical client, download
-and server hashes. CI exports and
+The Mac uses the fixed-step functional case. For ready game PRs check the
+[Mac plan](../ci.md#installed-mac-coverage) against the changed paths. A
+focused PR still requires the installed game, three native peer repeats,
+the rendered eight-player match, Team Battle, shoreline blast, both
+replays, arena inputs and three-platform Quick Play. Main release runs
+require all 25 tours. Each join rejects different client, download or
+server hashes. CI exports and
 smokes the app with `package-export`. The installed DMG owns the native
 network checks against the same server archive Windows and Linux consume.
 For a captured-input failure, inspect `inputs/<stage>/mesh-inputs-native.json`
@@ -455,14 +455,13 @@ installation per target.
 The Windows installer and Linux AppImage also exercise Team Battle through
 local and private results and rematch in their native headless jobs.
 For a batched release, open a ready integration PR with the combined heads, conflict
-resolutions and version bump before pushing main. A change to `Release.props`
-automatically selects the full Mac suite. Read the green run on the
+resolutions and version bump before pushing main. The version bump itself uses
+the ordinary PR plan. Read the green run on the
 combined merge revision, including any branch whose final push skipped CI.
 Several ready PRs share the repository’s five hosted Mac slots with the release candidate. Whoever merges owns the fixes that integration exposes, so merge only
 a green run of the head being merged, and after merging one branch of a train
-update the others from main so their runs test the combination. A release
-candidate on main should confirm what pull requests already showed, not be the
-first run of the main-only suites. [What changed and why](../releases.md#2026-11-30-lanes-stop-waiting-for-each-other).
+update the others from main so their runs test the combination. Keep the trusted main run and
+its artifacts together through promotion. [Timing and scope](../releases.md#release-latency).
 
 Read [CI](../ci.md) for trusted-job configuration and artifact validation. Public
 Fork PR checks use no private dependency credentials. Private functional builds
@@ -538,10 +537,12 @@ Low/High, updater/rollback or Mac quit-path evidence. A headless gameplay pass
 followed by a native abort remains a failed gate. Named game `runtime.log` files
 can be staged explicitly for diagnosis; arbitrary build/bootstrap logs stay out.
 
-The expanded-roster `graphics-settings` and four-phase `menu-preview` scenarios
-have outer catalog budgets of 900s and 1,200s. Retained hosted Metal evidence shows
-healthy Graphics Settings alone taking at least 314s; the inner 20s preparation
-deadline, live per-stage preset checks and software-renderer policy stay intact.
+Tour 03 runs `graphics-settings` across every arena and all three presets.
+The standalone `menu-preview` process changes quality, switches live miniatures,
+restores the original preset, audits assets and launches gameplay from setup.
+Inspect the Low and High preview captures and the full Rock Garden exterior
+after returning from the miniature. Both scenarios retain their catalog
+watchdogs of 900 and 1,200 seconds respectively.
 See the [measured budget correction](../history/menu-preview-budget-20261116.md).
 The standalone packaged Mac `all` soak uses 3,600s with a 3,900s parent wait.
 Main's parallel Mac jobs run the same tours with one process per tour.
