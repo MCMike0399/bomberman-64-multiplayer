@@ -50,17 +50,23 @@ public partial class GameRoot
         _chatEntry.FocusExited += () => CloseChat(restore: false);
     }
 
-    private static bool ChatKeyBound => ControllerHub.Current.Controls.ActionFor(
-        BindingScheme.Keyboard1, ControlDefaults.Key(Key.T)) is not null;
+    private static Key ChatKey
+    {
+        get
+        {
+            bool Free(Key key) => ControllerHub.Current.Controls.ActionFor(BindingScheme.Keyboard1, ControlDefaults.Key(key)) is null;
+            // Delete is reserved from gameplay even when both preferred letters are bound.
+            return Free(Key.T) ? Key.T : Free(Key.Y) ? Key.Y : Key.Delete;
+        }
+    }
 
     private bool ChatInput(InputEvent input)
     {
         if (!EditingChat)
         {
             if (!ChatAvailable || _preparingGraphics || input is not InputEventKey
-                { Pressed: true, Echo: false, AltPressed: false, MetaPressed: false } key ||
-                (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode) != Key.T ||
-                key.CtrlPressed != ChatKeyBound) return false;
+                { Pressed: true, Echo: false, AltPressed: false, MetaPressed: false, CtrlPressed: false, ShiftPressed: false } key ||
+                (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode) != ChatKey) return false;
             _chatOpener = GetViewport().GuiGetFocusOwner();
             _session!.ReleaseInputs();
             ControllerHub.Current.RearmControls();
@@ -80,7 +86,8 @@ public partial class GameRoot
             return true;
         }
         if (input is not InputEventKey { Pressed: true, Keycode: Key.Enter or Key.KpEnter } enter) return false;
-        if (enter.Echo) return true;
+        if (enter.AltPressed && enter.Keycode == Key.Enter) return false;
+        if (enter.Echo || enter.AltPressed || enter.CtrlPressed || enter.MetaPressed || enter.ShiftPressed) return true;
         string text = _chatEntry.Text;
         if (string.IsNullOrWhiteSpace(text) || _session is NetworkSession room && room.TrySendChat(text))
             CloseChat();
@@ -143,8 +150,7 @@ public partial class GameRoot
             _chatPrompt.Visible = !recent;
             if (!recent)
             {
-                string key = ControlPrompts.Label(ControlDefaults.Key(Key.T), ControllerFamily.Keyboard);
-                _chatPrompt.Text = (ChatKeyBound ? "Ctrl+" : "") + key + "  Chat";
+                _chatPrompt.Text = ControlPrompts.Label(ControlDefaults.Key(ChatKey), ControllerFamily.Keyboard) + "  Chat";
             }
         }
         _chatFeed.Visible = _chatLines.Count > 0 && (EditingChat || recent);

@@ -1,5 +1,7 @@
 using Godot;
 using Bomber.Client.Sessions;
+using Bomber.Client.Controls;
+using BlastCircuit.InputDevices;
 using Bomber.Game.Matches;
 using System.Text.Json;
 using BlastCircuit.Arena.Models;
@@ -166,6 +168,9 @@ public partial class PlaytestDriver
         Check(entry.HasFocus(), "chat takes focus from the lobby actions");
         Check(feed.IsVisibleInTree() && feed.Size.Y >= feed.GetLineHeight(), "recent chat stays readable above the entry");
         await Capture("network-lobby-chat");
+        await ChatLetter('x');
+        await KeyPress(Key.KpEnter, alt: true);
+        Check(entry.HasFocus() && entry.Text == "x", "modified Enter cannot submit an unfinished draft");
         await KeyPress(Key.Escape);
         Check(_root.ScreenName == "Lobby" && NamedButton("CopyRoomCode").HasFocus(), "cancel restores lobby focus");
         await ActivateNamed("LobbySettings");await KeyPress(Key.Escape);
@@ -216,6 +221,18 @@ public partial class PlaytestDriver
         Check(LightingArena.TimeOfDay==BlastCircuit.Arena.StageLighting.FromWire(serverLighting),"online arena applies server lighting");
         Check(_root.FindChildren("*","",true,false).OfType<BlastCircuit.Arena.Models.BomberModel>().Any(model=>model.DisplayName=="Harness host"&&model.IsVisibleInTree()),"network character label uses chosen player name");
         Check(_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.Hud.PlayerToken>().Any(t=>t.Tag=="Harness host"),"HUD uses the same chosen name");
+        var originalControls = ControllerHub.Current.Controls;
+        try
+        {
+            var custom = ControlDefaults.Create();
+            custom.Assign(BindingScheme.Keyboard1, BindingAction.Up, 0, ControlDefaults.Key(Key.T));
+            custom.Assign(BindingScheme.Keyboard1, BindingAction.Bomb, 0, ControlDefaults.Key(Key.Ctrl));
+            ControllerHub.Current.Controls = custom;
+            await KeyPress(Key.Y);
+            Check(entry.HasFocus() && entry.Text == "", "a single free key opens chat when T and Ctrl are gameplay keys");
+            await KeyPress(Key.Escape);
+        }
+        finally { ControllerHub.Current.Controls = originalControls; }
         var startZ = Player.GetProperty("z").GetSingle();
         await KeyPress(Key.T);
         await ChatLetter('j');

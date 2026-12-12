@@ -429,8 +429,9 @@ guests see accepted settings and wait there. Ownership changes update these
 permissions. Public rooms keep their authoritative automatic countdown.
 Online Back leaves the room. Mode Select remains available on Results.
 
-[Room chat](../../scripts/app/GameRoot.Chat.cs) opens with T (Ctrl+T when
-Keyboard 1 uses T), sends with Enter and cancels with Esc. Keep the entry
+[Room chat](../../scripts/app/GameRoot.Chat.cs) uses the first available
+physical key among T, Y and Delete on Keyboard 1. Plain Enter sends and Esc
+cancels. Alt+Enter stays with the display controller. Keep the entry
 focused through automatic match, results and map transitions. Release gameplay
 input on open and rearm it on close. A single-line preview appears for five
 seconds. Opening the field shows the last three messages received in this
