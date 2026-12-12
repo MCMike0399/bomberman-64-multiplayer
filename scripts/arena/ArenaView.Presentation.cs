@@ -96,7 +96,7 @@ public partial class ArenaView
                     else if (reason == "block-respawn")
                     {
                         var look=player!=null&&_lastLooks.TryGetValue("p:"+player,out var popped)?popped:(Suit:Colors[0],Facing:0f);
-                        // Ride the cover that is rising under the accepted death point.
+                        // Keep the flattened toy on the surface of the returning block.
                         var rising=_effects.GetChildren().OfType<CoverRiseEffect>()
                             .OrderBy(cover=>new Vector2(cover.Position.X-pos.X,cover.Position.Z-pos.Z).LengthSquared()).FirstOrDefault();
                         float top=_terrain!.Layout.SoftBlockHeight*TempleStageView.HeightScale;
