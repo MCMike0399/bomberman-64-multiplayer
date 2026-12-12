@@ -169,7 +169,7 @@ public sealed partial class NetworkSession
                 var party = PartyStatus.Parse(message.GetProperty("d"));
                 _health.Match(party.Phase == "playing");
                 if ((party.Hosting == "peer" || party.Adaptive) && Interlocked.Exchange(ref _peerHelloSent, 1) == 0)
-                    QueuePeer("peer.hello", new { version = OnlineProtocol.Revision });
+                    QueueControl("peer.hello", new { version = OnlineProtocol.Revision });
                 if (Party?.Phase != party.Phase || Party?.Match != party.Match) ReleaseInputs();
                 long sequence = Interlocked.Increment(ref _partySequence);
                 if (Volatile.Read(ref _deadlineObservation)?.StartAt != party.StartAt)
