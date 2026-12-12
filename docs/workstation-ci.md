@@ -97,8 +97,10 @@ job duration with hosted runs. The tour has a 90-minute workflow limit and a
 95-minute controller watchdog.
 
 After a successful pilot, `auto` on both sides admits an eligible ready PR.
-A stale heartbeat, earlier active PR in automatic mode, active main release or
-unavailable routing API selects hosted at scope time. Main jobs have priority
+A stale heartbeat, earlier active first-attempt PR in automatic mode, active
+main release or unavailable routing API selects hosted at scope time. PR retries
+always use hosted macOS. They cannot claim the guest even when GitHub keeps a
+[retry listed as queued](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46917239048). Main jobs have priority
 when the controller selects work. An assigned tour runs to completion on its
 single guest. A release arriving during that tour sees the withdrawn heartbeat
 and can use hosted macOS. GitHub cannot retarget a job already queued for a

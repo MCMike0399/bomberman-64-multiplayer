@@ -31,7 +31,7 @@ def tour_slot_available(environment, now):
             or environment.get('DIVEMAC_PR_TOUR') not in ('auto', head)
             or environment.get('GITHUB_RUN_ATTEMPT') != '1' or not fresh_heartbeat(environment.get('DIVEMAC_TOUR_READY_AT', ''), now)):
         return False
-    # An older active PR has first claim. Main takes priority regardless of run number.
+    # PR reruns are hosted even when GitHub still lists them as queued.
     try:
         here = int(environment['GITHUB_RUN_ID'])
         for status in ('queued', 'in_progress', 'waiting', 'pending', 'requested'):
@@ -44,7 +44,7 @@ def tour_slot_available(environment, now):
                 if run['id'] == here:
                     continue
                 if ((run['event'] in ('push', 'workflow_dispatch') and run['head_branch'] == 'main')
-                        or (run['event'] == 'pull_request' and run['id'] < here
+                        or (run['event'] == 'pull_request' and run['id'] < here and run['run_attempt'] == 1
                             and (environment['DIVEMAC_PR_TOUR'] == 'auto' or run['head_sha'] == head))):
                     return False
     except (KeyError, ValueError, OSError, subprocess.SubprocessError):

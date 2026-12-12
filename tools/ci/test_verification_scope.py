@@ -38,7 +38,10 @@ class DiveMacRoutingTests(unittest.TestCase):
                 ({'PR_REPOSITORY': 'fork/game'}, [], False), ({'DRAFT_PR': 'true'}, [], False),
                 ({'DIVEMAC_TOUR_READY_AT': str(now-121), 'DIVEMAC_READY_AT': str(now)}, [], False),
                 ({}, [{'id': 124, 'event': 'push', 'head_branch': 'main'}], False),
-                ({'DIVEMAC_PR_TOUR': 'auto'}, [{'id': 122, 'event': 'pull_request', 'head_sha': 'b'*40}], False)]:
+                ({'DIVEMAC_PR_TOUR': 'auto'}, [{'id': 122, 'event': 'pull_request', 'run_attempt': 1, 'head_sha': 'b'*40}], False),
+                ({'DIVEMAC_PR_TOUR': 'auto'}, [{'id': 122, 'event': 'pull_request', 'run_attempt': 2, 'head_sha': 'b'*40}], True),
+                ({}, [{'id': 122, 'event': 'pull_request', 'run_attempt': 2, 'head_sha': head}], True),
+                ({}, [{'id': 122, 'event': 'pull_request', 'run_attempt': 1, 'head_sha': head}], False)]:
             with self.subTest(changes=changes, active=active), patch('subprocess.check_output', return_value=json.dumps(
                     {'total_count': len(active), 'workflow_runs': active})):
                 self.assertEqual(tour_slot_available({**env, **changes}, now), expected)
