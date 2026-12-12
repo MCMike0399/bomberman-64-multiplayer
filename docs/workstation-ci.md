@@ -29,8 +29,8 @@ before raising these limits.
 The Verification package job can start on DiveMac while the hosted Windows,
 Linux and server jobs run. It uses the existing package commands and uploads
 the same ZIP, DMG and receipts. A second disposable guest runs the saved-settings
-startup gate on those exact bytes. Hosted Mac regression, signed update, replay
-and crossplay consume that same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
+startup gate on those exact bytes. The startup guest also checks both native replays and all arena inputs from
+the DMG. Hosted regression, signed update and crossplay consume the same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
 
 The controller in [divemac_runner.py](../tools/ci/divemac_runner.py) needs a
 stopped Apple Silicon Tart guest with the macOS SDK and Python 3 available,
@@ -73,8 +73,8 @@ The separate main heartbeat keeps serving main package and startup jobs.
 For a pilot, install the controller outside the checkout while idle and start it
 with `--pr-tours <full PR head SHA>`. Once its heartbeat is fresh, set the
 repository variable `BLAST_DIVEMAC_PR_TOUR` to that same SHA **before** opening
-the PR or marking it ready. The first attempt can send tours 1–20 to the guest.
-The other shard stays hosted. The controller checks the live PR, repository,
+the PR or marking it ready. The first attempt can send tours 1–16 to the guest.
+The other two parts stay hosted. The controller checks the live PR, repository,
 base branch, head, test-merge revision and exact assigned job before permitting
 checkout. Compare the resulting renderer, tour receipts, pickup time and total
 job duration with hosted runs. The tour has a 90-minute workflow limit and a
@@ -210,6 +210,19 @@ Run `python3 tools/ci/release.py doctor --publish` before dispatch. The adapter
 drains both workers to zero rooms, applies the archive with placement fenced,
 verifies mounted hashes and live release identity, then resumes and runs real
 connection and cleanup probes. It rolls back on failure.
+
+On December 11, the build 78 transaction recovered without applying the
+archive. Each authenticated fleet view listed only its own worker. For
+drain, R13 queries both owners directly through its local endpoint and the
+restricted R11 probe, checks each response's node ID and takes only its
+own row. The [drain helper](../tools/ci/drain_backstop.py) and operator
+adapter must be installed together under the deployment lock. The close
+callback takes the owning server ID and lobby ID. Before resume, check
+that both fenced replacements see both temporary server IDs and can read
+hosted rooms after the five-second registration lifetime. A split view at
+this point fails apply and triggers rollback. Run
+`python3 -m unittest discover -s tools/ci -p test_drain_backstop.py` for
+split views, incorrect routing, admission and room closure.
 
 R11’s restricted SSH dispatcher starts the worker adapter in the Blast service
 directory. The deploy login’s private home prevents the service account from

@@ -15,6 +15,28 @@ def workers(fleet, server_ids):
     return result
 
 
+def owner_view(read_worker, owner):
+    view = read_worker(owner)
+    if not isinstance(view, dict) or view.get("nodeId") != owner:
+        raise RuntimeError("Authenticated deployment probe reached the wrong worker")
+    return view
+
+
+def read_owners(read_worker, server_ids):
+    """Peer discovery can expire during an outage. Each worker owns its local inventory."""
+    return {"value": [workers(owner_view(read_worker, owner), (owner,))[owner] for owner in server_ids]}
+
+
+def verify_rejoined(read_worker, server_ids, *, suffix=""):
+    """Require reciprocal discovery and working hosted-room queries after restart."""
+    server_ids = tuple(server_ids)
+    expected = [owner + suffix for owner in server_ids]
+    for owner in server_ids:
+        for row in workers(owner_view(read_worker, owner), expected).values():
+            if row["state"] != "active" or not isinstance(row.get("hosted"), list):
+                raise RuntimeError("A deployment worker has not rejoined the active fleet")
+
+
 def wait_for_fence(read_fleet, server_ids, *, clock=time.monotonic, sleep=time.sleep):
     server_ids = tuple(server_ids)
     if not server_ids:
@@ -48,7 +70,7 @@ def inventory(fleet, server_ids):
 def finish_draining(read_fleet, close_room, server_ids, *, notice_seconds=120, clock=time.monotonic, sleep=time.sleep):
     """The adapter must drain every target before calling this function.
 
-    close_room returns the operator API status. The caller owns endpoint
+    close_room(server_id, lobby_id) returns the operator API status. The caller owns endpoint
     selection, request authentication and the deployment transaction lock.
     """
     server_ids = tuple(server_ids)
@@ -65,13 +87,13 @@ def finish_draining(read_fleet, close_room, server_ids, *, notice_seconds=120, c
         now = clock()
         if now >= settle_by:
             raise RuntimeError("Deployment workers did not confirm zero rooms after the maintenance deadline")
-        remaining = set().union(*(ids for _, ids in snapshot.values())) - submitted
+        remaining = {(owner, room) for owner, (_, rooms) in snapshot.items() for room in rooms} - submitted
         if now >= force_at and remaining:
-            room_id = min(remaining)
-            status = close_room(room_id)
+            owner, room_id = min(remaining)
+            status = close_room(owner, room_id)
             if status not in (200, 202, 204, 404):
                 raise RuntimeError("Authenticated maintenance room close failed")
             evicted += status != 404
-            submitted.add(room_id)
+            submitted.add((owner, room_id))
             continue
         sleep(min(1, (force_at if now < force_at else settle_by) - now))
