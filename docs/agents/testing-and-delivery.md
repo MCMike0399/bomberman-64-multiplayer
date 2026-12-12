@@ -845,7 +845,14 @@ since a real round can advance while graphics pipelines prepare.
 
 The eight-peer native capacity fixture gives each guest one paced
 `KeepFixtureLive` owner from join to teardown. It waits for eight connected
-members in each accepted roster. Polling one of seven guests per 30 FPS frame
+members in each accepted roster. After one Start request, wait for the
+server to publish the playing phase and a peer host before timing the direct
+fight snapshots. Both waits use the existing 20-second policy. The authority
+clock still starts at the request. In [Mac tour 18](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49011401895/job/150755019887)
+qualification took 19.863 seconds, leaving less than a second for direct
+connections and the fight countdown under the former shared deadline.
+
+Polling one of seven guests per 30 FPS frame
 made the private-room path report roughly 267 ms of loopback latency and
 left the room waiting for a qualified host despite seven direct links.
 The fixture must represent independent client cadence even though the
