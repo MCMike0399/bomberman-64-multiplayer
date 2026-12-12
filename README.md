@@ -82,7 +82,9 @@ Choose **Settings → Graphics → High** for the highest preset: full selected 
 
 Settings also provides **Display mode** and **Resolution**, saved automatically for the next launch. Windowed mode fits the chosen window size to your display; fullscreen adjusts 3D resolution while keeping menus sharp. Only sizes that fit your screen are listed, and Settings shows the resulting 3D render size.
 
-**Settings → Performance metrics** or **F3** toggles a compact top bar with FPS, frame/process/physics timing, video memory and draw calls. The choice is saved on this device. CPU temperature shows **N/A** because Godot does not expose a portable temperature sensor.
+**Settings → Performance metrics** or **F3** toggles a compact top bar with FPS, frame/process/physics timing, video memory and draw calls. The choice is saved on this device. CPU and GPU temperatures appear in °C when the system exposes them. **N/A** means no readable sensor. The game only checks while the bar is visible and never requests administrator access or installs drivers.
+
+Linux uses hardware monitor sensors and the NVIDIA driver. macOS support depends on the Mac’s available AppleSMC sensors. On Windows, GPU readings depend on the display driver. CPU readings require an existing Libre Hardware Monitor or Open Hardware Monitor instance publishing local WMI sensors.
 
 **Local lighting** offers Morning, Midday, Afternoon and Night. Online rounds use the server’s lighting; graphics quality remains your local preference.
 
