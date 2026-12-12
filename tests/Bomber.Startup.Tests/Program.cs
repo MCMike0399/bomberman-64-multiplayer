@@ -108,9 +108,29 @@ try
     }
     WindowsHotkeyChecks.Run(Check,args);
     FinalizerDrainChecks.Run(Check);
-    Console.WriteLine($"PASS {checks} crash-safe renderer startup checks");
+    if (OperatingSystem.IsWindows())
+    {
+        string folder = Directory.CreateDirectory(Path.Combine(root, "locked")).FullName;
+        Task removal;
+        using (File.Create(Path.Combine(folder, "busy.exe")))
+        {
+            removal = DesktopFixtureCleanup.RemoveAsync(folder);
+            Check(!removal.IsCompleted, "Cleanup must wait for the locked image");
+        }
+        await removal;
+        Check(!Directory.Exists(folder), "Cleanup removes the directory after the image is released");
+    }
 }
-finally{Directory.Delete(root,true);}
+catch (Exception error)
+{
+    Console.Error.WriteLine($"Launcher test failed before cleanup after {checks} checks. {error}");
+    throw;
+}
+finally
+{
+    await DesktopFixtureCleanup.RemoveAsync(root);
+}
+Console.WriteLine($"PASS {checks} crash-safe renderer startup checks");
 return 0;
 
 sealed class EngineScope(Action restore):IDisposable

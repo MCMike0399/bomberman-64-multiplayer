@@ -513,6 +513,16 @@ room owner after its countdown cancels; the private-host editor remains availabl
 
 ## Automatic updater checks
 
+The launcher and desktop updater tests share
+[fixture cleanup](../../tests/Bomber.DesktopUpdate.Tests/DesktopFixtureCleanup.cs).
+After owned processes exit, Windows can keep an executable mapped briefly.
+Only fixture deletion waits up to five seconds for access or sharing errors.
+A persistent lock fails the check. The launcher reports earlier failures
+before cleanup and prints its success count only after removal. Run
+`dotnet run --project tests/Bomber.Startup.Tests` on Windows to exercise
+the locked-file control. In [the initial build 79 job](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48915079275/job/150441938264)
+the deletion error alone was visible.
+
 Shutdown owns three separate boundaries: saved state, managed resource finalizers
 and the pinned native low-priority worker queue. `ApplicationShutdown` stops new
 warmup/render work, flushes saves, runs the bounded dedicated CLR finalizer waiter
