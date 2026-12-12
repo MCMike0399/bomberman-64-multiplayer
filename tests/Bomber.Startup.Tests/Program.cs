@@ -43,6 +43,16 @@ int checks=0;
 void Check(bool value,string text){if(!value)throw new Exception(text);checks++;}
 try
 {
+    // Hold the child reader across the same overwrite used to bind the engine PID.
+    string initial=Path.Combine(root,"boot-"+Guid.NewGuid().ToString("N")+".json");
+    File.WriteAllText(initial,"{}");
+    File.WriteAllText(initial+".tmp","{\"enginePid\":42}");
+    using(var snapshot=new StreamReader(WindowsLaunchGuard.OpenMarkerSnapshot(initial)))
+    {
+        File.Move(initial+".tmp",initial,true);
+        Check(snapshot.ReadToEnd()=="{}" && File.ReadAllText(initial)=="{\"enginePid\":42}",
+            "An open marker reader preserves its snapshot without blocking engine PID publication");
+    }
     string engine=Path.Combine(root,"BlastCircuit.Player.exe");
     foreach(string file in Directory.GetFiles(AppContext.BaseDirectory))File.Copy(file,Path.Combine(root,Path.GetFileName(file)));
     File.Copy(Environment.ProcessPath!,engine);if(!OperatingSystem.IsWindows())File.SetUnixFileMode(engine,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);

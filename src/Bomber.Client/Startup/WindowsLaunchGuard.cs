@@ -142,11 +142,17 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         }
         catch(ArgumentException){return null;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}
     }
+    // The launcher atomically replaces the initial marker with the engine PID
+    // while the child may still be reading the initial snapshot.
+    internal static FileStream OpenMarkerSnapshot(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+
     private static Marker? ReadMarker(string path)
     {
         try
         {
-            var marker=JsonSerializer.Deserialize<Marker>(File.ReadAllText(path),Json);
+            using var snapshot=OpenMarkerSnapshot(path);
+            var marker=JsonSerializer.Deserialize<Marker>(snapshot,Json);
             return marker is not null&&Guid.TryParseExact(marker.Token,"N",out _)&&Path.GetFileName(path)=="boot-"+marker.Token+".json"?marker:null;
         }
         catch(IOException){return null;}catch(JsonException){return null;}
