@@ -16,6 +16,7 @@ public partial class GameRoot
     private Control? _chatOpener;
     private readonly Queue<string> _chatLines = new();
     private ulong _chatUntil;
+    private float _previewWidth;
     private bool EditingChat => _chatEntry is { Visible: true };
     private bool ChatAvailable => _session is NetworkSession { Party.Chat: true, IsEnded: false } &&
         (ScreenName is "Lobby" or "Match" or "Results" || ScreenName == "Setup" && _postMatchSetup);
@@ -28,42 +29,47 @@ public partial class GameRoot
             AnchorTop = 1, AnchorBottom = 1, GrowVertical = Control.GrowDirection.Begin,
             OffsetLeft = 24, MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _chatPanel.AddThemeStyleboxOverride("panel", ArcadeTheme.Panel(new Color(ArcadeTheme.Night, .92f), ArcadeTheme.Aqua, 2, 12, 10));
+        _chatPanel.AddThemeStyleboxOverride("panel", ArcadeTheme.Panel(new Color(ArcadeTheme.Night, .86f), null, 0, 8, 6));
         layer.AddChild(_chatPanel);
         var column = new VBoxContainer { MouseFilter = Control.MouseFilterEnum.Ignore };
         _chatPanel.AddChild(column);
-        _chatPrompt = ArcadeTheme.Text(column, "", 16, ArcadeTheme.Gold);
-        _chatFeed = ArcadeTheme.Text(column, "", 17);
+        _chatPrompt = ArcadeTheme.Text(column, "", 15, ArcadeTheme.Gold);
+        _chatFeed = ArcadeTheme.Text(column, "", 16);
         _chatFeed.Name = "ChatFeed";
-        _chatFeed.AutowrapMode = TextServer.AutowrapMode.WordSmart;
+        _chatFeed.ClipText = true;
+        _chatFeed.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
         _chatFeed.AutoTranslateMode = AutoTranslateModeEnum.Disabled;
         _chatFeed.MouseFilter = _chatPrompt.MouseFilter = Control.MouseFilterEnum.Ignore;
         _chatEntry = new LineEdit { Name = "ChatEntry", Visible = false, MaxLength = RoomChat.MaxLength,
-            PlaceholderText = "Message everyone in this room", ContextMenuEnabled = false };
+            PlaceholderText = "Room chat   ·   Enter sends, Esc cancels", ContextMenuEnabled = false };
+        _chatEntry.AddThemeFontSizeOverride("font_size", 16);
         column.AddChild(_chatEntry);
-        _chatEntry.AddThemeStyleboxOverride("normal", ArcadeTheme.Panel(ArcadeTheme.Cream, ArcadeTheme.Ink, 2, 8, 9));
-        _chatEntry.AddThemeStyleboxOverride("focus", ArcadeTheme.Panel(Colors.Transparent, ArcadeTheme.Gold, 3, 8, 0));
-        _chatEntry.TextChanged += _ => _chatPrompt.Text = ChatInstructions;
+        _chatEntry.AddThemeStyleboxOverride("normal", ArcadeTheme.Panel(ArcadeTheme.Cream, ArcadeTheme.Ink, 1, 6, 6));
+        _chatEntry.AddThemeStyleboxOverride("focus", ArcadeTheme.Panel(Colors.Transparent, ArcadeTheme.Gold, 2, 6, 0));
+        _chatEntry.TextChanged += _ => _chatPrompt.Visible = false;
         _chatEntry.FocusExited += () => CloseChat(restore: false);
     }
 
-    private const string ChatInstructions = "Room chat    Enter to send    Esc to cancel";
-    private bool ChatKeyBound => ControlBindings.Actions(BindingScheme.Keyboard1)
-        .Any(action => PlayerControls.Bound(0, action, ControlDefaults.Key(Key.T)));
+    private static bool ChatKeyBound => ControllerHub.Current.Controls.ActionFor(
+        BindingScheme.Keyboard1, ControlDefaults.Key(Key.T)) is not null;
 
     private bool ChatInput(InputEvent input)
     {
         if (!EditingChat)
         {
             if (!ChatAvailable || _preparingGraphics || input is not InputEventKey
-                { Pressed: true, Echo: false, Keycode: Key.T, AltPressed: false, MetaPressed: false } key ||
+                { Pressed: true, Echo: false, AltPressed: false, MetaPressed: false } key ||
+                (key.PhysicalKeycode == Key.None ? key.Keycode : key.PhysicalKeycode) != Key.T ||
                 key.CtrlPressed != ChatKeyBound) return false;
             _chatOpener = GetViewport().GuiGetFocusOwner();
             _session!.ReleaseInputs();
             ControllerHub.Current.RearmControls();
             _chatEntry.Visible = true;
             _chatFeed.Text = string.Join("\n", _chatLines);
-            _chatPrompt.Text = ChatInstructions;
+            _chatPrompt.Visible = false;
+            _chatFeed.ClipText = false;
+            _chatFeed.TextOverrunBehavior = TextServer.OverrunBehavior.NoTrimming;
+            _chatFeed.AutowrapMode = TextServer.AutowrapMode.WordSmart;
             UpdateChat();
             _chatEntry.GrabFocus();
             return true;
@@ -79,8 +85,11 @@ public partial class GameRoot
         if (string.IsNullOrWhiteSpace(text) || _session is NetworkSession room && room.TrySendChat(text))
             CloseChat();
         else
+        {
+            _chatPrompt.Visible = true;
             _chatPrompt.Text = !RoomChat.Valid(text) ? "Use one line of plain text" :
                 _session?.Status == "Connected" ? "Wait a second, then press Enter" : "Reconnecting… Try again shortly";
+        }
         return true;
     }
 
@@ -89,10 +98,15 @@ public partial class GameRoot
         if (!EditingChat) return;
         _chatEntry.Visible = false;
         _chatEntry.Clear();
+        _chatFeed.AutowrapMode = TextServer.AutowrapMode.Off;
+        _chatFeed.ClipText = true;
+        _chatFeed.TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis;
+        ControllerHub.Current.IgnoreHeldMovementKeys();
         _chatFeed.Text = _chatLines.LastOrDefault() ?? "";
         ControllerHub.Current.RearmControls();
         if (restore && GodotObject.IsInstanceValid(_chatOpener) && _chatOpener!.IsVisibleInTree()
             && _chatOpener is not BaseButton { Disabled: true }) _chatOpener.GrabFocus();
+        else if (restore) _menu.FocusPresentedScreen(restore: true);
         _chatOpener = null;
     }
 
@@ -109,7 +123,8 @@ public partial class GameRoot
         if (_chatLines.Count == 3) _chatLines.Dequeue();
         _chatLines.Enqueue($"{tag}   {body.GetString()}");
         _chatFeed.Text = EditingChat ? string.Join("\n", _chatLines) : _chatLines.Last();
-        _chatUntil = Time.GetTicksMsec() + 7000;
+        _previewWidth = Math.Min(354, ArcadeTheme.Body.GetStringSize(_chatLines.Last(), fontSize: 16).X + 20);
+        _chatUntil = Time.GetTicksMsec() + 5000;
     }
 
     private void UpdateChat()
@@ -121,11 +136,20 @@ public partial class GameRoot
             return;
         }
         bool recent = _chatLines.Count > 0 && Time.GetTicksMsec() < _chatUntil;
-        _chatPanel.Visible = EditingChat || recent || ScreenName != "Match";
+        _chatPanel.Visible = EditingChat || recent || ScreenName == "Lobby";
         if (!_chatPanel.Visible) return;
-        if (!EditingChat) _chatPrompt.Text = ChatKeyBound ? "Ctrl+T   Room chat" : "T   Room chat";
+        if (!EditingChat)
+        {
+            _chatPrompt.Visible = !recent;
+            if (!recent)
+            {
+                string key = ControlPrompts.Label(ControlDefaults.Key(Key.T), ControllerFamily.Keyboard);
+                _chatPrompt.Text = (ChatKeyBound ? "Ctrl+" : "") + key + "  Chat";
+            }
+        }
         _chatFeed.Visible = _chatLines.Count > 0 && (EditingChat || recent);
-        _chatPanel.OffsetRight = EditingChat || recent ? 508 : 24 + _chatPrompt.GetMinimumSize().X + 22;
+        float width = EditingChat ? 354 : recent ? _previewWidth : _chatPrompt.GetMinimumSize().X + 16;
+        _chatPanel.OffsetRight = _chatPanel.OffsetLeft + width;
         float bottom = _roomMessages.Visible ? _roomMessages.OffsetTop - 12 : _hud.Visible ? -82 : -72;
         _chatPanel.OffsetBottom = bottom;
         _chatPanel.OffsetTop = bottom - _chatPanel.GetCombinedMinimumSize().Y;

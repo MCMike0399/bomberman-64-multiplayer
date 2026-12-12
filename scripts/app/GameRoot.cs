@@ -73,8 +73,8 @@ public partial class GameRoot : Node3D
         private set
         {
             if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
-            if (_screenName != value && value != "Match") CloseChat(restore: false);
             _screenName=value;
+            if (EditingChat && !ChatAvailable) CloseChat(restore: false);
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
             _arena?.SetBattleActive(value=="Match",value==FreeCameraScreen&&_session is NetworkSession);
             if(_performanceBar!=null)_performanceBar.Visible=_preferences.PerformanceMetrics&&value!=FreeCameraScreen;
@@ -361,6 +361,7 @@ public partial class GameRoot : Node3D
     }
     public override void _Input(InputEvent @event)
     {
+        if (_preparingGraphics && EditingChat) { GetViewport().SetInputAsHandled(); return; }
         if (ChatInput(@event)) { GetViewport().SetInputAsHandled(); return; }
         if (EditingChat) return;
         if(@event is InputEventKey {Pressed:true,Echo:false,Keycode:Key.F3,AltPressed:false,CtrlPressed:false,MetaPressed:false,ShiftPressed:false})

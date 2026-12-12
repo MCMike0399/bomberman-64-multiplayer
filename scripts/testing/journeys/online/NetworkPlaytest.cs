@@ -25,8 +25,14 @@ public partial class PlaytestDriver
         var guest=(NetworkSession)_root.ActiveSession!;
         string? code=guest.JoinCode,lobby=guest.LobbyId;
         await Until(()=>owner.Party?.CanStart==true&&guest.Party?.CanStart==true,"online map fixture has two connected players");
+        await KeyPress(Key.T);
+        var chat = (LineEdit)_root.FindChild("ChatEntry", true, false);
+        await ChatLetter('g');
+        Check(chat.HasFocus() && chat.Text == "g", "guest has an active draft in the lobby");
         owner.RequestStart();
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"online map fixture reaches fight",900);
+        Check(chat.HasFocus() && chat.Text == "g", "a guest can keep typing as the owner starts the match");
+        await KeyPress(Key.Escape);
         Check(State.GetProperty("players").EnumerateArray().All(p=>p.GetProperty("bombs").GetInt32()==2&&p.GetProperty("fire").GetInt32()==1),"online players start with zero collected upgrades");
         await KeyPress(Key.Escape);
         Check(_root.ScreenName=="Pause"&&NamedButton("ResumeGame").IsVisibleInTree(),"Esc opens the private match game menu");
@@ -53,7 +59,14 @@ public partial class PlaytestDriver
         Check(ReferenceEquals(guest,_root.ActiveSession)&&guest.Status=="Connected","Esc after results arrive closes the game menu and keeps the room connection");
         await Until(()=>_root.ScreenName=="Results","ordinary bomb completes the online match");
         await Capture("online-post-match-results");
+        await KeyPress(Key.T);
+        await ChatLetter('g');
         await Until(()=>_root.ScreenName=="Setup"&&guest.Party?.Phase=="lobby","online results automatically return to map selection");
+        await Frames(3);
+        Check(chat.HasFocus() && chat.Text == "g", "automatic map selection preserves the draft and keyboard focus");
+        await ChatLetter('g');
+        await KeyPress(Key.Enter);
+        await Until(() => VisibleText(_root).Contains("Map selection guest   gg"), "Enter sends chat instead of leaving the room");
         Check(ReferenceEquals(guest,_root.ActiveSession)&&guest.JoinCode==code&&guest.LobbyId==lobby,"map selection retains the same online room and connection");
         Check(NamedButton("StageSelector").Disabled&&NamedButton("LaunchMatch").Disabled&&NamedButton("AdvancedSettings").Disabled,"online guest cannot change rules or start the next battle");
         await Capture("online-guest-map-selection");
@@ -83,6 +96,14 @@ public partial class PlaytestDriver
             while(!predicate()&&Waiting(clock,45,startFrame)){await Frames(1);await Task.Delay(16);}
             Check(predicate(),description);
         }
+    }
+
+    private async Task ChatLetter(char letter, bool hold = false)
+    {
+        Key key = (Key)char.ToUpperInvariant(letter);
+        Godot.Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = true });
+        await Frames(2);
+        if (!hold) CtlKey(key, false);
     }
 
     private async Task Network()
@@ -143,6 +164,7 @@ public partial class PlaytestDriver
         await KeyPress(Key.T);
         var entry = (LineEdit)_root.FindChild("ChatEntry", true, false);
         Check(entry.HasFocus(), "chat takes focus from the lobby actions");
+        Check(feed.IsVisibleInTree() && feed.Size.Y >= feed.GetLineHeight(), "recent chat stays readable above the entry");
         await Capture("network-lobby-chat");
         await KeyPress(Key.Escape);
         Check(_root.ScreenName == "Lobby" && NamedButton("CopyRoomCode").HasFocus(), "cancel restores lobby focus");
@@ -196,19 +218,21 @@ public partial class PlaytestDriver
         Check(_root.FindChildren("*","",true,false).OfType<BlastCircuit.UI.Hud.PlayerToken>().Any(t=>t.Tag=="Harness host"),"HUD uses the same chosen name");
         var startZ = Player.GetProperty("z").GetSingle();
         await KeyPress(Key.T);
-        foreach (char letter in "wj")
-        {
-            Key key = (Key)char.ToUpperInvariant(letter);
-            Godot.Input.ParseInputEvent(new InputEventKey { Keycode = key, PhysicalKeycode = key, Unicode = letter, Pressed = true });
-            await Frames(3); await Task.Delay(120);
-            CtlKey(key, false);
-        }
-        Check(entry.HasFocus() && entry.Text == "wj", "movement and bomb keys type into match chat");
+        await ChatLetter('j');
+        await ChatLetter('w', hold: true);
+        Check(entry.HasFocus() && entry.Text == "jw", "movement and bomb keys type into match chat");
         await KeyPress(Key.Enter);
-        await WaitState(s => feed.IsVisibleInTree() && feed.Text.Contains("Harness host") && feed.Text.Contains("wj"),
+        await WaitState(s => feed.IsVisibleInTree() && feed.Text.Contains("Harness host") && feed.Text.Contains("jw"),
             "match chat displays the server echo", 180);
+        long sentAt = State.GetProperty("serverTime").GetInt64();
+        await WaitState(s => s.GetProperty("serverTime").GetInt64() >= sentAt + 400, "authority advances with W still held", 180);
+        CtlKey(Key.W, false);
         Check(!entry.IsVisibleInTree() && _root.ScreenName == "Match" && State.GetProperty("bombs").GetArrayLength() == 0 &&
             Math.Abs(Player.GetProperty("z").GetSingle() - startZ) < .01, "chat sends without moving, planting or pausing");
+        Godot.Input.ParseInputEvent(new InputEventKey { Keycode = Key.T, PhysicalKeycode = Key.W, Pressed = true });
+        await Frames(1);
+        CtlKey(Key.W, false);
+        Check(!entry.IsVisibleInTree(), "logical T on a physical movement key leaves gameplay in control");
         await Capture("network-match-chat");
         int bombCueBefore=_root.BattleAudio.Counts.GetValueOrDefault("bomb");
         var before=Player.GetProperty("z").GetSingle();
