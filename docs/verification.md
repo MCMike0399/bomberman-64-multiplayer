@@ -1,3 +1,32 @@
+# v0.61.0 delivered
+
+[Blast Circuit v0.61.0](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.61.0)
+was published at 2026-12-12T19:48:14Z from
+`65328b036019a337e75b979cc38ee05fa1a3f994`, build 80, token `10/0.61.0/80`.
+[Release PR #233](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/233)
+combined #228–232. [PR #235](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/235)
+addressed Windows startup marker contention before publication.
+
+- [Main Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49011636503)
+  passed on attempt two. The initial HTTPS tunnel failed before any client joined.
+  Restaging and rerunning all three clients passed Quick Play parity. Nine Mac
+  saved-settings cases and three signed updater transactions from v0.60.0 passed.
+- [Windows and Linux GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49012214794)
+  passed on attempt one for that same Verification run.
+- [Deployment and public verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49017766079)
+  verified draft bytes before deployment. The gateway, primary and fallback passed
+  connection, match and room cleanup checks with no placement deferred. All 44
+  assets downloaded anonymously. Both signatures, tag, latest stable channel and
+  byte comparison against Verification passed.
+  [Signed inventory](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.61.0/Blast-Circuit-release.json)
+
+| Verified archive | SHA-256 |
+| --- | --- |
+| `Blast-Circuit-linux-x64.zip` | `26cf3d71d86caef3baf4f3e28c385f4b46be0a7387361ad91f974c036becae0e` |
+| `Blast-Circuit-macos-arm64.zip` | `c9e14545edb8ea7abc188f9cef5699a31a4738de8a820dc9a98251dae127be6d` |
+| `Blast-Circuit-server-dotnet10.zip` | `26917f8a641fbde82d45732c2feb27dcf7d7ed1e64d9dd42fdb784d689e9395f` |
+| `Blast-Circuit-windows-x64.zip` | `2dec6146ed73b54d8a17048fee3ff7dcf45310b63938b8ed4b8174606df86ace` |
+
 # v0.60.0 delivered
 
 [Blast Circuit v0.60.0](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.60.0)
