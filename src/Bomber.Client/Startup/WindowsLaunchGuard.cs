@@ -12,7 +12,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
     public static string DefaultDirectory=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Godot","app_userdata","Blast Circuit","startup");
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
     private readonly string _directory=Path.GetFullPath(stateDirectory);
-    public sealed record Preference(string Renderer="auto",string? Reason=null,string? RequestedDriver=null);
+    public sealed record Preference(string Renderer="auto",string? Reason=null,string? RequestedDriver=null,Guid? SelectionId=null);
     private sealed record Marker(string Token,string Driver,int LauncherPid,string LauncherIdentity,DateTime CreatedUtc,int EnginePid=0,string? EngineIdentity=null);
     private sealed record Ready(string Token,int EnginePid,string Driver,string? FallbackReason);
 
@@ -27,7 +27,8 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
     {
         try
         {
-            var value=JsonSerializer.Deserialize<Preference>(File.ReadAllText(Path.Combine(_directory,"renderer.json")),Json);
+            using var file=new FileStream(Path.Combine(_directory,"renderer.json"),FileMode.Open,FileAccess.Read,FileShare.Read|FileShare.Delete);
+            var value=JsonSerializer.Deserialize<Preference>(file,Json);
             return value is not null&&value.Renderer is "auto" or "vulkan" or "d3d12"?value:new();
         }
         catch(IOException){return new();}catch(UnauthorizedAccessException){return new();}catch(JsonException){return new();}
@@ -35,7 +36,25 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
     public void SelectRenderer(string renderer)
     {
         if(renderer is not ("auto" or "vulkan" or "d3d12"))throw new ArgumentException("Unknown renderer.",nameof(renderer));
-        Directory.CreateDirectory(_directory);Atomic(Path.Combine(_directory,"renderer.json"),new Preference(renderer));
+        Directory.CreateDirectory(_directory);
+        SavePreference(new Preference(renderer,SelectionId:Guid.NewGuid()));
+    }
+    private void SavePreference(Preference choice, Preference? expected=null)
+    {
+        // Settings and the launcher run in separate processes. A fresh selection
+        // ID distinguishes a return to Auto from the original Auto preference.
+        using var writer=new Mutex(false,"BlastCircuit.RendererPreference");
+        try
+        {
+            if(!writer.WaitOne(TimeSpan.FromSeconds(2)))throw new IOException("Renderer preference is busy.");
+        }
+        catch(AbandonedMutexException) { /* Ownership passed to this process. */ }
+        try
+        {
+            if(expected is null||ReadPreference()==expected)
+                Atomic(Path.Combine(_directory,"renderer.json"),choice);
+        }
+        finally {writer.ReleaseMutex();}
     }
     public static bool RendererEvidenceAllowed(string? driver,string? requested,string? reason)=>driver=="vulkan"||
         driver=="d3d12"&&(requested=="vulkan"&&reason is VulkanUnavailable or PreviousVulkanFailure||requested=="d3d12"&&reason=="directx12-explicit-choice");
@@ -67,12 +86,13 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         Directory.CreateDirectory(_directory);
         // Candidate crash markers and choices must never affect the restored game.
         string markers=candidate?.Stage??_directory;
+        var preference=candidate?.Choice??ReadPreference();
         void Remember(Preference choice)
         {
-            if(candidate is null) Atomic(Path.Combine(_directory,"renderer.json"),choice);
+            if(candidate is null) SavePreference(choice,preference);
             else candidate.Choice=choice;
         }
-        var preference=candidate?.Choice??ReadPreference();var before=new List<string>();var user=new List<string>();bool userArgs=false;string? explicitDriver=null;
+        var before=new List<string>();var user=new List<string>();bool userArgs=false;string? explicitDriver=null;
         for(int i=0;i<arguments.Count;i++)
         {
             string arg=arguments[i];if(arg=="--"){userArgs=true;continue;}
@@ -157,7 +177,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
                 if(guarded&&!healthy&&ReadReady(readyPath,token,child.Id)is {} ready)
                 {
                     healthy=true;File.Delete(markerPath);File.Delete(readyPath);
-                    if(ready.Driver=="d3d12"&&(candidate?.Choice??ReadPreference()).Renderer=="auto")
+                    if(ready.Driver=="d3d12"&&preference.Renderer=="auto"&&selected=="vulkan")
                         Remember(new Preference("d3d12",VulkanUnavailable,"vulkan"));
                 }
                 if(candidate is not null && !decisionComplete && candidate.Choice!=candidate.Original &&
@@ -169,8 +189,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
                     decisionComplete=true;
                     try
                     {
-                        if(ReadPreference()==candidate.Original)
-                            Atomic(Path.Combine(_directory,"renderer.json"),candidate.Choice);
+                        SavePreference(candidate.Choice,candidate.Original);
                     }
                     catch(Exception error) when(error is IOException or UnauthorizedAccessException)
                     {

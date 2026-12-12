@@ -121,6 +121,17 @@ try
     legacy.SelectRenderer("auto");
     Check(await legacy.RunAsync(engine,[..childArgs,"--fixture-healthy"],deadline.Token)==23&&
         File.ReadLines(output).Last().StartsWith("vulkan "),"Choosing Auto after a driver update retries Vulkan");
+    var concurrent=new WindowsLaunchGuard(Path.Combine(root,"concurrent"));
+    var settings=new WindowsLaunchGuard(Path.Combine(root,"concurrent"));
+    Check(await concurrent.RunAsync(engine,[..childArgs,"--fixture-healthy","--fixture-actual-driver=d3d12"],deadline.Token,_=>
+    {
+        // The launch started on Auto. The player changes it and returns to Auto
+        // before the child can report fallback to the launcher.
+        settings.SelectRenderer("vulkan");
+        settings.SelectRenderer("auto");
+        return new EngineScope(()=>{});
+    })==23,"The overlapping launcher observes the fixture exit");
+    Check(settings.ReadPreference().Renderer=="auto","A newer explicit Auto selection wins over in-flight recovery");
     WindowsHotkeyChecks.Run(Check,args);
     FinalizerDrainChecks.Run(Check);
     if (OperatingSystem.IsWindows())

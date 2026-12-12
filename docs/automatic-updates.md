@@ -59,7 +59,8 @@ under `user://updates`; an uninstalled staging copy is removed when the app exit
 Older installed Mac helpers have a single 45-second deadline. On the first
 upgrade from a helper without a preparation receipt, the candidate renders
 Mode Select before preparing arena miniatures and battle effects. The arena
-dial and first battle use deferred preparation for that session. The same
+dial and first battle use deferred preparation for that session. A Forge
+playtest prepares effects without loading a built-in arena. The same
 three-second and rendered-frame checks still apply. Keep this path while
 pre-receipt Mac installations can upgrade from the public feed.
 
@@ -157,7 +158,9 @@ choice across both replacement and rollback. The launcher carries this choice
 for the current session. An ordinary launch still reads the saved preference.
 Candidate crash markers stay in the update folder. An automatic renderer
 change is saved only after a healthy installation has discarded its backup.
-Rollback keeps the previous game’s renderer choice.
+Rollback keeps the previous game’s renderer choice. A player selection
+made during startup takes precedence over automatic recovery, even when
+the player switches back to Auto.
 The update uses the launcher and helper shipped with the installed version.
 If an older release closes without installing, or starts from its recovery
 copy, close any running game and run the official Windows Setup in the original

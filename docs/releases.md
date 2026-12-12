@@ -333,7 +333,8 @@ Metal and a logged-in desktop):
 | `Release gate: saved-settings startup` | `tools/qa/startup_gate.py` starts the bundle with no engine overrides from an isolated user-data directory containing saved preferences: Low/Medium/High × fullscreen/windowed to the menu, plus a local match per preset in fullscreen. Each launch must finish its smoke, save a real viewport capture and report the applied preset, window mode, size and GPU adapter; any engine error, crash or software renderer fails. | `release-gate-startup` |
 | `Release gate: update from published` | `tools/ci/update_from_published.py` downloads the latest stable release anonymously, authenticates it through the signed updater manifest, and runs the production installer (`tests/Bomber.Update.Tests`) from it to the candidate: successful relaunch, deliberate failed-launch rollback, and relaunch with saved High/fullscreen before layout. | `release-gate-update` |
 
-The Mac update fixture runs the first replacement before its own candidate
+The Mac update fixture first checks that a legacy handoff reaches Mode
+Select within 45 seconds. It then exercises replacement before its gameplay
 warmup. The old app runs headless for that handoff so first-use pipeline
 compilation cannot consume the 60 s exit budget. Other jobs may already
 have populated the shader cache. The helper waits up to 45 s for the new PID

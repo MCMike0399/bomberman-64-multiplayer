@@ -31,15 +31,11 @@ try
     await Tool("/usr/bin/ditto","-c","-k","--sequesterRsrc","--keepParent",badApp,badArchive);
 }
 finally{if(Directory.Exists(badRoot))Directory.Delete(badRoot,true);}
-// Exercise replacement before this fixture warms the candidate. The runner
-// may already have cached shaders from other qualification jobs.
-await RunCase("successful-install",goodArchive,true);
+// Test the installed helper's deadline before any candidate launch in this fixture.
 Directory.CreateDirectory(installRoot);
-var warmup=Stopwatch.StartNew();
 await Tool("/usr/bin/ditto",source,target);
 try
 {
-    string warmupOutput=Path.Combine(output,"warmup");Directory.CreateDirectory(warmupOutput);
     // Older installed helpers pass the token without a preparation receipt.
     // Exercise their 45-second contract against the real candidate menu.
     string token=Guid.NewGuid().ToString("N");
@@ -61,6 +57,15 @@ try
             throw new Exception("Candidate did not reach the menu within the installed Mac helper deadline.");
     }
     finally {Directory.Delete(stage,true);}
+}
+finally{Directory.Delete(target,true);}
+await RunCase("successful-install",goodArchive,true);
+Directory.CreateDirectory(installRoot);
+var warmup=Stopwatch.StartNew();
+await Tool("/usr/bin/ditto",source,target);
+try
+{
+    string warmupOutput=Path.Combine(output,"warmup");Directory.CreateDirectory(warmupOutput);
     string log=await Tool(Path.Combine(target,"Contents/MacOS/Blast Circuit"),"--windowed","--","--display-windowed","--smoke","--smoke-seconds=1",
         "--smoke-output="+warmupOutput,"--smoke-preferences="+Path.Combine(warmupOutput,"preferences.cfg"));
     if(!log.Contains("GODOT_SMOKE_OK"))throw new Exception("Candidate did not complete renderer warmup at the install path.");
