@@ -1,3 +1,46 @@
+# v0.60.0 delivered
+
+[Blast Circuit v0.60.0](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.60.0)
+was published at 2026-12-12T02:49:21Z from
+`9244326c0d8432bfb56ba8cd4935dfce3a8b221e`, build 79, token `10/0.60.0/79`.
+[Release PR #227](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/227)
+included the unpublished build 78 changes from #224 and both heads from #225
+and #226. The previous public version was v0.58.2.
+
+- The combined candidate passed 18 public and 37 managed steps locally,
+  including 120 gameplay soak scenarios, eight simultaneous clients, nine
+  relay checks and 45 fleet checks.
+- [Main Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48915079275)
+  took 56m 31s across two attempts. The first Windows launcher fixture failed
+  deleting its temporary player executable. The affected job ran again against
+  the original downloads and passed 40 startup and 59 updater checks before
+  completing packaged gameplay. The original lock owner remains unknown.
+- DiveMac packaged and smoke-tested the Mac app in 3m 06s with a controller
+  cache hit. Its next guest took 7m 02s for the nine saved-settings launches
+  on Apple Paravirtual, both replays and all arena inputs. The three hosted
+  Mac regression parts took 30m 38s to 37m 48s and covered 25 tours and three
+  native peer repeats. These are single-run timings. The signed Mac update
+  from v0.58.2 passed install, rollback and saved High/fullscreen on attempt one.
+- The packaged Windows, Linux and Mac clients joined the same Quick Play match.
+  Each observed movement and blasts from all three players with zero runtime
+  errors. Cross-platform replay and arena input comparison passed.
+  [Windows and Linux hardware qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48915718305)
+  passed against that same Verification run.
+- [Protected rollout and public verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48920933158)
+  passed with direct drain inventories from both owners and reciprocal discovery
+  before resume. The gateway, primary and fallback all passed release admission,
+  advancing match and room cleanup checks without deferral. The tag and latest
+  channel matched, all 44 assets downloaded anonymously, both signatures
+  verified and 35 files matched Verification byte for byte.
+  [Signed inventory](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.60.0/Blast-Circuit-release.json)
+
+| Verified archive | SHA-256 |
+| --- | --- |
+| `Blast-Circuit-linux-x64.zip` | `b2a3992e2617a3e9304a354a466cd110e4e8e2b43e9ca6f314374c119d2cfc80` |
+| `Blast-Circuit-macos-arm64.zip` | `2f20d26f62ad4a51fb427ea16e615e92c5469c67d3818569358d64dae402fe87` |
+| `Blast-Circuit-server-dotnet10.zip` | `162655f873c2f309c45d0872c0c365466f030fb82549e739e89d07ef78edb5b2` |
+| `Blast-Circuit-windows-x64.zip` | `d78d1f8bb2c1abd44cfc5dbc6c64f5fdc483d733bd3ad5b2bcbd091b7161a817` |
+
 # v0.58.1 delivered
 
 Blast Circuit v0.58.1, build 76, was published at 2026-12-09T09:58:10Z.
