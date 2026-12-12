@@ -130,7 +130,9 @@ when a diagnostic uses a newer test runner with an older download.
 
 For a red public contract, the job log includes bounded failure tails for the
 public boundary, CI contract, startup and desktop updater checks. A failing managed test records public test file and line locations when the .NET stack supplies them. Failed .NET builds report bounded diagnostic codes such as `NU1301` and
-`MSB4236`. Private paths and build output stay out of the uploaded reports. The native cohort names the stage,
+`MSB4236`. For a failed Mac export, look for `exportPhase` and any
+`buildErrorCodes` in the package receipt. Only recognized phase names
+and numeric diagnostic codes are copied from the private log. The native cohort names the stage,
 target and first changed inventory path for captured-input mismatches. Crossplay
 checks the staged server identity on loopback, then waits for the HTTPS tunnel
 to register before probing the public URL. Retained logs distinguish rate

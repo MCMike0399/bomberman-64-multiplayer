@@ -33,6 +33,23 @@ class HarnessTests(unittest.TestCase):
             self.assertNotIn('private', output.getvalue())
             self.assertNotIn('secret', output.getvalue())
 
+    def test_export_failure_reports_only_known_phase_and_compiler_codes(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = self.suite(temporary)
+            suite.profile = 'package-export'
+            script = Path(temporary) / 'failed.py'
+            script.write_text("print('Mac export phase: template')\nprint('Mac export phase: godot')\n"
+                              "print('Mac export phase: private')\nprint('error NU1301: https://secret.invalid')\n"
+                              "raise SystemExit(1)")
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertFalse(suite.step('macos-export', [sys.executable, str(script)]))
+                self.assertEqual(1, suite.finish())
+            summary = (Path(temporary) / 'summary.json').read_text()
+            self.assertEqual('godot', json.loads(summary)['steps'][0]['exportPhase'])
+            self.assertEqual(['NU1301'], json.loads(summary)['steps'][0]['buildErrorCodes'])
+            self.assertNotIn('private', output.getvalue() + summary)
+            self.assertNotIn('secret.invalid', output.getvalue() + summary)
+
     def test_failed_managed_check_reports_its_public_test_location(self):
         with tempfile.TemporaryDirectory() as temporary:
             suite = self.suite(temporary)

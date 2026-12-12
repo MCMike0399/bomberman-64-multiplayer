@@ -50,9 +50,12 @@ def main():
     if app.suffix != ".app":
         parser.error("--output must end in .app")
     app.parent.mkdir(parents=True, exist_ok=True)
+    print("Mac export phase: webrtc", flush=True)
     run('python3', 'tools/networking/bootstrap_webrtc.py')
+    print("Mac export phase: template", flush=True)
     prepare_template(args.godot)
     # The release exporter publishes the complete C# dependency graph and .NET runtime.
+    print("Mac export phase: godot", flush=True)
     exported = subprocess.run(
         [args.godot, "--headless", "--path", str(ROOT), "--export-release", "macOS Metal", str(app)],
         cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
@@ -60,6 +63,7 @@ def main():
     print(exported.stdout, flush=True)
     if exported.returncode or re.search(r"(^|\s)(ERROR:|SCRIPT ERROR:|Unhandled exception)", exported.stdout):
         raise RuntimeError("Godot export failed; inspect the export log. A bundle directory alone is not a successful build.")
+    print("Mac export phase: bundle", flush=True)
     if not list(app.rglob("Bomberman64Multiplayer.dll")):
         raise RuntimeError("Export omitted the managed game assembly.")
     info = app / "Contents/Info.plist"
@@ -67,6 +71,7 @@ def main():
         plist = plistlib.load(stream)
     assert plist["CFBundleIdentifier"] == "io.github.mcmike0399.blastcircuit"
     assert plist["LSSupportsGameMode"] is True
+    print("Mac export phase: controllers", flush=True)
     native = ROOT / "native/macos"
     if (native / "libSDL3.dylib").exists():
         names = ["libSDL3.dylib", "libusb-1.0.dylib", "SDL-LICENSE.txt", "libusb-LICENSE.txt"]
@@ -86,6 +91,7 @@ def main():
             "Libraries are dynamically linked and can be replaced/rebuilt; re-sign the app after changes.\n"
         )
     # Include notices in the bundle, but never the private kernel checkout or reference media.
+    print("Mac export phase: notices", flush=True)
     notices = app / "Contents/Resources/Notices"
     notices.mkdir(parents=True, exist_ok=True)
     for license_file in (ROOT / 'addons/webrtc_native').glob('LICENSE*'):
@@ -118,7 +124,9 @@ def main():
             "com.apple.security.cs.allow-unsigned-executable-memory": True,
             "com.apple.security.cs.disable-library-validation": True,
         }, stream)
+    print("Mac export phase: sign", flush=True)
     run("codesign", "--force", "--deep", "--sign", "-", "--entitlements", entitlements, app)
+    print("Mac export phase: verify", flush=True)
     run("codesign", "--verify", "--deep", "--strict", "--verbose=2", app)
     run("plutil", "-lint", info)
     print(f"\nBuilt: {app}\nLocal ad-hoc signature; no Apple notarization is claimed.")

@@ -120,11 +120,18 @@ class Suite:
                 record['pid'] = process.pid
                 record['exitCode'] = process.wait(timeout=timeout)
             if record['exitCode'] != 0:
-                if name.startswith('build-'):
+                if name.startswith('build-') or name == 'macos-export':
                     # Raw diagnostics may contain credentials or private source paths.
                     with open(record['log'], errors='replace') as log:
-                        codes = [match[1] for line in log if (match := re.search(
-                            r'\berror ((?:MSB|NU|NETSDK|CS)\d{4,5}):', line))]
+                        codes = []
+                        for line in log:
+                            if match := re.search(r'\berror ((?:MSB|NU|NETSDK|CS)\d{4,5}):', line):
+                                codes.append(match[1])
+                            if name == 'macos-export' and (phase := re.fullmatch(
+                                    r'Mac export phase: (webrtc|template|godot|bundle|controllers|notices|sign|verify)', line.strip())):
+                                record['exportPhase'] = phase[1]
+                    if 'exportPhase' in record:
+                        print('  Failed Mac export phase: ' + record['exportPhase'], flush=True)
                     if codes:
                         record['buildErrorCodes'] = list(dict.fromkeys(codes))[:12]
                         print('  Build error codes: ' + ', '.join(record['buildErrorCodes']), flush=True)
