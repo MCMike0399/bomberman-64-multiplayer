@@ -8,7 +8,7 @@ version=$3
 token=$4
 old_pid=$5
 history=$6
-exec > "$history.log" 2>&1 < /dev/null
+exec 3>&1 < /dev/null
 windowed=${7:-normal}
 parent=$(dirname "$app")
 [[ "$token" =~ ^[a-f0-9]{32}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$old_pid" =~ ^[1-9][0-9]*$ ]] || exit 0
@@ -18,6 +18,10 @@ backup="$stage/previous.app"
 marker="$stage/healthy"
 lock="$parent/.blast-update-lock"
 if ! mkdir "$lock" 2>/dev/null; then exit 0; fi
+trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+exec > "$history.log" 2>&1
+printf '%s\n' "$token" >&3
+exec 3>&-
 cleanup() {
   # Keep the stage if backup or restore was interrupted. It may hold the only working app.
   if [[ -d "$app" && ! -e "$backup" && ! -L "$backup" ]]; then

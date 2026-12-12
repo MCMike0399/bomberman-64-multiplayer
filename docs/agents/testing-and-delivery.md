@@ -512,6 +512,15 @@ room owner after its countdown cancels; the private-host editor remains availabl
 
 ## Automatic updater checks
 
+Run `dotnet run --project tests/Bomber.Client.Tests` for interrupted download
+cleanup and the Unix Mac helper lock fixture. Run
+`dotnet run --project tests/Bomber.DesktopUpdate.Tests` on Linux for abandoned
+and live installer locks. The startup suite exercises consecutive Vulkan and
+DirectX failures, Compatibility restarts and resetting to Auto with child
+processes. These fixtures do not exercise a physical legacy GPU or Mac bundle
+replacement. See [desktop startup](../desktop-clients.md) and
+[update ownership](../automatic-updates.md).
+
 The launcher and desktop updater tests share
 [fixture cleanup](../../tests/Bomber.DesktopUpdate.Tests/DesktopFixtureCleanup.cs).
 After owned processes exit, Windows can keep an executable mapped briefly.

@@ -162,8 +162,17 @@ foreach (var (failedLaunch, lockedHealth) in transactions)
                 await Task.Delay(500, timeout.Token);
             });
         }
+        if (OperatingSystem.IsLinux())
+            File.WriteAllText(Path.Combine(root, ".blast-update-lock"), ""); // Left by a killed helper.
         var transaction = DesktopUpdateTransaction.Run(path, timeout.Token);
-        while (!File.Exists(Path.Combine(stage, "ready"))) await Task.Delay(20, timeout.Token);
+        while (!transaction.IsCompleted && !File.Exists(Path.Combine(stage, "ready"))) await Task.Delay(20, timeout.Token);
+        if (transaction.IsCompleted) await transaction;
+        if (OperatingSystem.IsLinux())
+        {
+            try { await DesktopUpdateTransaction.Run(path, timeout.Token); throw new Exception("Second helper entered the transaction"); }
+            catch (IOException) { checks++; }
+            Check(File.Exists(Path.Combine(root, ".blast-update-lock")), "A competing helper cannot remove the active lock");
+        }
         Check(File.Exists(Path.Combine(target, "old-marker")), "A running game must remain installed during handoff");
         if (lockedHealth)
         {
@@ -261,6 +270,9 @@ foreach(bool missingNext in new[]{false,true})
         await DesktopFixtureCleanup.RemoveAsync(root);
     }
 }
+foreach (string reason in new[] { "cannot-back-up", "cannot-install" })
+    Check(DesktopUpdateHistory.QuarantinedVersion("failed 99.0.0 " + reason, legacyMac:true) is null,
+        "A Mac file move error must not quarantine a release that never launched");
 Check(DesktopUpdateHistory.QuarantinedVersion("retry 99.0.0 install-rollback") is null,"Transient installation failure is retried");
 Check(DesktopUpdateHistory.QuarantinedVersion("failed 99.0.0 launch-rollback") is null,"Ambiguous old desktop failure is retried");
 Check(DesktopUpdateHistory.QuarantinedVersion("failed 99.0.0 launch-rollback health")=="99.0.0","Explicit unhealthy release is quarantined");

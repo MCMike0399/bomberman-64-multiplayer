@@ -24,8 +24,17 @@ public static class DesktopUpdateTransaction
         string next = Path.Combine(stage, request.AppImage ? "next.AppImage" : "next");
         string previous = Path.Combine(stage, request.AppImage ? "previous.AppImage" : "previous");
         string lockPath = Path.Combine(parent, ".blast-update-lock");
-        // DeleteOnClose releases the lock after a normal exit or a helper crash.
-        using var transaction = new FileStream(lockPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        // SIGKILL can leave the Linux filename behind. FileShare.None still
+        // excludes a live helper when reopening the abandoned lock.
+        var mode = FileMode.CreateNew;
+        if (OperatingSystem.IsLinux())
+        {
+            var existing = new FileInfo(lockPath);
+            if (existing.LinkTarget is not null || existing.Exists && existing.Length != 0)
+                throw new IOException("Unexpected installation lock.");
+            mode = FileMode.OpenOrCreate;
+        }
+        using var transaction = new FileStream(lockPath, mode, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
         if (!(request.AppImage ? File.Exists(next) : Directory.Exists(next)))
             throw new InvalidDataException("Staged replacement is missing.");
         // Publish readiness atomically; the waiting game polls for this file.

@@ -39,7 +39,10 @@ Applications location, outside App Translocation. No credentials are needed on
 players' Macs. Ad-hoc code signing remains distinct from the update signature;
 this does not claim Apple notarization.
 
-A helper waits for the running app to quit, parks its bundle beside the staged
+The Mac app waits for the helper to confirm it holds the installation lock
+before quitting. A busy helper leaves the game open. A failed backup or file
+move can be retried on the same version. The helper waits for the running
+app to quit, parks its bundle beside the staged
 update, swaps in the new app and relaunches through Launch Services. The new app
 must report its exact version after three seconds and rendered frames. If it
 cannot launch successfully within 45 seconds, the helper restores and reopens
@@ -124,7 +127,14 @@ and updates its per-user Apps & Features version. The Windows ZIP and Linux
 inspection copy are discarded during preparation. A completed rollback
 discards the rejected payload. The next ordinary launch removes completed
 transaction folders for that installation, including those left by older
-versions. An unfinished stage or one containing a recovery copy is left alone.
+versions. Linux can reuse an empty lock file left by a killed helper while excluding
+another active installer.
+
+On all three platforms a new download records the target, transaction token
+and game PID before writing the archive. An ordinary launch can remove that
+download once its owner has exited. The game removes the receipt before
+handing control to an installer. Unidentified partial downloads from older
+versions, active preparations and recovery copies stay in place.
 
 Windows update restarts retain a shortcut's explicit Vulkan or DirectX 12
 choice across both replacement and rollback. The launcher carries this choice

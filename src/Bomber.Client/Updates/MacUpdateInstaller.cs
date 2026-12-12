@@ -30,6 +30,7 @@ public static class MacUpdateInstaller
         Directory.CreateDirectory(stage);File.SetUnixFileMode(stage, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         try
         {
+            DesktopUpdateInstaller.MarkPreparing(stage, target, token);
             string archive = Path.Combine(stage, "update.zip");await service.Download(release, archive, ct);
             ValidateArchive(archive);
             string extracted = Path.Combine(stage, "extracted");Directory.CreateDirectory(extracted);
@@ -62,15 +63,17 @@ public static class MacUpdateInstaller
         }
         if (zip.GetEntry("Blast Circuit.app/Contents/Info.plist") is null) throw new InvalidDataException("Update archive has no app bundle.");
     }
-    public static Task Schedule(PreparedUpdate update, int currentPid, CancellationToken ct, bool windowed = false)
+    public static async Task Schedule(PreparedUpdate update, int currentPid, CancellationToken ct, bool windowed = false)
     {
         ct.ThrowIfCancellationRequested();
         // An independent helper outlives a normal game quit; Launch Services owns the new app.
-        var start = new ProcessStartInfo("/usr/bin/nohup") { UseShellExecute = false, CreateNoWindow = true };
+        var start = new ProcessStartInfo("/usr/bin/nohup") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
         foreach(var argument in new[]{"/bin/bash",Path.Combine(update.Stage,"install.sh"),update.Target,update.Stage,update.Version,update.Token,currentPid.ToString(),update.History,windowed?"windowed":"normal"})
             start.ArgumentList.Add(argument);
+        File.Delete(Path.Combine(update.Stage, "preparing.json"));
         using var process=Process.Start(start)??throw new IOException("Could not start update installer.");
-        return Task.CompletedTask;
+        if (await process.StandardOutput.ReadLineAsync() != update.Token)
+            throw new IOException("The Mac installer could not start. Check for another update and try again.");
     }
     private static async Task<string> Tool(string file, string[] arguments, CancellationToken ct)
     {

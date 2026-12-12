@@ -7,6 +7,7 @@ namespace Bomber.Client.Startup;
 public sealed class WindowsLaunchGuard(string stateDirectory)
 {
     public const string PreviousVulkanFailure="previous-vulkan-startup-incomplete";
+    public const string PreviousDeviceFailures="previous-vulkan-and-d3d12-startup-incomplete";
     public const string VulkanUnavailable="vulkan-initialization-unavailable";
     public static string DefaultDirectory=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),"Godot","app_userdata","Blast Circuit","startup");
     private static readonly JsonSerializerOptions Json=new(JsonSerializerDefaults.Web);
@@ -48,22 +49,37 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         string selected=explicitDriver??(preference.Renderer=="auto"?"vulkan":preference.Renderer);
         string requested=explicitDriver??preference.RequestedDriver??selected;
         string? reason=explicitDriver is null?preference.Reason:null;
+        bool graphical=!before.Contains("--headless");
+        bool recovering=selected=="d3d12"&&requested=="vulkan"&&reason is PreviousVulkanFailure or VulkanUnavailable;
         var stale=new List<string>();
         foreach(string file in Directory.EnumerateFiles(_directory,"boot-*.json"))
         {
             Marker? value=ReadMarker(file);
-            if(value is null||value.Driver!="vulkan")continue;
+            if(value is null||value.Driver!=selected)continue;
             bool alive=value.EnginePid>0?Alive(value.EnginePid,value.EngineIdentity):
                 Alive(value.LauncherPid,value.LauncherIdentity)&&DateTime.UtcNow-value.CreatedUtc<TimeSpan.FromMinutes(1);
             if(!alive)stale.Add(file);
         }
-        if(stale.Count>0&&selected=="vulkan")
+        if(graphical&&stale.Count>0&&selected=="vulkan")
         {
             selected="d3d12";requested="vulkan";reason=PreviousVulkanFailure;
             Atomic(Path.Combine(_directory,"renderer.json"),new Preference(selected,reason,requested));
+            recovering=true;
             foreach(string file in stale)File.Delete(file);
         }
-        bool guarded=selected=="vulkan"&&!before.Contains("--headless");
+        else if(graphical&&(stale.Count>0&&recovering||reason==PreviousDeviceFailures))
+        {
+            // A driver crash bypasses Godot's normal initialization-error fallback.
+            if(reason!=PreviousDeviceFailures)
+            {
+                reason=PreviousDeviceFailures;
+                Atomic(Path.Combine(_directory,"renderer.json"),new Preference(selected,reason,requested));
+            }
+            selected="opengl3";
+            before.AddRange(["--rendering-method","gl_compatibility"]);
+            foreach(string file in stale)File.Delete(file);
+        }
+        bool guarded=graphical&&(selected=="vulkan"||selected=="d3d12"&&recovering);
         string token=Guid.NewGuid().ToString("N"),markerPath=Path.Combine(_directory,"boot-"+token+".json"),readyPath=Path.Combine(_directory,"boot-"+token+".healthy");
         using var self=Process.GetCurrentProcess();string selfIdentity=DesktopProcessIdentity.StartToken(self);
         var marker=new Marker(token,selected,self.Id,selfIdentity,DateTime.UtcNow);
@@ -101,14 +117,16 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
                 Atomic(markerPath,marker with{EnginePid=child.Id,EngineIdentity=engineIdentity});
             }
             var exited=child.WaitForExitAsync(ct);
-            while(!exited.IsCompleted)
+            while(true)
             {
+                bool finished=exited.IsCompleted;
                 if(guarded&&!healthy&&ReadReady(readyPath,token,child.Id)is {} ready)
                 {
                     healthy=true;File.Delete(markerPath);File.Delete(readyPath);
                     if(ready.Driver=="d3d12"&&ReadPreference().Renderer=="auto")
                         Atomic(Path.Combine(_directory,"renderer.json"),new Preference("d3d12",VulkanUnavailable,"vulkan"));
                 }
+                if(finished)break;
                 await Task.WhenAny(exited,Task.Delay(50,ct));ct.ThrowIfCancellationRequested();
             }
             await exited;

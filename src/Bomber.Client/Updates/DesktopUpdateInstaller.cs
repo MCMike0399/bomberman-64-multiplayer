@@ -7,15 +7,43 @@ namespace Bomber.Client.Updates;
 /// <summary>Authenticated Windows directory and Linux AppImage staging with an independent helper.</summary>
 public static class DesktopUpdateInstaller
 {
+    private sealed record Preparation(string Target, string Token, int Pid);
+
+    internal static void MarkPreparing(string stage, string target, string token) =>
+        File.WriteAllText(Path.Combine(stage, "preparing.json"),
+            JsonSerializer.Serialize(new Preparation(target, token, Environment.ProcessId)));
+
+    private static void CleanupInterrupted(string stage, string target, string token, StringComparison comparison)
+    {
+        string path = Path.Combine(stage, "preparing.json");
+        if (!File.Exists(path) || Path.Exists(Path.Combine(stage, "previous")) ||
+            Path.Exists(Path.Combine(stage, "previous.AppImage")) || Path.Exists(Path.Combine(stage, "previous.app"))) return;
+        var owner = JsonSerializer.Deserialize<Preparation>(File.ReadAllText(path));
+        if (owner is null || owner.Token != token || owner.Pid <= 0 ||
+            !string.Equals(owner.Target, target, comparison)) return;
+        try { using var game = Process.GetProcessById(owner.Pid); }
+        catch (ArgumentException)
+        {
+            // A live game removes the receipt before starting either helper.
+            // Recheck after observing its exit in case it handed off meanwhile.
+            if (File.Exists(path)) Directory.Delete(stage, true);
+        }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
     public static void CleanupCompleted(string target, string currentVersion)
     {
         target = Path.GetFullPath(target);
         string parent = Path.GetDirectoryName(target)!;
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (!Version.TryParse(currentVersion, out var installedVersion)) return;
-        if (File.Exists(Path.Combine(parent, ".blast-update-lock"))) return;
+        if (Path.Exists(Path.Combine(parent, ".blast-update-lock"))) return;
         const string prefix = ".blast-update-";
-        foreach (string stage in Directory.EnumerateDirectories(parent, prefix + "*"))
+        string[] stages;
+        try { stages = Directory.GetDirectories(parent, prefix + "*"); }
+        catch (IOException) { return; }
+        catch (UnauthorizedAccessException) { return; }
+        foreach (string stage in stages)
         {
             string token = Path.GetFileName(stage)[prefix.Length..];
             if (!Guid.TryParseExact(token, "N", out _)) continue;
@@ -23,7 +51,12 @@ public static class DesktopUpdateInstaller
             {
                 if (new DirectoryInfo(stage).LinkTarget is not null) continue;
                 string path = Path.Combine(stage, "request.json");
-                if (!File.Exists(path)) continue;
+                if (!File.Exists(path))
+                {
+                    CleanupInterrupted(stage, target, token, comparison);
+                    continue;
+                }
+                if (OperatingSystem.IsMacOS() && target.EndsWith(".app", StringComparison.Ordinal)) continue;
                 var request = JsonSerializer.Deserialize<DesktopUpdateRequest>(File.ReadAllText(path));
                 if (request is null || !string.Equals(request.Target, target, comparison) ||
                     !string.Equals(request.Stage, stage, comparison) || request.Token != token ||
@@ -89,6 +122,7 @@ public static class DesktopUpdateInstaller
         if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(stage, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
         try
         {
+            MarkPreparing(stage, target, token);
             string download = Path.Combine(stage, image ? "next.AppImage" : "update.zip");
             await service.Download(release, download, ct);
             string payload;
@@ -167,6 +201,7 @@ public static class DesktopUpdateInstaller
             update.History, currentPid, parent.StartTime.ToUniversalTime().Ticks, windowed, OperatingSystem.IsLinux(),
             DesktopProcessIdentity.StartToken(parent), windowsRendererOverride);
         string path = Path.Combine(update.Stage, "request.json");
+        File.Delete(Path.Combine(update.Stage, "preparing.json"));
         File.WriteAllText(path, JsonSerializer.Serialize(request));
         string helper = Path.Combine(update.Stage, OperatingSystem.IsWindows() ? "BlastUpdater.exe" : "BlastUpdater");
         var start = new ProcessStartInfo(helper) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = update.Stage };

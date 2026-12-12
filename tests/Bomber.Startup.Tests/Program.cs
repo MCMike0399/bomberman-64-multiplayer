@@ -16,6 +16,7 @@ if(args.Contains("--fixture"))
     string? marker=args.FirstOrDefault(a=>a.StartsWith("--launcher-marker="))?[18..];
     File.AppendAllText(output,driver+" marker="+(marker is not null&&File.Exists(marker))+"\n");
     if(WindowsLaunchGuard.Argument(args,"--launcher-engine-driver")!=driver)return 25;
+    if(driver=="opengl3"&&(!args.Contains("--rendering-method")||args[Array.IndexOf(args,"--rendering-method")+1]!="gl_compatibility"))return 27;
     if(WindowsLaunchGuard.Argument(args,"--launcher-renderer-override")!=WindowsLaunchGuard.Argument(args,"--fixture-expected-override"))return 26;
     if(WindowsLaunchGuard.Argument(args,"--start-output-holder")is {} release)
     {
@@ -36,7 +37,7 @@ if(args.Contains("--fixture"))
         }
         await Task.Delay(200); // Let the launcher consume the healthy acknowledgement.
     }
-    return driver=="vulkan"?23:0; // Abnormal first-frame exit, before any healthy acknowledgement.
+    return driver=="vulkan"||args.Contains("--fixture-crash")?23:0; // Abnormal first-frame exit, before any healthy acknowledgement.
 }
 string root=Path.Combine(Path.GetTempPath(),"blast-startup-test-"+Guid.NewGuid().ToString("N"));Directory.CreateDirectory(root);
 int checks=0;
@@ -106,6 +107,20 @@ try
         Check(startup.ReadPreference().Renderer=="auto",
             "Compatibility fallback does not prevent Auto from retrying the modern APIs on the next launch");
     }
+    var legacy=new WindowsLaunchGuard(Path.Combine(root,"legacy"));
+    Check(await legacy.RunAsync(engine,childArgs,deadline.Token)==23,"Vulkan crashes before startup on the legacy device");
+    await legacy.RunAsync(engine,["--headless",..childArgs],deadline.Token);
+    Check(legacy.ReadPreference().Renderer=="auto","A headless run must not change the graphical preference");
+    Check(await legacy.RunAsync(engine,[..childArgs,"--fixture-crash"],deadline.Token)==23&&
+        File.ReadLines(output).Last().StartsWith("d3d12 "),"DirectX recovery can also crash before reaching the menu");
+    Check(await legacy.RunAsync(engine,[..childArgs,"--fixture-healthy"],deadline.Token)==0&&
+        File.ReadLines(output).Last().StartsWith("opengl3 "),"After both modern APIs crash the next launch must reach Compatibility");
+    Check(legacy.ReadPreference().Renderer=="d3d12","Compatibility does not overwrite the modern renderer preference");
+    Check(await legacy.RunAsync(engine,[..childArgs,"--fixture-healthy"],deadline.Token)==0&&
+        File.ReadLines(output).Last().StartsWith("opengl3 "),"An update restart must not retry the crashing API");
+    legacy.SelectRenderer("auto");
+    Check(await legacy.RunAsync(engine,[..childArgs,"--fixture-healthy"],deadline.Token)==23&&
+        File.ReadLines(output).Last().StartsWith("vulkan "),"Choosing Auto after a driver update retries Vulkan");
     WindowsHotkeyChecks.Run(Check,args);
     FinalizerDrainChecks.Run(Check);
     if (OperatingSystem.IsWindows())
