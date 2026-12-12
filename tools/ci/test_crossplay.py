@@ -178,9 +178,9 @@ class CrossplayTests(unittest.TestCase):
             cases['shore-blast']['screenshots'] = []
             with self.assertRaisesRegex(RuntimeError, 'renderer/adapter/captures'):
                 validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True)
-            with self.assertRaisesRegex(RuntimeError, 'all Mac'):
+            with self.assertRaisesRegex(RuntimeError, 'incomplete or mismatched'):
                 validation.merge_mac_main(pr_parts, SHA, RELEASE)
-            with self.assertRaisesRegex(RuntimeError, 'all Mac'):
+            with self.assertRaisesRegex(RuntimeError, 'incomplete or mismatched'):
                 validation.merge_mac_main(parts, SHA, RELEASE, pull_request=True)
             with self.assertRaisesRegex(RuntimeError, 'all Mac'):
                 validation.merge_mac_main({'other-cases': parts['other-cases']}, SHA, RELEASE)

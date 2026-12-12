@@ -20,6 +20,19 @@ SPEC.loader.exec_module(qa)
 
 
 class HarnessTests(unittest.TestCase):
+    def test_failed_package_build_retains_codes_without_source_or_credentials(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            suite = self.suite(temporary)
+            suite.profile = 'package-export'
+            lines = ['/private/path : error NU1301: https://secret.invalid',
+                     'error MSB4236: private dependency', 'error NU1301: repeated']
+            command = [sys.executable, '-c', "print('\\n'.join(" + repr(lines) + ")); raise SystemExit(1)"]
+            with contextlib.redirect_stdout(io.StringIO()) as output:
+                self.assertFalse(suite.step('build-game', command))
+            self.assertEqual(['NU1301', 'MSB4236'], suite.steps[0]['buildErrorCodes'])
+            self.assertNotIn('private', output.getvalue())
+            self.assertNotIn('secret', output.getvalue())
+
     def test_failed_managed_check_reports_its_public_test_location(self):
         with tempfile.TemporaryDirectory() as temporary:
             suite = self.suite(temporary)

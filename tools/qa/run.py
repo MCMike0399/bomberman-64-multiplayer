@@ -120,6 +120,14 @@ class Suite:
                 record['pid'] = process.pid
                 record['exitCode'] = process.wait(timeout=timeout)
             if record['exitCode'] != 0:
+                if name.startswith('build-'):
+                    # Raw diagnostics may contain credentials or private source paths.
+                    with open(record['log'], errors='replace') as log:
+                        codes = [match[1] for line in log if (match := re.search(
+                            r'\berror ((?:MSB|NU|NETSDK|CS)\d{4,5}):', line))]
+                    if codes:
+                        record['buildErrorCodes'] = list(dict.fromkeys(codes))[:12]
+                        print('  Build error codes: ' + ', '.join(record['buildErrorCodes']), flush=True)
                 if self.profile == 'managed' and name in FOOTERS:
                     # Keep public suite locations in the receipt without publishing raw server/build logs.
                     with open(record['log'], errors='replace') as log:

@@ -65,7 +65,7 @@ class VerificationScopeTests(unittest.TestCase):
         self.commit('docs/start.md', 'changed')
         self.assertFalse(plan(self.base)[0])
         self.commit('src/Rules.cs', 'runtime')
-        all_parts = ['tours-1', 'other-cases']
+        all_parts = ['tours-1', 'tours-2', 'other-cases']
         self.assertEqual((True, all_parts), plan(self.base))
         self.assertEqual((True, all_parts), plan(''))
         self.commit('Release.props', 'new release')

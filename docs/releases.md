@@ -156,8 +156,10 @@ acquired it. The version was already public. That case now checks the signed
 baseline on Linux. A new version still runs install, rollback and saved High/fullscreen
 relaunch on a disposable Mac. Promotion requires evidence of all three transactions.
 
-Ready same-repository runtime PRs, including release PRs, request two Mac regression runners and split
-after tour 20, so every required job can start in the first wave. The Mac join checks
+Ready same-repository runtime PRs, including release PRs, now use the same
+three-way split as main. In [build 78](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48861794516)
+the scenery tour took 918 seconds and menu preview took 693. Separating them
+also lets DiveMac take the first 16 tours while hosted runners take the rest. The Mac join checks
 the expected parts for the event and verifies all tours, all three native peer
 repeats and the package hashes before emitting the complete receipt.
 
