@@ -541,6 +541,7 @@ public partial class GameRoot : Node3D
         {
             var playerId=session is NetworkSession network?network.PlayerId:$"local-{i}";
             var publication=_fixtureInputPublication.Capture(session,i);
+            if (session is NetworkSession && publication.Generation != _networkGeneration) continue;
             var input=_injected.TryGetValue(i,out var injected)?injected():WithPointer(PlayerControls.Read(i,session.LocalPlayerCount,SupportsLatchedBombCarry),i,playerId,(float)delta);
             _fixtureInputPublication.PublishFrame(publication,input);
             if(playerId!=null)_arena.SetLocalInput(playerId,input);

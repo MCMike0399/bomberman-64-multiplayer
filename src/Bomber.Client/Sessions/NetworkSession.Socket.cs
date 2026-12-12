@@ -28,7 +28,15 @@ public sealed partial class NetworkSession
                 throw new InvalidOperationException(OnlineProtocol.ServerUpdateMessage);
             ConnectionRoute = connectUri.AbsolutePath;
             _socket = socket;
-            int generation = Interlocked.Increment(ref _connectionGeneration);
+            int generation;
+            lock (_inputGate)
+            {
+                // The engine may still be sampling the old connection during backoff.
+                _input = default;
+                _buttons.Clear();
+                _cadence = new InputSendCadence();
+                generation = Interlocked.Increment(ref _connectionGeneration);
+            }
             while (_controlOutbound.TryDequeue(out _)) { }
             _latestPeerStates.Clear(); _wireMessages.Clear();
             Interlocked.Exchange(ref _pingCount, 0); Volatile.Write(ref _lastPing, 0); Volatile.Write(ref _serverRtt, 5000);
@@ -209,7 +217,6 @@ public sealed partial class NetworkSession
     {
         int generation=ConnectionGeneration;
         var inputProgress=new InputSendTracker(generation);
-        var cadence = new InputSendCadence();
         PlayerInput? previous = null;
         const int controlsPerTick = 16;
         int tickDue = 0, controlBudget = controlsPerTick;
@@ -251,7 +258,7 @@ public sealed partial class NetworkSession
             PlayerInput input;
             lock (_inputGate)
             {
-                if (!cadence.ShouldSend(tick, changed: _buttons.Count > 0 || previous != _input)) continue;
+                if (!_cadence.ShouldSend(tick, changed: _buttons.Count > 0 || previous != _input)) continue;
                 input = _input;
                 if (_buttons.TryDequeue(out var buttons)) input = input with { A = buttons.A, B = buttons.B, R = buttons.R, Aim = buttons.Aim, Stop = buttons.Stop };
             }

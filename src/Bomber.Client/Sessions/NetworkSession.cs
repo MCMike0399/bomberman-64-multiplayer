@@ -43,6 +43,7 @@ public sealed partial class NetworkSession : ISession
     private string? _token, _lobbyId, _ticketId;
     private string _status = "Connecting";
     private PlayerInput _input;
+    private InputSendCadence _cadence = new();
     private readonly Queue<(bool A, bool B, bool R, bool Aim, bool Stop)> _buttons = new();
     private long _sequence;
     /// <summary>Latest allocated outgoing input sequence; an authority ack at or
@@ -79,12 +80,12 @@ public sealed partial class NetworkSession : ISession
             if (_input == default && _buttons.Count == 0) return;
             _input = default;
             _buttons.Clear();
+            WakeDedicatedInput();
         }
-        WakeDedicatedInput();
     }
     private void WakeDedicatedInput()
     {
-        if (Party is { Hosting: "cluster", Phase: "playing" }) _sendWake.Writer.TryWrite(true);
+        if (_cadence.CanSendEarly && Party is { Hosting: "cluster", Phase: "playing" }) _sendWake.Writer.TryWrite(true);
     }
     public int LocalPlayerCount => 1;
     public string Status => Volatile.Read(ref _status);
@@ -222,21 +223,25 @@ public sealed partial class NetworkSession : ISession
         PumpMessages();
         if (Status == "Connected") _peer?.Advance();
     }
-    public void SendInput(int localPlayer, PlayerInput input)
+    public void SendInput(int localPlayer, PlayerInput input) =>
+        TrySendInput(localPlayer, input, ConnectionGeneration);
+
+    public bool TrySendInput(int localPlayer, PlayerInput input, int generation)
     {
         if (localPlayer != 0) throw new ArgumentOutOfRangeException(nameof(localPlayer));
-        if (Volatile.Read(ref _disposed) != 0) return;
         lock (_inputGate)
         {
-            if (_input == input) return;
+            if (Volatile.Read(ref _disposed) != 0 || ConnectionGeneration != generation) return false;
+            if (_input == input) return true;
             if ((_input.A, _input.B, _input.R, _input.Aim, _input.Stop) != (input.A, input.B, input.R, input.Aim, input.Stop))
             {
                 if (_buttons.Count == 16) _buttons.Dequeue();
                 _buttons.Enqueue((input.A, input.B, input.R, input.Aim, input.Stop));
             }
             _input = input;
+            WakeDedicatedInput();
+            return true;
         }
-        WakeDedicatedInput();
     }
     public IReadOnlyList<JsonElement> DrainMessages() { PumpMessages(); return _messages.Drain(); }
 

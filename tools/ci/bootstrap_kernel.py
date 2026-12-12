@@ -10,7 +10,7 @@ import json
 import urllib.request
 
 ROOT = Path(__file__).resolve().parents[2]
-REVISION = '8c861a941c6619b8719ad5658ba6bd921cf47ff5'
+REVISION = 'c1463bf5b95cf57545d103f1d49695bf5cc9053d'
 
 
 def failure_category(stderr):
