@@ -110,8 +110,13 @@ terminal, start a disposable server and wait for its loopback listening URL.
 dotnet run -c Release --project src/Bomber.Server -- --urls http://127.0.0.1:0
 ```
 
-In a second terminal set `URL` to the printed URL. Use the same server for
-both routes and both client builds. Stop it with Ctrl+C after the trials.
+In a second terminal set `URL` to the printed URL. For a combined comparison,
+pair each client with its corresponding Release server and kernel pin. Use
+the same server for both routes within each build. To isolate a client
+change, hold the server build fixed across both sets of trials. Stop each
+server with Ctrl+C after its trials. If the baseline predates this probe,
+copy only the probe and its command registration into the baseline test
+project so the measurement code stays the same.
 
 ```sh
 dotnet build -c Release -m:1 tests/Bomber.Performance.Probe
