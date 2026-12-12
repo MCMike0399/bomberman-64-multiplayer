@@ -23,13 +23,21 @@ if (args.Contains("--fixture"))
 if (args.Contains("--") || args.Any(a => a.StartsWith("--update-token=")))
 {
     string fixtureFolder = Path.GetDirectoryName(Path.GetDirectoryName(Environment.ProcessPath!))!;
-    if (File.Exists(Path.Combine(fixtureFolder, "legacy-gpu")) && args.Any(a => a.StartsWith("--update-token=")))
+    if (File.Exists(Path.Combine(fixtureFolder, "legacy-gpu")))
     {
         if (WindowsLaunchGuard.Argument(args, "--launcher-engine-driver") is { } driver)
         {
+            if (!args.Any(a => a.StartsWith("--update-token=")))
+            {
+                string result = Path.Combine(fixtureFolder, "restored-driver");
+                File.WriteAllText(result + ".tmp", driver);
+                File.Move(result + ".tmp", result);
+                await Task.Delay(10000);
+                return 0;
+            }
             File.AppendAllText(Path.Combine(fixtureFolder, "drivers"), driver + "\n");
             if (driver == "vulkan") await Task.Delay(3200); // Loading alone can outlast the health minimum.
-            if (driver != "opengl3") return 23;
+            if (driver != "opengl3" || File.Exists(Path.Combine(AppContext.BaseDirectory, "fail-launch"))) return 23;
             string id = WindowsLaunchGuard.Argument(args, "--update-token")!;
             DesktopUpdateTransaction.PublishHealth(Path.Combine(fixtureFolder, ".blast-update-" + id, "healthy"), "99.0.0");
             await Task.Delay(10000);
@@ -134,7 +142,7 @@ if (OperatingSystem.IsWindows())
         if (Directory.Exists(probe + "-moved")) Directory.Delete(probe + "-moved");
     }
 }
-var transactions = new List<(bool FailedLaunch, bool LockedHealth, bool Legacy)> { (false, false, false), (true, false, false), (false, false, true) };
+var transactions = new List<(bool FailedLaunch, bool LockedHealth, bool Legacy)> { (false, false, false), (true, false, false), (false, false, true), (true, false, true) };
 if (OperatingSystem.IsWindows()) transactions.Add((false, true, false));
 foreach (var (failedLaunch, lockedHealth, legacy) in transactions)
 {
@@ -173,7 +181,7 @@ foreach (var (failedLaunch, lockedHealth, legacy) in transactions)
                     await old.WaitForExitAsync(timeout.Token);
                     await Task.Delay(500, timeout.Token);
                 }
-                if (!failedLaunch) return;
+                if (!failedLaunch || legacy) return;
                 while (!File.Exists(Path.Combine(root, "rollback-ready"))) await Task.Delay(10, timeout.Token);
                 using var rollbackHandle = DirectoryHandle.Open(target);
                 File.WriteAllText(Path.Combine(root, "rollback-locked"), "locked");
@@ -205,6 +213,19 @@ foreach (var (failedLaunch, lockedHealth, legacy) in transactions)
         if (sharing is not null) await sharing;
         if (legacy) Check(File.ReadAllLines(Path.Combine(root, "drivers")).SequenceEqual(new[] { "vulkan", "d3d12", "opengl3" }),
             "A candidate must reach Compatibility within the same update before rollback");
+        if (legacy && !failedLaunch)
+        {
+            var guard = new WindowsLaunchGuard(Path.Combine(root, "startup"));
+            while (guard.ReadPreference().Reason != WindowsLaunchGuard.PreviousDeviceFailures)
+                await Task.Delay(20, timeout.Token);
+            Check(guard.ReadPreference().Renderer == "d3d12", "Successful recovery preserves the modern renderer preference");
+        }
+        if (legacy && failedLaunch)
+        {
+            string restored = Path.Combine(root, "restored-driver");
+            while (!File.Exists(restored)) await Task.Delay(20, timeout.Token);
+            Check(File.ReadAllText(restored) == "vulkan", "A failed update must restore the previous renderer after all APIs crash");
+        }
         Check(File.Exists(Path.Combine(target, "old-marker")) == failedLaunch, "Installed bytes must match success or rollback");
         Check(File.ReadAllText(Path.Combine(target, "unins000.dat")) == "installed uninstall data", "Installed uninstall data must survive update and rollback");
         Check(File.ReadAllText(request.History).Trim() == (failedLaunch ? "failed 99.0.0 launch-rollback health" : "installed 99.0.0"), "History must report actual outcome");
@@ -267,11 +288,14 @@ foreach(bool missingNext in new[]{false,true})
         var request=new DesktopUpdateRequest(target,stage,"99.0.0",token,Path.Combine(root,"history/result.txt"),old.Id,old.StartTime.ToUniversalTime().Ticks,true,false,DesktopProcessIdentity.StartToken(old));
         string path=Path.Combine(stage,"request.json");File.WriteAllText(path,JsonSerializer.Serialize(request));
         using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        string receipt=Path.Combine(stage,"preparing.json");
+        File.WriteAllText(receipt,"prepared");
         var update=DesktopUpdateTransaction.Run(path,deadline.Token);
         while(!File.Exists(Path.Combine(stage,"ready")))await Task.Delay(10,deadline.Token);
         if(missingNext)Directory.Delete(Path.Combine(stage,"next"),true);
         try {await update;Check(false,"Injected install I/O failure must be reported");}
         catch(IOException){checks++;}
+        if(!missingNext)Check(File.Exists(receipt),"An unsuccessful backup must leave preparation ownership intact");
         Check(File.Exists(Path.Combine(target,"old-marker")),"Rename failure preserves the previous game payload");
         Check(File.Exists(Path.Combine(stage,"restoredpid")),"Rename failure relaunches the previous game instead of leaving the player with no window");
         using var restored=DesktopProcessIdentity.OpenMarker(Path.Combine(stage,"restoredpid"));

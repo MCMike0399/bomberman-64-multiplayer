@@ -60,7 +60,6 @@ public static class DesktopUpdateTransaction
         Process? launched = null;
         try
         {
-            File.Delete(Path.Combine(stage, "preparing.json"));
             if (!request.AppImage)
             {
                 // Inno's uninstall payload belongs to this installation. Portable
@@ -74,6 +73,7 @@ public static class DesktopUpdateTransaction
             }
             await Move(target, previous, request.AppImage, ct);
             replaced = true;
+            File.Delete(Path.Combine(stage, "preparing.json"));
             await Move(next, target, request.AppImage, ct);
             failureKind = "launch";
             launched = Launch(target, request, request.Token);

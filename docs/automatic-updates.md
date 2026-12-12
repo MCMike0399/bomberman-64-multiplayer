@@ -139,12 +139,16 @@ a killed helper while excluding another active installer.
 On all three platforms a new download records the target, transaction token
 and game PID before writing the archive. An ordinary launch can remove that
 download once its owner has exited. The installer holds the lock through
-handoff and removes the receipt before replacing the installed game. Unidentified partial downloads from older
-versions, active preparations and recovery copies stay in place.
+handoff. Windows and Linux retain the receipt until the backup exists. On
+macOS it remains with the stage until cleanup. Unidentified partial downloads
+from older versions, active preparations and recovery copies stay in place.
 
 Windows update restarts retain a shortcut's explicit Vulkan or DirectX 12
 choice across both replacement and rollback. The launcher carries this choice
 for the current session. An ordinary launch still reads the saved preference.
+Candidate crash markers stay in the update folder. An automatic renderer
+change is saved only after a healthy installation has discarded its backup.
+Rollback keeps the previous game’s renderer choice.
 The update uses the launcher and helper shipped with the installed version.
 If an older release closes without installing, or starts from its recovery
 copy, close any running game and run the official Windows Setup in the original

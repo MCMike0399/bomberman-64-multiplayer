@@ -16,6 +16,13 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
     private sealed record Marker(string Token,string Driver,int LauncherPid,string LauncherIdentity,DateTime CreatedUtc,int EnginePid=0,string? EngineIdentity=null);
     private sealed record Ready(string Token,int EnginePid,string Driver,string? FallbackReason);
 
+    private sealed class Candidate(string stage, Preference original)
+    {
+        public string Stage { get; } = stage;
+        public Preference Original { get; } = original;
+        public Preference Choice { get; set; } = original;
+    }
+
     public Preference ReadPreference()
     {
         try
@@ -36,21 +43,36 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
 
     public async Task<int> RunAsync(string engine,IReadOnlyList<string> arguments,CancellationToken ct,Func<Process,IDisposable>? engineLifetime=null)
     {
+        Candidate? candidate=null;
+        if (Guid.TryParseExact(Argument(arguments,"--update-token"),"N",out var updateToken))
+        {
+            string parent=Path.GetDirectoryName(Path.GetDirectoryName(Path.GetFullPath(engine))!)!;
+            string stage=Path.Combine(parent,".blast-update-"+updateToken.ToString("N"));
+            if (Directory.Exists(stage) && new DirectoryInfo(stage).LinkTarget is null)
+                candidate=new Candidate(stage,ReadPreference());
+        }
         // The updater watches this launcher. Keep it alive while the candidate
         // tries the remaining APIs, before rollback quarantines the release.
         for (int attempt=0; ; attempt++)
         {
-            var result=await LaunchOnce(engine,arguments,ct,engineLifetime);
+            var result=await LaunchOnce(engine,arguments,ct,engineLifetime,candidate);
             if (!result.RecoverUpdate || attempt>=2) return result.ExitCode;
         }
     }
 
     private async Task<(int ExitCode,bool RecoverUpdate)> LaunchOnce(string engine,IReadOnlyList<string> arguments,
-        CancellationToken ct,Func<Process,IDisposable>? engineLifetime)
+        CancellationToken ct,Func<Process,IDisposable>? engineLifetime,Candidate? candidate)
     {
         engine=Path.GetFullPath(engine);if(!File.Exists(engine))throw new FileNotFoundException("The installed game is missing.",engine);
         Directory.CreateDirectory(_directory);
-        var preference=ReadPreference();var before=new List<string>();var user=new List<string>();bool userArgs=false;string? explicitDriver=null;
+        // Candidate crash markers and choices must never affect the restored game.
+        string markers=candidate?.Stage??_directory;
+        void Remember(Preference choice)
+        {
+            if(candidate is null) Atomic(Path.Combine(_directory,"renderer.json"),choice);
+            else candidate.Choice=choice;
+        }
+        var preference=candidate?.Choice??ReadPreference();var before=new List<string>();var user=new List<string>();bool userArgs=false;string? explicitDriver=null;
         for(int i=0;i<arguments.Count;i++)
         {
             string arg=arguments[i];if(arg=="--"){userArgs=true;continue;}
@@ -64,7 +86,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         bool graphical=!before.Contains("--headless");
         bool recovering=selected=="d3d12"&&requested=="vulkan"&&reason is PreviousVulkanFailure or VulkanUnavailable;
         var stale=new List<string>();
-        foreach(string file in Directory.EnumerateFiles(_directory,"boot-*.json"))
+        foreach(string file in Directory.EnumerateFiles(markers,"boot-*.json"))
         {
             Marker? value=ReadMarker(file);
             if(value is null||value.Driver!=selected)continue;
@@ -75,7 +97,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         if(graphical&&stale.Count>0&&selected=="vulkan")
         {
             selected="d3d12";requested="vulkan";reason=PreviousVulkanFailure;
-            Atomic(Path.Combine(_directory,"renderer.json"),new Preference(selected,reason,requested));
+            Remember(new Preference(selected,reason,requested));
             recovering=true;
             foreach(string file in stale)File.Delete(file);
         }
@@ -85,14 +107,14 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
             if(reason!=PreviousDeviceFailures)
             {
                 reason=PreviousDeviceFailures;
-                Atomic(Path.Combine(_directory,"renderer.json"),new Preference(selected,reason,requested));
+                Remember(new Preference(selected,reason,requested));
             }
             selected="opengl3";
             before.AddRange(["--rendering-method","gl_compatibility"]);
             foreach(string file in stale)File.Delete(file);
         }
         bool guarded=graphical&&(selected=="vulkan"||selected=="d3d12"&&recovering);
-        string token=Guid.NewGuid().ToString("N"),markerPath=Path.Combine(_directory,"boot-"+token+".json"),readyPath=Path.Combine(_directory,"boot-"+token+".healthy");
+        string token=Guid.NewGuid().ToString("N"),markerPath=Path.Combine(markers,"boot-"+token+".json"),readyPath=Path.Combine(markers,"boot-"+token+".healthy");
         using var self=Process.GetCurrentProcess();string selfIdentity=DesktopProcessIdentity.StartToken(self);
         var marker=new Marker(token,selected,self.Id,selfIdentity,DateTime.UtcNow);
         if(guarded)Atomic(markerPath,marker); // Durable BEFORE Process.Start can enter a Vulkan layer.
@@ -107,7 +129,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         if(reason is not null)start.ArgumentList.Add("--launcher-fallback-reason="+reason);
         if(guarded)foreach(string arg in new[]{"--launcher-marker="+markerPath,"--launcher-ready="+readyPath,"--launcher-token="+token})start.ArgumentList.Add(arg);
         using var child=Process.Start(start)??throw new IOException("Engine did not start.");
-        bool healthy=false;
+        bool healthy=false,decisionComplete=false;
         try
         {
             using var lifetime=engineLifetime?.Invoke(child);
@@ -135,8 +157,26 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
                 if(guarded&&!healthy&&ReadReady(readyPath,token,child.Id)is {} ready)
                 {
                     healthy=true;File.Delete(markerPath);File.Delete(readyPath);
-                    if(ready.Driver=="d3d12"&&ReadPreference().Renderer=="auto")
-                        Atomic(Path.Combine(_directory,"renderer.json"),new Preference("d3d12",VulkanUnavailable,"vulkan"));
+                    if(ready.Driver=="d3d12"&&(candidate?.Choice??ReadPreference()).Renderer=="auto")
+                        Remember(new Preference("d3d12",VulkanUnavailable,"vulkan"));
+                }
+                if(candidate is not null && !decisionComplete && candidate.Choice!=candidate.Original &&
+                    File.Exists(Path.Combine(candidate.Stage,"healthy")) &&
+                    !Path.Exists(Path.Combine(candidate.Stage,"previous")))
+                {
+                    // Only a committed install has discarded its backup while this
+                    // launcher is still running. Preserve settings edited meanwhile.
+                    decisionComplete=true;
+                    try
+                    {
+                        if(ReadPreference()==candidate.Original)
+                            Atomic(Path.Combine(_directory,"renderer.json"),candidate.Choice);
+                    }
+                    catch(Exception error) when(error is IOException or UnauthorizedAccessException)
+                    {
+                        // A preference write failure must not kill a healthy, installed game.
+                        Console.Error.WriteLine("Could not save renderer recovery: "+error.Message);
+                    }
                 }
                 if(finished)break;
                 await Task.WhenAny(exited,Task.Delay(50,ct));ct.ThrowIfCancellationRequested();
@@ -144,8 +184,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
             await exited;
             // A clean early user close is not a renderer crash.
             if(guarded&&(healthy||child.ExitCode==0)){File.Delete(markerPath);File.Delete(readyPath);}
-            bool recoverUpdate=guarded&&!healthy&&child.ExitCode!=0&&explicitDriver is null&&
-                Guid.TryParseExact(Argument(user,"--update-token"),"N",out _);
+            bool recoverUpdate=guarded&&!healthy&&child.ExitCode!=0&&explicitDriver is null&&candidate is not null;
             return (child.ExitCode,recoverUpdate);
         }
         catch

@@ -49,7 +49,6 @@ if kill -0 "$old_pid" 2>/dev/null; then
   printf 'cancelled %s app-still-running\n' "$version" > "$history"
   exit 0
 fi
-rm -f "$stage/preparing.json"
 if ! /usr/bin/codesign --verify --deep --strict "$new_app"; then
   printf 'failed %s invalid-code-signature\n' "$version" > "$history"
   exit 0
