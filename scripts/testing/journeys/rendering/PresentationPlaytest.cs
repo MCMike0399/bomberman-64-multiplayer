@@ -171,6 +171,21 @@ public partial class PlaytestDriver
                 }
             }
             finally {blast.Free();}
+
+            var late=new ExplosionView(art,4f,true,initialAge:.366f,reducedDetail:reduced);
+            try
+            {
+                var visible=AuditDescendants(late).OfType<MultiMeshInstance3D>().Where(layer=>layer.Visible).ToArray();
+                Check(visible.Length==2,"a late blast starts with sparks and smoke but no spent flares");
+                if(!_headless)
+                {
+                    var puffs=visible.Single(layer=>layer.Multimesh.InstanceCount!=late.SparkCount).Multimesh;
+                    Check(puffs.InstanceCount>0&&Enumerable.Range(0,puffs.InstanceCount).All(i=>
+                        puffs.GetInstanceTransform(i).Origin.Length()>1),
+                        "a late power blast positions its smoke on the rim before the first process frame");
+                }
+            }
+            finally {late.Free();}
         }
     }
 
