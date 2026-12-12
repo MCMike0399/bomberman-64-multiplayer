@@ -18,10 +18,16 @@ internal sealed class FixtureInputPublication
     {
         lock(_sync)
         {
-            if(sample.Epoch!=_epoch||sample.Generation!=Generation(sample.Session)||
+            if(sample.Epoch!=_epoch||
                 _owner is {} owner&&ReferenceEquals(owner.Session,sample.Session)&&owner.Seat==sample.Seat)return false;
-            sample.Session.SendInput(sample.Seat,input);return true;
+            return Send(sample.Session, sample.Seat, input, sample.Generation);
         }
+    }
+    private static bool Send(ISession session, int seat, PlayerInput input, int generation)
+    {
+        if (session is NetworkSession network) return network.TrySendInput(seat, input, generation);
+        session.SendInput(seat, input);
+        return true;
     }
     internal Lease Own(ISession session,int seat)
     {
@@ -43,8 +49,8 @@ internal sealed class FixtureInputPublication
         {
             lock(publication._sync)
             {
-                if(!ReferenceEquals(publication._owner,this)||publication._epoch!=epoch||Generation(session)!=generation)return false;
-                session.SendInput(seat,input);return true;
+                if(!ReferenceEquals(publication._owner,this)||publication._epoch!=epoch)return false;
+                return Send(session, seat, input, generation);
             }
         }
         public void Dispose()

@@ -173,6 +173,10 @@ The queue is capped at 16 and is cleared on disconnect, round reset and practice
 respawn. Bots retain their per-tick decision path. The kernel acknowledgement is
 still the received high-water mark, not a guarantee that every queued action has
 already executed. Preserve this distinction if adding prediction later.
+Dedicated clients may send one change ahead of the 30 Hz schedule. Treat
+sequence numbers as an ordering signal, never as elapsed simulation ticks.
+[Input and relay timing](../smart-multiplayer.md#input-and-relay-timing)
+covers the sender budget and the measurement probe.
 
 ## Snapshot and performance budget
 

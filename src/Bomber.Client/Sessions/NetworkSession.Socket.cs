@@ -28,7 +28,15 @@ public sealed partial class NetworkSession
                 throw new InvalidOperationException(OnlineProtocol.ServerUpdateMessage);
             ConnectionRoute = connectUri.AbsolutePath;
             _socket = socket;
-            int generation = Interlocked.Increment(ref _connectionGeneration);
+            int generation;
+            lock (_inputGate)
+            {
+                // The engine may still be sampling the old connection during backoff.
+                _input = default;
+                _buttons.Clear();
+                _cadence = new InputSendCadence();
+                generation = Interlocked.Increment(ref _connectionGeneration);
+            }
             while (_controlOutbound.TryDequeue(out _)) { }
             _latestPeerStates.Clear(); _wireMessages.Clear();
             Interlocked.Exchange(ref _pingCount, 0); Volatile.Write(ref _lastPing, 0); Volatile.Write(ref _serverRtt, 5000);
@@ -209,9 +217,19 @@ public sealed partial class NetworkSession
     {
         int generation=ConnectionGeneration;
         var inputProgress=new InputSendTracker(generation);
-        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1d / 30));
-        while (await timer.WaitForNextTickAsync(ct))
+        PlayerInput? previous = null;
+        const int controlsPerTick = 16;
+        int tickDue = 0, controlBudget = controlsPerTick;
+        var period = TimeSpan.FromSeconds(1d / LocalMatch.TickRate);
+        using var timer = new Timer(_ =>
         {
+            Interlocked.Exchange(ref tickDue, 1);
+            _sendWake.Writer.TryWrite(true);
+        }, null, period, period);
+        while (await _sendWake.Reader.ReadAsync(ct))
+        {
+            bool tick = Interlocked.Exchange(ref tickDue, 0) != 0;
+            if (tick) controlBudget = controlsPerTick;
             if (System.Diagnostics.Stopwatch.GetElapsedTime(Volatile.Read(ref _lastPing)).TotalSeconds >= .5)
             {
                 long nonce = System.Diagnostics.Stopwatch.GetTimestamp(); Volatile.Write(ref _lastPing, nonce);
@@ -219,24 +237,32 @@ public sealed partial class NetworkSession
                 await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { t = "sys.ping", d = new { nonce } }).AsMemory(), WebSocketMessageType.Text, true, ct);
             }
             // The initial eight-player stage/appearance burst must never evict ICE offers or answers.
-            for (int count = 0; count < 16 && _controlOutbound.TryDequeue(out var control); count++)
+            while (controlBudget > 0 && _controlOutbound.TryDequeue(out var control))
+            {
+                controlBudget--;
                 await socket.SendAsync(control.AsMemory(), WebSocketMessageType.Text, true, ct);
-            foreach (string target in _latestPeerStates.Keys.Take(8))
-                if (_latestPeerStates.TryRemove(target, out var packet))
-                    await socket.SendAsync(packet.AsMemory(), WebSocketMessageType.Text, true, ct);
+            }
+            if (!_latestPeerStates.IsEmpty)
+            {
+                foreach (string target in _latestPeerStates.Keys.Take(8))
+                    if (_latestPeerStates.TryRemove(target, out var packet))
+                        await socket.SendAsync(packet.AsMemory(), WebSocketMessageType.Text, true, ct);
+            }
             if (Interlocked.Exchange(ref _appearancePending,0)!=0)
                 await socket.SendAsync(EncodeAppearance(Volatile.Read(ref _appearance)).AsMemory(),WebSocketMessageType.Text,true,ct);
             if(Interlocked.Exchange(ref _pendingRules,null) is {} rules)
                 await socket.SendAsync(rules.AsMemory(),WebSocketMessageType.Text,true,ct);
             if (Interlocked.Exchange(ref _startPending, 0) != 0)
                 await socket.SendAsync(JsonSerializer.SerializeToUtf8Bytes(new { t = "party.start", d = new {} }).AsMemory(), WebSocketMessageType.Text, true, ct);
-            if (Party?.Hosting is "peer" or "auto") continue;
+            if (Party is not { Hosting: "cluster", Phase: "playing" }) continue;
             PlayerInput input;
             lock (_inputGate)
             {
+                if (!_cadence.ShouldSend(tick, changed: _buttons.Count > 0 || previous != _input)) continue;
                 input = _input;
                 if (_buttons.TryDequeue(out var buttons)) input = input with { A = buttons.A, B = buttons.B, R = buttons.R, Aim = buttons.Aim, Stop = buttons.Stop };
             }
+            previous = input;
             long sequence=Interlocked.Increment(ref _sequence);
             var sample=inputProgress.Capture(input,sequence,System.Diagnostics.Stopwatch.GetTimestamp());
             if(generation==ConnectionGeneration)Volatile.Write(ref _inputSendObservation,sample);

@@ -8,6 +8,18 @@ internal static class InputSendChecks
     {
         int checks=0;
         void Check(bool condition,string name){if(!condition)throw new Exception(name);checks++;}
+        var cadence = new InputSendCadence();
+        Check(cadence.ShouldSend(tick: true, changed: false), "A quiet session sends periodic input");
+        Check(!cadence.ShouldSend(tick: false, changed: false), "Unrelated socket work cannot duplicate input");
+        Check(cadence.ShouldSend(tick: false, changed: true), "A change can leave before the next tick");
+        Check(!cadence.ShouldSend(tick: false, changed: true), "Further edges wait for the regular budget");
+        Check(cadence.ShouldSend(tick: true, changed: true), "A queued release takes priority over suppressing a repeat");
+        Check(!cadence.ShouldSend(tick: false, changed: true), "Continuous changes cannot accumulate extra sends");
+        Check(!cadence.ShouldSend(tick: true, changed: false), "The first duplicate repays the early send");
+        Check(cadence.ShouldSend(tick: false, changed: true), "Another isolated change can leave immediately");
+        Check(!cadence.ShouldSend(tick: true, changed: false) && cadence.ShouldSend(tick: true, changed: false),
+            "Only one repeat is suppressed before keepalives resume");
+
         var press=new PlayerInput(1,0,B:true);var hold=new PlayerInput(0,0,B:true);
         var tracker=new InputSendTracker(1);
         var first=tracker.Capture(press,10,1600);
