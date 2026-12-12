@@ -19,6 +19,7 @@ static class AgencyDiagnostics
         int CellChanges,int PingPongs,int LongestPingPongStreak,int DistinctCells,int Bombs,int HumanPressureBombs,
         int FirstPressureTick,int LongestPressureGapTicks,int LongestStillTicks,
         int GustTicks,int GustMovingTicks,int CalmTicks,int CalmMovingTicks,int GustBombs,int BotDeaths,int LongestPingPongEndTick);
+    internal enum Patrol { Idle, Walk, Sprint }
     internal sealed record SweepResult(string Difficulty,bool Moving,double MeanHits,int MinHits,
         float MedianGapSeconds,float P90GapSeconds,float MaxGapSeconds,int Deaths);
 
@@ -105,26 +106,29 @@ static class AgencyDiagnostics
         {f.Step();foreach(var bomb in f.Session.AiTestBombs)known.Add(bomb.Id);}
         return known.Count;
     }
-    /// <summary>The fixed open-arena pressure fixture is one deterministic sample: small
-    /// timing changes move its single longest gap by seconds. Variant zero is that
-    /// fixture; the others vary the target's start cell and patrol phase.</summary>
-    internal static SweepResult PressureSweep(string level,bool moving,int? only=null,int? startingBombs=null)
+    /// <summary>Vary the target's start and patrol phase. The walking patrol starts
+    /// with the PressureChecks fixture. Full-speed legs need a larger court.</summary>
+    internal static SweepResult PressureSweep(string level,Patrol patrol,int? only=null,int? startingBombs=null)
     {
+        bool sprint=patrol==Patrol.Sprint;
+        float speed=patrol switch { Patrol.Idle=>0, Patrol.Walk=>.35f, Patrol.Sprint=>1, _=>throw new ArgumentOutOfRangeException(nameof(patrol)) };
         var gaps=new List<int>();var hits=new List<int>();int deaths=0;
         for(int variant=0;variant<24;variant++)
         {
             if(only is not null&&only!=variant)continue;
-            int hx=variant==0?9:7+variant%4,hz=variant==0?6:3+variant/4%6,phase=variant*7%160;
-            var arena=Fixture.Flat(spawns:[(3,6),(hx,hz)]);var f=new Fixture(arena,2,64,level,startingBombs:startingBombs);
+            int hx=sprint?8+variant%3:variant==0?9:7+variant%4;
+            int hz=sprint?8+variant/3%4:variant==0?6:3+variant/4%6;
+            int phase=variant*7%160;
+            var arena=sprint?Fixture.Flat(21,21,[(4,10),(hx,hz)]):Fixture.Flat(spawns:[(3,6),(hx,hz)]);
+            var f=new Fixture(arena,2,64,level,startingBombs:startingBombs);
             f.Session.AiTestAddHuman("cpu-1",1);f.Session.AiTestPosition("cpu-1",hx+.5f,hz+.5f);f.Step(61);
             var human=f.Session.AiTestPlayers.Single(p=>p.Id=="cpu-1");var bot=f.Session.AiTestPlayers.Single(p=>p.Id=="cpu-0");
             var soft=new SoftBlockGrid(arena.Width,arena.Height);var known=new HashSet<string>();
             int pressure=0,last=0,gap=0;bool alive=true;
             for(int tick=0;tick<900;tick++)
             {
-                // Same ordinary 35% square patrol and renewed invulnerability as PressureChecks.
                 human.InvincibleTimer=2;int leg=(tick+phase)/40%4;
-                human.Input=moving?new(leg==0?.35f:leg==2?-.35f:0,leg==1?.35f:leg==3?-.35f:0,false,false,false):default;
+                human.Input=new(leg==0?speed:leg==2?-speed:0,leg==1?speed:leg==3?-speed:0,false,false,false);
                 f.Step();
                 if(alive&&!bot.Alive){deaths++;alive=false;}
                 foreach(var bomb in f.Session.AiTestBombs)if(PressureBombs.NewlyGrounded(bomb,bot.Id,known)&&
@@ -135,7 +139,7 @@ static class AgencyDiagnostics
             gaps.Add(Math.Max(gap,900-last));hits.Add(pressure);
         }
         gaps.Sort();
-        return new(level,moving,hits.Average(),hits.Min(),gaps[gaps.Count/2]/30f,gaps[(int)(gaps.Count*.9)]/30f,gaps[^1]/30f,deaths);
+        return new(level,patrol!=Patrol.Idle,hits.Average(),hits.Min(),gaps[gaps.Count/2]/30f,gaps[(int)(gaps.Count*.9)]/30f,gaps[^1]/30f,deaths);
     }
 
     public static void Run(string[] args)
@@ -155,9 +159,14 @@ static class AgencyDiagnostics
         }
         if(args.Contains("--sweep"))
         {
-            if(variant!=null){var parts=variant.Split(',');PressureSweep(parts[0],true,int.Parse(parts[1]));return;}
+            var patrol=args.Contains("--sprint")?Patrol.Sprint:Patrol.Walk;
+            if(variant!=null){var parts=variant.Split(',');PressureSweep(parts[0],patrol,int.Parse(parts[1]));return;}
             var sweep=new List<SweepResult>();
-            foreach(string level in new[]{"easy","medium","hard"})foreach(bool moving in new[]{false,true})sweep.Add(PressureSweep(level,moving));
+            foreach(string level in new[]{"easy","medium","hard"})
+            {
+                if(patrol==Patrol.Walk)sweep.Add(PressureSweep(level,Patrol.Idle));
+                sweep.Add(PressureSweep(level,patrol));
+            }
             foreach(var r in sweep)Console.WriteLine(JsonSerializer.Serialize(r));
             Write(sweep);return;
         }
