@@ -47,11 +47,17 @@ engine errors, missing captures and incorrect applied settings still fail.
    versions and builds (including releases later marked prerelease), including legacy ZIP plists. Run:
 
    ```sh
+   bash tools/dev/bootstrap-kernel.sh
    python3 tools/ci/release_identity.py --sync
    python3 tools/qa/run.py --profile public
    python3 tools/qa/run.py --profile managed
    actionlint .github/workflows/*.yml
    ```
+
+   Keep HEAD fixed from managed suite startup through server admission.
+   The suite records the revision at startup and compares it with the revision
+   embedded at publish time. Committing midway invalidated the first local
+   run for [v0.61.0](verification.md#v0610-delivered).
 
    Write the player-facing changelog before pushing a release identity. Put it
    in `docs/release-notes/v<VERSION>.md` and group changes by what players will
@@ -132,8 +138,9 @@ Documentation-only pushes (`README.md` and `docs/**/*.md`) run public contracts
 without trusted builds or release gates. Desktop test fixtures can select
 only the affected platforms on an already-published version. Missing
 history and manual dispatch keep all trusted main lanes. Promotion requires
-the full main evidence even if an earlier PR had an identical tree. Only public controller libraries/licenses are cached,
-keyed by OS, architecture, SDK and controller tools; their native initialization,
+the full main evidence even if an earlier PR had an identical tree. The [DiveMac SDK cache](ci.md#toolchain-and-artifacts) holds the verified public tarball.
+Public controller libraries and licenses use a separate cache keyed by OS,
+architecture, SDK and controller tools. Their native initialization,
 deployment target and exported-bundle checks still run after a cache hit.
 `python3 tools/ci/release.py status` shows elapsed durations for verification
 and publication jobs, including in-progress work.

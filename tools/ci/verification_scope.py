@@ -109,6 +109,9 @@ def main():
     ready = divemac_ready(os.environ, now)
     scope, layout = verification_plan(event, args.base, draft,
                                       published=os.environ.get('ALREADY_PUBLISHED') == 'true', divemac=ready)
+    tour_ready = scope == 'game' and tour_slot_available(os.environ, now)
+    if tour_ready and layout == 'full':
+        layout = 'wide'
     parts = list(mac_ci_parts(pull_request=event == 'pull_request', layout=layout))
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
@@ -116,7 +119,6 @@ def main():
             stream.write('game=' + str(scope == 'game').lower() + '\n')
             stream.write('mac-layout=' + layout + '\n')
             stream.write('mac-parts=' + json.dumps(parts) + '\n')
-            tour_ready = scope == 'game' and tour_slot_available(os.environ, now)
             stream.write('divemac-tour=' + str(tour_ready).lower() + '\n')
             stream.write('divemac-ready=' + str(ready).lower() + '\n')
     print(f'Verification scope: {scope}. Mac regression: {layout if scope == "game" else "skipped"}.')

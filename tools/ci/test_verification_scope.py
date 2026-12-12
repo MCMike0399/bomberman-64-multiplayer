@@ -8,10 +8,24 @@ import unittest
 from unittest.mock import patch
 import json
 
-from verification_scope import divemac_ready, tour_slot_available, verification_plan
+from verification_scope import main, divemac_ready, tour_slot_available, verification_plan
 
 
 class DiveMacRoutingTests(unittest.TestCase):
+    def test_full_pr_adds_a_fourth_part_only_when_divemac_takes_the_first(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'scope'
+            for ready, layout, count in ((True, 'wide', 4), (False, 'full', 3)):
+                output.write_text('')
+                with (patch.dict(os.environ, GITHUB_OUTPUT=str(output), GITHUB_EVENT_NAME='pull_request',
+                                 DRAFT_PR='false'), patch.object(sys, 'argv', ['verification_scope.py']),
+                      patch('verification_scope.tour_slot_available', return_value=ready)):
+                    main()
+                values = dict(line.split('=', 1) for line in output.read_text().splitlines())
+                self.assertEqual(layout, values['mac-layout'])
+                self.assertEqual(count, len(json.loads(values['mac-parts'])))
+                self.assertEqual(str(ready).lower(), values['divemac-tour'])
+
     def test_only_an_available_slot_can_route_the_exact_pilot_or_oldest_ready_run(self):
         now = 1796080000
         head = 'a' * 40

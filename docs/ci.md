@@ -108,9 +108,11 @@ installs the DMG and runs against the matching server.
 - A focused result has scope `pr-regression`. PR joins upload
   `Blast-Circuit-macos-arm64-pr-regression`. Promotion requires the full
   main receipt from the exact source revision and rejects partial cases.
-- Main uses four parts when DiveMac takes startup. Tours 1–9, 10–19 and
+- Main uses four parts when DiveMac takes startup. A full PR also uses
+  four parts when DiveMac takes the first part. That leaves three hosted
+  regression jobs alongside Quick Play and the network measurements. Tours 1–9, 10–19 and
   20–21 run separately. The last part runs tours 22 onward with the other
-  cases. Hosted startup leaves three parts split after 16 and 21. Both
+  cases. Without DiveMac, full runs use three parts split after 16 and 21. Both
   layouts require all 25 tours in catalog order, three fresh peer repeats,
   consistent hashes and zero runtime errors. The selected layout survives
   individual job retries.
@@ -175,7 +177,16 @@ Standard hosted macOS ARM64 is used for export, not as evidence that native Meta
 
 The editor and .NET export templates come from the official Godot 4.7.2 release. `tools/ci/install_godot.py` verifies checked-in SHA-512 hashes before extracting downloads; update the project SDK, the installer version/hashes and export-template version together. .NET uses the current supported `10.0.x` servicing SDK. Managed builds run with `-m:1` to avoid competing Godot/MSBuild workers. Godot's [command-line import and export interface](https://docs.godotengine.org/en/stable/tutorials/editor/command_line_tutorial.html) supports headless CI; headless execution does not provide rendered-image evidence.
 
-Actions are pinned to immutable commits. Public PRs receive read-only repository permissions; checkout never persists GitHub credentials. The package job caches only four public SDL/libusb libraries and licenses, keyed by OS/architecture, SDK and controller-tool hashes. Private dependency checkouts, compiled game outputs and credentials stay outside caches, which [PRs can read](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache). Cache restoration still passes the native initialization/deployment-target and bundle checks. The package job runs beside managed and headless to shorten the critical path; promotion still requires every trusted job, including both release gates, to pass for the same run. The separate optional Metal lane must also pass when rendering approval is required; a package artifact alone does not establish that.
+The [Mac SDK action](../.github/actions/mac-dotnet/action.yml) keeps hosted setup
+on 10.0.x. DiveMac caches only the public SDK tarball for .NET setup. It includes
+the runtime, so the guest can skip the separate LTS lookup and runtime download
+that failed during [v0.61.0 packaging](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49003656777/job/150726075934).
+On a version change update the ARM64 tarball version and SHA-512 together from
+[Microsoft's release metadata](https://builds.dotnet.microsoft.com/dotnet/release-metadata/10.0/releases.json).
+The installer hash keys the cache. Both hits and fresh downloads must match
+the pinned digest before extraction.
+
+Actions are pinned to immutable commits. Public PRs receive read-only repository permissions; checkout never persists GitHub credentials. The package job caches four public SDL/libusb libraries and licenses, keyed by OS/architecture, SDK and controller-tool hashes. Private dependency checkouts, compiled game outputs and credentials stay outside caches, which [PRs can read](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching#restrictions-for-accessing-a-cache). Cache restoration still passes the native initialization/deployment-target and bundle checks. The package job runs beside managed and headless to shorten the critical path; promotion still requires every trusted job, including both release gates, to pass for the same run. The separate optional Metal lane must also pass when rendering approval is required; a package artifact alone does not establish that.
 
 The public job also installs version-pinned actionlint v1.7.12 and validates all
 three workflows, including the reusable deployment/publication path. Release
