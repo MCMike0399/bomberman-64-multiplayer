@@ -14,7 +14,7 @@ public partial class TempleStageView
     {
         if(!WeatherActive)return;
         _orreryOrbitClock+=delta;
-        if(GraphicsQuality.Current!=GraphicsPreset.Low)_prismWake?.SetShaderParameter("orbit_clock",_orreryOrbitClock);
+        if(GraphicsQuality.Current!=GraphicsPreset.Low)_prismWake?.SetShaderParameter(Uniform.OrbitClock,_orreryOrbitClock);
         var basis=PresentationMath.Rotation(new(0,.025f*PresentationMath.Sin(_orreryOrbitClock*.18f),0));
         foreach(var(node,anchor,pivot) in _orreryOrbitNodes)
             node.Transform=new Transform3D(basis,pivot-basis*pivot)*anchor;

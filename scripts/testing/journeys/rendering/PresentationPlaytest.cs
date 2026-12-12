@@ -5,6 +5,8 @@ using System.Text.Json;
 using BlastCircuit.App;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Stages;
+using BlastCircuit.Arena.Effects;
+using BlastCircuit.Rendering;
 namespace BlastCircuit.Testing;
 
 public partial class PlaytestDriver
@@ -140,7 +142,38 @@ public partial class PlaytestDriver
             _root.Back();await Frames(3);
         }
         finally{if(effectIndex>=0)AudioServer.RemoveBusEffect(0,effectIndex);}
+        CheckBlastParticleTiming();
     }
+    private void CheckBlastParticleTiming()
+    {
+        var art=new ArtMaterials();
+        foreach(bool reduced in new[]{false,true})
+        {
+            var blast=new ExplosionView(art,4f,true,reducedDetail:reduced);
+            try
+            {
+                var layers=AuditDescendants(blast).OfType<MultiMeshInstance3D>().ToArray();
+                int VisibleLayers()=>layers.Count(layer=>layer.Visible);
+                Check(VisibleLayers()==2,"charged blast starts with flares and sparks");
+                blast.ObserveAge(.26f);
+                Check(VisibleLayers()==3,"smoke overlaps the last flares");
+                blast.ObserveAge(.28f);
+                Check(VisibleLayers()==2,"flares end while sparks and smoke continue");
+                blast.ObserveAge(.49f);
+                blast.ObserveAge(.1f);
+                Check(VisibleLayers()==1,"a stale snapshot cannot restart spent particles");
+                if(!_headless)
+                {
+                    var smoke=layers.Single(layer=>layer.Visible).Multimesh;
+                    Check(smoke.InstanceCount>0&&Enumerable.Range(0,smoke.InstanceCount).All(i=>
+                        smoke.GetInstanceTransform(i).Origin.Length()>1&&smoke.GetInstanceCustomData(i).R>0),
+                        "catching up into vapor immediately positions and fades the power blast's rim puffs");
+                }
+            }
+            finally {blast.Free();}
+        }
+    }
+
     private void SaveMixedAudio(Vector2[] samples,float rate)
     {
         using var file=File.Create(Path.Combine(_output,"actions-mixed.wav"));using var writer=new BinaryWriter(file);
