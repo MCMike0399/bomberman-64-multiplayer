@@ -4,6 +4,8 @@ using System.Net.Http.Json;
 using System.Net.WebSockets;
 using System.Text.Json;
 
+if (args.FirstOrDefault() == "--input-latency") { await InputLatencyProbe.Run(args[1..]); return; }
+
 if (args.FirstOrDefault() == "--peer-capacity") { await PeerLoadProbe.Run(args[1..]); return; }
 
 if (args.FirstOrDefault() == "--capacity") { await CapacityProbe.Run(args[1..]); return; }

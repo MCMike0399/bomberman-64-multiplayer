@@ -129,7 +129,7 @@ public partial class TempleStageView
             bool struck=SeaSectorStruck(index);
             // Rubber in a flooding sector pulses cyan while standing on it braces a
             // player. Treads stay unlit when the sector is charging a Hurry blast.
-            _seaTreadPaint[index]?.SetShaderParameter("brace",!_seaVisualBrace?0f:struck&&!_seaImpactAccepted
+            _seaTreadPaint[index]?.SetShaderParameter(Uniform.Brace,!_seaVisualBrace?0f:struck&&!_seaImpactAccepted
                 ?.55f+.45f*PresentationMath.Sin(_seaVisualAge*9f):struck?1f-progress:0f);
             if(!struck)continue;
             var beacon=LostAtSeaRules.Beacons[index];
@@ -139,11 +139,11 @@ public partial class TempleStageView
             plane.Visible=true;
             plane.Position=new((zone.Left+zone.Right)/2,.042f,(zone.Back+zone.Front)/2);
             plane.Scale=new(width,1,depth);
-            paint.SetShaderParameter("zone_size",new Vector2(width,depth));
-            paint.SetShaderParameter("inward",new Vector2(beacon.X<Width/2?1:-1,beacon.Z<Depth/2?1:-1));
-            paint.SetShaderParameter("impact",_seaImpactAccepted);
-            paint.SetShaderParameter("blast",_seaVisualBlast);
-            paint.SetShaderParameter("progress",progress);
+            paint.SetShaderParameter(Uniform.ZoneSize,new Vector2(width,depth));
+            paint.SetShaderParameter(Uniform.Inward,new Vector2(beacon.X<Width/2?1:-1,beacon.Z<Depth/2?1:-1));
+            paint.SetShaderParameter(Uniform.Impact,_seaImpactAccepted);
+            paint.SetShaderParameter(Uniform.Blast,_seaVisualBlast);
+            paint.SetShaderParameter(Uniform.Progress,progress);
             if(_seaSectorLenses[index] is {} lens)
             {
                 lens.AlbedoColor=SeaSignalColor;

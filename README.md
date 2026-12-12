@@ -82,7 +82,9 @@ Choose **Settings → Graphics → High** for the highest preset: full selected 
 
 Settings also provides **Display mode** and **Resolution**, saved automatically for the next launch. Windowed mode fits the chosen window size to your display; fullscreen adjusts 3D resolution while keeping menus sharp. Only sizes that fit your screen are listed, and Settings shows the resulting 3D render size.
 
-**Settings → Performance metrics** or **F3** toggles a compact top bar with FPS, frame/process/physics timing, video memory and draw calls. The choice is saved on this device. CPU temperature shows **N/A** because Godot does not expose a portable temperature sensor.
+**Settings → Performance metrics** or **F3** toggles a compact top bar with FPS, frame/process/physics timing, video memory and draw calls. The choice is saved on this device. CPU and GPU temperatures appear in °C when the system exposes them. **N/A** means no readable sensor. The game only checks while the bar is visible and never requests administrator access or installs drivers.
+
+Linux uses hardware monitor sensors and the NVIDIA driver. macOS support depends on the Mac’s available AppleSMC sensors. On Windows, GPU readings depend on the display driver. CPU readings require an existing Libre Hardware Monitor or Open Hardware Monitor instance publishing local WMI sensors.
 
 **Local lighting** offers Morning, Midday, Afternoon and Night. Online rounds use the server’s lighting; graphics quality remains your local preference.
 
@@ -141,6 +143,8 @@ Menus accept WASD/arrows, Enter to confirm and Esc to return. Tab / Shift+Tab mo
 Use **Online Battle** with `https://blast.burbuja-lab.dev`, then choose **Play online**, **Create private room** or **Join with code**. Quick Play uses shared rules and an automatic one-minute countdown with at least two connected people. Player changes restart the minute; below two, it cancels. Anonymous players cannot start early or edit the rules. Private rooms wait for their owner to start. Each online instance controls one human seat. See [matchmaking policy and source/release status](docs/smart-multiplayer.md).
 
 Create a room, use **Copy code**, and have other players join with that code. The leader can edit room settings before starting. After results, everyone returns to the same room; leadership transfers if the leader leaves. Your name and server address are saved between launches; choose your suit before joining. Private hosting offers **Automatic**, **Server only** and **Player hosted**. Automatic chooses dedicated or qualified player authority using capacity and measured routes. Server only keeps authority on the cluster. Automatic and Server only support one human with CPUs; Player hosted needs two humans.
+
+Press **T** for room chat in a multiplayer lobby or match, **Enter** to send and **Esc** to cancel. If you mapped T to a gameplay action on Keyboard 1, the lobby shows the alternate key (**Y**, then **Delete** if both letters are taken). Everyone in the room can read your messages, including opponents. The match continues while you type.
 
 The shared service runs independently of players’ computers. Peer rooms support direct/relay connections and return-to-lobby host takeover. [Peer hosting](docs/peer-hosting.md) · [Adaptive rooms](docs/smart-multiplayer.md) · [Server hosting](docs/online-server.md).
 

@@ -18,11 +18,13 @@ if(args.Contains("--network-journey-cleanup")){await NetworkJourneyScopeChecks.R
 if(args.Contains("--retained-failure-evidence")){await RetainedFailureObservationChecks.Run();return;}
 
 var checks = await PreparationDrawBatchChecks.Run();
+checks += TemperatureChecks.Run();
 checks += await UpdateChecks.Run();
 checks += await ServerCompatibilityChecks.Run();
 checks += PeerFrameChecks.Run();
 checks += PeerPacketChecks.Run();
 checks += PeerLinkRecoveryChecks.Run();
+checks += PeerInputHandoffChecks.Run();
 checks += ConnectionHealthChecks.Run();
 checks += ConnectionOutageChecks.Run();
 checks += await ConnectionFailureChecks.Run();

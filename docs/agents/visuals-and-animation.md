@@ -910,6 +910,13 @@ cover data and frame-invariant interpolation factors without changing motion.
 See [performance research and measurements](../performance-research.md) for scope
 and candidate experiments. Preset values remain unchanged.
 
+Cache the Godot `StringName` for uniforms written every frame. Keep the values
+local to the scene. `TempleStageView` packs the cutaway arrays and ship inverse
+once per update for all materials that consume them. `ExplosionView` derives
+each particle pose from its initial data and current age, so hidden layers can
+skip transform uploads. Preserve that property when handling a late snapshot
+that first shows an explosion during its smoke phase.
+
 Shader early-outs are allowed only for terms that are exactly zero, and must be
 proven byte-identical on native Metal at High and Low. Rewrite the live shader
 resource's code in place for A/B frames: new shader objects reorder draws.

@@ -66,8 +66,8 @@ public partial class TempleStageView
     {
         if(_glacierPennantPaint!=null)
         {
-            _glacierPennantPaint.SetShaderParameter("accepted_wind",_blizzardWind);
-            _glacierPennantPaint.SetShaderParameter("weather_clock",_blizzardClock);
+            _glacierPennantPaint.SetShaderParameter(Uniform.AcceptedWind,_blizzardWind);
+            _glacierPennantPaint.SetShaderParameter(Uniform.WeatherClock,_blizzardClock);
         }
         if(_glacierWarmLight!=null)
         {_glacierWarmLight.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;_glacierWarmLight.LightEnergy=_lighting?.Label=="Night"?1.2f:.05f;}

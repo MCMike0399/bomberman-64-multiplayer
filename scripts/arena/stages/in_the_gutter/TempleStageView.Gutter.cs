@@ -57,12 +57,12 @@ public partial class TempleStageView
             signal.EmissionEnergyMultiplier = power * 1.55f;
             light.LightEnergy = power * .85f;
         }
-        _gutterStreamMaterial?.SetShaderParameter("distance_travelled",_gutterTravelDistance);
-        _gutterStreamMaterial?.SetShaderParameter("flow",flow);
+        _gutterStreamMaterial?.SetShaderParameter(Uniform.DistanceTravelled,_gutterTravelDistance);
+        _gutterStreamMaterial?.SetShaderParameter(Uniform.Flow,flow);
         if(_gutterWakeMaterial!=null)
         {
-            _gutterWakeMaterial.SetShaderParameter("current_clock",_gutterClock);
-            _gutterWakeMaterial.SetShaderParameter("current",flow);
+            _gutterWakeMaterial.SetShaderParameter(Uniform.CurrentClock,_gutterClock);
+            _gutterWakeMaterial.SetShaderParameter(Uniform.Current,flow);
         }
     }
 

@@ -173,6 +173,10 @@ The queue is capped at 16 and is cleared on disconnect, round reset and practice
 respawn. Bots retain their per-tick decision path. The kernel acknowledgement is
 still the received high-water mark, not a guarantee that every queued action has
 already executed. Preserve this distinction if adding prediction later.
+Dedicated clients may send one change ahead of the 30 Hz schedule. Treat
+sequence numbers as an ordering signal, never as elapsed simulation ticks.
+[Input and relay timing](../smart-multiplayer.md#input-and-relay-timing)
+covers the sender budget and the measurement probe.
 
 ## Snapshot and performance budget
 
@@ -214,6 +218,16 @@ suite and `--local-performance` in the client suite, each with `--output=PATH`.
 Hash comparisons establish unchanged outcomes; the local benchmark includes
 input, delivery and retained state, while the legacy benchmark includes text
 inspection and must not be substituted for actual local-session costs.
+
+## Room chat
+
+`AdaptiveRoomSession` advertises chat in party status and broadcasts live
+`room.chat` messages from connected members across both authority modes.
+The coordinator assigns the seat and name, validates one line of up to 120
+Unicode code points and limits each sender to one message per 750 ms.
+The client spaces sends by one second. Player text stays out of the server
+alert history, match snapshots and lobby traces. Late joiners receive only new
+messages. See [input and UI](input-and-ui.md) for controls.
 
 ## Adaptive rooms (v0.29)
 
@@ -832,6 +846,30 @@ and full-type assertions when integrating that change.
   thrown. The danger field forecasts each lobbed bomb's touchdown, so CPUs step out from
   under throws. Profile values `Throw*` set cooldown, charge, cook, aim error, lead and a
   per-opportunity chance per level.
+- A waiting remote that straddles a cell boundary can still block the owner's
+  path even when it poses no timed danger. Check clearance at the adjacent
+  waypoint after the owner's first departure. Otherwise the CPU can keep
+  sidestepping and re-centering without ever completing the turn.
+- A runner can pass through reach while a CPU stops to center and turn. On its
+  ordinary reaction, a CPU can tap immediately if the rival's observed speed
+  covers at least a quarter cell before the next reaction and the current facing
+  already offers a direct hit. The tap still needs a legal placement, cooldown,
+  capacity and a timed escape. Skip the shortcut if the press would kick, or
+  if glass momentum or a latched ghost could shift the drop before placement.
+  Easy tries with one open neighbor, Medium needs two and Hard needs
+  three. Only Hard tries a second immediate drop with one live bomb, and then
+  only with four open neighbors and a sustained heading. These counts screen
+  opportunities. Check that the candidate chain leaves time to depart before
+  searching for a timed escape. Emergency escapes can leave a burning cell,
+  which would let a voluntary drop ignite at the CPU's feet. If a sidestep
+  leaves the CPU's own bomb behind in a different direction from the planned
+  step, use the actual cell once the owner loses departure permission.
+  Re-centering through the bomb can cause an endless back-and-forth turn.
+  Keep ordinary boundary tolerance for the intended step, including on glass.
+- Throws target opponents even with Team Attack enabled. Once the CPU winds
+  up, it adjusts for sustained visible movement using the previous flight
+  projection. Easy aims at the current position, Medium leads partway and
+  Hard uses the full time. A reversal after release can dodge a predicted hit.
 - Stock Pyramid exposed a second optimum: geometric distance favored the lower court
   over the ramp detour into real blast range. Attack-intent scoring now rewards actual
   visible blast positions. Changing reaction delay alone does not fix that route choice.
@@ -850,6 +888,7 @@ and full-type assertions when integrating that change.
 | Bot freeze | BotNavigation, body collision, timed search | NavigationLivenessChecks; `--liveness`, `--soak` |
 | Ghost CPU stalls or fails to pull a host | BotObjectives, Ghosts, Input | `Bomber.Ai.Tests -- --ghost-checks`; `TraversalAndGhostChecks` |
 | Bot retreats forever or never threatens | BotGoalScore, commitment, blast geometry | `--pressure`, `--stock-human-pressure`, `--tactics`; `ai-play` |
+| CPU trails a runner or throws behind a walker | BotCanIntercept, BotThrowPoint | `--agency --sweep --sprint`, `--agency-checks`, `--tactics` |
 | Bot shuffles one cell back and forth, mirrors a rival, or stalls in wind | Goal hysteresis, BotNavigation reversals/steering | `--agency-checks`; `--agency --trace=stage,level,seed` |
 | CPUs dither in CPU-versus-CPU fights, kill themselves, or never finish rounds | RestHorizon, escapes, remote layer | `--play-quality-checks`; `--play-quality [--compare=old.json]`; `--play-quality --deep-trace=stage,level,seed,bots\|idle,cpu-N,from,to[,x:z...]` |
 | Difficulty levels feel equal or inverted | BotDifficultyProfile | `--tournament [--per-level=2]` (mixed levels, rotated seats) |

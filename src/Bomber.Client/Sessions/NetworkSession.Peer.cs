@@ -25,24 +25,26 @@ public sealed partial class NetworkSession
                     policy.ValueKind == JsonValueKind.String && policy.ValueEquals("server");
                 if (hosting == "peer" || hosting == "auto" && !serverOnly)
                     _peer = new PeerRoomClient(PlayerId!, _lobbyId!, _peerFactory,
-                        (type, data) => { if (ConnectionGeneration == generation) QueuePeer(type, data); },
+                        (type, data) => { if (ConnectionGeneration == generation) QueueControl(type, data); },
                         frame => { if (ConnectionGeneration == generation) { ObserveAuthority(frame); _messages.Add(frame); } }, TakePeerInput, () => Volatile.Read(ref _serverRtt));
             }
             if (_peer?.Handle(message) != true) _messages.Add(message);
         }
     }
-    private void QueuePeer(string type, object data)
+    private void QueueControl(string type, object data)
     {
         var packet = JsonSerializer.SerializeToUtf8Bytes(new { t = type, d = data });
         if (type == "peer.state" && data is PeerFrameEnvelope state)
         {
             if (_latestPeerStates.Count < 8 || _latestPeerStates.ContainsKey(state.To)) _latestPeerStates[state.To] = packet;
             else { Fail("Too many pending peer routes."); _lifetime.Cancel(); }
+            _sendWake.Writer.TryWrite(true);
             return;
         }
         if (_controlOutbound.Count >= 512)
         { Fail("The connection cannot keep up with reliable game messages."); _lifetime.Cancel(); return; }
         _controlOutbound.Enqueue(packet);
+        _sendWake.Writer.TryWrite(true);
     }
     private byte[] TakePeerInput()
     {

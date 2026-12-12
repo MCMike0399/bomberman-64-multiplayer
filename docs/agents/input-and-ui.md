@@ -428,6 +428,16 @@ inside the existing room and code. Only the room owner can edit rules or start;
 guests see accepted settings and wait there. Ownership changes update these
 permissions. Public rooms keep their authoritative automatic countdown.
 Online Back leaves the room. Mode Select remains available on Results.
+
+[Room chat](../../scripts/app/GameRoot.Chat.cs) uses the first available
+physical key among T, Y and Delete on Keyboard 1. Plain Enter sends and Esc
+cancels. Alt+Enter stays with the display controller. Keep the entry
+focused through automatic match, results and map transitions. Release gameplay
+input on open and rearm it on close. A single-line preview appears for five
+seconds. Opening the field shows the last three messages received in this
+session. Leaving clears them. The windowed `network` journey checks lobby
+focus, match controls, room changes and Quick Play.
+
 The lower-left room message box shows server notices in the lobby and
 through play, pause, Results and map selection. During maintenance it
 counts down to server-controlled room closure. The box leaves controls
@@ -563,16 +573,30 @@ The saved `video/performanceMetrics` preference defaults off; malformed values
 also fall back to off. `PerformanceBar` is a pointer-transparent, nonfocusable
 CanvasLayer overlay shared by menus, local play and online play. Battle and
 tutorial HUDs move below the 32-unit strip while it is enabled. Hidden telemetry
-does no sampling. Visible counters update twice per second; Godot's FPS monitor
+starts no reads. Visible engine counters update twice per second; Godot's FPS monitor
 itself updates once per second.
 
 FPS is Godot's actual rendered rate. FRAME averages engine frame deltas over the
 sample interval; PROCESS and PHYSICS use Godot's process monitors in milliseconds,
 not system CPU utilization. VRAM uses Godot's video-memory counter in MiB and
 shows N/A when the renderer reports zero/unsupported. DRAWS covers all rendered
-viewports. CPU TEMP explicitly shows N/A: the engine has no portable sensor API.
-No temperature is inferred from frame rate, and no privileged sensor helper is
-installed. [Godot monitor definitions](https://docs.godotengine.org/en/4.7/classes/class_performance.html).
+viewports. [Godot monitor definitions](https://docs.godotengine.org/en/4.7/classes/class_performance.html).
+
+CPU TEMP and GPU TEMP show whole °C or independent N/A values. The existing
+metrics toggle opts into local, read-only sampling. No elevation, downloads,
+helper processes or network calls. `TemperatureSampler` starts at most one
+background read every two seconds while visible. Hiding clears the display
+and discards an outstanding result. A stalled read expires after six seconds.
+The hottest valid reading within each selected source wins, which may be a
+different adapter from the renderer on multi-GPU systems.
+
+- Linux uses package/die and GPU hwmon inputs, then driver-provided NVML
+  for missing GPU data. AMD Tctl is a fallback when Tdie is absent.
+- Windows uses D3DKMT adapter performance data and can read already-published
+  local LibreHardwareMonitor/OpenHardwareMonitor WMI sensors. Generic ACPI
+  thermal zones cannot identify a CPU package.
+- macOS uses read-only AppleSMC metadata and data requests for selected keys.
+  The interface is undocumented and availability varies by hardware and OS.
 
 `performance-metrics` verifies real Settings and F3 inputs, persistence, live
 samples, key-repeat suppression, disabled sampling, multiple window sizes,

@@ -23,6 +23,7 @@ public sealed class AdaptiveRoomSession : GameSession
     private readonly Dictionary<string, RealtimePlayer> _members = [];
     private readonly Dictionary<string, long> _joined = [];
     private readonly Dictionary<string, int> _connections = [];
+    private readonly Dictionary<string, DateTimeOffset> _nextChat = [];
     private long _joinSerial;
     private readonly Dictionary<string, (long Window, int Bytes)> _budgets = [];
     private readonly QuickPlayLobby? _quickPlay;
@@ -88,6 +89,7 @@ public sealed class AdaptiveRoomSession : GameSession
         CancelPendingStart(c);
         _members.Remove(p.PlayerId); _joined.Remove(p.PlayerId); _quality.Remove(p.PlayerId); _budgets.Remove(p.PlayerId); ElectLeader(c);
         _connections.Remove(p.PlayerId);
+        _nextChat.Remove(p.PlayerId);
         string departure = reason == LeaveReason.Disconnected ? "expired" : "left";
         Trace(c, "seat_left", departure, affectedSlot: p.Slot);
         if (_members.Count == 0) Trace(c, "room_empty");
@@ -140,12 +142,25 @@ public sealed class AdaptiveRoomSession : GameSession
         if (message.Data.ValueKind != JsonValueKind.Object) return;
         long window = c.Now.ToUnixTimeSeconds();
         var previous = _budgets.GetValueOrDefault(p.PlayerId);
-        int bytes = System.Text.Encoding.UTF8.GetByteCount(message.Data.GetRawText());
+        int bytes = System.Runtime.InteropServices.JsonMarshal.GetRawUtf8Value(message.Data).Length;
         int used = (previous.Window == window ? previous.Bytes : 0) + bytes;
         int limit = _active == Authority.Player && PeerHost(c)?.PlayerId == p.PlayerId
             ? PeerRoomSession.RelayByteLimit(_members.Keys.Count(id => id != p.PlayerId && c.IsConnected(id))) : 64 * 1024;
         _budgets[p.PlayerId] = (window, Math.Min(used, limit + 1));
         if (used > limit) return;
+        if (message.Type == "room.chat")
+        {
+            if (c.Now < _nextChat.GetValueOrDefault(p.PlayerId) ||
+                !message.Data.TryGetProperty("text", out var value) || value.ValueKind != JsonValueKind.String) return;
+            string text;
+            try { text = value.GetString()!; }
+            catch (InvalidOperationException) { return; }
+            if (!RoomChat.Valid(text)) return;
+            _nextChat[p.PlayerId] = c.Now.AddMilliseconds(750);
+            var sender = _members[p.PlayerId];
+            c.Broadcast("room.chat", new { slot = sender.Slot, name = PlayerNames.Display(sender.DisplayName, sender.Slot), text = text.Trim() });
+            return;
+        }
         if (message.Type == "peer.quality")
         {
             if (message.Data.ValueKind == JsonValueKind.Object && message.Data.TryGetProperty("epoch", out var epoch) &&
@@ -324,6 +339,7 @@ public sealed class AdaptiveRoomSession : GameSession
         data["epoch"] = PeerEpoch;
         data["phase"] = _phase;
         data["match"] = _matchSerial;
+        data["chat"] = true;
         data["canStart"] = !_draining && !IsPublic && _active is null && _phase == "lobby" && Enough(c);
         data["teamsReady"] = _server.TeamsReady(c);
         data["minimumHumans"] = IsPublic || _policy == "peer" ? 2 : 1;

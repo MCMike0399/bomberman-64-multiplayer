@@ -26,6 +26,7 @@ if(args.Contains("--adaptive-only") || args.Contains("--adaptive-peer-only") || 
 {await AdaptiveNetworkChecks.Run(new Uri(origin),args.Contains("--adaptive-peer-only"),args.Contains("--adaptive-malformed-only"));return;}
 if(args.Contains("--appearance-only")){await LobbyAppearanceCatchup();return;}
 if(args.Contains("--peer-only")){await PeerNetworkChecks.Run(new Uri(origin));return;}
+if(args.Contains("--input-reconnect")){await PartyNetworkChecks.ReconnectInput(new Uri(origin));return;}
 if(args.Contains("--peer-reconnect")){await PeerReconnect();return;}
 await UiContextNetworkChecks.Run(new Uri(origin));
 if(args.Contains("--ui-context-only"))return;

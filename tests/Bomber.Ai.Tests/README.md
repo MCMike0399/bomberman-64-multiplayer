@@ -6,7 +6,7 @@ Run the behavioral checks without Godot or a network server:
 dotnet run -c Release --project tests/Bomber.Ai.Tests
 ```
 
-The default run executes 145 checks, including the 2026-11-29 decisive-play regressions, the 2026-10-26 agency regressions and 24 current-roster traversal/engagement cases below. The original 76 checks cover cached legal terrain edges, timed chain reactions, expired hazards, deliberate power-up pursuit, fuse escape, climbing before flooding, fair difficulty response rates, eight-bot deterministic replay on all three maps, repeated bomb pressure against opponents, and reuse of search memory. Existing game integration checks separately exercise safe own-bomb placement, trapped-bot refusal and actual stair movement.
+The default run includes the moving-target checks below, the 2026-11-29 decisive-play regressions, the 2026-10-26 agency regressions and 24 current-roster traversal/engagement cases below. The original 76 checks cover cached legal terrain edges, timed chain reactions, expired hazards, deliberate power-up pursuit, fuse escape, climbing before flooding, fair difficulty response rates, eight-bot deterministic replay on all three maps, repeated bomb pressure against opponents, and reuse of search memory. Existing game integration checks separately exercise safe own-bomb placement, trapped-bot refusal and actual stair movement.
 
 The planner sees current entities, visible bomb fuses and the known flood schedule. It never consumes future item randomness or changes movement speed, damage, blast radius or inventory. The menu offers **Easy, Medium, Hard**; `medium` and legacy `normal` select the same profile, with `normal` retained as the default wire value for saved clients.
 
@@ -22,7 +22,7 @@ progress around walls and along directed stairs. Sealed cover routes allow
 demolition before pursuit. These strategic fields never override timed escape
 or authorize movement through cover.
 
-Intervals are quantized by the shared 30 Hz authority. All levels use the same collision and speed rules, plan an escape before bombing, and receive progress recovery. Tests distinguish positioning and risk choices independently of reaction time and require actual attacks/explosions against a stationary opponent on every level. Remote evaluation matches the authority's oldest eligible bomb, including rolling/flying remotes, so it cannot evaluate a safe second bomb but detonate a dangerous first one. Advanced lift/throw/pump combos are not part of this policy.
+Intervals are quantized by the shared 30 Hz authority. All levels use the same collision and speed rules, plan an escape before bombing, and receive progress recovery. Tests distinguish positioning and risk choices independently of reaction time and require actual attacks/explosions against a stationary opponent on every level. Remote evaluation matches the authority's oldest eligible bomb, including rolling/flying remotes, so it cannot evaluate a safe second bomb but detonate a dangerous first one. CPUs can create, charge and throw a bomb at a rival across cover.
 
 Terrain adjacency is cached for each immutable stage. A session reuses queues, visitation generations and shared opponent/cover observations. Bomb danger includes fuse times, visible chains, remaining blast lifetimes, conservative loss of soft cover, and short moving-bomb projections. Multiple danger intervals in a cell are merged conservatively. Unpredictable future human throws and remote-button presses cannot be guaranteed; moving-bomb and remote forecasts are approximations, not complete forward simulation.
 
@@ -334,3 +334,31 @@ its body (a contact edge case left unchanged). Throws observe the release's carr
 rule: with PR #152 they cook the fuse, without it they throw once charged. CPUs do not
 throw Bouncing bombs (their ricochets are not forecast). Open maps such as Field of Grass
 still decide few rounds within 90 seconds.
+
+## Catching runners and leading throws (2026-12-12)
+
+From the repository root with the pinned kernel and .NET 10, run
+
+```sh
+dotnet run -c Release --project tests/Bomber.Ai.Tests -- --agency --sweep --sprint
+dotnet run -c Release --project tests/Bomber.Ai.Tests -- --agency-checks
+dotnet run -c Release --project tests/Bomber.Ai.Tests -- --tactics
+```
+
+The sprint diagnostic drives a human seat at full stick on a 21 × 21 court,
+turning every 40 ticks. It varies the starting position and phase across 24
+runs per level with seed 64 and the ordinary two-bomb loadout. Only the human's
+invulnerability is renewed. Bodies and bombs can interrupt the route. Each
+30-second run must produce at least two threats, no gap of 20 seconds or more
+and no CPU death. The diagnostic prints the distribution. The second command
+enforces the bounds. Append `--variant=medium,0` to the first command for a
+position trace. `MeanHits` counts distinct bombs reaching the player at first
+ground contact, regardless of whether the player escapes before detonation.
+
+The tactics cases put Hard across a wall from a walker who starts moving
+during the windup. A steady walk takes a head hit. Reversing after release
+dodges the same throw. A separate Team Battle pair switches the nearby seat
+between ally and opponent with Team Attack on. Only the opponent draws a lob.
+The crossing cases put a runner beside the CPU as a slot opens. Medium takes
+the opening with an ordinary fuse and declines it when the same drop would
+chain immediately. With one bomb already live, only Hard takes the follow-up.

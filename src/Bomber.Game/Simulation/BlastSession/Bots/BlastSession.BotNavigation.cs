@@ -98,6 +98,13 @@ public sealed partial class BlastSession
     {
         int last=BotMotionFor(bot).LastCell;
         if(last<0||last==cell||Math.Abs(_aiGraph.Height[last]-_aiGraph.Height[cell])>=.5f)return cell;
+        // Keep the normal tolerance while following the planned step.
+        // A sidestep into a different cell must not re-center through
+        // a bomb the owner has already left.
+        if(_aiDanger.BombOwners[last]==bot.Id&&BotMotionFor(bot).Waypoint!=cell)
+            foreach(var bomb in _bombs)
+                if(bomb.OwnerId==bot.Id&&!bomb.OwnerMayLeave&&!bomb.Exploded&&bomb.State==BombState.Resting&&
+                    _aiGraph.Cell(bomb.X,bomb.Z,BombY(bomb))==last)return cell;
         float x=_aiGraph.X(last),z=_aiGraph.Z(last);
         return bot.X>x-CellHysteresis&&bot.X<x+1+CellHysteresis&&bot.Z>z-CellHysteresis&&bot.Z<z+1+CellHysteresis?last:cell;
     }
