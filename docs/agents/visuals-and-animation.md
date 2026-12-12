@@ -243,6 +243,21 @@ Keep local/world conversions explicit (`ToGlobal`, arena-local attachment and
 `TempleStageView.HeightScale`). `BombThrowRules` owns authority launch height;
 changing a cosmetic socket cannot repair a low physical throw launch.
 
+The 2026-12-11 character review keeps the original .190 white arms
+and separate round gloves. The arms float with the hands. Keep that gap
+to the suit and the spring-driven swing. The dark rose sole inherits the
+existing boot roll and squash.
+
+A ground pickup starts at the bomb's last rendered position. The hands
+scoop it forward at foot level before raising it past the visor and over
+the antenna. A second lerp would cut through the helmet. A quick throw
+can arrive in the same snapshot as the pickup, so the throw event also
+provides the forward clearance for a release below the crown.
+`BombModel` blends back into the flight path as the bomb rises.
+The simulation and landing preview keep their shared launch height.
+Inspect `model-profile` for the side-on lift and
+release, `charge-aim` for launch continuity and `mishap-feel` for player lifts.
+
 ## Ghost grip
 
 [BomberModel.Ghost](../../scripts/arena/models/BomberModel.Ghost.cs) gives the free

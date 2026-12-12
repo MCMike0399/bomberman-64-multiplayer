@@ -125,13 +125,17 @@ public partial class ArenaView
         foreach(var b in data.GetProperty("bombs").EnumerateArray())
         {
             string id="b:"+b.GetProperty("id").GetString();seen.Add(id);
+            bool spawned=false;
             if(!_entities.TryGetValue(id,out var node))
             {
+                spawned=true;
                 node=new BombModel(_art);_dynamic.AddChild(node);_entities[id]=node;node.Position=PositionOf(b);if(!eventsAvailable)_audio.Bomb();
             }
             _targets[id]=PositionOf(b);
             string? carrier=b.TryGetProperty("carrierId",out var carriedBy)&&carriedBy.ValueKind==JsonValueKind.String?carriedBy.GetString():null;
             var model=(BombModel)node;
+            if(carrier!=null&&carrier!=model.CarrierId&&_entities.TryGetValue("p:"+carrier,out var lifter)&&lifter is BomberModel actor)
+                actor.BeginBombLift(spawned?null:model.GlobalPosition);
             model.SetNight(TimeOfDay==StageTime.Night);
             if(model.UpdateState((int)F(b,"pumps"),(int)F(b,"level"),b.GetProperty("red").GetBoolean(),b.GetProperty("remote").GetBoolean(),F(b,"fuse"),carrier,(int)F(b,"state"),b.TryGetProperty("mode",out var bombMode)?bombMode.GetString()!:"normal",b.TryGetProperty("charge",out var charge)?charge.GetSingle():0))
             {

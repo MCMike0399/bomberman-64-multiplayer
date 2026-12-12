@@ -60,12 +60,111 @@ public partial class PlaytestDriver
                 closeup.Position=target+new Vector3(0,1.2f,4.8f);closeup.LookAt(target);
                 await Capture("model-profile-"+name);
             }
+            var gripTarget=player.GlobalPosition+Vector3.Up*1.35f;
+            closeup.LookAtFromPosition(gripTarget+new Vector3(-3.3f,.7f,5.3f),gripTarget);
+            var left=(MeshInstance3D)player.FindChild("LeftGlove",true,false);
+            var right=(MeshInstance3D)player.FindChild("RightGlove",true,false);
+            var gloves=new[]{left,right};
+            Input(0,new PlayerInput(0,0,A:true));
+            bool clear=true,round=true;
+            MeshInstance3D? shell=null;
+            float minGap=float.PositiveInfinity;
+            for(int frame=0;frame<20;frame++)
+            {
+                if(frame==14)Input(0,default);
+                await Frames(1);
+                if(player.CarryBlend>0)
+                {
+                    shell??=(MeshInstance3D)_root.FindChildren("*","",true,false).OfType<BombModel>()
+                        .Single(b=>b.IsVisibleInTree()&&b.CarrierId!=null&&b.GetViewport()==player.GetViewport())
+                        .FindChild("BombShell",true,false);
+                    minGap=Mathf.Min(minGap,HelmetGap(helmet,shell));
+                }
+                foreach(var glove in gloves)
+                {
+                    var center=helmet.ToLocal(glove.GlobalPosition)-shellCenter;
+                    clear&=(center/shellRadii).Length()>1;
+                    var size=glove.GlobalBasis.Scale*glove.Mesh.GetAabb().Size;
+                    round&=size.Y/size.X is >.8f and <1.15f;
+                }
+            }
+            Check(float.IsFinite(minGap)&&minGap>0,$"the rendered bomb clears the helmet throughout the lift (gap {minGap:F3})");
+            Check(clear&&round,"both floating gloves stay round and clear of the helmet during the lift");
+            Check(Player.GetProperty("carrying").GetString()=="bomb"&&player.CarryBlend>.99f,
+                "the inspection camera sees the active player finish the overhead lift");
+            var leftGrip=player.ToLocal(left.GlobalPosition);
+            var rightGrip=player.ToLocal(right.GlobalPosition);
+            var socket=player.ToLocal(player.BombSocket);
+            Check(leftGrip.X<socket.X-.24f&&rightGrip.X>socket.X+.24f&&
+                leftGrip.DistanceTo(socket)<.45f&&rightGrip.DistanceTo(socket)<.45f,
+                "the floating gloves cradle opposite sides of the carried bomb");
+            await Capture("model-profile-overhead");
+            Input(0,new PlayerInput(0,0,B:true));
+            await WaitState(s=>s.GetProperty("players")[0].GetProperty("carrying").ValueKind==System.Text.Json.JsonValueKind.Null,
+                "the local throw releases the carried bomb",15);
+            Input(0,default);await Frames(16);
+            Check(player.CarryBlend==0&&player.ToLocal(left.GlobalPosition).Y<.8f&&player.ToLocal(right.GlobalPosition).Y<.8f,
+                "both floating hands settle below the helmet after throwing");
         }
         finally
         {
             Input(0,default);arenaCamera.MakeCurrent();closeup.QueueFree();
             _root.Back();await Frames(3);
         }
+        await QuickThrowProfile(immediate:false);
+        await QuickThrowProfile(immediate:true);
+    }
+
+    private static float HelmetGap(MeshInstance3D helmet,MeshInstance3D shell)
+    {
+        static float Radius(MeshInstance3D part)
+        {
+            var size=part.GlobalBasis.Scale*part.Mesh.GetAabb().Size;
+            return Mathf.Max(size.X,Mathf.Max(size.Y,size.Z))*.5f;
+        }
+        return shell.GlobalPosition.DistanceTo(helmet.ToGlobal(helmet.Mesh.GetAabb().GetCenter()))-Radius(shell)-Radius(helmet);
+    }
+
+    private async Task QuickThrowProfile(bool immediate)
+    {
+        await HandlingPractice();
+        var player=TraversalModel(0);
+        var helmet=(MeshInstance3D)player.FindChild("HelmetShell",true,false);
+        try
+        {
+            Input(0,new PlayerInput(0,0,A:true));await Frames(3);
+            Input(0,default);
+            int placed=_root.SnapshotCount;
+            await WaitState(_=>_root.SnapshotCount>=placed+2&&HandlingBomb.GetProperty("state").GetInt32()==0,
+                "the bomb rests at the player's feet",8);
+            // Start on a snapshot boundary for a combined lift/throw, or one frame later for a visible pickup.
+            if(!immediate)await Frames(1);
+            var bomb=_root.FindChildren("*","",true,false).OfType<BombModel>()
+                .Single(b=>b.IsVisibleInTree()&&b.GetViewport()==player.GetViewport());
+            var shell=(MeshInstance3D)bomb.FindChild("BombShell",true,false);
+            var resting=shell.GlobalPosition;
+            Input(0,new PlayerInput(0,0,B:true));
+            if(immediate)await Frames(1);
+            else await WaitState(_=>bomb.CarrierId!=null&&player.CarryBlend>0,"ground pickup starts rendering",6);
+            Check(player.CarryBlend<.5f,"quick throw interrupts the first half of the lift");
+            Input(0,default);
+            float pickupStep=resting.DistanceTo(shell.GlobalPosition);
+            float minGap=float.PositiveInfinity;
+            bool sawCarry=bomb.CarrierId!=null;
+            for(int frame=0;frame<8;frame++)
+            {
+                await Frames(1);
+                sawCarry|=bomb.CarrierId!=null;
+                if(pickupStep<.01f)pickupStep=resting.DistanceTo(shell.GlobalPosition);
+                if(HandlingBomb.GetProperty("state").GetInt32()==3)minGap=Mathf.Min(minGap,HelmetGap(helmet,shell));
+            }
+            Check(HandlingBomb.GetProperty("state").GetInt32()==3,"quick release enters real flight");
+            Event("quick-throw-profile",new {immediate,sawCarry,pickupStep,minGap});
+            Check(sawCarry!=immediate,"quick throw exercises the intended snapshot sequence");
+            Check(pickupStep is >.01f and <.6f,$"pickup travels less than 0.6 cells on its first frame ({pickupStep:F3})");
+            Check(float.IsFinite(minGap)&&minGap>0,$"quick throw clears the helmet on release (gap {minGap:F3})");
+        }
+        finally {Input(0,default);_root.Back();await Frames(3);}
     }
 
     private async Task CheckGhostGripProfile(BomberModel reference)

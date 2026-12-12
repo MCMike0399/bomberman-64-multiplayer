@@ -1,4 +1,5 @@
 using Godot;
+using Bomber.Game.Simulation.State;
 using static BlastCircuit.Rendering.ArtGeometry;
 using BlastCircuit.Rendering;
 namespace BlastCircuit.Arena.Models;
@@ -31,6 +32,7 @@ public partial class BombModel : Node3D
     {
         _art=art;AddChild(_shape);
         _shell=Sphere(_shape,new(0,.35f,0),Vector3.One*.7f,art.Toy(new("222536"),.32f));
+        _shell.Name="BombShell";
         _shape.AddChild(_fuseAssembly);
         Cylinder(_fuseAssembly,new(0,.69f,0),.09f,.12f,art.Toy(new("ac8b3a"),.35f));
         var fuse=Cylinder(_fuseAssembly,new(.035f,.81f,0),.027f,.2f,art.Toy(new("e7c989")));fuse.RotationDegrees=new(0,0,-24);
@@ -49,8 +51,46 @@ public partial class BombModel : Node3D
             streak.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         }
     }
+    private float _releaseLift,_releaseAge;
+    private Vector3? _earlyReleaseFront;
+    internal void FollowHands(Vector3 socket,float launchY)
+    {
+        Position=socket;
+        _releaseLift=Mathf.Max(0,socket.Y-launchY);
+        _releaseAge=0;
+    }
+
+    internal void BeginQuickThrow(Vector3 front)
+    {
+        _earlyReleaseFront=front;
+        _releaseAge=0;
+        _releaseLift=0;
+    }
+
+    // Blend the visual clearance out of the flight target as the throw rises.
+    internal Vector3 FlightTarget(Vector3 target,float dt)
+    {
+        if(_earlyReleaseFront is {} front)
+        {
+            // Finish scooping outward before turning toward the flight path.
+            float rise=Mathf.SmoothStep(.01f,.115f,_releaseAge+dt*.5f);
+            float turn=Mathf.SmoothStep(.08f,.16f,_releaseAge);
+            var aim=front.Lerp(target,turn);
+            aim.Y=Mathf.Lerp(Position.Y,target.Y,rise);
+            _releaseAge+=dt;
+            if(_releaseAge>=.16f)_earlyReleaseFront=null;
+            return aim;
+        }
+        if(_releaseLift==0)return target;
+        float lift=_releaseLift*(1-Mathf.SmoothStep(0,.22f,_releaseAge));
+        _releaseAge+=dt;
+        if(_releaseAge>=.22f)_releaseLift=0;
+        return target+Vector3.Up*lift;
+    }
+
     public bool UpdateState(int pumps,int level,bool red,bool remote,float fuse,string? carrier,int motion=0,string mode="normal",float charge=0)
     {
+        if(motion!=(int)BombState.Flying){_releaseLift=0;_earlyReleaseFront=null;}
         bool pumped=_pumps>=0&&pumps>_pumps;
         if(pumped)_pulse=1;
         _pumps=pumps;_remote=remote;_fuse=fuse;CarrierId=carrier;
