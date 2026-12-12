@@ -229,7 +229,11 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
             { _authority?.ReleaseInput(stale); _lastInput.Remove(stale); }
             var packet = input();
             if (_authority is not null) Receive(playerId, _epoch, packet);
-            else if (_party.AuthorityId is { } host) Send(host, packet);
+            else if (_party.AuthorityId is { } host)
+            {
+                using var inputFrame = JsonDocument.Parse(packet);
+                Send(host, inputFrame.RootElement);
+            }
             _authority?.Advance(); _accumulator -= 1d / LocalMatch.TickRate;
         }
     }
@@ -248,16 +252,19 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
         if (type == "peer.finished") { sendControl(type, new { epoch = _epoch, result = JsonSerializer.SerializeToElement(data, RealtimeJson.Default) }); return; }
         var frame = JsonSerializer.SerializeToElement(new { t = type, k = _authority?.Tick ?? 0, d = data }, RealtimeJson.Default);
         if (recipient == playerId) { emit(frame); return; }
-        if (recipient is not null && _connected.Contains(recipient)) Send(recipient, JsonSerializer.SerializeToUtf8Bytes(frame));
+        if (recipient is not null && _connected.Contains(recipient)) Send(recipient, frame);
     }
-    private void Send(string target, byte[] bytes)
+    private void Send(string target, JsonElement payload)
     {
-        using var doc = JsonDocument.Parse(bytes); var payload = doc.RootElement;
-        var direct = JsonSerializer.SerializeToUtf8Bytes(new { epoch = _epoch, payload });
-        if (Direct(target) && PeerPacketCodec.TryEncode(direct, out var packet) &&
-            (payload.GetProperty("t").GetString() == "state" ? _links[target].SendState(packet) : _links[target].Send(packet)))
-        { DirectSent++; return; }
-        sendControl(payload.GetProperty("t").GetString() == "state" ? "peer.state" : "peer.frame", new PeerFrameEnvelope(_epoch, target, payload));
+        bool state = payload.GetProperty("t").ValueEquals("state");
+        if (Direct(target))
+        {
+            var direct = JsonSerializer.SerializeToUtf8Bytes(new { epoch = _epoch, payload });
+            if (PeerPacketCodec.TryEncode(direct, out var packet) &&
+                (state ? _links[target].SendState(packet) : _links[target].Send(packet)))
+            { DirectSent++; return; }
+        }
+        sendControl(state ? "peer.state" : "peer.frame", new PeerFrameEnvelope(_epoch, target, payload));
     }
     private void Receive(string from, int epoch, byte[] bytes, bool direct = false)
     {

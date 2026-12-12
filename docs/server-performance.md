@@ -100,3 +100,39 @@ shared-checkout gameplay edits were excluded by using a separate worktree and
 pinned kernel checkout at the released baseline. No other host services were
 stopped or retuned. New tests reject stale idle history while preserving current
 actions, sequence continuity, coalesced recovery and real action consequences.
+
+## Input feedback on loopback
+
+Run from the repository root with the pinned kernel and .NET 10. In one
+terminal, start a disposable server and wait for its loopback listening URL.
+
+```sh
+dotnet run -c Release --project src/Bomber.Server -- --urls http://127.0.0.1:0
+```
+
+In a second terminal set `URL` to the printed URL. Use the same server for
+both routes and both client builds. Stop it with Ctrl+C after the trials.
+
+```sh
+dotnet build -c Release -m:1 tests/Bomber.Performance.Probe
+for trial in 1 2 3; do
+  for route in server peer; do
+    dotnet run --no-build -c Release --project tests/Bomber.Performance.Probe -- \
+      --input-latency "$URL" "$route"
+  done
+done
+```
+
+Each run opens a fresh two-player Rock Garden room, waits for Fight, warms
+up with six turns and records 48 reversals at seeded 185–245 ms intervals.
+The guest on the peer route has no native link, forcing relay. For both
+routes `feedbackMs` ends when a newer input acknowledgment and the requested
+facing appear together in the player's received state. Dedicated
+`samplingMs` measures input publication to socket capture. Peer sampling
+uses the simulation clock and has no such diagnostic.
+
+Expect one JSON line per run, about 30 inputs and 15 snapshots per second.
+Compare the spread of the per-run means and tails. CPU and allocations
+cover both clients and the probe in one process. Check server logs for
+room cleanup, overruns or lost connections. The probe excludes device
+sampling, rendering, public routing and physical network latency.

@@ -1,5 +1,6 @@
 using System.Net.WebSockets;
 using System.Text.Json;
+using System.Threading.Channels;
 using Bomber.Client.Peer;
 using Bomber.Client.Diagnostics;
 using Bomber.Game.Matches;
@@ -32,6 +33,9 @@ public sealed partial class NetworkSession : ISession
     private long _lastPing;
     private int _pingCount;
     private double _serverRtt = 5000;
+    // Only the notification is replaceable. Payloads stay in their ordered or per-recipient queues.
+    private readonly Channel<bool> _sendWake = Channel.CreateBounded<bool>(new BoundedChannelOptions(1)
+        { SingleReader = true, FullMode = BoundedChannelFullMode.DropWrite });
     private readonly object _inputGate = new();
     private readonly Uri _origin;
     private ClientWebSocket? _socket;
@@ -68,7 +72,20 @@ public sealed partial class NetworkSession : ISession
     public RoomMessage? LatestRoomMessage => Volatile.Read(ref _roomMessage);
     public bool IsLeader => Party is { LeaderId: not null } party && party.LeaderId == PlayerId;
     public void RequestStart() { if (IsLeader && Party is {CanStart:true,PublicRoom:false}) Interlocked.Exchange(ref _startPending, 1); }
-    public void ReleaseInputs() { lock (_inputGate) { _input = default; _buttons.Clear(); } }
+    public void ReleaseInputs()
+    {
+        lock (_inputGate)
+        {
+            if (_input == default && _buttons.Count == 0) return;
+            _input = default;
+            _buttons.Clear();
+        }
+        WakeDedicatedInput();
+    }
+    private void WakeDedicatedInput()
+    {
+        if (Party is { Hosting: "cluster", Phase: "playing" }) _sendWake.Writer.TryWrite(true);
+    }
     public int LocalPlayerCount => 1;
     public string Status => Volatile.Read(ref _status);
     /// <summary>The first socket receipt of the current room deadline, published as one
@@ -211,6 +228,7 @@ public sealed partial class NetworkSession : ISession
         if (Volatile.Read(ref _disposed) != 0) return;
         lock (_inputGate)
         {
+            if (_input == input) return;
             if ((_input.A, _input.B, _input.R, _input.Aim, _input.Stop) != (input.A, input.B, input.R, input.Aim, input.Stop))
             {
                 if (_buttons.Count == 16) _buttons.Dequeue();
@@ -218,6 +236,7 @@ public sealed partial class NetworkSession : ISession
             }
             _input = input;
         }
+        WakeDedicatedInput();
     }
     public IReadOnlyList<JsonElement> DrainMessages() { PumpMessages(); return _messages.Drain(); }
 
