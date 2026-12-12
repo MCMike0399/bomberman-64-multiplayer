@@ -140,7 +140,7 @@ public sealed class AdaptiveRoomSession : GameSession
         if (message.Data.ValueKind != JsonValueKind.Object) return;
         long window = c.Now.ToUnixTimeSeconds();
         var previous = _budgets.GetValueOrDefault(p.PlayerId);
-        int bytes = System.Text.Encoding.UTF8.GetByteCount(message.Data.GetRawText());
+        int bytes = System.Runtime.InteropServices.JsonMarshal.GetRawUtf8Value(message.Data).Length;
         int used = (previous.Window == window ? previous.Bytes : 0) + bytes;
         int limit = _active == Authority.Player && PeerHost(c)?.PlayerId == p.PlayerId
             ? PeerRoomSession.RelayByteLimit(_members.Keys.Count(id => id != p.PlayerId && c.IsConnected(id))) : 64 * 1024;

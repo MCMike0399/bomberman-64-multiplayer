@@ -105,7 +105,7 @@ public sealed class PeerRoomSession(GameSessionOptions options, PeerHostLease? l
         var d = message.Data;
         var window = c.Now.ToUnixTimeSeconds();
         var budget = _budgets.GetValueOrDefault(p.PlayerId);
-        int bytes = System.Text.Encoding.UTF8.GetByteCount(d.GetRawText());
+        int bytes = System.Runtime.InteropServices.JsonMarshal.GetRawUtf8Value(d).Length;
         int total = (budget.Window == window ? budget.Bytes : 0) + bytes;
         // The host uploads one copy per relay recipient. A room-wide two-MiB ceiling
         // starved seven receivers for half of every second on large stages.
