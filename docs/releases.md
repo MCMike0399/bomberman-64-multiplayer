@@ -331,9 +331,10 @@ sets `roomPlacementDeferred` to true and `connectionVerified` to false.
 v0.35.0 passed every existing gate and still failed for players: saved High
 crashed Metal before launch health, so the updater rolled every such user back.
 The full graphical suite started on Medium; package smoke is headless. Two
-trusted jobs now launch the **exact archived client** after `package`, in
-parallel, on hosted `macos-15` (an Apple Virtualization guest with paravirtual
-Metal and a logged-in desktop):
+trusted jobs launch the **exact archived client** after `package` in separate
+disposable Mac guests with Metal. The update gate follows startup. Both run
+alongside regression and use [DiveMac when ready](workstation-ci.md#signed-update-on-divemac)
+or hosted `macos-15`.
 
 | Job | What it does | Receipt artifact |
 | --- | --- | --- |

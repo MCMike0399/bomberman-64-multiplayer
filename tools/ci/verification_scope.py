@@ -110,6 +110,9 @@ def main():
     scope, layout = verification_plan(event, args.base, draft,
                                       published=os.environ.get('ALREADY_PUBLISHED') == 'true', divemac=ready)
     tour_ready = scope == 'game' and tour_slot_available(os.environ, now)
+    update_ready = (ready and scope == 'game' and os.environ.get('GITHUB_RUN_ATTEMPT') == '1'
+                    and os.environ.get('ALREADY_PUBLISHED') != 'true'
+                    and fresh_heartbeat(os.environ.get('DIVEMAC_UPDATE_READY_AT', ''), now))
     if tour_ready and layout == 'full':
         layout = 'wide'
     parts = list(mac_ci_parts(pull_request=event == 'pull_request', layout=layout))
@@ -120,6 +123,7 @@ def main():
             stream.write('mac-layout=' + layout + '\n')
             stream.write('mac-parts=' + json.dumps(parts) + '\n')
             stream.write('divemac-tour=' + str(tour_ready).lower() + '\n')
+            stream.write('divemac-update=' + str(update_ready).lower() + '\n')
             stream.write('divemac-ready=' + str(ready).lower() + '\n')
     print(f'Verification scope: {scope}. Mac regression: {layout if scope == "game" else "skipped"}.')
 

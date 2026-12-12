@@ -17,6 +17,7 @@ qualification in `blast-wingpu`, with the RTX 2080 SUPER reserved from boot.
 | Windows GPU qualification `blast-gpu` | R11, Windows Server 2025 VM `blast-wingpu` on GPU1 |
 | Functional, Mac regression and crossplay lanes | GitHub-hosted |
 | Trusted main Apple Silicon package and saved-settings startup | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
+| Signed update from the latest published Mac client | Fresh DiveMac guest with both main and updater heartbeats, otherwise GitHub-hosted |
 
 Public clients use one game origin. Reservations select `/nodes/r11` or
 `/nodes/workstation` according to the owning worker. Each worker has nine room
@@ -30,7 +31,8 @@ The Verification package job can start on DiveMac while the hosted Windows,
 Linux and server jobs run. It uses the existing package commands and uploads
 the same ZIP, DMG and receipts. A second disposable guest runs the saved-settings
 startup gate on those exact bytes. The startup guest also checks both native replays and all arena inputs from
-the DMG. Hosted regression, signed update and crossplay consume the same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
+the DMG. A third fresh guest can run the signed update on the same ZIP.
+Hosted regression and crossplay consume the same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
 
 The controller in [divemac_runner.py](../tools/ci/divemac_runner.py) needs a
 stopped Apple Silicon Tart guest with the macOS SDK and Python 3 available,
@@ -61,6 +63,19 @@ after two minutes. To return to hosted immediately, stop the controller and set 
 variable to `0`. If a DiveMac job failed after picking up the work,
 rerun failed jobs. If it is still queued without a runner, cancel that
 Verification run and dispatch a fresh one after clearing the heartbeat.
+
+### Signed update on DiveMac
+
+Create the variable `BLAST_UPDATE_READY_AT` with value `0` in the secret-free
+`divemac-routing` environment. Install the update-capable controller while
+idle and verify it refreshes both that timestamp and `BLAST_DIVEMAC_READY_AT`.
+A missing or stale update signal keeps older controllers on hosted updates.
+For a new version, the first main attempt reserves the update guest at scope
+time. After startup exits, the controller authorizes only the exact
+`blast-divemac-update-gate-<run id>` assignment for current main. The job
+has 40 minutes and the controller allows 45 minutes. Already-published builds
+keep the Linux identity check. A failed-job retry uses hosted macOS even
+when the original scope outputs are reused.
 
 ### Ready-PR tour on DiveMac
 

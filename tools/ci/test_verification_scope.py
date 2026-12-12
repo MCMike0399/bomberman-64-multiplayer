@@ -45,6 +45,21 @@ class DiveMacRoutingTests(unittest.TestCase):
         with patch('subprocess.check_output', side_effect=OSError):
             self.assertFalse(tour_slot_available(env, now))
 
+    def test_update_uses_only_a_fresh_capable_main_guest_on_the_first_attempt(self):
+        env = dict(GITHUB_EVENT_NAME='push', GITHUB_REF='refs/heads/main', GITHUB_RUN_ATTEMPT='1',
+                   DIVEMAC_READY_AT='1796080000', DIVEMAC_UPDATE_READY_AT='1796080000', ALREADY_PUBLISHED='')
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'scope'
+            for changes, expected in (({}, True), ({'DIVEMAC_UPDATE_READY_AT': ''}, False),
+                                      ({'DIVEMAC_UPDATE_READY_AT': '1796079879'}, False),
+                                      ({'DIVEMAC_READY_AT': '0'}, False), ({'ALREADY_PUBLISHED': 'true'}, False),
+                                      ({'GITHUB_RUN_ATTEMPT': '2'}, False), ({'GITHUB_EVENT_NAME': 'pull_request'}, False)):
+                output.write_text('')
+                with (self.subTest(changes=changes), patch.dict(os.environ, {**env, **changes}, GITHUB_OUTPUT=str(output)),
+                      patch.object(sys, 'argv', ['verification_scope.py']), patch('time.time', return_value=1796080000)):
+                    main()
+                    self.assertIn('divemac-update=' + str(expected).lower(), output.read_text().splitlines())
+
     def test_only_first_party_main_events_can_route_with_a_recent_heartbeat(self):
         now = 1796080000
         main = {'GITHUB_REF': 'refs/heads/main', 'GITHUB_EVENT_NAME': 'push'}
