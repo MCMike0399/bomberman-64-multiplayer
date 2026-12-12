@@ -40,7 +40,10 @@ players' Macs. Ad-hoc code signing remains distinct from the update signature;
 this does not claim Apple notarization.
 
 The Mac app waits for the helper to confirm it holds the installation lock
-before quitting. A busy helper leaves the game open. A failed backup or file
+before quitting. A busy helper leaves the game open. The game allows ten
+seconds for acknowledgment and sends the install command only after it
+arrives. A lock bearing a dead helper’s PID and transaction token can be
+reclaimed. Older locks without ownership evidence stay in place. A failed backup or file
 move can be retried on the same version. The helper waits for the running
 app to quit, parks its bundle beside the staged
 update, swaps in the new app and relaunches through Launch Services. The new app
@@ -132,8 +135,8 @@ another active installer.
 
 On all three platforms a new download records the target, transaction token
 and game PID before writing the archive. An ordinary launch can remove that
-download once its owner has exited. The game removes the receipt before
-handing control to an installer. Unidentified partial downloads from older
+download once its owner has exited. The installer holds the lock through
+handoff and removes the receipt before replacing the installed game. Unidentified partial downloads from older
 versions, active preparations and recovery copies stay in place.
 
 Windows update restarts retain a shortcut's explicit Vulkan or DirectX 12

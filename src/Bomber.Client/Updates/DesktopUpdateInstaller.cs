@@ -24,9 +24,10 @@ public static class DesktopUpdateInstaller
         try { using var game = Process.GetProcessById(owner.Pid); }
         catch (ArgumentException)
         {
-            // A live game removes the receipt before starting either helper.
-            // Recheck after observing its exit in case it handed off meanwhile.
-            if (File.Exists(path)) Directory.Delete(stage, true);
+            // The helper acquires the installation lock before the game exits
+            // and retires the receipt before touching the installed payload.
+            string gate = Path.Combine(Path.GetDirectoryName(target)!, ".blast-update-lock");
+            if (!Path.Exists(gate) && File.Exists(path)) Directory.Delete(stage, true);
         }
         catch (System.ComponentModel.Win32Exception) { }
     }
@@ -37,7 +38,14 @@ public static class DesktopUpdateInstaller
         string parent = Path.GetDirectoryName(target)!;
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         if (!Version.TryParse(currentVersion, out var installedVersion)) return;
-        if (Path.Exists(Path.Combine(parent, ".blast-update-lock"))) return;
+        string gate = Path.Combine(parent, ".blast-update-lock");
+        if (target.EndsWith(".app", StringComparison.Ordinal))
+        {
+            try { MacUpdateInstaller.ReclaimLock(gate); }
+            catch (IOException) { return; }
+            catch (UnauthorizedAccessException) { return; }
+        }
+        if (Path.Exists(gate)) return;
         const string prefix = ".blast-update-";
         string[] stages;
         try { stages = Directory.GetDirectories(parent, prefix + "*"); }
@@ -51,11 +59,12 @@ public static class DesktopUpdateInstaller
             {
                 if (new DirectoryInfo(stage).LinkTarget is not null) continue;
                 string path = Path.Combine(stage, "request.json");
-                if (!File.Exists(path))
+                if (File.Exists(Path.Combine(stage, "preparing.json")))
                 {
                     CleanupInterrupted(stage, target, token, comparison);
                     continue;
                 }
+                if (!File.Exists(path)) continue;
                 if (OperatingSystem.IsMacOS() && target.EndsWith(".app", StringComparison.Ordinal)) continue;
                 var request = JsonSerializer.Deserialize<DesktopUpdateRequest>(File.ReadAllText(path));
                 if (request is null || !string.Equals(request.Target, target, comparison) ||
@@ -201,7 +210,6 @@ public static class DesktopUpdateInstaller
             update.History, currentPid, parent.StartTime.ToUniversalTime().Ticks, windowed, OperatingSystem.IsLinux(),
             DesktopProcessIdentity.StartToken(parent), windowsRendererOverride);
         string path = Path.Combine(update.Stage, "request.json");
-        File.Delete(Path.Combine(update.Stage, "preparing.json"));
         File.WriteAllText(path, JsonSerializer.Serialize(request));
         string helper = Path.Combine(update.Stage, OperatingSystem.IsWindows() ? "BlastUpdater.exe" : "BlastUpdater");
         var start = new ProcessStartInfo(helper) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = update.Stage };

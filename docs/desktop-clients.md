@@ -21,7 +21,9 @@ as a healthy startup, without saving Compatibility as the preferred API.
 A native driver crash can bypass that fallback. If Vulkan startup fails and
 the automatic DirectX 12 recovery also crashes before the menu, the next
 graphical launch selects OpenGL Compatibility. This recovery survives update
-restarts. Select Auto in Settings after updating the graphics driver to try
+restarts. During an automatic update launch, the launcher can try the
+remaining APIs within the same health deadline before rollback. Explicit
+shortcut selections retain their own update behavior. Select Auto in Settings after updating the graphics driver to try
 Vulkan again. Headless runs do not consume pending graphics recovery.
 Compatibility cannot satisfy the full-quality graphics gates. Linux and macOS
 do not opt into automatic Compatibility fallback. Linux packages enable

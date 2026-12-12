@@ -8,7 +8,7 @@ version=$3
 token=$4
 old_pid=$5
 history=$6
-exec 3>&1 < /dev/null
+exec 3>&1
 windowed=${7:-normal}
 parent=$(dirname "$app")
 [[ "$token" =~ ^[a-f0-9]{32}$ && "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$old_pid" =~ ^[1-9][0-9]*$ ]] || exit 0
@@ -17,17 +17,25 @@ new_app="$stage/extracted/Blast Circuit.app"
 backup="$stage/previous.app"
 marker="$stage/healthy"
 lock="$parent/.blast-update-lock"
-if ! mkdir "$lock" 2>/dev/null; then exit 0; fi
-trap 'rmdir "$lock" 2>/dev/null || true' EXIT
+IFS= read -r grant
+owner="$lock/owner-$$-$token"
+[[ "$grant" == "$token" && -d "$owner" ]] || exit 1
+unlock() {
+  rmdir "$owner" 2>/dev/null && rmdir "$lock" 2>/dev/null || true
+}
+trap unlock EXIT
 exec > "$history.log" 2>&1
 printf '%s\n' "$token" >&3
 exec 3>&-
+IFS= read -r action
+[[ "$action" == install ]] || exit 1
+exec < /dev/null
 cleanup() {
   # Keep the stage if backup or restore was interrupted. It may hold the only working app.
   if [[ -d "$app" && ! -e "$backup" && ! -L "$backup" ]]; then
     rm -rf -- "$stage" || true
   fi
-  rmdir "$lock" 2>/dev/null || true
+  unlock
 }
 trap cleanup EXIT
 for ((i=0; i<60; i++)); do
@@ -38,6 +46,7 @@ if kill -0 "$old_pid" 2>/dev/null; then
   printf 'cancelled %s app-still-running\n' "$version" > "$history"
   exit 0
 fi
+rm -f "$stage/preparing.json"
 if ! /usr/bin/codesign --verify --deep --strict "$new_app"; then
   printf 'failed %s invalid-code-signature\n' "$version" > "$history"
   exit 0

@@ -36,6 +36,18 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
 
     public async Task<int> RunAsync(string engine,IReadOnlyList<string> arguments,CancellationToken ct,Func<Process,IDisposable>? engineLifetime=null)
     {
+        // The updater watches this launcher. Keep it alive while the candidate
+        // tries the remaining APIs, before rollback quarantines the release.
+        for (int attempt=0; ; attempt++)
+        {
+            var result=await LaunchOnce(engine,arguments,ct,engineLifetime);
+            if (!result.RecoverUpdate || attempt>=2) return result.ExitCode;
+        }
+    }
+
+    private async Task<(int ExitCode,bool RecoverUpdate)> LaunchOnce(string engine,IReadOnlyList<string> arguments,
+        CancellationToken ct,Func<Process,IDisposable>? engineLifetime)
+    {
         engine=Path.GetFullPath(engine);if(!File.Exists(engine))throw new FileNotFoundException("The installed game is missing.",engine);
         Directory.CreateDirectory(_directory);
         var preference=ReadPreference();var before=new List<string>();var user=new List<string>();bool userArgs=false;string? explicitDriver=null;
@@ -132,7 +144,9 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
             await exited;
             // A clean early user close is not a renderer crash.
             if(guarded&&(healthy||child.ExitCode==0)){File.Delete(markerPath);File.Delete(readyPath);}
-            return child.ExitCode;
+            bool recoverUpdate=guarded&&!healthy&&child.ExitCode!=0&&explicitDriver is null&&
+                Guid.TryParseExact(Argument(user,"--update-token"),"N",out _);
+            return (child.ExitCode,recoverUpdate);
         }
         catch
         {

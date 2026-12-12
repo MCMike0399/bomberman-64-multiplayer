@@ -100,7 +100,7 @@ public partial class GameUpdater : Node
     public async Task<bool> Install()
     {
         if(_ready is not {} ready||_busy)return false;
-        _busy=true;Status="Restarting to install the update…";
+        _busy=true;_installing=true;Status="Restarting to install the update…";
         try
         {
             var args=OS.GetCmdlineUserArgs();
@@ -119,9 +119,9 @@ public partial class GameUpdater : Node
                 await DesktopUpdateInstaller.Schedule(ready,pid,_stop.Token,windowed,windowsRendererOverride);
             }
             else await MacUpdateInstaller.Schedule(ready,(int)OS.GetProcessId(),_stop.Token,windowed);
-            _installing=true;return true;
+            return true;
         }
-        catch(Exception error){_busy=false;Status="Could not restart: "+error.Message;return false;}
+        catch(Exception error){_installing=false;_busy=false;Status="Could not restart: "+error.Message;return false;}
     }
     public override void _ExitTree()
     {

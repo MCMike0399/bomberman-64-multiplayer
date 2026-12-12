@@ -1,3 +1,4 @@
+using Bomber.Client.Startup;
 using System.Diagnostics;
 using System.Text.Json;
 using System.Runtime.InteropServices;
@@ -22,6 +23,21 @@ if (args.Contains("--fixture"))
 if (args.Contains("--") || args.Any(a => a.StartsWith("--update-token=")))
 {
     string fixtureFolder = Path.GetDirectoryName(Path.GetDirectoryName(Environment.ProcessPath!))!;
+    if (File.Exists(Path.Combine(fixtureFolder, "legacy-gpu")) && args.Any(a => a.StartsWith("--update-token=")))
+    {
+        if (WindowsLaunchGuard.Argument(args, "--launcher-engine-driver") is { } driver)
+        {
+            File.AppendAllText(Path.Combine(fixtureFolder, "drivers"), driver + "\n");
+            if (driver != "opengl3") return 23;
+            string id = WindowsLaunchGuard.Argument(args, "--update-token")!;
+            DesktopUpdateTransaction.PublishHealth(Path.Combine(fixtureFolder, ".blast-update-" + id, "healthy"), "99.0.0");
+            await Task.Delay(10000);
+            return 0;
+        }
+        MarkStarted();
+        File.WriteAllLines(Path.Combine(fixtureFolder, "fixture-args-" + Environment.ProcessId), args);
+        return await new WindowsLaunchGuard(Path.Combine(fixtureFolder, "startup")).RunAsync(Environment.ProcessPath!, args, default);
+    }
     File.WriteAllLines(Path.Combine(fixtureFolder, "fixture-args-" + Environment.ProcessId), args);
     MarkStarted();
     if (File.Exists(Path.Combine(Path.GetDirectoryName(Environment.ProcessPath!)!, "fail-launch")))
@@ -117,9 +133,9 @@ if (OperatingSystem.IsWindows())
         if (Directory.Exists(probe + "-moved")) Directory.Delete(probe + "-moved");
     }
 }
-var transactions = new List<(bool FailedLaunch, bool LockedHealth)> { (false, false), (true, false) };
-if (OperatingSystem.IsWindows()) transactions.Add((false, true));
-foreach (var (failedLaunch, lockedHealth) in transactions)
+var transactions = new List<(bool FailedLaunch, bool LockedHealth, bool Legacy)> { (false, false, false), (true, false, false), (false, false, true) };
+if (OperatingSystem.IsWindows()) transactions.Add((false, true, false));
+foreach (var (failedLaunch, lockedHealth, legacy) in transactions)
 {
     string root = Path.Combine(OperatingSystem.IsMacOS() ? "/private/tmp" : Path.GetTempPath(), "blast-update-transaction-" + Guid.NewGuid().ToString("N"));
     Directory.CreateDirectory(root);
@@ -129,6 +145,7 @@ foreach (var (failedLaunch, lockedHealth) in transactions)
     File.WriteAllText(Path.Combine(target, "old-marker"), "old");
     File.WriteAllText(Path.Combine(target, "unins000.dat"), "installed uninstall data");
     if (failedLaunch) File.WriteAllText(Path.Combine(next, "fail-launch"), "fail");
+    if (legacy) File.WriteAllText(Path.Combine(root, "legacy-gpu"), "");
     if (lockedHealth) File.WriteAllText(Path.Combine(next, "lock-health"), "");
     var children = new List<Process>();
     Task? sharing = null;
@@ -138,7 +155,7 @@ foreach (var (failedLaunch, lockedHealth) in transactions)
         start.ArgumentList.Add("--fixture");
         using var old = Process.Start(start)!;
         children.Add(old);
-        string? rendererOverride = lockedHealth ? null : "d3d12";
+        string? rendererOverride = lockedHealth || legacy ? null : "d3d12";
         var request = new DesktopUpdateRequest(target, stage, "99.0.0", token, Path.Combine(root, "history/result.txt"),
             old.Id, old.StartTime.ToUniversalTime().Ticks, true, false, DesktopProcessIdentity.StartToken(old), rendererOverride);
         string path = Path.Combine(stage, "request.json"); File.WriteAllText(path, JsonSerializer.Serialize(request));
@@ -185,6 +202,8 @@ foreach (var (failedLaunch, lockedHealth) in transactions)
         try { await transaction; Check(!failedLaunch, "Failed launch must report failure"); }
         catch (IOException) when (failedLaunch) { checks++; }
         if (sharing is not null) await sharing;
+        if (legacy) Check(File.ReadAllLines(Path.Combine(root, "drivers")).SequenceEqual(new[] { "vulkan", "d3d12", "opengl3" }),
+            "A candidate must reach Compatibility within the same update before rollback");
         Check(File.Exists(Path.Combine(target, "old-marker")) == failedLaunch, "Installed bytes must match success or rollback");
         Check(File.ReadAllText(Path.Combine(target, "unins000.dat")) == "installed uninstall data", "Installed uninstall data must survive update and rollback");
         Check(File.ReadAllText(request.History).Trim() == (failedLaunch ? "failed 99.0.0 launch-rollback health" : "installed 99.0.0"), "History must report actual outcome");

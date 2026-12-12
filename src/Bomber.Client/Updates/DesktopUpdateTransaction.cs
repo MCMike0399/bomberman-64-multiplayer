@@ -55,6 +55,7 @@ public static class DesktopUpdateTransaction
         Process? launched = null;
         try
         {
+            File.Delete(Path.Combine(stage, "preparing.json"));
             if (!request.AppImage)
             {
                 // Inno's uninstall payload belongs to this installation. Portable

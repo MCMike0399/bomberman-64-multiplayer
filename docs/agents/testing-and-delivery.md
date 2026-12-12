@@ -515,7 +515,8 @@ room owner after its countdown cancels; the private-host editor remains availabl
 Run `dotnet run --project tests/Bomber.Client.Tests` for interrupted download
 cleanup and the Unix Mac helper lock fixture. Run
 `dotnet run --project tests/Bomber.DesktopUpdate.Tests` on Linux for abandoned
-and live installer locks. The startup suite exercises consecutive Vulkan and
+and live installer locks and the Windows candidate fixture that crashes
+twice before reaching Compatibility in a single transaction. The startup suite exercises consecutive Vulkan and
 DirectX failures, Compatibility restarts and resetting to Auto with child
 processes. These fixtures do not exercise a physical legacy GPU or Mac bundle
 replacement. See [desktop startup](../desktop-clients.md) and

@@ -73,16 +73,50 @@ internal static class UpdateChecks
         string root = Directory.CreateTempSubdirectory("blast-busy-").FullName;
         try
         {
-            string token = Guid.NewGuid().ToString("N");
             string app = Directory.CreateDirectory(Path.Combine(root, "Blast Circuit.app")).FullName;
-            string stage = Directory.CreateDirectory(Path.Combine(root, ".blast-update-" + token)).FullName;
-            Directory.CreateDirectory(Path.Combine(root, ".blast-update-lock"));
-            using var script = typeof(MacUpdateInstaller).Assembly.GetManifestResourceStream("BlastCircuit.UpdateInstaller")!;
-            using (var file = File.Create(Path.Combine(stage, "install.sh"))) script.CopyTo(file);
-            var prepared = new PreparedUpdate(app, stage, "99.0.0", token, Path.Combine(root, "history"));
-            try { await MacUpdateInstaller.Schedule(prepared, Environment.ProcessId, default); }
-            catch (IOException) when (Directory.Exists(stage) && Directory.Exists(app)) { return; }
-            throw new Exception("A busy Mac installer must decline the handoff before the game quits");
+            string gate = Path.Combine(root, ".blast-update-lock");
+            PreparedUpdate Prepare()
+            {
+                string token = Guid.NewGuid().ToString("N");
+                string stage = Directory.CreateDirectory(Path.Combine(root, ".blast-update-" + token)).FullName;
+                using var script = typeof(MacUpdateInstaller).Assembly.GetManifestResourceStream("BlastCircuit.UpdateInstaller")!;
+                using (var file = File.Create(Path.Combine(stage, "install.sh"))) script.CopyTo(file);
+                return new PreparedUpdate(app, stage, "99.0.0", token, Path.Combine(root, "history"));
+            }
+            var pending = Prepare();
+            File.WriteAllText(Path.Combine(pending.Stage, "install.sh"), "sleep 2\n");
+            using (var cancel = new CancellationTokenSource(300))
+            {
+                try
+                {
+                    await MacUpdateInstaller.Schedule(pending, Environment.ProcessId, cancel.Token).WaitAsync(TimeSpan.FromSeconds(3));
+                    throw new Exception("An unresponsive installer cannot accept a handoff");
+                }
+                catch (OperationCanceledException) when (cancel.IsCancellationRequested) { }
+            }
+            if (!Directory.Exists(pending.Stage)) throw new Exception("Cancellation lost the prepared update");
+            var first = Prepare();
+            var second = Prepare();
+            await MacUpdateInstaller.Schedule(first, Environment.ProcessId, default);
+            using var helper = DesktopProcessIdentity.OpenMarker(Path.Combine(first.Stage, "helperpid"));
+            try
+            {
+                try
+                {
+                    await MacUpdateInstaller.Schedule(second, Environment.ProcessId, default);
+                    throw new Exception("The second game must stay open while another installer holds the lock");
+                }
+                catch (IOException) when (Directory.Exists(second.Stage) && Directory.Exists(app)) { }
+            }
+            finally { helper.Kill(true); await helper.WaitForExitAsync(); }
+            Directory.CreateDirectory(Path.Combine(first.Stage, "previous.app"));
+            DesktopUpdateInstaller.CleanupCompleted(app, "1.0.0");
+            if (Directory.Exists(gate) || !Directory.Exists(Path.Combine(first.Stage, "previous.app")))
+                throw new Exception("Reclaim the dead helper lock and keep its recovery bundle");
+            await MacUpdateInstaller.Schedule(second, Environment.ProcessId, default);
+            using var retry = DesktopProcessIdentity.OpenMarker(Path.Combine(second.Stage, "helperpid"));
+            retry.Kill(true);
+            await retry.WaitForExitAsync();
         }
         finally { Directory.Delete(root, true); }
     }
@@ -117,6 +151,8 @@ internal static class UpdateChecks
                 return stage;
             }
             string abandoned = Interrupted(int.MaxValue, target);
+            string declined = Interrupted(int.MaxValue, target);
+            File.WriteAllText(Path.Combine(declined, "request.json"), "{}");
             string active = Interrupted(Environment.ProcessId, target);
             string foreign = Interrupted(int.MaxValue, target + "-other");
             string oldSuccess = Create("0.56.0", target, "healthy");
@@ -137,6 +173,7 @@ internal static class UpdateChecks
             File.Delete(lockPath);
             DesktopUpdateInstaller.CleanupCompleted(target, "0.58.0");
             Check(!Directory.Exists(abandoned), "a stopped game's partial download is reclaimed");
+            Check(!Directory.Exists(declined), "reclaim a download after unsuccessful helper startup");
             Check(Directory.Exists(active) && Directory.Exists(foreign), "keep live downloads and other installations");
             Check(!Directory.Exists(oldSuccess) && !Directory.Exists(recentSuccess), "an ordinary launch removes both older and current completed stages");
             Check(!Directory.Exists(rollback), "a completed rollback leaves no abandoned update beside the restored game");
