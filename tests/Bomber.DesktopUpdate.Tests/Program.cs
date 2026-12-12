@@ -28,6 +28,7 @@ if (args.Contains("--") || args.Any(a => a.StartsWith("--update-token=")))
         if (WindowsLaunchGuard.Argument(args, "--launcher-engine-driver") is { } driver)
         {
             File.AppendAllText(Path.Combine(fixtureFolder, "drivers"), driver + "\n");
+            if (driver == "vulkan") await Task.Delay(3200); // Loading alone can outlast the health minimum.
             if (driver != "opengl3") return 23;
             string id = WindowsLaunchGuard.Argument(args, "--update-token")!;
             DesktopUpdateTransaction.PublishHealth(Path.Combine(fixtureFolder, ".blast-update-" + id, "healthy"), "99.0.0");

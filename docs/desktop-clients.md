@@ -16,7 +16,9 @@ is `BlastCircuit.Player.exe` with `BlastCircuit.Player.pck`.
 On Windows, if neither Vulkan nor Direct3D 12 can initialize, Godot tries its
 Compatibility renderer before showing an error. Compatibility requires an
 OpenGL 3.3-capable driver (or supported Direct3D 11 through ANGLE) and displays
-a reduced-graphics notice. The launcher counts a rendered Compatibility menu
+a reduced-graphics notice on Mode Select, clear of the match HUD. High keeps
+its saved preset and skips unsupported indirect lighting and depth of field.
+The launcher counts a rendered Compatibility menu
 as a healthy startup, without saving Compatibility as the preferred API.
 A native driver crash can bypass that fallback. If Vulkan startup fails and
 the automatic DirectX 12 recovery also crashes before the menu, the next

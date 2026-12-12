@@ -167,10 +167,13 @@ internal static class UpdateChecks
             string anotherInstall = Create("0.57.0", target + "-other", "healthy");
             string unrelated = Directory.CreateDirectory(Path.Combine(root, ".blast-update-personal")).FullName;
             string lockPath = Path.Combine(root, ".blast-update-lock");
-            File.WriteAllText(lockPath, "");
-            DesktopUpdateInstaller.CleanupCompleted(target, "0.58.0");
-            Check(Directory.Exists(recentSuccess), "a helper holding the transaction lock prevents cleanup");
-            File.Delete(lockPath);
+            using (File.Create(lockPath))
+            {
+                DesktopUpdateInstaller.CleanupCompleted(target, "0.58.0");
+                Check(Directory.Exists(recentSuccess) && Directory.Exists(declined),
+                    "a live installer protects completed and pending payloads");
+            }
+            if (OperatingSystem.IsWindows()) File.Delete(lockPath);
             DesktopUpdateInstaller.CleanupCompleted(target, "0.58.0");
             Check(!Directory.Exists(abandoned), "a stopped game's partial download is reclaimed");
             Check(!Directory.Exists(declined), "reclaim a download after unsuccessful helper startup");

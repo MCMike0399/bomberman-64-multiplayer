@@ -21,7 +21,10 @@ IFS= read -r grant
 owner="$lock/owner-$$-$token"
 [[ "$grant" == "$token" && -d "$owner" ]] || exit 1
 unlock() {
-  rmdir "$owner" 2>/dev/null && rmdir "$lock" 2>/dev/null || true
+  local retired="$lock-retired-$token"
+  if [[ -d "$owner" ]] && mv "$lock" "$retired"; then
+    rmdir "$retired/owner-$$-$token" "$retired" 2>/dev/null || true
+  fi
 }
 trap unlock EXIT
 exec > "$history.log" 2>&1

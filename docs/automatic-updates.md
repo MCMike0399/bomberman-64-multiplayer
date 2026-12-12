@@ -47,7 +47,8 @@ reclaimed. Older locks without ownership evidence stay in place. A failed backup
 move can be retried on the same version. The helper waits for the running
 app to quit, parks its bundle beside the staged
 update, swaps in the new app and relaunches through Launch Services. The new app
-must report its exact version after three seconds and rendered frames. If it
+must finish graphics preparation, draw frames and report its exact version
+after at least three seconds. If it
 cannot launch successfully within 45 seconds, the helper restores and reopens
 the previous app. That failed version is skipped on later checks. Successful
 updates and completed rollbacks remove the staging folder. The helper keeps a
@@ -124,14 +125,16 @@ player-facing Windows Setup EXE and Mac DMG are bound into the delivery inventor
 
 A copied self-contained helper waits for the old game to exit, replaces the
 payload and requires version-matched health from the actual target renderer.
-The desktop cold-rendering deadline is 180 seconds. Failed launch restores and
+Loading frames alone cannot confirm an update. The desktop cold-rendering
+deadline is 180 seconds. Failed launch restores and
 reopens the previous payload. Windows retains installer-owned uninstall data
 and updates its per-user Apps & Features version. The Windows ZIP and Linux
 inspection copy are discarded during preparation. A completed rollback
 discards the rejected payload. The next ordinary launch removes completed
 transaction folders for that installation, including those left by older
-versions. Linux can reuse an empty lock file left by a killed helper while excluding
-another active installer.
+versions. Cleanup takes the same installation lock before inspecting stages.
+On Linux both cleanup and installation can reuse an empty lock file left by
+a killed helper while excluding another active installer.
 
 On all three platforms a new download records the target, transaction token
 and game PID before writing the archive. An ordinary launch can remove that

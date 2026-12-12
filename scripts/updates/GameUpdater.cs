@@ -61,16 +61,17 @@ public partial class GameUpdater : Node
         }
         catch(Exception error){Status="Updates unavailable: "+error.Message;}
     }
-    public void Tick(double delta,bool automatic,bool idle)
+    public void Tick(double delta,bool automatic,bool idle,bool startupReady)
     {
         _uptime+=delta;
-        if(_healthPath!=null&&_initialized&&_uptime>=3&&Engine.GetFramesDrawn()>2)
+        if(_healthPath!=null&&_initialized&&_uptime>=3&&startupReady)
         {
             var backend=RendererBackend.Observe();
+            var root=GetParent() as BlastCircuit.App.GameRoot;
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(_healthPath)!,"health.json"),System.Text.Json.JsonSerializer.Serialize(new {
                 version=Version,platform=OS.GetName(),driver=backend.Driver,requestedDriver=backend.RequestedDriver,fallbackReason=backend.FallbackReason,
                 method=RenderingServer.GetCurrentRenderingMethod(),rendererState=RendererBackend.State,adapter=RenderingServer.GetVideoAdapterName(),
-                graphics=GetParent() is BlastCircuit.App.GameRoot root?root.AppliedGraphicsPreset:"unknown",
+                graphics=root?.AppliedGraphicsPreset??"unknown",screen=root?.ScreenName,
                 window=GetWindow().Mode.ToString().ToLowerInvariant()}));
             DesktopUpdateTransaction.PublishHealth(_healthPath,Version);_healthPath=null;
             GD.Print("BLAST_UPDATE_HEALTHY "+Version);

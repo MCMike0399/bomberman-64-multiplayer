@@ -24,10 +24,7 @@ public static class DesktopUpdateInstaller
         try { using var game = Process.GetProcessById(owner.Pid); }
         catch (ArgumentException)
         {
-            // The helper acquires the installation lock before the game exits
-            // and retires the receipt before touching the installed payload.
-            string gate = Path.Combine(Path.GetDirectoryName(target)!, ".blast-update-lock");
-            if (!Path.Exists(gate) && File.Exists(path)) Directory.Delete(stage, true);
+            Directory.Delete(stage, true);
         }
         catch (System.ComponentModel.Win32Exception) { }
     }
@@ -45,13 +42,19 @@ public static class DesktopUpdateInstaller
             catch (IOException) { return; }
             catch (UnauthorizedAccessException) { return; }
         }
-        if (Path.Exists(gate)) return;
+        try
+        {
+            using var cleanup = DesktopUpdateTransaction.AcquireLock(parent);
+            RemoveStages(parent, target, installedVersion, comparison);
+        }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
+    }
+
+    private static void RemoveStages(string parent, string target, Version installedVersion, StringComparison comparison)
+    {
         const string prefix = ".blast-update-";
-        string[] stages;
-        try { stages = Directory.GetDirectories(parent, prefix + "*"); }
-        catch (IOException) { return; }
-        catch (UnauthorizedAccessException) { return; }
-        foreach (string stage in stages)
+        foreach (string stage in Directory.EnumerateDirectories(parent, prefix + "*"))
         {
             string token = Path.GetFileName(stage)[prefix.Length..];
             if (!Guid.TryParseExact(token, "N", out _)) continue;

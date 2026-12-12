@@ -7,6 +7,22 @@ namespace Bomber.Client.Updates;
 /// <summary>Replace only after the old process exits; restore the previous payload if health never arrives.</summary>
 public static class DesktopUpdateTransaction
 {
+    internal static FileStream AcquireLock(string parent)
+    {
+        string lockPath = Path.Combine(parent, ".blast-update-lock");
+        // SIGKILL can leave the Linux filename behind. FileShare.None still
+        // excludes a live helper when reopening the abandoned lock.
+        var mode = FileMode.CreateNew;
+        if (!OperatingSystem.IsWindows())
+        {
+            var existing = new FileInfo(lockPath);
+            if (existing.LinkTarget is not null || existing.Exists && existing.Length != 0)
+                throw new IOException("Unexpected installation lock.");
+            mode = FileMode.OpenOrCreate;
+        }
+        return new FileStream(lockPath, mode, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+    }
+
     public static async Task Run(string requestPath, CancellationToken ct)
     {
         var request = JsonSerializer.Deserialize<DesktopUpdateRequest>(await File.ReadAllTextAsync(requestPath, ct))
@@ -23,18 +39,7 @@ public static class DesktopUpdateTransaction
             throw new InvalidDataException("Invalid Windows update renderer override.");
         string next = Path.Combine(stage, request.AppImage ? "next.AppImage" : "next");
         string previous = Path.Combine(stage, request.AppImage ? "previous.AppImage" : "previous");
-        string lockPath = Path.Combine(parent, ".blast-update-lock");
-        // SIGKILL can leave the Linux filename behind. FileShare.None still
-        // excludes a live helper when reopening the abandoned lock.
-        var mode = FileMode.CreateNew;
-        if (OperatingSystem.IsLinux())
-        {
-            var existing = new FileInfo(lockPath);
-            if (existing.LinkTarget is not null || existing.Exists && existing.Length != 0)
-                throw new IOException("Unexpected installation lock.");
-            mode = FileMode.OpenOrCreate;
-        }
-        using var transaction = new FileStream(lockPath, mode, FileAccess.Write, FileShare.None, 1, FileOptions.DeleteOnClose);
+        using var transaction = AcquireLock(parent);
         if (!(request.AppImage ? File.Exists(next) : Directory.Exists(next)))
             throw new InvalidDataException("Staged replacement is missing.");
         // Publish readiness atomically; the waiting game polls for this file.

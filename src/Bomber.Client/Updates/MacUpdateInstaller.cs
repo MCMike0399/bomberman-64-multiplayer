@@ -74,10 +74,16 @@ public static class MacUpdateInstaller
         try { using var helper = Process.GetProcessById(pid); }
         catch (ArgumentException)
         {
-            // Only the contender removing this exact dead owner's directory
-            // may release the empty lock. Never recurse into a replacement.
-            Directory.Delete(entries[0]);
-            Directory.Delete(path);
+            // Serialize reclaimers inside this unique owner directory. Retire
+            // the entire lock before deleting anything, even if cleanup crashes.
+            if (new DirectoryInfo(entries[0]).LinkTarget is not null) return;
+            string retired = path + "-retired-" + parts[2];
+            using (new FileStream(Path.Combine(entries[0], "claim"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None))
+                Directory.Move(path, retired);
+            string owner = Path.Combine(retired, Path.GetFileName(entries[0]));
+            File.Delete(Path.Combine(owner, "claim"));
+            Directory.Delete(owner);
+            Directory.Delete(retired);
         }
         catch (System.ComponentModel.Win32Exception) { }
     }
