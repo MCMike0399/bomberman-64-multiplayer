@@ -44,6 +44,32 @@ int checks=0;
 void Check(bool value,string text){if(!value)throw new Exception(text);checks++;}
 try
 {
+    // Hold the child reader across the same overwrite used to bind the engine PID.
+    string initial=Path.Combine(root,"boot-"+Guid.NewGuid().ToString("N")+".json");
+    File.WriteAllText(initial,"{}");
+    Task binding;
+    using(var snapshot=new StreamReader(WindowsLaunchGuard.OpenMarkerSnapshot(initial)))
+    {
+        binding=WindowsLaunchGuard.BindEngineAsync(initial,new {enginePid=42},CancellationToken.None);
+        Check(snapshot.ReadToEnd()=="{}", "A concurrent marker reader sees the intact initial snapshot");
+    }
+    await binding.WaitAsync(TimeSpan.FromSeconds(3));
+    Check(File.ReadAllText(initial)=="{\"enginePid\":42}", "The launcher publishes the engine PID after the read");
+    if(OperatingSystem.IsWindows())
+    {
+        using var locked=new FileStream(initial,FileMode.Open,FileAccess.Read,FileShare.Read);
+        bool denied=false;
+        try
+        {
+            await WindowsLaunchGuard.BindEngineAsync(initial,new {enginePid=43},CancellationToken.None)
+                .WaitAsync(TimeSpan.FromSeconds(3));
+        }
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException &&
+            (error.HResult & 0xffff) is 5 or 32 or 33) {denied=true;}
+        Check(denied && File.ReadAllText(initial)=="{\"enginePid\":42}" &&
+            !Directory.EnumerateFiles(root,"*.tmp-*").Any(),
+            "Persistent contention surfaces the error, preserves the marker and removes the temporary file");
+    }
     string engine=Path.Combine(root,"BlastCircuit.Player.exe");
     foreach(string file in Directory.GetFiles(AppContext.BaseDirectory))File.Copy(file,Path.Combine(root,Path.GetFileName(file)));
     File.Copy(Environment.ProcessPath!,engine);if(!OperatingSystem.IsWindows())File.SetUnixFileMode(engine,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
