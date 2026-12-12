@@ -104,6 +104,7 @@ public partial class PlaytestDriver
         float terraceStart=GrappleValue(KickBomb,"z");Input(0,new PlayerInput(0,0,A:true));
         await WaitState(_=>KickBomb.GetProperty("state").GetInt32()==1,"ordinary bridge contact releases committed kick",20);Input(0,default);
         await WaitState(_=>KickBomb.GetProperty("state").GetInt32()==3,"kicked bomb leaves real bridge edge through gravity",20);
+        await WaitState(_=>GrappleValue(KickBomb,"y")<1,"the launch hop clears the lip and descends below the bridge",8);
         Check(GrappleValue(KickBomb,"y")<1&&GrappleValue(KickBomb,"y")>0,"courtyard shot falls between actual terrain levels");
         await Capture("kick-courtyard-drop",0);
         await WaitState(_=>KickBomb.GetProperty("state").GetInt32()==1,"courtyard landing resumes the same shot",30);

@@ -2,6 +2,7 @@ using Godot;
 using static BlastCircuit.Rendering.ArtGeometry;
 using BlastCircuit.Rendering;
 using BlastCircuit.Arena.Stages;
+using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
 namespace BlastCircuit.Arena.Effects;
 
@@ -40,7 +41,7 @@ void vertex(){
 void fragment(){
  float facing=clamp(dot(normalize(NORMAL),normalize(VIEW)),0.0,1.0);
  float rim=1.0-facing;
- if(shell){ALBEDO=blue?vec3(.02,.74,.76):vec3(1.0,.23,.015);ALPHA=pow(rim,1.6)*.10*(1.0-smoothstep(.32,.4,age));}
+ if(shell){ALBEDO=blue?vec3(.02,.74,.76):vec3(1.0,.23,.015);ALPHA=pow(rim,1.6)*.10;}
  else{
   float boil=fbm3(dir*3.3+vec3(seed*1.9,-age*3.4,age*1.7+seed));
   float flash=1.0-smoothstep(.02,.10,age);
@@ -186,6 +187,7 @@ void fragment(){
     private readonly float _radius,_duration,_starLife,_spin;
     private readonly bool _power;
     private float _age;
+    private float _ageLimit=float.PositiveInfinity;
     public string Tier {get;}
     public float Radius=>_radius;
     public float Age=>_age;
@@ -285,17 +287,27 @@ void fragment(){
     }
     public override void _Process(double delta)
     {
-        _age+=(float)delta;
+        if(_age>=_ageLimit)return;
+        _age=Math.Min(_age+(float)delta,_ageLimit);
         if(_age>=_duration){QueueFree();return;}
         Render();
     }
 
-    public void ObserveAge(float age)
+    public void ObserveAge(float age,bool live=false)
     {
+        // Animate between snapshots, but a pause or late packet must never turn a live blast into vapor.
+        const float SnapshotSeconds=2f/LocalMatch.TickRate;
+        _ageLimit=live?Math.Min(age+SnapshotSeconds,MathF.BitDecrement(BlastGeometry.HazardSeconds))
+            :float.PositiveInfinity;
         // An accepted hit can arrive in this snapshot. Catch the fireball up before presenting it.
         if(age<=_age)return;
         _age=age;
         Render();
+    }
+
+    public void EndHazard()
+    {
+        if(float.IsFinite(_ageLimit))ObserveAge(BlastGeometry.HazardSeconds,live:false);
     }
 
     private void Render()

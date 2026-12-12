@@ -144,6 +144,7 @@ public partial class ArenaView
             }
         }
         _snapshotHazards.Clear();
+        bool live=phase is RoundPhase.Fight or RoundPhase.Hurry;
         foreach(var h in data.GetProperty("hazards").EnumerateArray())
         {
             string id=h.GetProperty("id").GetString()!;
@@ -151,7 +152,7 @@ public partial class ArenaView
             float age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
             if(_explosions.TryGetValue(id,out var existing))
             {
-                if(GodotObject.IsInstanceValid(existing))existing.ObserveAge(age);
+                if(GodotObject.IsInstanceValid(existing))existing.ObserveAge(age,live);
                 continue;
             }
             float y=h.TryGetProperty("y",out var yValue)?yValue.GetSingle()*TempleStageView.HeightScale:_terrain.Surface(F(h,"x"),F(h,"z"));
@@ -159,6 +160,7 @@ public partial class ArenaView
             bool red=h.TryGetProperty("red",out var redValue)&&redValue.GetBoolean();
             bool reducedDetail=_explosions.Count>=16&&_explosions.Values.Count(GodotObject.IsInstanceValid)>=16;
             var blast=new ExplosionView(_art,radius,red,age,reducedDetail){Position=new(F(h,"x"),y+.3f,F(h,"z"))};
+            blast.ObserveAge(age,live);
             float verticalRadius = BlastGeometry.VerticalRadius(_terrain.Layout, radius);
             if (verticalRadius < radius)
                 blast.Scale = new(1, verticalRadius / radius, 1);
@@ -166,6 +168,8 @@ public partial class ArenaView
             CountEffect("blast-"+blast.Tier);_shake=Mathf.Max(_shake,Mathf.Clamp(radius*.024f,.04f,.15f));
             if(!eventsAvailable)_audio.Blast(radius);
         }
+        foreach(var (id,explosion) in _explosions)
+            if(!_snapshotHazards.Contains(id)&&GodotObject.IsInstanceValid(explosion))explosion.EndHazard();
         if(data.TryGetProperty("meteors",out var meteors))foreach(var meteor in meteors.EnumerateArray())
         {
             string id="m:"+meteor.GetProperty("id").GetString();seen.Add(id);

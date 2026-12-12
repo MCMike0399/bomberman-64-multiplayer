@@ -89,7 +89,11 @@ public sealed partial class BlastSession
             }
             b.X=nx;b.Z=nz;b.CellX=(int)MathF.Floor(nx);b.CellZ=(int)MathF.Floor(nz);
             float previousY=b.FlyY;
-            b.FlyVY-=BlastBomb.Gravity*b.GravityScale*stepTime;b.FlyY+=b.FlyVY*stepTime;
+            // Horizontal speed sets the sweep count. Integrate constant gravity exactly so Stop
+            // and wall contacts cannot change the fall just by reducing the number of steps.
+            float gravityStep=BlastBomb.Gravity*b.GravityScale*stepTime;
+            b.FlyY+=(b.FlyVY-.5f*gravityStep)*stepTime;
+            b.FlyVY-=gravityStep;
             var landingY=BombLandingHeight(nx,nz,previousY);
             if(b.FlyY>landingY)continue;
             b.FlyY=landingY;
@@ -169,6 +173,8 @@ public sealed partial class BlastSession
 
             DriftBlizzardBomb(b,dt);
             DriftGutterBomb(b,dt);
+            if(b.State==BombState.Rolling||b.ResumeRollingAfterFall)
+                b.KickHopRemaining=Math.Max(0,b.KickHopRemaining-dt);
             switch (b.State)
             {
                 case BombState.Resting:
@@ -198,14 +204,21 @@ public sealed partial class BlastSession
         }
     }
 
-    private float BombY(BlastBomb bomb) => bomb.State == BombState.Flying ? bomb.FlyY :
-        bomb.State == BombState.Carried ? (_players.Values.FirstOrDefault(p => p.CarryingBombId == bomb.Id)?.Y ?? bomb.Tier) + BombThrowRules.LaunchHeight :
-        (bomb.State==BombState.Resting?bomb.LandingY??_stage.SurfaceAt(bomb.X,bomb.Z,bomb.Tier):_stage.SurfaceAt(bomb.X,bomb.Z,bomb.Tier)) + (bomb.State==BombState.Rolling && bomb.KickHopRemaining>0
-            ? BlastBomb.KickHopHeight*MathF.Sin(MathF.PI*bomb.KickHopRemaining/BlastBomb.KickHopSeconds) : 0);
+    private float BombY(BlastBomb bomb)
+    {
+        if(bomb.State==BombState.Carried)
+            return (_players.Values.FirstOrDefault(p=>p.CarryingBombId==bomb.Id)?.Y??bomb.Tier)+BombThrowRules.LaunchHeight;
+        if(bomb.State==BombState.Resting)
+            return bomb.LandingY??_stage.SurfaceAt(bomb.X,bomb.Z,bomb.Tier);
+        // Continue the launch hop across a lip without lifting the terrain sweep over a wall.
+        float height=bomb.State==BombState.Flying?bomb.FlyY:_stage.SurfaceAt(bomb.X,bomb.Z,bomb.Tier);
+        if((bomb.State==BombState.Rolling||bomb.ResumeRollingAfterFall)&&bomb.KickHopRemaining>0)
+            height+=BlastBomb.KickHopHeight*MathF.Sin(MathF.PI*bomb.KickHopRemaining/BlastBomb.KickHopSeconds);
+        return height;
+    }
 
     private void TickRollingBomb(ISessionContext context, BlastBomb b, float dt)
     {
-        b.KickHopRemaining=Math.Max(0,b.KickHopRemaining-dt);
         // Sweep the whole circle in short steps so faster kicks cannot tunnel through
         // terrain, players, or other bombs between authoritative ticks.
         var steps = Math.Max(1, (int)MathF.Ceiling(MathF.Sqrt(b.VX*b.VX+b.VZ*b.VZ)*dt/.1f));
@@ -244,9 +257,9 @@ public sealed partial class BlastSession
         if(BombLandingHeight(nx,nz,previousY)<previousY-.05f &&
             !CellsConnected((int)MathF.Floor(b.X),(int)MathF.Floor(b.Z),cx,cz,previousY))
         {
+            b.FlyY=previousY;
             b.State=BombState.Flying;b.ResumeRollingAfterFall=true;
-            b.FlyVX=b.VX;b.FlyVZ=b.VZ;b.FlyVY=0;b.FlyY=previousY;
-            b.KickHopRemaining=0;
+            b.FlyVX=b.VX;b.FlyVZ=b.VZ;b.FlyVY=0;
             TickFallingKickedBomb(context,b,dt);
             return;
         }
@@ -340,7 +353,8 @@ public sealed partial class BlastSession
             }
             else if(b.IsBouncy && b.Pumps>0 && BombThrowRules.CanBounce(b.Bounces,b.FlyVY))
             {
-                b.Bounces++; b.FlyVY=BombThrowRules.BounceVelocity(b.FlyVY);
+                var rebound=BombThrowRules.GroundRebound(new(b.FlyVX,b.FlyVY,b.FlyVZ),b.Pumps);
+                b.Bounces++;b.FlyVX=rebound.X;b.FlyVY=rebound.Y;b.FlyVZ=rebound.Z;
                 PresentBomb("bounce",b,b.LastTouchedById);
             }
             else
