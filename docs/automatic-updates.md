@@ -48,9 +48,10 @@ move can be retried on the same version. The helper waits for the running
 app to quit, parks its bundle beside the staged
 update, swaps in the new app and relaunches through Launch Services. The new app
 must finish graphics preparation, draw frames and report its exact version
-after at least three seconds. If it
-cannot launch successfully within 45 seconds, the helper restores and reopens
-the previous app. That failed version is skipped on later checks. Successful
+after at least three seconds. The helper allows 45 seconds for the new app
+to identify its process and up to 180 seconds total for a live app to finish
+startup. A failed launch restores and reopens the previous app. That failed
+version is skipped on later checks. Successful
 updates and completed rollbacks remove the staging folder. The helper keeps a
 backup if restoration is interrupted. Logs and the last result are retained
 under `user://updates`; an uninstalled staging copy is removed when the app exits.
@@ -139,8 +140,9 @@ a killed helper while excluding another active installer.
 On all three platforms a new download records the target, transaction token
 and game PID before writing the archive. An ordinary launch can remove that
 download once its owner has exited. The installer holds the lock through
-handoff. Windows and Linux retain the receipt until the backup exists. On
-macOS it remains with the stage until cleanup. Unidentified partial downloads
+handoff. Windows and Linux retain the receipt until a successful install
+or a confirmed restart of the restored game. On macOS it remains with the
+stage until cleanup. Unidentified partial downloads
 from older versions, active preparations and recovery copies stay in place.
 
 Windows update restarts retain a shortcut's explicit Vulkan or DirectX 12

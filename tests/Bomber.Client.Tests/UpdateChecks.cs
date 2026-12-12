@@ -29,6 +29,7 @@ internal static class UpdateChecks
         }
         finally{Directory.Delete(writeRoot,true);}
         if (!OperatingSystem.IsWindows()) await CheckBusyMacInstaller();
+        if (OperatingSystem.IsLinux()) await CheckInterruptedRestore();
         checks += CheckStagingCleanup();
         using var key=ECDsa.Create(ECCurve.NamedCurves.nistP256);
         string publicKey=Convert.ToBase64String(key.ExportSubjectPublicKeyInfo());
@@ -117,6 +118,33 @@ internal static class UpdateChecks
             using var retry = DesktopProcessIdentity.OpenMarker(Path.Combine(second.Stage, "helperpid"));
             retry.Kill(true);
             await retry.WaitForExitAsync();
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    private static async Task CheckInterruptedRestore()
+    {
+        if (!OperatingSystem.IsLinux()) return;
+        string root = Directory.CreateTempSubdirectory("blast-interrupted-").FullName;
+        try
+        {
+            string token = Guid.NewGuid().ToString("N");
+            string target = Path.Combine(root, "game.AppImage");
+            string stage = Directory.CreateDirectory(Path.Combine(root, ".blast-update-" + token)).FullName;
+            string next = Path.Combine(stage, "next.AppImage");
+            File.WriteAllText(target, "original"); // Non-executable so relaunch stops before restoredpid.
+            File.WriteAllText(next, "#!/bin/sh\nexit 23\n");
+            File.SetUnixFileMode(next, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+            File.WriteAllText(Path.Combine(stage, "preparing.json"),
+                JsonSerializer.Serialize(new { Target = target, Token = token, Pid = int.MaxValue }));
+            string path = Path.Combine(stage, "request.json");
+            File.WriteAllText(path, JsonSerializer.Serialize(new DesktopUpdateRequest(target, stage, "2.0.0",
+                token, Path.Combine(root, "history"), int.MaxValue, 1, true, true, "exited")));
+            try { await DesktopUpdateTransaction.Run(path, default); }
+            catch (System.ComponentModel.Win32Exception) when (File.Exists(next) && !File.Exists(Path.Combine(stage, "restoredpid"))) { }
+            DesktopUpdateInstaller.CleanupCompleted(target, "1.0.0");
+            if (Directory.Exists(stage) || File.ReadAllText(target) != "original")
+                throw new Exception("Interrupted relaunch must leave the restored game without a rejected payload");
         }
         finally { Directory.Delete(root, true); }
     }

@@ -73,7 +73,6 @@ public static class DesktopUpdateTransaction
             }
             await Move(target, previous, request.AppImage, ct);
             replaced = true;
-            File.Delete(Path.Combine(stage, "preparing.json"));
             await Move(next, target, request.AppImage, ct);
             failureKind = "launch";
             launched = Launch(target, request, request.Token);
@@ -96,7 +95,7 @@ public static class DesktopUpdateTransaction
                             registration!.SetValue("DisplayVersion", request.Version);
                     }
                     // Cleanup must never turn a completed transaction into a rollback.
-                    Discard(previous, request.AppImage);
+                    Discard(stage, previous, request.AppImage);
                     return;
                 }
                 await Task.Delay(100, ct);
@@ -138,15 +137,21 @@ public static class DesktopUpdateTransaction
             DesktopProcessIdentity.WriteMarker(Path.Combine(stage, "restoredpid"), restored);
             bool quarantine=failureKind is "launch" or "health";
             WriteHistory(request.History, quarantine?"failed "+request.Version+" launch-rollback "+failureKind:"retry "+request.Version+" install-rollback");
-            if (restoreTarget == target && !Path.Exists(previous)) Discard(next, request.AppImage);
+            if (restoreTarget == target && !Path.Exists(previous)) Discard(stage, next, request.AppImage);
             throw;
         }
         finally { launched?.Dispose(); }
     }
 
-    private static void Discard(string payload, bool appImage)
+    private static void Discard(string stage, string payload, bool appImage)
     {
-        try { if (appImage) File.Delete(payload); else Directory.Delete(payload, true); }
+        try
+        {
+            // Keep ownership through restoration until health or restoredpid
+            // can identify a completed transaction on the next launch.
+            if (appImage) File.Delete(payload); else Directory.Delete(payload, true);
+            File.Delete(Path.Combine(stage, "preparing.json"));
+        }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
     }

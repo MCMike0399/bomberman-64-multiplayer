@@ -64,8 +64,10 @@ if [[ "$windowed" == windowed ]]; then launch_args=(--windowed -- --display-wind
 /usr/bin/open -n "$app" --args "${launch_args[@]}" || true
 new_pid=""
 healthy=false
-for ((i=0; i<45; i++)); do
+for ((i=0; i<180; i++)); do
   if [[ -f "$stage/newpid" ]]; then new_pid=$(cat "$stage/newpid"); fi
+  # A live game may still be preparing Metal pipelines after 45 seconds.
+  if (( i >= 45 )) && [[ ! "$new_pid" =~ ^[1-9][0-9]*$ ]]; then break; fi
   if [[ "$new_pid" =~ ^[1-9][0-9]*$ && -f "$marker" && "$(cat "$marker")" == "$version" ]] && kill -0 "$new_pid" 2>/dev/null; then healthy=true; break; fi
   if [[ "$new_pid" =~ ^[1-9][0-9]*$ ]] && ! kill -0 "$new_pid" 2>/dev/null; then break; fi
   sleep 1

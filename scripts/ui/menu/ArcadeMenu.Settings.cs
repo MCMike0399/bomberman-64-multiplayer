@@ -75,7 +75,11 @@ public partial class ArcadeMenu
         {
             string folder=WindowsLaunchGuard.Argument(OS.GetCmdlineUserArgs(),"--launcher-state-dir")??Path.Combine(OS.GetUserDataDir(),"startup");
             var launch=new WindowsLaunchGuard(folder);string[] choices=["auto","vulkan","d3d12"],labels=["Auto","Vulkan","DirectX 12"];
-            string selected=launch.ReadPreference().Renderer;
+            string selected="auto";
+            screen.VisibilityChanged+=()=>
+            {
+                if(screen.IsVisibleInTree())selected=launch.ReadPreference().Renderer;
+            };
             // The save result lives in the dial's own row, so this column keeps one fixed
             // height and "Check now" stays inside the minimum 1024x640 window.
             ArcadeRuleDial renderer=null!;
