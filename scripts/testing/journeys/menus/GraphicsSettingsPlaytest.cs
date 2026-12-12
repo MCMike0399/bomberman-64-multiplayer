@@ -288,6 +288,14 @@ public partial class PlaytestDriver
                 var dial=NamedButton("RendererChoice");
                 Check(AuditDescendants(dial).OfType<Label>().Any(label=>label.Text==(recovered=="d3d12"?"DirectX 12":"Vulkan")),
                     "Settings reflects a launcher recovery committed after menu construction");
+                launcher.SelectRenderer("auto");
+                await Frames(15);
+                Check(AuditDescendants(dial).OfType<Label>().Any(label=>label.Text=="Auto"),
+                    "Settings reflects a renderer change while open");
+                dial.GrabFocus();await KeyPress(Key.Right);await Frames(3);
+                Check(launcher.ReadPreference().Renderer=="vulkan"&&
+                    AuditDescendants(dial).OfType<Label>().Any(label=>label.Text=="Vulkan"),
+                    "The next adjustment starts from the refreshed renderer");
             }
             finally {launcher.SelectRenderer(initial);_root.Back();await Frames(4);}
         }

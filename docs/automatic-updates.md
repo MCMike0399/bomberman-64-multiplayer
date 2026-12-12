@@ -56,6 +56,13 @@ updates and completed rollbacks remove the staging folder. The helper keeps a
 backup if restoration is interrupted. Logs and the last result are retained
 under `user://updates`; an uninstalled staging copy is removed when the app exits.
 
+Older installed Mac helpers have a single 45-second deadline. On the first
+upgrade from a helper without a preparation receipt, the candidate renders
+Mode Select before preparing arena miniatures and battle effects. The arena
+dial and first battle use deferred preparation for that session. The same
+three-second and rendered-frame checks still apply. Keep this path while
+pre-receipt Mac installations can upgrade from the public feed.
+
 ## Publishing
 
 The existing Verification workflow builds the Mac and portable server artifacts.

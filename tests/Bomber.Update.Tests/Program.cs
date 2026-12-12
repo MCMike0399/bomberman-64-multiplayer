@@ -40,6 +40,27 @@ await Tool("/usr/bin/ditto",source,target);
 try
 {
     string warmupOutput=Path.Combine(output,"warmup");Directory.CreateDirectory(warmupOutput);
+    // Older installed helpers pass the token without a preparation receipt.
+    // Exercise their 45-second contract against the real candidate menu.
+    string token=Guid.NewGuid().ToString("N");
+    string stage=Directory.CreateDirectory(Path.Combine(installRoot,".blast-update-"+token)).FullName;
+    string legacy=Directory.CreateDirectory(Path.Combine(output,"legacy-handoff")).FullName;
+    string prefs=Path.Combine(legacy,"preferences.cfg");
+    File.WriteAllText(prefs,"[player]\nautomaticUpdates=false\n");
+    try
+    {
+        DateTime started=DateTime.UtcNow;
+        string menu=await Tool(Path.Combine(target,"Contents/MacOS/Blast Circuit"),"--windowed","--","--display-windowed",
+            "--update-token="+token,"--smoke-menu","--smoke-seconds=5","--smoke-output="+legacy,"--smoke-preferences="+prefs);
+        string marker=Path.Combine(stage,"healthy");
+        using var health=JsonDocument.Parse(File.ReadAllText(Path.Combine(stage,"health.json")));
+        if(!menu.Contains("GODOT_SMOKE_OK menu")||File.ReadAllText(marker).Trim()!=version||
+            File.GetLastWriteTimeUtc(marker)-started>=TimeSpan.FromSeconds(45)||
+            health.RootElement.GetProperty("screen").GetString()!="Modes"||
+            !health.RootElement.GetProperty("legacyMacHandoff").GetBoolean())
+            throw new Exception("Candidate did not reach the menu within the installed Mac helper deadline.");
+    }
+    finally {Directory.Delete(stage,true);}
     string log=await Tool(Path.Combine(target,"Contents/MacOS/Blast Circuit"),"--windowed","--","--display-windowed","--smoke","--smoke-seconds=1",
         "--smoke-output="+warmupOutput,"--smoke-preferences="+Path.Combine(warmupOutput,"preferences.cfg"));
     if(!log.Contains("GODOT_SMOKE_OK"))throw new Exception("Candidate did not complete renderer warmup at the install path.");

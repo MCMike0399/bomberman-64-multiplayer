@@ -514,8 +514,9 @@ native selection, persistence and paused local continuity; `network` checks onli
 continuity. [Rendering budgets and rationale](../graphics-research.md).
 
 On Windows, **Renderer** (Auto, Vulkan, DirectX 12) applies at the next launch.
-Read the saved selection when Settings opens. A successful update can commit
-renderer recovery after the menu is constructed. Its
+The dial reads the saved selection when Settings opens, while visible and
+before each adjustment. A successful update can commit renderer recovery
+after the menu is constructed. Its
 saved/error status replaces the dial caption ("Renderer · on restart" / "not saved",
 details in the tooltip) instead of adding a line, so Settings keeps one height and
 "Check now" stays inside the minimum 1024 x 640 window under every preset

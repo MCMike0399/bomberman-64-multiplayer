@@ -30,7 +30,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
             var value=JsonSerializer.Deserialize<Preference>(File.ReadAllText(Path.Combine(_directory,"renderer.json")),Json);
             return value is not null&&value.Renderer is "auto" or "vulkan" or "d3d12"?value:new();
         }
-        catch(IOException){return new();}catch(JsonException){return new();}
+        catch(IOException){return new();}catch(UnauthorizedAccessException){return new();}catch(JsonException){return new();}
     }
     public void SelectRenderer(string renderer)
     {

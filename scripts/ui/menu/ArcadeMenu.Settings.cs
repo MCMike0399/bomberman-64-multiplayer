@@ -76,9 +76,15 @@ public partial class ArcadeMenu
             string folder=WindowsLaunchGuard.Argument(OS.GetCmdlineUserArgs(),"--launcher-state-dir")??Path.Combine(OS.GetUserDataDir(),"startup");
             var launch=new WindowsLaunchGuard(folder);string[] choices=["auto","vulkan","d3d12"],labels=["Auto","Vulkan","DirectX 12"];
             string selected="auto";
+            // The launcher can finish committing update recovery while Settings is open.
+            var refresh=new Godot.Timer {WaitTime=.25};
+            screen.AddChild(refresh);
+            void ReadSelection()=>selected=launch.ReadPreference().Renderer;
+            refresh.Timeout+=ReadSelection;
             screen.VisibilityChanged+=()=>
             {
-                if(screen.IsVisibleInTree())selected=launch.ReadPreference().Renderer;
+                if(screen.IsVisibleInTree()){ReadSelection();refresh.Start();}
+                else refresh.Stop();
             };
             // The save result lives in the dial's own row, so this column keeps one fixed
             // height and "Check now" stays inside the minimum 1024x640 window.
@@ -88,6 +94,7 @@ public partial class ArcadeMenu
                 TooltipText="Renderer changes apply the next time you open the game.",
                 ReadValue=()=>labels[Array.IndexOf(choices,selected)],ChangeValue=direction=>
                 {
+                    ReadSelection();
                     string next=choices[(Array.IndexOf(choices,selected)+direction+choices.Length)%choices.Length];
                     const string unsaved="Could not save the renderer choice. Check this folder's write permissions.";
                     try {launch.SelectRenderer(next);selected=next;Status("Renderer · on restart","Saved. Reopen the game to use this renderer.");}

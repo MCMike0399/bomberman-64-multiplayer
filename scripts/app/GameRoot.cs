@@ -175,7 +175,14 @@ public partial class GameRoot : Node3D
         _menu.InstallUpdateRequested+=async ()=>{if(_session==null&&!_connecting&&await _updater.Install())RequestQuit();};
         bool coldEffects=args.Any(a=>a.StartsWith("--playtest="))&&args.Contains("--playtest-cold-effects");
         _skipGraphicsPreparation=DisplayServer.GetName()=="headless"||coldEffects;
-        if(!_skipGraphicsPreparation)
+        if(!_skipGraphicsPreparation&&_updater.LegacyMacHandoff)
+        {
+            // Reach the rendered menu within the installed helper's deadline.
+            // Arena previews and battle effects are only needed after Mode Select.
+            _deferredEffects=_arenaPreviewsDeferred=ArenaPreviewsDeferredAtStartup=true;
+            _arena.PrimeFirstUseGeometry=true;
+        }
+        else if(!_skipGraphicsPreparation)
         {
             var warmupClock=System.Diagnostics.Stopwatch.StartNew();
             _preparingGraphics=true;

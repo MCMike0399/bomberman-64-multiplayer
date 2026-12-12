@@ -21,6 +21,7 @@ public partial class GameUpdater : Node
     public string Status {get;private set;}="Updates are available in installed releases.";
     public bool UpdateReady=>_ready!=null;
     public bool Busy=>_busy;
+    public bool LegacyMacHandoff {get;private set;}
     public override async void _Ready()
     {
         if(OS.HasFeature("editor")||OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--playtest=")))return;
@@ -38,6 +39,8 @@ public partial class GameUpdater : Node
                 if(Directory.Exists(stage)&&new DirectoryInfo(stage).LinkTarget is null)
                 {
                     _healthPath=Path.Combine(stage,"healthy");
+                    // Pre-receipt Mac helpers allow just 45 seconds, even for a live process.
+                    LegacyMacHandoff=!_desktop&&!File.Exists(Path.Combine(stage,"preparing.json"));
                     using var process=System.Diagnostics.Process.GetCurrentProcess();
                     // Keep the Mac shell updater's legacy PID format unchanged.
                     string marker=Path.Combine(stage,"newpid");
@@ -71,7 +74,7 @@ public partial class GameUpdater : Node
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(_healthPath)!,"health.json"),System.Text.Json.JsonSerializer.Serialize(new {
                 version=Version,platform=OS.GetName(),driver=backend.Driver,requestedDriver=backend.RequestedDriver,fallbackReason=backend.FallbackReason,
                 method=RenderingServer.GetCurrentRenderingMethod(),rendererState=RendererBackend.State,adapter=RenderingServer.GetVideoAdapterName(),
-                graphics=root?.AppliedGraphicsPreset??"unknown",screen=root?.ScreenName,
+                graphics=root?.AppliedGraphicsPreset??"unknown",screen=root?.ScreenName,legacyMacHandoff=LegacyMacHandoff,
                 window=GetWindow().Mode.ToString().ToLowerInvariant()}));
             DesktopUpdateTransaction.PublishHealth(_healthPath,Version);_healthPath=null;
             GD.Print("BLAST_UPDATE_HEALTHY "+Version);
