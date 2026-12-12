@@ -116,11 +116,13 @@ public partial class ArcadeMenu
         return true;
     }
 
+    // Chat can retain focus through automatic lobby, results and rematch transitions.
+    private bool ExternalTextFocused => GetViewport().GuiGetFocusOwner() is LineEdit editor && !IsAncestorOf(editor);
+
     private void FocusScreen(bool restore)
     {
         RefreshNavigation();
-        // An external text field can span automatic lobby, results and rematch transitions.
-        if (GetViewport().GuiGetFocusOwner() is LineEdit field && !IsAncestorOf(field)) return;
+        if (ExternalTextFocused) return;
         Control? target=restore?_savedFocus.GetValueOrDefault(_page):null;
         if(!CanFocus(target))target=DefaultFocus(_screen);
         if(!CanFocus(target))target=Choices(_screens[_screen]).FirstOrDefault(CanFocus);

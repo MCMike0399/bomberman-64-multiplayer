@@ -163,16 +163,18 @@ public partial class PlaytestDriver
         for (int i = 0; i < 180 && !feed.Text.Contains("ready?"); i++) { await Frames(1); await Task.Delay(16); }
         Check(feed.IsVisibleInTree() && feed.Text.Contains("Harness peer") && feed.Text.Contains("ready?"),
             "guest chat appears with the guest name");
+        var navigation = _root.FindChildren("*", "", true, false).OfType<PromptBar>().Single(bar => bar.IsVisibleInTree());
         await KeyPress(Key.T);
         var entry = (LineEdit)_root.FindChild("ChatEntry", true, false);
-        Check(entry.HasFocus(), "chat takes focus from the lobby actions");
+        Check(entry.HasFocus() && !navigation.IsVisibleInTree(), "chat replaces lobby navigation prompts while typing");
         Check(feed.IsVisibleInTree() && feed.Size.Y >= feed.GetLineHeight(), "recent chat stays readable above the entry");
         await Capture("network-lobby-chat");
         await ChatLetter('x');
         await KeyPress(Key.KpEnter, alt: true);
         Check(entry.HasFocus() && entry.Text == "x", "modified Enter cannot submit an unfinished draft");
         await KeyPress(Key.Escape);
-        Check(_root.ScreenName == "Lobby" && NamedButton("CopyRoomCode").HasFocus(), "cancel restores lobby focus");
+        Check(_root.ScreenName == "Lobby" && NamedButton("CopyRoomCode").HasFocus() && navigation.IsVisibleInTree(),
+            "cancel restores lobby focus and prompts");
         await ActivateNamed("LobbySettings");await KeyPress(Key.Escape);
         Check(_root.ScreenName=="Lobby"&&NamedButton("LobbySettings").HasFocus()&&ReferenceEquals(host,_root.ActiveSession),"lobby Settings Back restores focus without leaving the room");
         await ActivateNamed("EditRoomSettings");await KeyPress(Key.Escape);
