@@ -43,6 +43,7 @@ internal static class PartyNetworkChecks
         var state=await State(peer,s=>s.GetProperty("round").GetInt32()==1);
         if(state.GetProperty("players").EnumerateArray().Any(p=>p.GetProperty("wins").GetInt32()!=0))throw new Exception("Rematch kept old scores.");
         await host.DisposeAsync();await Until(()=>peer.IsLeader,"leader leave transfers room leadership");
+        if (origin.IsLoopback && origin.Scheme == "http") await ReconnectInput(origin);
         await AdvancedRoom(origin);
         await TopRulesRoom(origin);
         await BlizzardRoom(origin);
@@ -50,6 +51,35 @@ internal static class PartyNetworkChecks
         await KickStopAndNames(origin);
         Console.WriteLine("PASS persistent private party: manual leader start, real match end, same-code lobby return, rematch and leader transfer");
     }
+    public static async Task ReconnectInput(Uri origin)
+    {
+        await using var proxy = new BlastCircuit.Testing.Fixtures.NetworkFaultProxy(origin);
+        var settings = new SessionSettings(Stage: "rock-garden", Bots: 0) { Hosting = "server" };
+        await using var host = await NetworkSession.ConnectAsync(origin, "Host", settings);
+        await using var guest = await NetworkSession.ConnectAsync(proxy.Origin, "Guest", settings, NetworkMode.JoinCode, host.JoinCode);
+        await Until(() => guest.Party is not null, "guest joined");
+        await Start(host);
+        await State(guest, state => state.GetProperty("phase").GetInt32() == 1);
+        int generation = guest.ConnectionGeneration;
+        proxy.DropConnections();
+        await Until(() => guest.Status.StartsWith("Reconnecting"), "reconnect backoff");
+        void Tap()
+        {
+            guest.SendInput(0, new PlayerInput(0, 0, A: true));
+            guest.SendInput(0, default);
+        }
+        Tap();
+        await Until(() => guest.ConnectionGeneration > generation && guest.Status == "Connected", "replacement socket");
+        await Until(() => guest.LatestInputSend is { TotalSentSamples: >= 6 } sent && sent.Generation > generation, "new input stream");
+        var recovered = await State(host, state => state.GetProperty("players").EnumerateArray()
+            .Any(p => p.GetProperty("id").GetString() == guest.PlayerId &&
+                p.GetProperty("ack") is { ValueKind: JsonValueKind.Number } ack && ack.GetInt64() >= 5 && ack.GetInt64() <= guest.InputSequence));
+        if (recovered.GetProperty("bombs").GetArrayLength() != 0) throw new Exception("Backoff tap planted a bomb after reconnect");
+        Tap();
+        await State(host, state => state.GetProperty("bombs").EnumerateArray().Any(b => b.GetProperty("ownerId").GetString() == guest.PlayerId));
+        Console.WriteLine("PASS reconnect discards a backoff tap and accepts a fresh press");
+    }
+
     private static async Task AdvancedRoom(Uri origin)
     {
         var settings=new SessionSettings(Bots:0,SuddenDeath:false){Advanced=new AdvancedRules{BlockRespawnSeconds=25}};

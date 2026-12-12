@@ -38,11 +38,13 @@ public sealed partial class NetworkSession
         {
             if (_latestPeerStates.Count < 8 || _latestPeerStates.ContainsKey(state.To)) _latestPeerStates[state.To] = packet;
             else { Fail("Too many pending peer routes."); _lifetime.Cancel(); }
+            _sendWake.Writer.TryWrite(true);
             return;
         }
         if (_controlOutbound.Count >= 512)
         { Fail("The connection cannot keep up with reliable game messages."); _lifetime.Cancel(); return; }
         _controlOutbound.Enqueue(packet);
+        _sendWake.Writer.TryWrite(true);
     }
     private byte[] TakePeerInput()
     {

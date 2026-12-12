@@ -23,6 +23,7 @@ checks += await ServerCompatibilityChecks.Run();
 checks += PeerFrameChecks.Run();
 checks += PeerPacketChecks.Run();
 checks += PeerLinkRecoveryChecks.Run();
+checks += PeerInputHandoffChecks.Run();
 checks += ConnectionHealthChecks.Run();
 checks += ConnectionOutageChecks.Run();
 checks += await ConnectionFailureChecks.Run();

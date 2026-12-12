@@ -25,6 +25,8 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
     internal Func<long> Clock { get; set; } = Stopwatch.GetTimestamp;
     internal int Recoveries { get; private set; }
     private readonly Dictionary<string, DateTimeOffset> _lastInput = [];
+    private readonly Queue<(long At, byte[] Frame)> _recentInputs = new();
+    private bool _sentDirect;
     private readonly Dictionary<string, long> _directSeen = [];
     private readonly Dictionary<string, ProbeWindow> _directQuality = [], _relayQuality = [];
     private HashSet<string> _connected = [], _members = [];
@@ -93,6 +95,7 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
             }
             DisposeLinks(); _authority = null; _lastInput.Clear(); _directSeen.Clear(); _directQuality.Clear(); _relayQuality.Clear();
             _offers.Clear(); _generation.Clear(); _remoteGeneration.Clear(); _recovery.Clear();
+            _recentInputs.Clear(); _sentDirect = false;
             _lastTick = -1; _epoch = party.Epoch; _mode = mode; _accumulator = _heartbeat = _probe = _report = 0;
             _stageReady = false; _pendingState = null; _qualitySamples = 0; _frameGap = 0;
             _lastAdvance = Stopwatch.GetTimestamp();
@@ -229,7 +232,7 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
             { _authority?.ReleaseInput(stale); _lastInput.Remove(stale); }
             var packet = input();
             if (_authority is not null) Receive(playerId, _epoch, packet);
-            else if (_party.AuthorityId is { } host) Send(host, packet);
+            else if (_party.AuthorityId is { } host) SendInput(host, packet);
             _authority?.Advance(); _accumulator -= 1d / LocalMatch.TickRate;
         }
     }
@@ -248,17 +251,55 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
         if (type == "peer.finished") { sendControl(type, new { epoch = _epoch, result = JsonSerializer.SerializeToElement(data, RealtimeJson.Default) }); return; }
         var frame = JsonSerializer.SerializeToElement(new { t = type, k = _authority?.Tick ?? 0, d = data }, RealtimeJson.Default);
         if (recipient == playerId) { emit(frame); return; }
-        if (recipient is not null && _connected.Contains(recipient)) Send(recipient, JsonSerializer.SerializeToUtf8Bytes(frame));
+        if (recipient is null || !_connected.Contains(recipient)) return;
+        bool state = type == "state";
+        if (!Direct(recipient) || !TryDirect(recipient, frame, state))
+            Relay(recipient, frame, state);
     }
-    private void Send(string target, byte[] bytes)
+    private void SendInput(string host, byte[] packet)
     {
-        using var doc = JsonDocument.Parse(bytes); var payload = doc.RootElement;
-        var direct = JsonSerializer.SerializeToUtf8Bytes(new { epoch = _epoch, payload });
-        if (Direct(target) && PeerPacketCodec.TryEncode(direct, out var packet) &&
-            (payload.GetProperty("t").GetString() == "state" ? _links[target].SendState(packet) : _links[target].Send(packet)))
-        { DirectSent++; return; }
-        sendControl(payload.GetProperty("t").GetString() == "state" ? "peer.state" : "peer.frame", new PeerFrameEnvelope(_epoch, target, payload));
+        // Ordered channels can overtake each other. On a handoff, put the recent
+        // inputs on the new route first. PeerMatch ignores sequences it already saw.
+        long now = Stopwatch.GetTimestamp();
+        while (_recentInputs.TryPeek(out var oldest) && Stopwatch.GetElapsedTime(oldest.At, now).TotalMilliseconds > 200)
+            _recentInputs.Dequeue();
+
+        bool direct = Direct(host);
+        if (direct && !_sentDirect)
+        {
+            foreach (var prior in _recentInputs)
+            {
+                using var inputFrame = JsonDocument.Parse(prior.Frame);
+                if (!TryDirect(host, inputFrame.RootElement, state: false)) { direct = false; break; }
+            }
+        }
+        using var current = JsonDocument.Parse(packet);
+        direct = direct && TryDirect(host, current.RootElement, state: false);
+        if (!direct)
+        {
+            if (_sentDirect)
+                foreach (var prior in _recentInputs)
+                {
+                    using var inputFrame = JsonDocument.Parse(prior.Frame);
+                    Relay(host, inputFrame.RootElement, state: false);
+                }
+            Relay(host, current.RootElement, state: false);
+        }
+        _sentDirect = direct;
+        if (_recentInputs.Count == 6) _recentInputs.Dequeue();
+        _recentInputs.Enqueue((now, packet));
     }
+    private bool TryDirect(string target, JsonElement payload, bool state)
+    {
+        var direct = JsonSerializer.SerializeToUtf8Bytes(new { epoch = _epoch, payload });
+        if (!PeerPacketCodec.TryEncode(direct, out var packet) ||
+            !(state ? _links[target].SendState(packet) : _links[target].Send(packet))) return false;
+        DirectSent++;
+        return true;
+    }
+    private void Relay(string target, JsonElement payload, bool state) =>
+        sendControl(state ? "peer.state" : "peer.frame", new PeerFrameEnvelope(_epoch, target, payload));
+
     private void Receive(string from, int epoch, byte[] bytes, bool direct = false)
     {
         if (epoch != _epoch || _party is null || bytes.Length > 131072 || !_connected.Contains(from)) return;
