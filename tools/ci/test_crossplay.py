@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 
 import crossplay
+import crossplay_runtime
 import desktop_packages as desktop
 import desktop_validation as validation
 import download_formats
@@ -50,6 +51,49 @@ def write_crossplay(directory, revision=SHA, release=None, *, sharded_mac=False)
 
 
 class CrossplayTests(unittest.TestCase):
+    def test_finish_can_parse_client_exit_as_soon_as_it_exists(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            origin = root / 'origin.json'
+            metadata = {'revision': SHA, 'release': RELEASE}
+            origin.write_text(json.dumps(dict(metadata, origin='https://fixture.trycloudflare.com')))
+            (root / 'build-metadata.json').write_text(json.dumps(metadata))
+            status = root / 'exit.json'
+            original_open = Path.open
+            observed = []
+
+            def observe_open(path, mode='r', *args, **kwargs):
+                stream = original_open(path, mode, *args, **kwargs)
+                # Schedule the finish reader between file creation and the first write.
+                if 'w' in mode and status.exists():
+                    observed.append(status.read_text())
+                return stream
+
+            with patch.object(crossplay_runtime.signal, 'signal'), \
+                 patch.object(crossplay_runtime, 'install', return_value=root / 'game'), \
+                 patch.object(subprocess, 'Popen') as launch, patch.object(Path, 'open', observe_open):
+                launch.return_value.wait.return_value = 0
+                crossplay_runtime.serve(root, 'macos-arm64', root, origin)
+            observed.append(status.read_text())
+            for contents in observed:
+                self.assertEqual(json.loads(contents), {'exitCode': 0, 'error': None})
+
+    def test_interrupted_crossplay_write_does_not_signal_readiness(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            origin = root / 'origin.json'
+            original_write = Path.write_text
+
+            def interrupted_write(path, text):
+                original_write(path, text[:1])
+                raise OSError('write interrupted')
+
+            with patch.object(Path, 'write_text', interrupted_write), self.assertRaises(OSError):
+                crossplay.publish_json(origin, {'revision': SHA})
+            self.assertFalse(origin.exists())
+            crossplay.publish_json(origin, {'revision': SHA})
+            self.assertEqual(json.loads(origin.read_text()), {'revision': SHA})
+
     def test_three_separate_os_passes_do_not_replace_a_shared_match_witness(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -134,9 +178,9 @@ class CrossplayTests(unittest.TestCase):
             cases['shore-blast']['screenshots'] = []
             with self.assertRaisesRegex(RuntimeError, 'renderer/adapter/captures'):
                 validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True)
-            with self.assertRaisesRegex(RuntimeError, 'all Mac'):
+            with self.assertRaisesRegex(RuntimeError, 'incomplete or mismatched'):
                 validation.merge_mac_main(pr_parts, SHA, RELEASE)
-            with self.assertRaisesRegex(RuntimeError, 'all Mac'):
+            with self.assertRaisesRegex(RuntimeError, 'incomplete or mismatched'):
                 validation.merge_mac_main(parts, SHA, RELEASE, pull_request=True)
             with self.assertRaisesRegex(RuntimeError, 'all Mac'):
                 validation.merge_mac_main({'other-cases': parts['other-cases']}, SHA, RELEASE)

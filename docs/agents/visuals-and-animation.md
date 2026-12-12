@@ -31,16 +31,16 @@ judging how much of it survives play.
 
 | Arena | Current design |
 | --- | --- |
-| Rock Garden | Dry mineral mottling, broken pale veins and patchy lichen on the boulders. The orchard proportions carry the familiar silhouette. |
-| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. A level snow shelf exposes the igloo's step and footprints, with the drift behind the shelter. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
-| Sunken Temple | A closer battle camera gives the pyramid more screen width. The lagoon landmarks sit farther out, including the broken processional lintel in the west shallows. |
-| Up & Down | Both end rails have inward landings on the middle piers. Open water separates the piers and low deck between flights. All four outer rails are open to the sea. |
-| Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, cargo barge and waterwheel. |
-| Top Rules | A prism relay sends a spectral wake into a layered star field beyond the lunar observatory. A courier pauses briefly at the relay before turning away. |
-| Sea Sick | Directional wash streams aft of the rolling cutter. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
-| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. A moored cargo lighter and timber piles balance the lockkeeper's bank across the outer water. |
-| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. |
-| Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. |
+| Rock Garden | Dry mineral mottling, broken pale veins and patchy lichen on the boulders. Apricots move with the crowns of the orchard trees. |
+| Blizzard Battle | An igloo, scarfed snow ranger and pond frame the glacier bowl. A level snow shelf holds the red sled by the igloo's step and footprints, with the drift behind the shelter. One penguin skates out and waddles back. The scarf uses accepted wind and the snowfield reaches the frame edges. |
+| Sunken Temple | A closer battle camera gives the pyramid more screen width. The lagoon landmarks sit farther out, including the broken processional lintel in the west shallows. Two clusters of lotus pads rise with the flood. |
+| Up & Down | Both end rails have inward landings on the middle piers. Open water separates the piers and low deck between flights. All four outer rails are open to the sea. A puffin looks out from the east stack. |
+| Greedy Trap | A blue-violet canal with long broken reflections surrounds the dry terracotta chamber. A garden quay and a masonry watergate frame the treasury crane, waterwheel and a bobbing cargo barge with a striped awning. |
+| Top Rules | A spiral galaxy sits behind the observatory. A striped airship sails below the prism relay and its spectral wake. A courier pauses briefly at the relay before turning away. |
+| Sea Sick | Directional wash streams aft of the rolling cutter. Brass portholes follow the hull and glow at night. A mail steamer, dispatch sloop and lighthouse shoal take turns passing astern in separate outboard lanes. |
+| In the Gutter | The water shows the push. Only the engine on the side the water is moving toward spins and lights its rail. The songbird marks a point on an occupied cap, draws back, and fires a water dart from its bill. A moored cargo lighter and timber piles balance the lockkeeper's bank across the outer water. A duck leads two ducklings in the outer basin. |
+| Lost at Sea | Four amber sector beacons and dark rubber runways sit on violet glass above the submerged winch hatch. Rim lanterns count in each warning. Ordinary waves light the brace tread and wash across the sector in cyan. Hurry warns in red and finishes with a sector explosion. A spotted stingray crosses the viewing panes and circles beneath the pontoon. A castaway raft, lantern floats, turtle and seabed garden fill the west water. The tender flies a red and white diving flag. |
+| Field of Grass | A wider authority layout carries the opaque grass across fifteen meadow columns. Mixed woodland frames the reserve around the outboard farm track and wind pump. Staggered broadleaf crowns and teal firs keep the uphill views open. Sheep graze on the west verge. |
 
 ## Field of Grass (2026-11-15 source work)
 
@@ -242,6 +242,21 @@ the hands; a new pivot without updating the socket can separate bomb and hands.
 Keep local/world conversions explicit (`ToGlobal`, arena-local attachment and
 `TempleStageView.HeightScale`). `BombThrowRules` owns authority launch height;
 changing a cosmetic socket cannot repair a low physical throw launch.
+
+The 2026-12-11 character review keeps the original .190 white arms
+and separate round gloves. The arms float with the hands. Keep that gap
+to the suit and the spring-driven swing. The dark rose sole inherits the
+existing boot roll and squash.
+
+A ground pickup starts at the bomb's last rendered position. The hands
+scoop it forward at foot level before raising it past the visor and over
+the antenna. A second lerp would cut through the helmet. A quick throw
+can arrive in the same snapshot as the pickup, so the throw event also
+provides the forward clearance for a release below the crown.
+`BombModel` blends back into the flight path as the bomb rises.
+The simulation and landing preview keep their shared launch height.
+Inspect `model-profile` for the side-on lift and
+release, `charge-aim` for launch continuity and `mishap-feel` for player lifts.
 
 ## Ghost grip
 
@@ -687,14 +702,21 @@ sky and darker water. Its total light is now clearly below every daytime profile
 so each map's night-only lamps, windows, lanterns and beacons stand out. Bomb
 lacquer rims, explosions and characters must remain readable against it.
 
-New night lamps use [TempleStageView.NightLamps](../../scripts/arena/stages/TempleStageView.NightLamps.cs).
-`NightGlass` reads as a dark pane by day and glows warm at Night on every preset.
-`NightPool` adds a small unshadowed warm light only at Night on Medium and High.
-It is omitted from miniatures and switches off live when the preset changes to Low.
-The first set covers the Field of Grass mill hut, the Rock Garden stone lanterns
-and windmill window, the Sunken Temple gate and tide float, the Greedy Trap
-landing, the Blizzard Battle camp, and the Sea Sick mast. In the Gutter and
-Up and Down will receive theirs after their concurrent layout work lands.
+The 2026-12-11 exterior lighting pass keeps those four profiles. Use
+[TempleStageView.NightLamps](../../scripts/arena/stages/TempleStageView.NightLamps.cs)
+for local accents. `NightGlass` gives visible surfaces a daytime finish and
+night emission. `NightPool` casts a short, unshadowed pool on Medium and High
+and switches off on Low. Parent the light to its carrier so the light follows
+the rising lotus pads, the cargo barge, the work lighter and the salvage boats.
+Keep steady lamps clear of the lock's current indicators and the salvage
+platform's wave signals.
+
+Up & Down pairs the lighthouse windows with cool light inside the sea arch.
+The Top Rules telescope and moth use luminous surfaces without extra lights.
+Rock Garden and Field of Grass share one firefly batch per stage on the outer
+banks. Its drift and glow follow the pausable scenery clock. The batch stays
+hidden by day and follows the optional scenery budget on Low. Blizzard Battle
+keeps the existing contrast between the grotto, camp and blue snow.
 
 `ArenaView` supplies a procedural sky radiance map for specular reflections.
 The fill is `LightOnly` so it cannot invent a second sun. Explicit ambient color
@@ -714,7 +736,7 @@ Missing/unknown lighting from older servers falls back to Midday. An updated
 server is required for online variation; a client update alone cannot provide it.
 
 `stage-lighting` exercises the native settings dial, persistence and paused
-session continuity, all twelve stage/time combinations, nighttime bomb aiming,
+session continuity, all forty battle stage/time combinations, nighttime bomb aiming,
 and actual flooding from battle and shoreline inspection cameras. It belongs
 to graphical `all`. `network` checks both clients' shared lighting and rejects a
 personal override; managed game checks cover round cycling, seeds and reconnect.
@@ -1195,7 +1217,15 @@ rendered surface is separate evidence from a node count or a numerical normal.
 The Lost at Sea glass and Grass bank fixes retain the original missing-surface
 native witness and before/after actual-mesh audits.
 
-### Orrery Keep direction (2026-11-15, current source)
+### Orrery Keep direction
+
+The 2026-12-11 scenery pass keeps the 0.59.0 court and camera. Top Rules
+uses an original procedural galaxy, two scales of stars and a blue to
+rose cloud bank on the existing sky plane. The uneven bright edge draws on
+[NASA’s Cosmic Cliffs](https://science.nasa.gov/asset/webb/cosmic-cliffs-in-the-carina-nebula-nircam-image/).
+Keep the galaxy clear of the telescope in the battle view. The painted
+sky remains on Low. The optional airship and star glints use the same
+pausable scenery clock as the observatory.
 
 The earlier planet-stripe pass is superseded by
 [Orrery Keep](../top-rules-orbital-polish.md#current-direction-orrery-keep):

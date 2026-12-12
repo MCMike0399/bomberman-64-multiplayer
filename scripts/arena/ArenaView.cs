@@ -311,14 +311,15 @@ public partial class ArenaView : Node3D
         AdvancePrime();
         AdvanceShipMotion(dt);
         _cameraRig.MapTransform=_stageAssembly.GlobalTransform;
-        float positionBlend=1-Mathf.Exp(-20*dt),facingBlend=1-Mathf.Exp(-18*dt),carryBlend=1-Mathf.Exp(-24*dt);
+        float positionBlend=1-Mathf.Exp(-20*dt),facingBlend=1-Mathf.Exp(-18*dt);
         // Include projection offsets in the effective view used by radial fog.
         var viewTransform=_camera.GetCameraTransform();
         if(viewTransform!=_depthCueTransform||_cameraRig.MapTransform!=_depthCueMapTransform){_depthCueTransform=viewTransform;_depthCueMapTransform=_cameraRig.MapTransform;_cameraRig.MeasureDepth();ApplyDepthCues();}
-        foreach(var (id,target) in _targets)
+        foreach(var (id,snapshot) in _targets)
         {
             if(!_entities.TryGetValue(id,out var node))continue;
             if(node is BombModel {CarrierId:not null})continue;
+            var target=node is BombModel bomb?bomb.FlightTarget(snapshot,dt):snapshot;
             Vector3 previous=node.Position;
             var position=_playerMotion.TryGetValue(id,out var motion)?motion.Advance(dt):previous.DistanceSquaredTo(target)>16?target:previous.Lerp(target,positionBlend);
             if (id == _previewPlayer) position = PreviewMovement(position, target, dt);
@@ -344,8 +345,8 @@ public partial class ArenaView : Node3D
             else if(entity is BombModel {CarrierId: { } carrier} bomb&&_entities.TryGetValue("p:"+carrier,out var player)&&player is BomberModel actor)
             {
                 var socket=_dynamic.ToLocal(actor.BombSocket);
-                // The victory hop is already animated on the render clock, so smoothing it again separates bomb and grip.
-                bomb.Position=actor.VictoryActive?socket:bomb.Position.Lerp(socket,carryBlend);
+                // The socket already animates the lift. A second lerp cuts through the helmet.
+                bomb.FollowHands(socket,_targets[id].Y);
             }
         }
         // Finish snapshots can keep advertising a hazard after its effect has faded.

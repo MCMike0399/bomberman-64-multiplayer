@@ -64,6 +64,13 @@ public partial class TempleStageView
                 .Basis = PresentationMath.Rotation(new(Mathf.Pi / 2, 0, 0));
         Box(lighter, new(-1.42f, .39f, .02f), new(.27f, .11f, .125f), iron, .034f).Name = "CopperLockTowCleat";
 
+        // The deck light rides the lighter, independent of the current indicators.
+        Box(lighter, new(-1.02f, .71f, -.32f), new(.10f, .80f, .10f), timber, .02f);
+        Box(lighter, new(-1.02f, 1.22f, -.32f), new(.24f, .33f, .24f),
+            NightGlass(new("747d78"), new("ffd398"), 1.28f), .038f);
+        Box(lighter, new(-1.02f, 1.41f, -.32f), new(.34f, .08f, .34f), copper, .028f);
+        NightPool(lighter, "LighterDeckLight", new(-.92f, 1.18f, -.12f), .91f, 2.37f);
+
         // A dolphin is a freestanding cluster of piles that takes the mooring load.
         var dolphin = Prop(harbor, "CopperLockMooringDolphin", at + new Vector3(-2.52f, 0, -.34f));
         foreach (var pile in new[] { new Vector3(-.25f, 0, .1f), new Vector3(.21f, 0, .10f), new Vector3(0, -.09f, -.31f) })
@@ -97,5 +104,31 @@ public partial class TempleStageView
 
         RockLighter(0);
         _sceneryMotion.Add(RockLighter);
+
+        // A duck and two ducklings paddle in the quiet outer basin.
+        var cream=_art.Color(new("f8ecd1"),.8f);
+        var down=_art.Color(new("e6b553"),.8f);
+        var bill=_art.Color(new("dc793a"),.72f);
+        for(int i=0;i<3;i++)
+        {
+            float lag=i*1.27f;
+            float size=i==0?1.30f:.78f;
+            var paint=i==0?cream:down;
+            var duck=Prop(harbor,"BasinDuck",Vector3.Zero);
+            Bead(duck,new(0,.12f,0),new(.66f,.49f,.95f),paint);
+            Bead(duck,new(0,.46f,.30f),Vector3.One*.50f,paint);
+            Bead(duck,new(0,.42f,.56f),new(.26f,.12f,.28f),bill);
+            foreach(int side in new[]{-1,1})
+                Bead(duck,new(side*.17f,.52f,.47f),Vector3.One*.065f,iron);
+            void Paddle(float t)
+            {
+                float a=t*.27f-lag;
+                var (sin,cos)=PresentationMath.SinCos(a);
+                duck.Position=new(-9.0f+1.31f*cos,GutterOuterWaterline+.035f*PresentationMath.Sin(t*2+lag),1.6f+1.31f*sin);
+                duck.Basis=PresentationMath.Rotation(new(.06f*sin,-a,0),Vector3.One*size);
+            }
+            Paddle(0);
+            _sceneryMotion.Add(Paddle);
+        }
     }
 }

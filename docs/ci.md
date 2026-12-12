@@ -82,21 +82,22 @@ other platform deadlines are unchanged.
 [Scenery tour diagnostics](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/47920951438/job/146989149598)
 
 Every ready same-repository runtime PR runs the full packaged Mac tours against
-the matching server. Two regression jobs can start together. The hosted PR builder
+the matching server. Three regression jobs can start together. The hosted PR builder
 runs both native authority replays and captures every arena’s inputs from the finished
 DMG before uploading it. For stage inputs,
 each OS installs its download once, checks its archive and assembly hashes, then launches a fresh
 process for every arena in the stage catalog. A failed arena retains its own receipt
 and the suite continues collecting the remaining arenas before reporting failure. Dedicated jobs own these checks
-on Windows and Linux, and on all three platforms on main. The three-platform comparison requires all
+on Windows and Linux. On main the Mac startup job runs both replays and every
+arena after the saved-settings checks, using the DMG from the same package. The three-platform comparison requires all
 three collections and their exact source and download identities. Shared Quick Play
 installs the three player downloads and exercises a single live match. Both the staged
 server and the joined match receipt must match the requested game revision, including
 when a diagnostic uses a newer test runner with an older download.
 
 For a red public contract, the job log includes bounded failure tails for the
-public boundary, CI contract, startup and desktop updater checks. A failing managed test records public test file and line locations when the .NET stack supplies them. Raw private
-build logs stay out of those artifacts. The native cohort names the stage,
+public boundary, CI contract, startup and desktop updater checks. A failing managed test records public test file and line locations when the .NET stack supplies them. Failed .NET builds report bounded diagnostic codes such as `NU1301` and
+`MSB4236`. Private paths and build output stay out of the uploaded reports. The native cohort names the stage,
 target and first changed inventory path for captured-input mismatches. Crossplay
 checks the staged server identity on loopback, then waits for the HTTPS tunnel
 to register before probing the public URL. Retained logs distinguish rate
@@ -113,9 +114,9 @@ run 46786713754, three local trials took 20.0–20.2 seconds, down from
 the failing Windows Greedy Trap comparison. Hosted workflow wall time has its
 own runner and artifact-transfer costs.
 
-On main, two hosted Mac jobs run every catalog tour from the same installed DMG
-and matching server. A third covers the remaining graphical, functional and
-native peer cases. A hosted join requires all three exact-source receipts.
+On main, three Mac jobs run the catalog tours against the same DMG and
+server. Tours 1–16 and 17–21 run separately. The third job covers tours 22–25
+and the remaining graphical, functional and native peer cases. A hosted join requires all three exact-source receipts.
 Promotion checks the complete regression receipt
 against the bytes it will sign. Crossplay uses the original player-download and
 server artifacts alongside these checks. The Windows and Linux packaged updater

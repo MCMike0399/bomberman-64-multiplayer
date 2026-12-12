@@ -441,11 +441,11 @@ branch; a job that an earlier failure used to skip has no history. The Mac job
 runs the installed functional/menu cases plus a rendered shoreline blast and Team Battle through the rematch. The
 standalone eight-player room uses a real 30 FPS cap on Windows and Linux.
 The hosted Mac uses the fixed-step functional case. Every ready same-repository
-runtime PR runs the full installed suite on its test merge. Two Mac jobs split the
-25 tours after tour 20. The second job also runs the native peer repeats, functional
-and menu cases, standalone Team Battle and the rendered shoreline blast. Review
-the joined receipt for all tours and both PR-specific cases. On main, three jobs
-split the tours after 16 and 21. Both layouts require identical client, download
+runtime PR runs the full installed suite on its test merge. Three Mac jobs split the 25 tours after 16 and 21 on both PRs and main.
+The first part can run on DiveMac for ready PRs. The third part also runs
+the native peer repeats, functional and menu cases, plus standalone Team
+Battle and the rendered shoreline blast on PRs. Review the joined receipt
+for all tours and both PR-specific cases. Both layouts require identical client, download
 and server hashes. CI exports and
 smokes the app with `package-export`. The installed DMG owns the native
 network checks against the same server archive Windows and Linux consume.
@@ -1116,6 +1116,11 @@ their evidence; it does not promise simultaneous exits. Final serialization uses
 that frozen witness. A lobby transition during teardown cannot rewrite recorded
 cluster hosting; an actual auto-hosted witness is still rejected. The diagnostic
 `crossplay-witness-lifetime` regression mutates the source after commit.
+
+The crossplay launchers publish `origin.json`, `server-summary.json` and
+`exit.json` by replacing the final path after the write closes. The other
+process takes existence as its signal to proceed. In [run 48880082387](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/48880082387/job/150324183305)
+the Mac finish step read an empty exit status during a direct write.
 
 The `visual-parity` fixture uses the full production ArenaView at original
 High/native scale/2×MSAA/Circle-jitter-on/SSIL. It records fresh render-buffer

@@ -50,17 +50,14 @@ MAC_PR_EXTRA_CASES = ('team-battle', 'shore-blast')
 
 
 def mac_ci_parts(*, pull_request):
-    # Release PRs have two hosted slots. Main can run the final tours alongside
-    # the installed network and menu checks on its third runner.
-    if pull_request:
-        cut = TOURS.index('tour-20') + 1
-        return {'tours-1': TOURS[:cut], 'other-cases': (*MAC_FUNCTIONAL_CASES, *MAC_PR_EXTRA_CASES, *TOURS[cut:])}
+    # Keep the scenery tour and menu previews on separate Metal desktops.
+    extra = MAC_PR_EXTRA_CASES if pull_request else ()
     first = TOURS.index('tour-16') + 1
     second = TOURS.index('tour-21') + 1
     return {
         'tours-1': TOURS[:first],
         'tours-2': TOURS[first:second],
-        'other-cases': (*MAC_FUNCTIONAL_CASES, *TOURS[second:]),
+        'other-cases': (*MAC_FUNCTIONAL_CASES, *extra, *TOURS[second:]),
     }
 
 

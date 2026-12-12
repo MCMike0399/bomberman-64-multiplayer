@@ -13,6 +13,8 @@ public partial class ArcadeRuleDial : Button
     private int? _pointerDirection;
     private float _nudge;
     private bool _wasSelected;
+    private readonly StyleBoxFlat _selectedKey=StudioTheme.Key(StudioTheme.ButterSoft,radius:14,margin:0);
+    private readonly StyleBoxFlat _hoverKey=StudioTheme.Well(0);
     public float ValueWidth {get;set;}=190;
     private const float ArrowWidth=34;
     public override void _Ready()
@@ -45,7 +47,7 @@ public partial class ArcadeRuleDial : Button
     public override void _Process(double delta)
     {
         _caption.Text=Caption;_value.Text=ReadValue?.Invoke()??"";
-        bool selected=(HasFocus()||IsHovered())&&!Disabled;
+        bool selected=HasFocus()&&!Disabled;
         if(selected!=_wasSelected)
         {
             // The selected row lifts onto a butter key, so both labels switch from cream to ink.
@@ -59,15 +61,24 @@ public partial class ArcadeRuleDial : Button
     }
     public override void _Draw()
     {
-        bool selected=(HasFocus()||IsHovered())&&!Disabled;
+        bool selected=HasFocus()&&!Disabled;
         var face=new Rect2(new Vector2(4,4),Size-new Vector2(8,10));
-        if(selected)DrawStyleBox(StudioTheme.Key(StudioTheme.ButterSoft,false,false,14,0),face);
+        if(selected)DrawStyleBox(_selectedKey,face);
+        else if(IsHovered()&&!Disabled)DrawStyleBox(_hoverKey,face);
         else DrawLine(new(22,Size.Y-3),new(Size.X-14,Size.Y-3),StudioTheme.Edge,1.5f,true);
         float y=face.Position.Y+face.Size.Y/2;
         float leftX=_left.Position.X+22+ArrowWidth/2,rightX=_right.Position.X+22+ArrowWidth/2;
-        var fill=selected?StudioTheme.Clay:new Color(StudioTheme.Clay,.8f);
-        float push=Mathf.Sin(Mathf.Abs(_nudge)*Mathf.Pi)*6;
-        ArcadeIcons.Chevron(this,new(leftX-(_nudge<0?push:0),y),selected?11:9,-1,fill);
-        ArcadeIcons.Chevron(this,new(rightX+(_nudge>0?push:0),y),selected?11:9,1,fill);
+        float push=Mathf.Sin(Mathf.Abs(_nudge)*Mathf.Pi)*4;
+        Arrow(leftX-(_nudge<0?push:0),-1);
+        Arrow(rightX+(_nudge>0?push:0),1);
+
+        void Arrow(float x,int direction)
+        {
+            var center=new Vector2(x,y);
+            var tone=selected?StudioTheme.Ink:IsHovered()?StudioTheme.Butter:StudioTheme.CreamSoft;
+            DrawCircle(center,14,selected?StudioTheme.Butter:new Color(StudioTheme.Cream,.085f),true,-1,true);
+            DrawPolyline([center+new Vector2(-direction*2,-5),center+new Vector2(direction*3,0),
+                center+new Vector2(-direction*2,5)],tone,3,true);
+        }
     }
 }

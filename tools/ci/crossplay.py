@@ -35,6 +35,16 @@ def clean_environment():
     return environment
 
 
+def publish_json(path, value):
+    """Each launcher owns its output directory. Readers treat file existence as readiness."""
+    pending = path.with_name(path.name + '.tmp')
+    try:
+        pending.write_text(json.dumps(value) + '\n')
+        pending.replace(path)
+    finally:
+        pending.unlink(missing_ok=True)
+
+
 # One nested lifetime contract (seconds). crossplay.yml and its contract test
 # must keep every wait inside its enclosing bound.
 PEER_START_SECONDS = 1800      # clients wait for every peer to finish runner setup
@@ -374,16 +384,16 @@ def server_serve(directory, output):
         if not isinstance(local_game, dict) or local_game.get('release') != expected:
             raise RuntimeError('Loopback staging server identity differs from candidate')
         origin, tunnel = open_tunnel(binary, local, output, expected, server)
-        (output / 'origin.json').write_text(json.dumps({'schemaVersion': 1, 'origin': origin, 'revision': metadata['revision'],
-            'release': metadata['release'], 'serverArchiveSha256': digest(directory / 'Blast-Circuit-server-dotnet10.zip')}, indent=2) + '\n')
+        publish_json(output / 'origin.json', {'schemaVersion': 1, 'origin': origin, 'revision': metadata['revision'],
+            'release': metadata['release'], 'serverArchiveSha256': digest(directory / 'Blast-Circuit-server-dotnet10.zip')})
         while not (output / 'stop').exists() and time.monotonic() - started < SERVER_LIFETIME_SECONDS:
             if server.poll() is not None or tunnel.poll() is not None: raise RuntimeError('Owned staging service stopped during crossplay')
             time.sleep(.2)
     finally:
         for process in (tunnel, server):
             if process is not None: stop_child(process)
-        (output / 'server-summary.json').write_text(json.dumps({'schemaVersion': 1, 'stopped': True,
-            'revision': metadata['revision'], 'release': metadata['release'], 'seconds': time.monotonic() - started}) + '\n')
+        publish_json(output / 'server-summary.json', {'schemaVersion': 1, 'stopped': True,
+            'revision': metadata['revision'], 'release': metadata['release'], 'seconds': time.monotonic() - started})
 
 
 def main():

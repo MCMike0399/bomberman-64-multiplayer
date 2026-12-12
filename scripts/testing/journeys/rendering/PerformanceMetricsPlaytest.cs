@@ -43,6 +43,8 @@ public partial class PlaytestDriver
                 await Capture("metrics-menu-"+size.X+"x"+size.Y);
                 await MouseClick("Settings");Check(_root.ScreenName=="Settings","pointer activation works below metrics at "+size);
                 AuditCards("metrics-settings-"+size.X+"x"+size.Y);
+                var volume=AuditDescendants(scroll).OfType<Label>().Single(label=>label.Text.StartsWith("Sound volume"));
+                Check(scroll.GetGlobalRect().Grow(1).Encloses(volume.GetGlobalRect()),"opening Settings shows the complete volume label at "+size);
                 Check(NamedButton("SettingsBack").GetGlobalRect().End.Y<GetViewport().GetVisibleRect().End.Y-60,"Settings footer remains clear at "+size);
                 await Capture("metrics-settings-"+size.X+"x"+size.Y);await KeyPress(Key.Escape);
             }

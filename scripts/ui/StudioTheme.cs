@@ -4,16 +4,15 @@ namespace BlastCircuit.UI;
 /// <summary>The menus' dusk look: warm charcoal cards, cream type, paper keys, clay actions and butter focus.</summary>
 /// <remarks>
 /// Menus sit over a moonlit paper diorama. Copy is plain cream without outlines on dark cards; the keys
-/// stay light paper so they read as physical toys and keep the project's stamped silhouette (ink edge,
-/// solid ink lip, face drops when pressed). Focus tints a key butter and rings it in clay so a gamepad
-/// player can find it from the sofa. Only the wordmark and victory titles use a sticker edge. The
+/// have light paper faces and a darker bevel that drops when pressed. A butter outline helps a gamepad
+/// player find the focused key from the sofa. Only the wordmark and victory titles use a sticker edge. The
 /// battle HUD keeps <see cref="ArcadeTheme"/>, whose outlined type must read over the arena.
 /// </remarks>
 public static class StudioTheme
 {
     public static readonly Color Paper=new("fbf7ef"), Linen=new("f1e9da"), Sand=new("e6d9c2"), Line=new("d6c5a8"),
         Ink=new("2d2723"), InkSoft=new("5c534a"),
-        Cream=new("fbf3e4"), CreamSoft=new("d9cdbd"), Muted=new("a2968a"), Night=new("1e1a1f"), Dusk=new("2b2529"), Edge=new("4a403c"),
+        Cream=new("fbf3e4"), CreamSoft=new("d9cdbd"), Muted=new("bcafa3"), Night=new("1e1a1f"), Dusk=new("2b2529"), Edge=new("4a403c"),
         Clay=new("d96f4b"), ClayDeep=new("ad5232"), Butter=new("f5c95a"), ButterSoft=new("fde8b0"),
         Sage=new("78a487"), Teal=new("3d8b87"), Slate=new("5a7db6"), Plum=new("8d69a5");
     public static Font Display=>ArcadeTheme.Display;
@@ -50,7 +49,7 @@ public static class StudioTheme
         var fill=Panel(Clay,null,0,6,0);fill.ContentMarginTop=fill.ContentMarginBottom=4;
         t.SetStylebox("slider","HSlider",groove);t.SetStylebox("grabber_area","HSlider",fill);t.SetStylebox("grabber_area_highlight","HSlider",Panel(Clay.Lightened(.12f),null,0,6,0));
         t.SetIcon("grabber","HSlider",Knob(26,Paper));t.SetIcon("grabber_highlight","HSlider",Knob(26,ButterSoft));
-        t.SetStylebox("focus","HSlider",FocusRing(16));
+        t.SetStylebox("focus","HSlider",Panel(Colors.Transparent,Butter,2,14,0));
         // Thin rounded scrollbars that recede into the card until used.
         var track=new StyleBoxEmpty {ContentMarginLeft=3,ContentMarginRight=3,ContentMarginTop=3,ContentMarginBottom=3};
         t.SetStylebox("scroll","VScrollBar",track);t.SetStylebox("scroll_focus","VScrollBar",track);
@@ -67,30 +66,33 @@ public static class StudioTheme
         ContentMarginLeft=margin,ContentMarginRight=margin,ContentMarginTop=margin,ContentMarginBottom=margin,AntiAliasing=true
     };
 
-    /// <summary>A raised key: the face rides above a solid ink lip and drops onto it when pressed.</summary>
+    /// <summary>A raised paper key with a shaded lip that compresses when pressed.</summary>
     public static StyleBoxFlat Key(Color face,bool pressed=false,bool flat=false,int radius=14,int margin=18)
     {
         var style=Panel(face,flat?Line:Ink,2,radius,margin);
         style.ContentMarginTop=style.ContentMarginBottom=margin*.5f;
         if(flat)return style;
-        style.ShadowColor=Ink;style.ShadowSize=1;style.ShadowOffset=new(0,pressed?1:4);
+        style.BorderWidthBottom=pressed?2:5;
+        style.BorderColor=face.Darkened(.21f);
+        style.BorderWidthTop=style.BorderWidthLeft=style.BorderWidthRight=1;
+        style.ShadowColor=Ink;style.ShadowSize=1;style.ShadowOffset=new(0,pressed?1:3);
         style.ExpandMarginTop=pressed?0:2;
         if(pressed)style.ContentMarginTop+=3;else style.ContentMarginBottom+=2;
         return style;
     }
 
-    /// <summary>Focus warms the key's face with butter and rings it in clay, outside the ink lip.</summary>
+    /// <summary>The butter outline traces the outside of the raised key.</summary>
     public static StyleBoxFlat FocusRing(int radius=18)
     {
-        var style=Panel(new Color(Butter,.30f),Clay,4,radius,0);
-        style.ExpandMarginLeft=style.ExpandMarginRight=6;style.ExpandMarginTop=7;style.ExpandMarginBottom=10;
+        var style=Panel(new Color(Butter,.15f),Butter,4,radius,0);
+        style.ExpandMarginLeft=style.ExpandMarginRight=4;style.ExpandMarginTop=5;style.ExpandMarginBottom=5;
         return style;
     }
 
     /// <summary>A warm charcoal card with a hairline edge and a long low shadow, floating over the night scene.</summary>
     public static StyleBoxFlat Card(int margin=30,float opacity=.9f)
     {
-        var style=Panel(new Color(Night,opacity),new Color(Edge,.9f),1,30,margin);
+        var style=Panel(new Color(Night,opacity),new Color(Edge,.9f),2,24,margin);
         style.ShadowColor=new Color(0,0,0,.38f);style.ShadowSize=34;style.ShadowOffset=new(0,14);
         return style;
     }

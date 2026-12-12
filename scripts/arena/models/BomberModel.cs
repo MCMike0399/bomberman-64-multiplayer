@@ -40,6 +40,7 @@ public partial class BomberModel : Node3D
     private MeshInstance3D _leftStem=null!,_rightStem=null!;
     private readonly Node3D _antenna=new();
     private MeshInstance3D _antennaBall=null!;
+    private static readonly Vector3 GloveCenter = new(0, -.22f, .05f);
     private static readonly Vector3 BootScale=new(.315f,.25f,.38f);
     // Secondary motion is simulated rather than phase-locked: limbs, head and
     // antenna carry momentum, lag the beat and overshoot when the actor stops.
@@ -85,7 +86,25 @@ public partial class BomberModel : Node3D
     public void KickWindup(float remaining){_kickWinding=remaining>0;_kickWindupRemaining=remaining;}
     public float CarryBlend=>_carryBlend;
     public float PumpIntensity=>Mathf.Sin(_pumpPulse*Mathf.Pi);
-    public Vector3 BombSocket=>_upperParts.ToGlobal(new Vector3(0,Mathf.Lerp(.25f,1.47f,_carryBlend)+Mathf.Sin(_pumpPulse*Mathf.Pi)*.09f,.08f));
+    private Vector3 _pickupOrigin;
+    internal void BeginBombLift(Vector3? restingPosition)
+    {
+        _pickupOrigin=restingPosition is {} from?_upperParts.ToLocal(from):new Vector3(0,0,.16f);
+    }
+
+    private float LiftReach=>.68f+(.4f+_charge*.1f)/StatusScale;
+    internal Vector3? EarlyReleaseFront=>_carryBlend<.75f
+        ?_upperParts.ToGlobal(new Vector3(0,0,LiftReach+.10f)):null;
+    private Vector3 CarrySocket(float blend)
+    {
+        // Lift out in front of the visor, then tuck back over the antenna.
+        float remaining=Mathf.Max(0,1-blend/.50f);
+        var scoop=_pickupOrigin.Lerp(new Vector3(0,0,LiftReach),1-remaining*remaining);
+        scoop.Y+=1.74f*Mathf.SmoothStep(.15f,.90f,blend)+PumpIntensity*.09f;
+        scoop.Z=Mathf.Lerp(scoop.Z,.08f,Mathf.SmoothStep(.52f,1,blend));
+        return scoop;
+    }
+    public Vector3 BombSocket=>_upperParts.ToGlobal(CarrySocket(_carryBlend));
     public void Pump(int charge){_charge=charge;_pumpPulse=1;PumpAnimationCount++;}
     public string DisplayName=>_nameLabel.Text;
     public void ShowName(bool visible)=>_nameLabel.Visible=visible;
@@ -157,16 +176,18 @@ public partial class BomberModel : Node3D
         {
             Sphere(arm,new(0,-.073f,0),new(.13f,.19f,.13f),white);
             RoundedBox(arm,new(0,-.155f,.015f),new(.165f,.04f,.165f),pink,1);
-            Sphere(arm,new(0,-.22f,.05f),new(.23f,.225f,.245f),pink);
+            Sphere(arm,GloveCenter,new(.23f,.225f,.245f),pink).Name=arm==_leftArm?"LeftGlove":"RightGlove";
             Sphere(arm,new(arm==_leftArm?.09f:-.09f,-.21f,.12f),new(.105f,.14f,.12f),pink);
         }
         _leftLeg.Position=new(-.15f,.37f,0);_rightLeg.Position=new(.15f,.37f,0);_body.AddChild(_leftLeg);_body.AddChild(_rightLeg);
+        var sole=art.Toy(new("c32c68"),.54f);
         foreach(var leg in new[]{_leftLeg,_rightLeg})
         {
             var stem=Sphere(leg,new(0,-.075f,0),new(.15f,.19f,.15f),white);
             if(leg==_leftLeg)_leftStem=stem;else _rightStem=stem;
             float outward=leg==_leftLeg?-.24f:.17f;
             var boot=Sphere(leg,new(outward*.11f,-.225f,leg==_leftLeg?.055f:.045f),new(.315f,.25f,.38f),pink);boot.Rotation=new(0,outward,0);
+            Sphere(boot,new(0,-.32f,0),new(.84f,.41f,.87f),sole);
             if(leg==_leftLeg)_leftBoot=boot;else _rightBoot=boot;
         }
         AddChild(_stars);
@@ -318,7 +339,7 @@ public partial class BomberModel : Node3D
         // ArenaView owns facing; its turn rate banks the body and leads with the head.
         float yawRate=_yawKnown&&dt>0?Mathf.Clamp((float)Mathf.AngleDifference(_lastYaw,Rotation.Y)/dt,-12,12):0;
         _lastYaw=Rotation.Y;_yawKnown=true;
-        _carryBlend=Mathf.MoveToward(_carryBlend,_carrying?1:0,dt*6);
+        _carryBlend=Mathf.MoveToward(_carryBlend,_carrying?1:0,dt*(_carrying&&!_liftingPlayer?4:6));
         _pumpPulse=Mathf.MoveToward(_pumpPulse,0,dt*3.6f);_throwPulse=Mathf.MoveToward(_throwPulse,0,dt*4.5f);
         _dropPulse=Mathf.MoveToward(_dropPulse,0,dt/.18f);
         float drop=Mathf.Sin(_dropPulse*Mathf.Pi);
@@ -369,15 +390,28 @@ public partial class BomberModel : Node3D
         float leftImpact=leftStep.Impact*freeStride,rightImpact=rightStep.Impact*freeStride;
         _leftBoot.Scale=BootScale*new Vector3(1+leftImpact*.09f,1-leftImpact*.14f,1+leftImpact*.05f);
         _rightBoot.Scale=BootScale*new Vector3(1+rightImpact*.09f,1-rightImpact*.14f,1+rightImpact*.05f);
-        float spread=.25f+_charge*.065f*_carryBlend+(_liftingPlayer?.05f*_carryBlend:0);
-        _leftArm.Position=new(-spread,.68f+_carryBlend*.12f+Mathf.Max(0,swingLeft)*.015f,swingLeft*.02f);_rightArm.Position=new(spread,.68f+_carryBlend*.12f+Mathf.Max(0,swingRight)*.015f,swingRight*.02f);
-        _leftArm.Scale=new(1,1+_carryBlend*.8f,1);_rightArm.Scale=new(1,1+_carryBlend*.8f,1);
+        _leftArm.Position=new(-.25f,.68f+_carryBlend*.12f+Mathf.Max(0,swingLeft)*.015f,swingLeft*.02f);_rightArm.Position=new(.25f,.68f+_carryBlend*.12f+Mathf.Max(0,swingRight)*.015f,swingRight*.02f);
         // Forward swings reach higher and cross in toward the chest; back swings stay short.
         float leftReach=-.8f*swingLeft-.25f*swingLeft*Mathf.Abs(swingLeft),rightReach=-.8f*swingRight-.25f*swingRight*Mathf.Abs(swingRight);
         float left=Mathf.Lerp(-.1f+leftReach+breath*.025f,-2.9f-pump*.18f,_carryBlend)-toss*1.7f-lift*.2f;
         float right=Mathf.Lerp(-.14f+rightReach-breath*.018f,-2.9f-pump*.18f,_carryBlend)-toss*1.7f-lift*.2f;
         _leftArm.Rotation=new(left-kick*.35f,-.07f-swingLeft*.1f,Mathf.Lerp(-.48f+breath*.025f+swingLeft*swingLeft*.14f,-.12f-_charge*.035f,_carryBlend));
         _rightArm.Rotation=new(right+kick*.4f-drop*.45f,.07f+swingRight*.1f,Mathf.Lerp(.50f-breath*.025f-swingRight*swingRight*.14f,.12f+_charge*.035f,_carryBlend));
+        if(_carryBlend>0)
+        {
+            bool liftingBomb=_carrying&&!_liftingPlayer;
+            float reach=Mathf.SmoothStep(0,liftingBomb?.35f:1,_carryBlend);
+            float arc=liftingBomb?0:4*reach*(1-reach);
+            float width=_liftingPlayer?.4f:.345f+_charge*.056f;
+            var grip=_liftingPlayer?new Vector3(0,1.39f,.08f):
+                CarrySocket(liftingBomb?_carryBlend:1)+Vector3.Up*(.065f+_charge*.012f+(liftingBomb?.26f*(1-_carryBlend):0));
+            Raise(_leftArm,-1);Raise(_rightArm,1);
+            void Raise(Node3D arm,float side)
+            {
+                var target=grip+Vector3.Right*(side*width);
+                arm.Position+=(target-arm.Transform*GloveCenter)*reach+new Vector3(side*.215f,0,.09f)*arc;
+            }
+        }
         float shoulderTurn=(swingLeft-swingRight)*.042f*(1-_carryBlend*.85f);
         // Squash compresses toward the planted boots rather than pushing them through the floor.
         _body.Position=new(sway*.009f+hipWeight*.024f,bodyHop+suitSquash*.15f+breath*.009f-pump*.08f+lift*.04f-death*.18f+(_ghost?.18f+Mathf.Sin(_time*3)*.08f:0),0);
@@ -417,8 +451,12 @@ public partial class BomberModel : Node3D
         _antennaBall.Scale=new Vector3(.225f,.225f,.225f)*new Vector3(1-jiggle*1.5f,1+jiggle*3,1-jiggle*1.5f);
         // Short asynchronous-looking blinks keep the roster alive without hiding the face in combat.
         float blinkPhase=_time%4.7f;
-        float eyeHeight=blinkPhase>4.52f?Mathf.Max(.12f,Mathf.Abs(blinkPhase-4.61f)/.09f):1;
-        foreach(var eye in _eyes)eye.Scale=new(1,eyeHeight,1);
+        float blink=Mathf.SmoothStep(4.52f,4.58f,blinkPhase)-Mathf.SmoothStep(4.61f,4.7f,blinkPhase);
+        foreach(var eye in _eyes)
+        {
+            eye.Scale=new(1+.18f*blink,1-.88f*blink,1);
+            eye.Position=new(eye.Position.X,EyeCenterY-.012f*blink,.003f*blink);
+        }
         ApplyMishapFace();
         _nameLabel.Position=new(0,1.87f+_carryBlend*(.65f+_charge*.35f)+victoryHop,0);
         Scale=Vector3.One*(_ghost?.85f:1.12f*StatusScale);

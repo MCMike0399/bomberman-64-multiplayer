@@ -18,24 +18,45 @@ public partial class ArcadeMenu
 
     private void BuildSettings()
     {
-        var screen=Screen("Settings");var box=Card(screen,new(150,65),new(1140,740));
+        bool rendererRows=WindowsRendererRows;
+        var screen=Screen("Settings");var box=Card(screen,new(140,52),new(1160,rendererRows?776:748));
+        box.AddThemeConstantOverride("separation",10);
         var header=StudioTheme.Row(box,16);StudioTheme.Heading(header,"Settings",42);
         var saved=StudioTheme.Hint(header,"Saved on this device",15);saved.AutowrapMode=TextServer.AutowrapMode.Off;saved.SizeFlagsVertical=SizeFlags.ShrinkCenter;
         var scroll=new ScrollContainer {Name="SettingsScroll",SizeFlagsVertical=SizeFlags.ExpandFill,
             HorizontalScrollMode=ScrollContainer.ScrollMode.Disabled,FollowFocus=true};box.AddChild(scroll);
-        var columns=StudioTheme.Row(scroll,40);columns.SizeFlagsHorizontal=SizeFlags.ExpandFill;
-        var player=StudioTheme.Column(columns,10);player.CustomMinimumSize=new(500,440);
-        var updates=StudioTheme.Column(columns,6);updates.CustomMinimumSize=new(500,440);
+        var columns=StudioTheme.Row(scroll,26);columns.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        var player=StudioTheme.Column(columns,8);player.CustomMinimumSize=new(516,440);
+        columns.AddChild(new ColorRect {Color=StudioTheme.Edge,CustomMinimumSize=new(2,0),MouseFilter=MouseFilterEnum.Ignore});
+        var updates=StudioTheme.Column(columns,4);updates.CustomMinimumSize=new(516,440);
+        SettingsHeading(player,"Sound & controls",(icon,at)=>
+        {
+            for(int i=-1;i<=1;i++)
+            {
+                var center=at+Vector2.Right*i*7;
+                icon.DrawLine(center+Vector2.Up*9,center+Vector2.Down*9,StudioTheme.Butter,2,true);
+                icon.DrawCircle(center+Vector2.Down*(i==0?-4:3),3,StudioTheme.Butter,true,-1,true);
+            }
+        });
+        SettingsHeading(updates,"Display",(icon,at)=>
+        {
+            icon.DrawRect(new Rect2(at-new Vector2(10,8),new Vector2(20,14)),StudioTheme.Butter,false,2.5f,true);
+            icon.DrawLine(at+new Vector2(-6,10),at+new Vector2(6,10),StudioTheme.Butter,2.5f,true);
+        });
         _volumeLabel=StudioTheme.Text(player,"Sound volume: 80%",18,StudioTheme.CreamSoft);
-        _volume=new HSlider {Name="SoundVolume",MinValue=0,MaxValue=100,Step=5,Value=80,CustomMinimumSize=new(460,48)};player.AddChild(_volume);
+        _volume=new HSlider {Name="SoundVolume",MinValue=0,MaxValue=100,Step=5,Value=80,CustomMinimumSize=new(460,38)};player.AddChild(_volume);
+        HighlightSlider(_volume,_volumeLabel);
+        _volume.FocusEntered+=()=>scroll.ScrollVertical=0;
         _volume.ValueChanged+=value=>{_volumeLabel.Text=$"Sound volume: {value:0}%";SettingsChanged?.Invoke();};
         _vibration=new ArcadeToggle {Name="Vibration",Text="Controller vibration",CustomMinimumSize=new(460,56)};player.AddChild(_vibration);
         _vibration.Toggled+=_=>SettingsChanged?.Invoke();
         var rumble=StudioTheme.Row(player,14);
         var test=StudioTheme.Button(rumble,"Test vibration",()=>TestVibrationRequested?.Invoke());test.Name="TestVibration";test.CustomMinimumSize=new(190,46);test.AddThemeFontSizeOverride("font_size",16);
-        var rumbleHint=StudioTheme.Hint(rumble,"Off by default. Bombs and impacts rumble on supported pads.",14);rumbleHint.SizeFlagsHorizontal=SizeFlags.ExpandFill;rumbleHint.VerticalAlignment=VerticalAlignment.Center;
+        var rumbleHint=StudioTheme.Hint(rumble,"Feel explosions and impacts on supported controllers.",14);rumbleHint.SizeFlagsHorizontal=SizeFlags.ExpandFill;rumbleHint.VerticalAlignment=VerticalAlignment.Center;
         _settingsNotice=StudioTheme.Hint(player,"",15);
-        var lighting=new ArcadeRuleDial {Name="StageLighting",Caption="Local lighting",ValueWidth=160,
+        SettingsHeading(player,"Battle",(icon,at)=>ArcadeIcons.Bomb(icon,at+Vector2.Down*2,9,StudioTheme.Butter));
+        const float settingWidth=274;
+        var lighting=new ArcadeRuleDial {Name="StageLighting",Caption="Local lighting",ValueWidth=settingWidth,
             ReadValue=()=>StageLighting.For(LocalStageTime).Label,
             ChangeValue=direction=>{LocalStageTime=(StageTime)(((int)LocalStageTime+direction+4)%4);SettingsChanged?.Invoke();}};
         player.AddChild(lighting);
@@ -45,12 +66,12 @@ public partial class ArcadeMenu
         _performanceMetrics.Toggled+=_=>SettingsChanged?.Invoke();
         var mapping=StudioTheme.Button(player,"Button mapping",()=>Navigation?.Invoke("Bindings"));mapping.Name="SettingsBindings";
         mapping.CustomMinimumSize=new(460,52);mapping.TooltipText="Choose the keys and buttons for each action.";
-        var graphics=new ArcadeRuleDial {Name="GraphicsPreset",Caption="Graphics",ValueWidth=160,
+        var graphics=new ArcadeRuleDial {Name="GraphicsPreset",Caption="Graphics",ValueWidth=settingWidth,
             ReadValue=()=>Graphics.ToString(),ChangeValue=direction=>
             {Graphics=(GraphicsPreset)(((int)Graphics+direction+3)%3);_graphicsDescription.Text=GraphicsQuality.Description(Graphics);SettingsChanged?.Invoke();}};
         updates.AddChild(graphics);
         _graphicsDescription=Hint(updates,GraphicsQuality.Description(Graphics),14);
-        if(WindowsRendererRows)
+        if(rendererRows)
         {
             string folder=WindowsLaunchGuard.Argument(OS.GetCmdlineUserArgs(),"--launcher-state-dir")??Path.Combine(OS.GetUserDataDir(),"startup");
             var launch=new WindowsLaunchGuard(folder);string[] choices=["auto","vulkan","d3d12"],labels=["Auto","Vulkan","DirectX 12"];
@@ -71,31 +92,59 @@ public partial class ArcadeMenu
                 }};
             updates.AddChild(renderer);
         }
-        var mode=new ArcadeRuleDial {Name="DisplayMode",Caption="Display mode",ValueWidth=160,
+        var mode=new ArcadeRuleDial {Name="DisplayMode",Caption="Display mode",ValueWidth=settingWidth,
             ReadValue=()=>Fullscreen?"Fullscreen":"Windowed",
             ChangeValue=_=>{Fullscreen=!Fullscreen;SettingsChanged?.Invoke();}};
         updates.AddChild(mode);
-        var resolution=new ArcadeRuleDial {Name="DisplayResolution",Caption="Resolution",ValueWidth=190,
+        var resolution=new ArcadeRuleDial {Name="DisplayResolution",Caption="Resolution",ValueWidth=settingWidth,
             ReadValue=()=>DisplayModeController.ResolutionLabel(Resolution,DisplayModeController.Current.ScreenPixels),ChangeValue=direction=>
             {
                 var sizes=DisplayModeController.Current.AvailableResolutions();
                 Resolution=sizes[(Array.IndexOf(sizes,Resolution)+direction+sizes.Length)%sizes.Length];SettingsChanged?.Invoke();
             }};
         updates.AddChild(resolution);
+        if(rendererRows)
+        {
+            // Leave room for the Windows renderer choice without scrolling
+            // the volume label off the top of the other column.
+            foreach(var dial in updates.GetChildren().OfType<ArcadeRuleDial>())
+                dial.CustomMinimumSize=new(0,48);
+        }
         _resolutionHint=Hint(updates,ResolutionHint(),14);
         DisplayModeController.Current.RenderSizeChanged+=()=>{if(IsInstanceValid(_resolutionHint))_resolutionHint.Text=ResolutionHint();};
         _frameCapLabel=StudioTheme.Text(updates,FrameCapText(0),18,StudioTheme.CreamSoft);
         _frameCap=new HSlider {Name="FrameCap",MinValue=0,MaxValue=PlayerPreferences.FrameCaps.Length-1,Step=1,
-            Value=PlayerPreferences.FrameCaps.Length-1,CustomMinimumSize=new(460,40),
+            Value=PlayerPreferences.FrameCaps.Length-1,CustomMinimumSize=new(460,36),
             TooltipText="Limits rendered frames to save power and heat. Unlimited still follows display sync."};updates.AddChild(_frameCap);
+        HighlightSlider(_frameCap,_frameCapLabel);
         _frameCap.ValueChanged+=_=>{_frameCapLabel.Text=FrameCapText(FrameCap);SettingsChanged?.Invoke();};
-        updates.AddChild(new Control {CustomMinimumSize=new(0,8)});
-        Section(updates,"Game updates");
+        updates.AddChild(new Control {CustomMinimumSize=new(0,4)});
+        SettingsHeading(updates,"Game updates",(icon,at)=>
+        {
+            icon.DrawArc(at,9,-1.5f*Mathf.Pi,.15f,28,StudioTheme.Butter,2.5f,true);
+            icon.DrawPolyline([at+new Vector2(4,-2),at+new Vector2(9,3),at+new Vector2(13,-3)],StudioTheme.Butter,2.5f,true);
+        });
         _automaticUpdates=new ArcadeToggle {Name="AutomaticUpdates",Text="Check automatically",CustomMinimumSize=new(0,56),ButtonPressed=true};updates.AddChild(_automaticUpdates);
         _automaticUpdates.Toggled+=_=>SettingsChanged?.Invoke();
         _settingsUpdates=BuildUpdateControls(updates,"");
         var back=StudioTheme.Button(box,"Back",()=>BackRequested?.Invoke());back.Name="SettingsBack";back.CustomMinimumSize=new(220,52);back.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;
         RegisterNavigation("Settings",[],[back],Choices(player),Choices(updates));
+    }
+
+    private static void SettingsHeading(Node parent,string title,Action<Control,Vector2> paint)
+    {
+        var row=StudioTheme.Row(parent,10);
+        var icon=new Control {CustomMinimumSize=new(26,26),MouseFilter=MouseFilterEnum.Ignore};
+        row.AddChild(icon);
+        icon.Draw+=()=>paint(icon,icon.Size*.5f);
+        Section(row,title);
+    }
+
+    private static void HighlightSlider(HSlider slider,Label label)
+    {
+        void Highlight()=>label.AddThemeColorOverride("font_color",slider.HasFocus()?StudioTheme.Butter:StudioTheme.CreamSoft);
+        slider.FocusEntered+=Highlight;
+        slider.FocusExited+=Highlight;
     }
 
     private sealed record UpdateControls(Label Status,Button Check,Button Install);

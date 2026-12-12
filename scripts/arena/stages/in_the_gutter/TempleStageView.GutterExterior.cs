@@ -132,7 +132,12 @@ public partial class TempleStageView
         Box(bank,new(-.18f,.87f,.29f),new(1.38f,1.66f,2.28f),brick,.13f);
         Box(bank,new(-.17f,1.77f,.29f),new(1.69f,.20f,2.53f),patina,.09f);
         Box(bank,new(-.18f,1.94f,.32f),new(1.38f,.20f,2.2f),patina,.07f);
-        Box(bank,new(.54f,.92f,.62f),new(.06f,.51f,.50f),Glow(new("ceb689"),.57f),.012f);
+        var windows=NightGlass(new("5b736f"),new("ffc284"),1.22f);
+        Box(bank,new(.54f,.92f,.62f),new(.06f,.51f,.50f),windows,.012f);
+        Box(bank,new(-.18f,.98f,1.44f),new(1.08f,.73f,.10f),patina,.046f);
+        for(int pane=-1;pane<=1;pane++)
+            Box(bank,new(-.18f+pane*.31f,.98f,1.50f),new(.24f,.53f,.04f),windows,.019f);
+        NightPool(bank,"LockkeeperWindowLight",new(-.18f,1.01f,1.93f),.92f,2.68f);
         Box(bank,new(-.05f,.36f,-1.48f),new(1.12f,.48f,.81f),patina,.10f);
         Box(bank,new(.01f,.65f,-1.48f),new(1.18f,.16f,.85f),coping,.06f);
         foreach(float z in new[]{-1.9f,1.9f})

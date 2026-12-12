@@ -4,7 +4,6 @@ namespace BlastCircuit.Arena.Models;
 
 public partial class BomberModel
 {
-    private static readonly Vector3 GloveCenter = new(0, -.22f, .05f);
     private Transform3D _ghostHostHead;
     private float _ghostHostScale = 1;
     private float _ghostGripFloor;
@@ -86,7 +85,6 @@ public partial class BomberModel
         _rightArm.Position = new(.25f, .68f, 0);
         _leftArm.Rotation = new(-.7f + hover * .13f, 0, -.77f);
         _rightArm.Rotation = new(-.7f - hover * .13f, 0, .77f);
-        _leftArm.Scale = _rightArm.Scale = Vector3.One;
         if (grip > 0)
         {
             var helmet = arena.GlobalTransform * _ghostHostHead;
@@ -117,13 +115,13 @@ public partial class BomberModel
 
     private void GripArm(Node3D arm, Vector3 contact, float blend)
     {
-        Vector3 reach = _upperParts.ToLocal(contact) - arm.Position;
+        var target = _upperParts.ToLocal(contact);
+        Vector3 reach = target - arm.Position;
         float length = reach.Length();
         if (length < .001f) return;
-        float stretch = Mathf.Clamp(Mathf.Sqrt(Mathf.Max(0, length * length - GloveCenter.Z * GloveCenter.Z)) / -GloveCenter.Y, .8f, 1.8f);
-        Vector3 armScale = new(1, stretch, 1);
-        Quaternion grip = new((GloveCenter * armScale).Normalized(), reach / length);
+        var start = arm.Transform * GloveCenter;
+        Quaternion grip = new(GloveCenter.Normalized(), reach / length);
         arm.Quaternion = arm.Quaternion.Slerp(grip, blend);
-        arm.Scale = Vector3.One.Lerp(armScale, blend);
+        arm.Position += start.Lerp(target, blend) - arm.Transform * GloveCenter;
     }
 }

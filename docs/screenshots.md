@@ -160,3 +160,11 @@ The [Courtyard editor](images/release-0590/forge-courtyard.png) is the unedited
 
 The [local Match Setup](images/release-0590/local-match-setup.png) viewport is
 from PR #223 at `32e3d0a`. The windowed roster journey passed 53 assertions.
+
+## v0.60.0 arena lighting
+
+[Top Rules at Night](images/release-0600/top-rules-night.png) is the unedited
+1280×800 Practice viewport from PR #225's windowed `stage-lighting` run on
+December 11. The Linux Vulkan run used the lighting changes on top of
+`3ad3c5b` before commit `06389e4`. The Forge and Match Setup images in the
+changelog come from the [earlier candidate](#v0590-forge-editor).

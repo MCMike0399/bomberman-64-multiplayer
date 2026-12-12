@@ -1,6 +1,7 @@
 using Godot;
 namespace BlastCircuit.InputDevices;
 
+public enum MenuAction { Select, Dial, Slide }
 public enum ControllerFamily { Keyboard, Xbox, Nintendo, PlayStation, Generic }
 
 /// <summary>Canonical positions provide device labels; action choices follow each controller family.</summary>
@@ -37,11 +38,17 @@ public static class ControllerProfile
             ControllerFamily.Xbox=>left?"LT":"RT",_=>left?"L trigger":"R trigger"
         };
     }
-    public static string Menu(ControllerFamily family,bool columns=false)
+    public static string Menu(ControllerFamily family,bool columns=false,MenuAction action=MenuAction.Select)
     {
-        if(family==ControllerFamily.Keyboard)return "WASD / ARROWS  SELECT   TAB  NEXT   ENTER  CONFIRM   ESC  BACK";
-        string panels=columns?$"   {ButtonName(family,JoyButton.LeftShoulder)} / {ButtonName(family,JoyButton.RightShoulder)}  PANEL":"";
-        return $"STICK / D-PAD  SELECT   {ButtonName(family,ConfirmButton(family))}  CONFIRM   {ButtonName(family,CancelButton(family))}  BACK{panels}   {ButtonName(family,JoyButton.Start)}  PRIMARY";
+        bool keyboard=family==ControllerFamily.Keyboard;
+        string move=keyboard?"WASD / ARROWS":"STICK / D-PAD";
+        string adjust=action==MenuAction.Select?"":keyboard?"   A / D  ADJUST":"   Left / Right  ADJUST";
+        string next=keyboard?"   TAB  NEXT":"";
+        string confirm=action==MenuAction.Slide?"":keyboard?"   ENTER  CONFIRM":$"   {ButtonName(family,ConfirmButton(family))}  CONFIRM";
+        string back=keyboard?"ESC":ButtonName(family,CancelButton(family));
+        string panels=columns&&!keyboard?$"   {ButtonName(family,JoyButton.LeftShoulder)} / {ButtonName(family,JoyButton.RightShoulder)}  PANEL":"";
+        string primary=keyboard?"":$"   {ButtonName(family,JoyButton.Start)}  PRIMARY";
+        return $"{move}  SELECT{adjust}{next}{confirm}   {back}  BACK{panels}{primary}";
     }
     public static string ButtonName(ControllerFamily family,JoyButton button)
     {

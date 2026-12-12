@@ -28,10 +28,11 @@ class DesktopValidationTests(unittest.TestCase):
                     self.assertTrue(all(isinstance(case, str) for case in cases))
 
     def test_mac_tour_parts_cover_every_tour_once_in_order(self):
-        for pr, slots in [(True, 2), (False, 3)]:
+        for pr in (True, False):
             parts = validation.mac_ci_parts(pull_request=pr)
             with self.subTest(pull_request=pr):
-                self.assertEqual(slots, len(parts))
+                self.assertEqual(3, len(parts))
+                self.assertFalse(any("tour-21" in shard and "menu-preview" in shard for shard in parts.values()))
                 cases = [case for shard in parts.values() for case in shard]
                 expected = [*validation.HEADLESS, *validation.SHARDED_GRAPHICAL]
                 if pr:

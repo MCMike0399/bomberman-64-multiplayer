@@ -306,7 +306,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.temp) || '' }}
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: ${{ runner.environment == 'self-hosted' && '10.0.405' || '10.0.x' }}
       - name: Fetch pinned private dependency
         env:
           KERNEL_REPOSITORY: ${{ secrets.KERNEL_REPOSITORY }}
@@ -315,6 +315,13 @@ jobs:
           GITHUB_METADATA_TOKEN: ${{ github.token }}
         run: python3 tools/ci/bootstrap_kernel.py
       - run: python3 tools/ci/install_godot.py --destination "$RUNNER_TEMP/godot" --templates
+      - name: Use the editor's verified Godot packages in the disposable guest
+        if: runner.environment == 'self-hosted'
+        shell: bash
+        run: |
+          sdk=$(find "$RUNNER_TEMP/godot" -name 'Godot.NET.Sdk.*.nupkg' -print)
+          test -f "$sdk"
+          dotnet nuget add source "$(dirname "$sdk")" --name pinned-godot
       - name: Identify controller toolchain
         id: controller-toolchain
         run: echo "sdk=$(xcrun --show-sdk-version)" >> "$GITHUB_OUTPUT"
@@ -374,7 +381,7 @@ jobs:
     needs: [package, scope]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
     runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-ready == 'true' && format('blast-divemac-startup-gate-{0}', github.run_id) || 'macos-15' }}
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -407,10 +414,20 @@ jobs:
           retention-days: 14
           if-no-files-found: warn
 
+      - name: Prepare the Python tool cache in the disposable DiveMac guest
+        if: runner.environment == 'self-hosted'
+        run: sudo -n install -d -m 0755 -o "$(id -un)" /Users/runner/hostedtoolcache
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.13'
+      - name: Verify both replays and every arena from the downloaded DMG
+        uses: ./.github/actions/native-contracts
+        with:
+          target: macos-arm64
+
   update-gate:
     name: 'Release gate: update from published'
-    # After the startup gate, not beside it: hosted macOS runs five jobs at once, and the long
-    # regression parts, crossplay and replay lanes now become ready at the same moment.
+    # Reuse the startup slot so three regressions and Quick Play can run alongside it.
     needs: [scope, package, startup-gate]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
     runs-on: ${{ needs.scope.outputs.already-published == 'true' && 'ubuntu-24.04' || 'macos-15' }}
@@ -897,7 +914,7 @@ jobs:
         env:
           DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.temp) || '' }}
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: ${{ runner.environment == 'self-hosted' && '10.0.405' || '10.0.x' }}
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-macos-arm64-ad-hoc
@@ -970,7 +987,6 @@ jobs:
           name: Blast-Circuit-macos-arm64-regression-tours-1
           path: artifacts/tours-1
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: github.event_name != 'pull_request'
         with:
           name: Blast-Circuit-macos-arm64-regression-tours-2
           path: artifacts/tours-2
@@ -1003,8 +1019,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-x64","linux-x64"]' || '["windows-x64","linux-x64","macos-arm64"]') }}
-    runs-on: ${{ matrix.target == 'windows-x64' && 'windows-2025' || matrix.target == 'linux-x64' && 'ubuntu-24.04' || 'macos-15' }}
+        target: [windows-x64, linux-x64]
+    runs-on: ${{ matrix.target == 'windows-x64' && 'windows-2025' || 'ubuntu-24.04' }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -1012,10 +1028,9 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: ${{ matrix.target == 'macos-arm64' && 'Blast-Circuit-macos-arm64-ad-hoc' || format('Blast-Circuit-{0}', matrix.target) }}
+          name: ${{ format('Blast-Circuit-{0}', matrix.target) }}
           path: artifacts
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
-        if: runner.os != 'macOS'
         with:
           name: Blast-Circuit-${{ matrix.target }}-download
           path: artifacts
@@ -1027,7 +1042,11 @@ jobs:
 
   native-cohort:
     name: Exact observable replay and captured-input equality
-    needs: native-contracts
+    needs: [native-contracts, startup-gate]
+    # PRs capture Mac inputs in package. Main captures them on the startup desktop.
+    if: >-
+      !cancelled() && needs.native-contracts.result == 'success' &&
+      (github.event_name == 'pull_request' || needs.startup-gate.result == 'success')
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

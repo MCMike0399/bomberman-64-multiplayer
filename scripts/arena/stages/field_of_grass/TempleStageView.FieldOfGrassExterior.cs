@@ -116,6 +116,33 @@ public partial class TempleStageView
         float ground=HollowLandscapeHeight(x,z);
         Butterfly(_scenery,new(x,ground,z),.71f,new("b29869"),.4f,1.4f);
         Butterfly(_scenery,new(x-.47f,ground,z+1.23f),.57f,new("a89574"),2.9f,1.25f);
+
+        BuildFireflies(new(-2.55f,HollowLandscapeHeight(-2.55f,12.8f)+1.14f,12.8f),
+            new(Width+2.34f,HollowLandscapeHeight(Width+2.34f,11.2f)+.98f,11.2f));
+
+        var wool=_art.Color(new("f7eed8"),.94f);
+        var hoof=_art.Color(new("53454a"),.88f);
+        foreach(var (sx,sz,yaw,size) in new[]{(-1.80f,13.5f,.82f,1f),(-1.29f,15.30f,-.87f,.77f)})
+        {
+            var sheep=Prop(_scenery,"GrazingSheep",new(sx,HollowLandscapeHeight(sx,sz),sz),yaw,size);
+            foreach(int side in new[]{-1,1})
+            {
+                foreach(float foot in new[]{-.34f,.34f})
+                    Bead(sheep,new(side*.22f,.19f,foot),new(.17f,.55f,.18f),hoof);
+                Bead(sheep,new(0,.66f,side*.28f),new(.92f,.85f,.86f),wool);
+            }
+            Bead(sheep,new(0,.68f,0),new(1.04f,.95f,.86f),wool);
+            var neck=Prop(sheep,"GrazingHead",new(0,.67f,.48f));
+            Bead(neck,new(0,.01f,.30f),new(.54f,.52f,.62f),hoof);
+            Bead(neck,new(0,.25f,.25f),new(.57f,.28f,.45f),wool);
+            foreach(int side in new[]{-1,1})
+            {
+                Bead(neck,new(side*.31f,.12f,.21f),new(.32f,.14f,.18f),hoof);
+                Bead(neck,new(side*.15f,.056f,.546f),Vector3.One*.07f,wool);
+            }
+            _sceneryMotion.Add(t=>neck.Basis=PresentationMath.Rotation(new(
+                .94f-.97f*Mathf.SmoothStep(.40f,.94f,PresentationMath.Sin(t*.72f+sz*2)),.24f*PresentationMath.Sin(t*.85f),0)));
+        }
     }
 
     private void BuildHollowStile()

@@ -332,6 +332,9 @@ void fragment(){
         PresentationMath.Orient(boom,new(0,0,-.37f));
         PresentationMath.Orient(Box(quay,new(-.97f,2.19f,0),new(.14f,1.53f,.17f),timber,.018f),new(0,0,-.55f));
         Box(quay,new(-2.04f,2.68f,0),new(.19f,.35f,.32f),brass,.04f);
+        Box(quay,new(-.61f,1.52f,-.22f),new(.30f,.46f,.23f),_greedyHouseWindows!,.044f);
+        Box(quay,new(-.61f,1.78f,-.22f),new(.40f,.08f,.33f),brass,.025f);
+        NightPool(quay,"HoistWorkLight",new(-.61f,1.53f,-.55f),1.02f,3.6f);
         _greedyHoistLine=Box(quay,new(-2.04f,1.87f,0),new(.035f,1.48f,.035f),timber);
         _greedyHoistLoad=Prop(quay,"TreasuryCraneCargo",new(-2.04f,.96f,0));
         Box(_greedyHoistLoad,new(0,.16f,0),new(.15f,.24f,.14f),brass,.026f);
@@ -341,6 +344,24 @@ void fragment(){
         var barge=Prop(_greedyExterior!,"TreasuryCargoBarge",new(Width+4.0f,GreedyMoatHeight,Depth*.49f),.14f);
         Box(barge,new(0,-.10f,0),new(1.3f,.37f,2.8f),timber,.17f);
         Box(barge,new(0,.10f,0),new(1.27f,.07f,2.52f),brass,.045f);
+        _greedyFloats.Add((barge,barge.Position,1.4f));
+        var canvas=_art.Color(new("edcc91"),.87f);
+        var madder=_art.Color(new("9b4346"),.83f);
+        var lamp=Prop(barge,"CanopyLamp",new(0,1.04f,.07f));
+        Box(lamp,new(0,.24f,0),new(.055f,.39f,.055f),brass);
+        Bead(lamp,Vector3.Zero,new(.32f,.43f,.32f),_greedyHouseWindows!);
+        Box(lamp,new(0,.19f,0),new(.32f,.07f,.32f),brass,.028f);
+        NightPool(lamp,"BargeCargoLight",new(0,.02f,.22f),.78f,2.24f);
+        foreach(int side in new[]{-1,1})
+        {
+            foreach(float z in new[]{-1.03f,-.02f})
+                Box(barge,new(side*.54f,.65f,z),new(.055f,1.13f,.055f),timber);
+            for(int i=0;i<5;i++)
+            {
+                var stripe=Box(barge,new(side*.34f,1.24f,-1.10f+i*.282f),new(.75f,.082f,.28f),i%2==0?madder:canvas,.018f);
+                PresentationMath.Orient(stripe,new(0,0,-side*.34f));
+            }
+        }
         foreach(float z in new[]{-.56f,.43f})
         {
             Box(barge,new(0,.38f,z),new(.81f,.47f,.63f),_greedyMaterials[1],.06f);

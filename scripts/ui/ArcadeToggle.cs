@@ -31,12 +31,15 @@ public partial class ArcadeToggle : CheckButton
         float radius=TrackHeight/2,left=right-TrackWidth;
         var a=new Vector2(left+radius,y);var b=new Vector2(right-radius,y);
         var on=Disabled?StudioTheme.Line:StudioTheme.Teal;
-        var off=StudioTheme.Sand;
+        var off=StudioTheme.Line;
         Capsule(a,b,radius+1.5f,StudioTheme.Ink);
         Capsule(a,b,radius-1,off.Lerp(on,Mathf.Clamp(_knob,0,1)));
         var knob=a.Lerp(b,Mathf.SmoothStep(0,1,Mathf.Clamp(_knob,0,1)));
         Disc(knob+new Vector2(0,1.5f),radius-3,new Color(StudioTheme.Ink,.35f));
         Disc(knob,radius-3,StudioTheme.Ink);Disc(knob,radius-5,StudioTheme.Paper);
+        if(ButtonPressed)
+            DrawPolyline([knob+new Vector2(-4,0),knob+new Vector2(-1,3),knob+new Vector2(4,-3)],StudioTheme.Ink,2.4f,true);
+        else DrawLine(knob+Vector2.Left*4,knob+Vector2.Right*4,StudioTheme.Ink,2.4f,true);
     }
     private void Disc(Vector2 center,float radius,Color color)=>DrawCircle(center,radius,color,true,-1,true);
     private void Capsule(Vector2 a,Vector2 b,float radius,Color color)
