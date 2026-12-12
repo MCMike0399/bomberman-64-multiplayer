@@ -98,7 +98,7 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
                 // A dead child with no birth token is never considered alive.
                 // Bind its PID so a later launch does not mistake the still-live
                 // launcher for an engine that is currently starting.
-                Atomic(markerPath,marker with{EnginePid=child.Id,EngineIdentity=engineIdentity});
+                await BindEngineAsync(markerPath,marker with{EnginePid=child.Id,EngineIdentity=engineIdentity},ct);
             }
             var exited=child.WaitForExitAsync(ct);
             while(!exited.IsCompleted)
@@ -142,11 +142,17 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         }
         catch(ArgumentException){return null;}catch(InvalidOperationException){return null;}catch(System.ComponentModel.Win32Exception){return null;}
     }
+    // The launcher atomically replaces the initial marker with the engine PID
+    // while the child may still be reading the initial snapshot.
+    internal static FileStream OpenMarkerSnapshot(string path) =>
+        new(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+
     private static Marker? ReadMarker(string path)
     {
         try
         {
-            var marker=JsonSerializer.Deserialize<Marker>(File.ReadAllText(path),Json);
+            using var snapshot=OpenMarkerSnapshot(path);
+            var marker=JsonSerializer.Deserialize<Marker>(snapshot,Json);
             return marker is not null&&Guid.TryParseExact(marker.Token,"N",out _)&&Path.GetFileName(path)=="boot-"+marker.Token+".json"?marker:null;
         }
         catch(IOException){return null;}catch(JsonException){return null;}
@@ -162,15 +168,46 @@ public sealed class WindowsLaunchGuard(string stateDirectory)
         try {using var process=Process.GetProcessById(pid);return DesktopProcessIdentity.Matches(process,identity)&&!process.HasExited;}
         catch(ArgumentException){return false;}catch(InvalidOperationException){return false;}catch(System.ComponentModel.Win32Exception){return false;}
     }
+    // Windows can deny replacement even with delete sharing. Keep the original
+    // marker intact and retry only the rename during the child's brief read.
+    internal static async Task BindEngineAsync<T>(string path,T value,CancellationToken ct)
+    {
+        string temp=WriteTemp(path,value);
+        try
+        {
+            var elapsed=Stopwatch.StartNew();
+            while(true)
+            {
+                ct.ThrowIfCancellationRequested();
+                try {File.Move(temp,path,true);return;}
+                catch(Exception error) when(OperatingSystem.IsWindows() &&
+                    error is IOException or UnauthorizedAccessException &&
+                    (error.HResult & 0xffff) is 5 or 32 or 33 &&
+                    elapsed.Elapsed<TimeSpan.FromSeconds(1))
+                {
+                    await Task.Delay(20,ct);
+                }
+            }
+        }
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
     private static void Atomic<T>(string path,T value)
+    {
+        string temp=WriteTemp(path,value);
+        try {File.Move(temp,path,true);}
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    private static string WriteTemp<T>(string path,T value)
     {
         string temp=path+".tmp-"+Guid.NewGuid().ToString("N");
         try
         {
-            using(var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None))
-            {byte[] data=JsonSerializer.SerializeToUtf8Bytes(value,Json);stream.Write(data);stream.Flush(true);}
-            File.Move(temp,path,true);
+            using var stream=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None);
+            byte[] data=JsonSerializer.SerializeToUtf8Bytes(value,Json);
+            stream.Write(data);
+            stream.Flush(true);
+            return temp;
         }
-        finally{if(File.Exists(temp))File.Delete(temp);}
+        catch {if(File.Exists(temp))File.Delete(temp);throw;}
     }
 }
