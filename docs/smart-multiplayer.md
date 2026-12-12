@@ -111,7 +111,39 @@ unordered snapshot channel with zero retransmissions. Complete native frames
 are optionally Brotli-compressed, capped at 16 KiB on the channel and 128 KiB
 when decoded. A frame that cannot fit uses WSS. A stage-readiness barrier holds
 at most one pending snapshot until its stage arrives. Input/action transitions
-remain reliable and sequenced; there is no movement prediction or rollback.
+remain reliable and sequenced. The default client displays authoritative
+snapshots without rollback. The [experimental movement preview](architecture.md#motion-and-presentation)
+only affects presentation.
+
+### Input and relay timing
+
+Both lobby registrations request 100 kernel passes per second so relay
+packets and probes can be forwarded between simulation ticks. This adds
+timer wakeups. The simulation still runs at 30 Hz and snapshots at 15 Hz.
+
+Quick Play and dedicated private matches share the same socket writer. A
+direction or button change can use the next 30 Hz input slot immediately.
+The writer skips one subsequent unchanged sample to stay within budget.
+Queued button transitions always take priority over skipping a repeat.
+A reconnect starts a fresh budget and input sequence. The new connection
+discards any taps captured during backoff. A game frame sampled under the
+old connection cannot publish into its replacement.
+
+Player-hosted matches still sample inputs on the peer simulation clock.
+Relayed frames wake the socket writer as soon as they are queued, including
+the return snapshot. Wakeups may merge. The reliable queue preserves order,
+and the snapshot queue keeps the latest state per recipient. Direct WebRTC
+still bypasses the socket. The host reuses its serialized snapshot for the
+selected route.
+
+A faster route can deliver a release before an earlier press. When the guest
+switches routes, it sends up to six recent input samples from the last
+200 ms in order before the new one. The host ignores duplicate sequences.
+This bounds extra traffic and covers short handoffs within the host
+qualification window. It cannot recover an arbitrarily long gap.
+
+Use the [input latency probe](server-performance.md#input-feedback-on-loopback)
+to distinguish sender delay from the wait for an authoritative response.
 
 The authority relay allowance scales with connected recipients (2 MiB of decoded
 messages per recipient per second, at most seven), because the host sends a copy

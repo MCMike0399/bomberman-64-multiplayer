@@ -11,7 +11,7 @@ public static class LobbyGames
 
     internal static GameRules Rules { get; } = new()
     {
-        MinPlayers = 2, MaxPlayers = 8, TickRate = LocalMatch.TickRate,
+        MinPlayers = 2, MaxPlayers = 8, TickRate = LocalMatch.TickRate, MinimumStepRate = 100,
         StartCountdown = TimeSpan.FromSeconds(3), MaxMatchDuration = TimeSpan.FromHours(6),
         AllowJoinInProgress = true, ReconnectGrace = TimeSpan.FromSeconds(15),
         ResultsLinger = TimeSpan.FromSeconds(8), MaxInboundMessagesPerSecond = 240, MaxMessageBytes = 131072,

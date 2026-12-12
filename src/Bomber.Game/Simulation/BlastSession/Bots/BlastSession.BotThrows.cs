@@ -30,7 +30,7 @@ public sealed partial class BlastSession
             if(bot.CarryingPlayerId is not null){bot.Input=default;return true;} // release: throw the held body
             if(bot.CarryingBombId is null)return false;
             // Something put a bomb in our hands (a pickup during creation); throw it sensibly.
-            m.ThrowPhase=BotThrowPhase.Cook;m.ThrowTarget=null;m.ThrowPumps=0;m.ThrowChargedTick=-1;m.ThrowLastFuse=-1;
+            m.ThrowPhase=BotThrowPhase.Cook;m.ThrowTarget=null;m.ThrowFlightSeconds=.9f;m.ThrowPumps=0;m.ThrowChargedTick=-1;m.ThrowLastFuse=-1;
         }
         var bomb=BotCarriedBomb(bot);
         if(m.ThrowPhase==BotThrowPhase.Create)
@@ -118,10 +118,10 @@ public sealed partial class BlastSession
         // Charging and cooking plant the thrower with a bomb in hand; nothing may be due
         // to burst nearby for that whole setup, or it chains the held bomb.
         if(!BotLaunchClear(bot,null,setup+ThrowHoldSeconds))return false;
-        BlastPlayer? target=null;float best=0;
+        BlastPlayer? target=null;float best=0,flightSeconds=0;
         foreach(var r in _players.Values)
         {
-            if(r.Id==bot.Id||!r.Alive||r.Ghost||r.CarriedById is not null)continue;
+            if(!IsRival(bot.Id,r)||!r.Alive||r.Ghost||r.CarriedById is not null)continue;
             float dx=r.X-bot.X,dz=r.Z-bot.Z,distance=MathF.Sqrt(dx*dx+dz*dz);
             if(distance<ThrowMinDistance||distance>ThrowMaxDistance||Math.Abs(r.Y-bot.Y)>3)continue;
             // One lob at a time per target: several CPUs piling throws onto one downed player
@@ -134,20 +134,23 @@ public sealed partial class BlastSession
             bool awkward=Math.Abs(r.Y-bot.Y)>=.9f||BlastGeometry.Occluded(_stage,_softBlocks,bot.X,bot.Y+.8f,bot.Z,r.X,r.Y+.8f,r.Z);
             bool detour=due&&(_aiNeedsBreach||_aiPursuitStart>distance*1.5f+2);
             if(!down&&!awkward&&!detour)continue;
-            var point=BotThrowPoint(bot,r,setup,true);
-            if(!BotThrowLanding(bot,pumps,point.X,point.Y,out float lx,out float ly,out float lz,out _))continue;
+            float ahead=(setup+.75f+distance*.03f)*_aiProfile.ThrowLead;
+            var point=new Vector2(r.X,r.Z);
+            if(r.StunTimer<=0&&_aiSightings.TryGetValue(r.Id,out var seen))
+                point+=new Vector2(seen.VX,seen.VZ)*ahead;
+            if(!BotThrowLanding(bot,pumps,point.X,point.Y,out float lx,out float ly,out float lz,out float seconds))continue;
             if(Dist2(lx,lz,point.X,point.Y)>ThrowLandingTolerance*ThrowLandingTolerance)continue;
             float radius=BotThrowRadius(bot,pumps);
             if(BlastGeometry.ThreatensPlayer(_stage,_softBlocks,lx,ly,lz,radius,bot.X,bot.Y,bot.Z,.6f,bot.HasRed))continue;
             if(!BlastGeometry.IncludesPlayerCenterline(_stage,_softBlocks,lx,ly,lz,radius,r.X,r.Y,r.Z,bot.HasRed))continue;
             float value=1+(down?1.5f:0)+(awkward?1:0)+(detour?1:0)-distance*.05f;
-            if(value>best){best=value;target=r;}
+            if(value>best){best=value;target=r;flightSeconds=seconds;}
         }
         if(target is null)return false;
         // One deterministic draw per opportunity (from visible state, so replays match); a
         // declined chance waits before the next look instead of retrying every decision.
         if(BotHash(bot,7)%100>=(int)(Math.Min(1,best*_aiProfile.ThrowChance)*100)){m.NextThrowAt=_roundTimer+ThrowRetrySeconds;return false;}
-        m.ThrowPhase=BotThrowPhase.Create;m.ThrowTarget=target.Id;m.ThrowPumps=pumps;m.ThrowStarted=_tickCount;
+        m.ThrowPhase=BotThrowPhase.Create;m.ThrowTarget=target.Id;m.ThrowFlightSeconds=flightSeconds;m.ThrowPumps=pumps;m.ThrowStarted=_tickCount;
         m.ThrowChargedTick=-1;m.ThrowLastFuse=-1;
         // Per-throw aim error: a fixed offset, so the bot does not chase its own noise.
         float angle=BotHash(bot,11)%360*MathF.PI/180,size=BotHash(bot,13)%1000/1000f*_aiProfile.ThrowAimError;
@@ -169,7 +172,7 @@ public sealed partial class BlastSession
         }
         hasTarget=target is not null;
         if(target is null)return new(bot.X+bot.FacingX*6,bot.Z+bot.FacingZ*6);
-        var point=BotThrowPoint(bot,target,0,false)+new Vector2(m.ThrowErrorX,m.ThrowErrorZ);
+        var point=BotThrowPoint(target,m.ThrowFlightSeconds)+new Vector2(m.ThrowErrorX,m.ThrowErrorZ);
         if(BotThrowLanding(bot,bomb.Pumps,point.X,point.Y,out _,out _,out _,out float seconds))m.ThrowFlightSeconds=seconds;
         return point;
     }
@@ -216,15 +219,17 @@ public sealed partial class BlastSession
         return new(bot.X+dx*BombThrowRules.MaxAimRange,bot.Z+dz*BombThrowRules.MaxAimRange);
     }
 
-    /// <summary>Where to land: the rival's position led along its visible walking, for the
-    /// remaining setup and the flight, scaled by how well this level anticipates.</summary>
-    private Vector2 BotThrowPoint(BlastPlayer bot,BlastPlayer rival,float setup,bool planning)
+    // During the windup, refine the lead with the last projected flight time.
+    // A steady course deserves a longer lead than a sudden sidestep.
+    private Vector2 BotThrowPoint(BlastPlayer rival,float seconds)
     {
-        float dx=rival.X-bot.X,dz=rival.Z-bot.Z,flight=.75f+MathF.Sqrt(dx*dx+dz*dz)*.03f;
-        float vx=0,vz=0;
-        if(_aiSightings.TryGetValue(rival.Id,out var seen)&&rival.StunTimer<=0){vx=seen.VX;vz=seen.VZ;}
-        float ahead=(setup+flight)*_aiProfile.ThrowLead;
-        return new(rival.X+vx*ahead,rival.Z+vz*ahead);
+        var point=new Vector2(rival.X,rival.Z);
+        if(rival.StunTimer>0||!_aiSightings.TryGetValue(rival.Id,out var seen))return point;
+        var lead=point+new Vector2(seen.HeadingX,seen.HeadingZ)*(seconds*_aiProfile.ThrowLead);
+        if(lead.X<0||lead.Y<0||lead.X>=_stage.Width||lead.Y>=_stage.Height||_softBlocks.IsAlive((int)lead.X,(int)lead.Y)||
+            !_stage.AtHeight((int)lead.X,(int)lead.Y,rival.Y).IsPassable||
+            BlastGeometry.Occluded(_stage,_softBlocks,rival.X,rival.Y+.35f,rival.Z,lead.X,rival.Y+.35f,lead.Y))return point;
+        return lead;
     }
 
     private float BotThrowRadius(BlastPlayer bot,int pumps) =>

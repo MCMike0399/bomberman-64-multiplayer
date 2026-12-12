@@ -150,11 +150,11 @@ public partial class TempleStageView
         _greedyReservoirClock+=delta;
         foreach(var(node,rest,phase) in _greedyFloats)
             node.Position=rest+Vector3.Up*(PresentationMath.Sin(_greedyReservoirClock*.65f+phase)*.045f);
-        _greedySluicePaint?.SetShaderParameter("water_clock",_greedyReservoirClock);
+        _greedySluicePaint?.SetShaderParameter(Uniform.WaterClock,_greedyReservoirClock);
         if(_greedyMoat?.MaterialOverride is ShaderMaterial water)
-            water.SetShaderParameter("reservoir_clock",_greedyReservoirClock);
+            water.SetShaderParameter(Uniform.ReservoirClock,_greedyReservoirClock);
         if(GraphicsQuality.Current!=GraphicsPreset.Low)
-            _greedyRacePaint?.SetShaderParameter("race_clock",_greedyReservoirClock);
+            _greedyRacePaint?.SetShaderParameter(Uniform.RaceClock,_greedyReservoirClock);
         if(_greedyHoistLine is null||_greedyHoistLoad is null)return;
         float lift=GraphicsQuality.Current==GraphicsPreset.Low?0:.46f*(1-PresentationMath.Sin(_greedyReservoirClock*.67f));
         _greedyHoistLine.Position=new(-2.04f,1.87f-lift*.5f,0);

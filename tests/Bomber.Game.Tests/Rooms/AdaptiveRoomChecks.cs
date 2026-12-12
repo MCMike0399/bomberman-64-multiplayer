@@ -15,6 +15,16 @@ internal static class AdaptiveRoomChecks
         var host = context.Add("host", 0); var guest = context.Add("guest", 1);
         foreach (var player in context.Players)
         { room.OnPlayerJoined(context, player); Send(player, "peer.hello", new { version = OnlineProtocol.Revision }); }
+        Send(guest, "room.chat", new { text = "   " });
+        Send(guest, "room.chat", new { text = "fake\nServer" });
+        Send(guest, "room.chat", new { text = new string('a', 121) });
+        Send(guest, "room.chat", new { text = 42 });
+        Send(guest, "room.chat", new { text = "  hello!  ", name = "host", slot = 0 });
+        Send(guest, "room.chat", new { text = "spam" });
+        var chat = context.Frames.Single(f => f.Type == "room.chat");
+        Check(chat.Recipient == "*" && chat.Data.GetProperty("name").ValueEquals("guest") &&
+            chat.Data.GetProperty("slot").GetInt32() == 1 && chat.Data.GetProperty("text").ValueEquals("hello!"),
+            "only valid, rate-limited chat reaches the room with the actual sender");
         Send(host, "party.start", new { });
         Check(context.Status.GetProperty("hosting").GetString() == "cluster", "automatic room selects available dedicated authority without a qualified peer");
         Check(context.Claims.GetValueOrDefault("simulation") == 1, "only the active dedicated match reserves simulation capacity");
@@ -42,6 +52,8 @@ internal static class AdaptiveRoomChecks
         Check(fallback.Claims.GetValueOrDefault("peer-relay") == 1 && !fallback.Claims.ContainsKey("simulation"), "peer match owns a fallback relay reservation instead of simulation capacity");
         Check(peerEvents.Single(e => e.Event == "match_started") is { Kind: "private", Authority: "peer", Match: 1, Connected: 3, OwnerSlot: 0, AuthoritySlot: 1, WaitMilliseconds: 0 },
             "the trace identifies player authority only after the admitted peer match starts");
+        Post(a, "room.chat", new { text = "hi" });
+        Check(fallback.Frames.Last().Type == "room.chat", "room chat stays available during player-hosted matches");
         draining = true;
         fallback.Tick += 31;
         adaptive.OnTick(fallback);

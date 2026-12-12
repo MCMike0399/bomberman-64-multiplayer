@@ -21,7 +21,7 @@ public partial class TempleStageView
         _shipLife.Add(t=>
         {
             breakers.Position=surfRest+ShoalTravel(t);
-            if(scenery.Visible)surf.SetShaderParameter("swell_clock",t);
+            if(scenery.Visible)surf.SetShaderParameter(Uniform.SwellClock,t);
         });
     }
 
@@ -37,7 +37,7 @@ public partial class TempleStageView
         _shipLife.Add(t=>
         {
             if(!lanes.Visible)return;
-            wake.SetShaderParameter("wake_clock",t);
+            wake.SetShaderParameter(Uniform.WakeClock,t);
             steamer(t);sloop(t);
         });
     }

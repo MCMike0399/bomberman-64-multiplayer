@@ -21,7 +21,14 @@ internal sealed class MessageBuffer
             if (_messages.Count == Capacity)
             {
                 var expendable = _messages.First;
-                while (expendable is not null && StateKey(expendable.Value) is null) expendable = expendable.Next;
+                while (expendable is not null && !expendable.Value.GetProperty("t").ValueEquals("room.chat"))
+                    expendable = expendable.Next;
+                if (expendable is null && message.GetProperty("t").ValueEquals("room.chat")) return;
+                if (expendable is null)
+                {
+                    expendable = _messages.First;
+                    while (expendable is not null && StateKey(expendable.Value) is null) expendable = expendable.Next;
+                }
                 if (expendable is not null) _messages.Remove(expendable);
                 else { if (stateKey is null) _overflowed = true; return; }
             }

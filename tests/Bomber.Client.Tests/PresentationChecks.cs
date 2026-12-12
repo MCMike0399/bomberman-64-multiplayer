@@ -25,6 +25,15 @@ static class PresentationChecks
         check(retained.Single().GetProperty("kind").GetString()=="pump","Presentation event payload survives transport document disposal");
 
         using var capture=new NetworkSession.AuthorityEventCapture(State(5,5),_=>{});
+        var busyRoom = new MessageBuffer();
+        busyRoom.Add(JsonSerializer.SerializeToElement(new { t = "party.status" }));
+        busyRoom.Add(JsonSerializer.SerializeToElement(new { t = "state" }));
+        for (int i = 0; i < 200; i++) busyRoom.Add(JsonSerializer.SerializeToElement(new { t = "room.chat", d = i }));
+        var backlog = busyRoom.Drain();
+        check(!busyRoom.Overflowed && backlog[0].GetProperty("t").ValueEquals("party.status") &&
+            backlog[1].GetProperty("t").ValueEquals("state") && backlog.Last().GetProperty("d").GetInt32() == 199,
+            "A backlog drops old chat before displacing gameplay or disconnecting the room");
+
         var coalesced=new MessageBuffer();
         foreach(var state in new[]{State(6,6),State(8,6,7,8),State(8,8),State(8)})
         {

@@ -191,7 +191,7 @@ public partial class TempleStageView
         }
         ProcessSeaSurge(delta);
         ProcessObservatoryBuoy();
-        _seaGlass?.SetShaderParameter("ambient_clock",_seaClock);
+        _seaGlass?.SetShaderParameter(Uniform.AmbientClock,_seaClock);
         if(_graphicsRevision==GraphicsQuality.Revision)return;
         if(_seaGlass is not null)
         {

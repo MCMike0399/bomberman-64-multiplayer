@@ -19,14 +19,14 @@ public partial class TempleStageView
         if(_graphicsRevision!=GraphicsQuality.Revision)ApplyHollowLanternLighting(_lighting);
         foreach(var material in _fieldMaterials)
         {
-            material.SetShaderParameter("ambient_clock",_fieldClock);
+            material.SetShaderParameter(Uniform.AmbientClock,_fieldClock);
             if(_graphicsRevision!=GraphicsQuality.Revision)GraphicsQuality.ApplyShaderDetail(material);
         }
-        _fieldGrassMaterial?.SetShaderParameter("ambient_clock",_fieldClock);
-        _fieldSeedPaint?.SetShaderParameter("ambient_clock",_fieldClock);
+        _fieldGrassMaterial?.SetShaderParameter(Uniform.AmbientClock,_fieldClock);
+        _fieldSeedPaint?.SetShaderParameter(Uniform.AmbientClock,_fieldClock);
         if(WeatherActive&&GraphicsQuality.Current!=GraphicsPreset.Low)
             foreach(var canopy in _woodlandCanopyPaint)
-                canopy.SetShaderParameter("ambient_clock",_fieldClock*.47f);
+                canopy.SetShaderParameter(Uniform.AmbientClock,_fieldClock*.47f);
         _graphicsRevision=GraphicsQuality.Revision;
     }
 

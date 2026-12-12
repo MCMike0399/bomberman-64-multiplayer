@@ -18,11 +18,12 @@ sealed class Fixture : ISessionContext
     public bool IsConnected(string id)=>true;
     public long? LastSequence(string id)=>null;
     public Fixture(StageLayout stage,int bots=8,int seed=64,string difficulty="normal",bool suddenDeath=false,int? startingBombs=null,int roundSeconds=300,bool ghosts=false,
-        int? blockRespawnSeconds=null)
+        int? blockRespawnSeconds=null, Bomber.Game.Matches.TeamRules? teams=null)
     {
         var settings=new Dictionary<string,string> { ["stage"]=stage.Id,["bots"]="0",["wins"]="5",["round-seconds"]=roundSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture),["sudden-death"]=suddenDeath?"on":"off",["ghosts"]=ghosts?"on":"off",["bot-difficulty"]=difficulty };
         if (blockRespawnSeconds is int cooldown)
             settings["block-respawn-seconds"] = cooldown.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        teams?.WriteTo(settings);
         Settings = settings;
         Random=new Random(seed);
         Session=new BlastSession(new GameSessionOptions(LobbyId,GameId,Settings,seed),stage);

@@ -99,11 +99,13 @@ public sealed partial class BlastSession
         return CanPlaceBombAt(p,x,z);
     }
 
+    private bool PrimaryKickTarget(BlastPlayer p,BlastBomb b) =>
+        !b.Exploded&&b.State==BombState.Resting&&Math.Abs(BombY(b)-p.Y)<.6f&&
+        Dist2(b.X,b.Z,p.X,p.Z)<=.9f*.9f&&(b.X-p.X)*p.FacingX+(b.Z-p.Z)*p.FacingZ>=-.05f;
+
     private bool TryPrimaryKick(BlastPlayer p)
     {
-        var bomb=_bombs.Where(b=>!b.Exploded&&b.State==BombState.Resting&&Math.Abs(BombY(b)-p.Y)<.6f&&
-            Dist2(b.X,b.Z,p.X,p.Z)<=.9f*.9f&&
-            (b.X-p.X)*p.FacingX+(b.Z-p.Z)*p.FacingZ>=-.05f)
+        var bomb=_bombs.Where(b=>PrimaryKickTarget(p,b))
             .OrderBy(b=>Dist2(b.X,b.Z,p.X,p.Z)).FirstOrDefault();
         if(bomb is null)return false;
         // A fresh button edge is a deliberate new strike, including a wall stop.

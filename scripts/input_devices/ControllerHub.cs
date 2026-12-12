@@ -140,7 +140,18 @@ public partial class ControllerHub : Node
     {
         RefreshDevices();Bindings=new(humanCount,_devices.Where(d=>d.Mapped).Select(d=>d.Device).ToArray());_inMatch=true;MenuNavigationEnabled=false;RearmControls();
     }
-    public void EndMatch(){StopVibration();_inMatch=false;MenuNavigationEnabled=true;Bindings=null;ClearEdges();}
+    private readonly HashSet<Key> _heldTextKeys = [];
+    public void IgnoreHeldMovementKeys()
+    {
+        foreach (var action in new[] { BindingAction.Up, BindingAction.Down, BindingAction.Left, BindingAction.Right })
+            foreach (var binding in Controls[BindingScheme.Keyboard1, action])
+                if (binding.Source == BindingSource.Key && Input.IsPhysicalKeyPressed((Key)binding.Code))
+                    _heldTextKeys.Add((Key)binding.Code);
+    }
+
+    internal bool GameplayKeyDown(Key key) => !_heldTextKeys.Contains(key) && Input.IsPhysicalKeyPressed(key);
+
+    public void EndMatch(){_heldTextKeys.Clear();StopVibration();_inMatch=false;MenuNavigationEnabled=true;Bindings=null;ClearEdges();}
     public PlayerInput Read(int seat,bool latchedBombCarry=false)
     {
         if(!_focused||!_inMatch||Bindings==null)return default;
@@ -344,6 +355,8 @@ public partial class ControllerHub : Node
     }
     public override void _Input(InputEvent @event)
     {
+        if (@event is InputEventKey { Echo: false } changed)
+            _heldTextKeys.Remove(changed.PhysicalKeycode == Key.None ? changed.Keycode : changed.PhysicalKeycode);
         if(@event is InputEventKey {Pressed:true,Echo:false} key)
         {
             var pressed=ControlDefaults.Key(key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode);

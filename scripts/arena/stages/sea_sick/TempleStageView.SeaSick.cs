@@ -158,8 +158,9 @@ public partial class TempleStageView
         bool qualityChanged=_graphicsRevision!=GraphicsQuality.Revision;
         if(qualityChanged&&_shipTraffic!=null)_shipTraffic.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
         if(WeatherActive){_shipLifeClock+=delta;foreach(var motion in _shipLife)motion(_shipLifeClock);}
-        var inverse=GlobalTransform.AffineInverse();float roll=-GlobalBasis.Z.Y;
-        foreach(var paint in _shipMaterials){paint.SetShaderParameter("ship_inverse",inverse);paint.SetShaderParameter("ship_roll",roll);}
+        using Variant inverse=GlobalTransform.AffineInverse();
+        float roll=-GlobalBasis.Z.Y;
+        foreach(var paint in _shipMaterials){paint.SetShaderParameter(Uniform.ShipInverse,inverse);paint.SetShaderParameter(Uniform.ShipRoll,roll);}
         if(_shipLanternLight!=null)_shipLanternLight.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
         if(_water?.MaterialOverride is ShaderMaterial ocean)
         {
@@ -170,8 +171,8 @@ public partial class TempleStageView
                 if(_lighting is {} look){look.ApplyWater(ocean);ApplyShipLighting(look);}
                 ocean.SetShaderParameter("seabed_height",-4.5f);
             }
-            ocean.SetShaderParameter("ship_inverse",inverse);
-            ocean.SetShaderParameter("ambient_clock",_shipLifeClock);
+            ocean.SetShaderParameter(Uniform.ShipInverse,inverse);
+            ocean.SetShaderParameter(Uniform.AmbientClock,_shipLifeClock);
         }
         if(!qualityChanged)return;
         foreach(var paint in _shipMaterials)GraphicsQuality.ApplyShaderDetail(paint);

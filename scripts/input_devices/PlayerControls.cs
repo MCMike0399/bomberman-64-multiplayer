@@ -21,7 +21,7 @@ public static class PlayerControls
     private static BindingScheme Scheme(int seat)=>seat==0?BindingScheme.Keyboard1:BindingScheme.Keyboard2;
     private static bool IsDown(InputBinding binding)=>binding.Source switch
     {
-        BindingSource.Key=>Input.IsPhysicalKeyPressed((Key)binding.Code),
+        BindingSource.Key=>ControllerHub.Current.GameplayKeyDown((Key)binding.Code),
         BindingSource.Mouse=>Input.IsMouseButtonPressed((MouseButton)binding.Code),
         _=>false
     };

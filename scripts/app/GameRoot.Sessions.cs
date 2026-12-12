@@ -108,7 +108,9 @@ public partial class GameRoot
     private void EnterMatch()
     {
         _router.EnterSession("Match");
-        _postMatchSetup=false;_startAfterSettings=null;_editingRoom=false;ScreenName="Match";_menu.Visible=false;_arena.Visible=true;_hud.Visible=true;GetViewport().GuiReleaseFocus();ShowTutorialHud();
+        _postMatchSetup=false;_startAfterSettings=null;_editingRoom=false;ScreenName="Match";_menu.Visible=false;_arena.Visible=true;_hud.Visible=true;
+        if (!EditingChat) GetViewport().GuiReleaseFocus();
+        ShowTutorialHud();
     }
 
     public void InjectInput(int seat,PlayerInput? input)
@@ -185,6 +187,7 @@ public partial class GameRoot
 
     private void ReleaseSession()
     {
+        ClearChat();
         UpdateRoomMessages(null);
         var old=_session;_session=null;_fixtureInputPublication.Invalidate();_injected.Clear();_postMatchSetup=false;_startAfterSettings=null;
         _tutorialLessonId=null;_trainingSession=false;if(_tutorialHud!=null)_tutorialHud.Visible=false;

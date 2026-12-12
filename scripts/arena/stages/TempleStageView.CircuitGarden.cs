@@ -106,7 +106,7 @@ public partial class TempleStageView
     {
         if(_workshopRaft is null||!WeatherActive)return;
         _workshopClock+=delta;
-        foreach(var paint in _workshopPennants)paint.SetShaderParameter("ambient_clock",_workshopClock);
+        foreach(var paint in _workshopPennants)paint.SetShaderParameter(Uniform.AmbientClock,_workshopClock);
         _workshopRaft.Position=new(_workshopRaft.Position.X,SceneryWaterHeight-.02f+PresentationMath.Sin(_workshopClock*1.3f+1.1f)*.05f,_workshopRaft.Position.Z);
         _workshopRaft.Basis=PresentationMath.Rotation(new(PresentationMath.Sin(_workshopClock*1.1f+1.1f)*.03f,
             -.3f+PresentationMath.Sin(_workshopClock*.25f+1.1f)*.08f,PresentationMath.Sin(_workshopClock*.9f+1.43f)*.05f));

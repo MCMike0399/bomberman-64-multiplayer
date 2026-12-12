@@ -29,7 +29,7 @@ static class AgencyChecks
         Check(wallEscape.BotDeaths==0&&wallEscape.HumanPressureBombs>=6,
             $"Hard CPU survives its Rock Garden escape while pressuring a rival ({wallEscape.BotDeaths} deaths, {wallEscape.HumanPressureBombs} threats)");
 
-        var easyPatrol=AgencyDiagnostics.PressureSweep("easy",true,startingBombs:3);
+        var easyPatrol=AgencyDiagnostics.PressureSweep("easy",AgencyDiagnostics.Patrol.Walk,startingBombs:3);
         Check(easyPatrol.Deaths==0,$"Easy CPU survives all 24 patrol variants after kick recovery (deaths={easyPatrol.Deaths})");
 
         // Up & Down Easy seed 64 shuffled 84 consecutive single-cell reversals beside
@@ -86,9 +86,18 @@ static class AgencyChecks
         // leading its visible movement intercepts it. Prior Medium: p90 12.8s, max 26.1s.
         foreach(string level in new[]{"medium","hard"})
         {
-            var sweep=AgencyDiagnostics.PressureSweep(level,true,startingBombs:3);
+            var sweep=AgencyDiagnostics.PressureSweep(level,AgencyDiagnostics.Patrol.Walk,startingBombs:3);
             Check(sweep.Deaths==0&&sweep.MedianGapSeconds<=6&&sweep.P90GapSeconds<=10&&sweep.MaxGapSeconds<=15&&sweep.MeanHits>=8,
                 $"{level} intercepts a patrolling target across 24 starts/phases with the three-bomb reference loadout (median {sweep.MedianGapSeconds:F1}s, p90 {sweep.P90GapSeconds:F1}s, max {sweep.MaxGapSeconds:F1}s, {sweep.MeanHits:F1} hits)");
+        }
+
+        // A fast runner could go unchallenged for 30 seconds on Easy and
+        // face just one threat on Hard. Keep the ordinary two-bomb loadout.
+        foreach(string level in new[]{"easy","medium","hard"})
+        {
+            var lap=AgencyDiagnostics.PressureSweep(level,AgencyDiagnostics.Patrol.Sprint);
+            Check(lap.Deaths==0&&lap.MinHits>=2&&lap.MaxGapSeconds<20,
+                $"{level} pressures a full-speed runner across 24 starts (min {lap.MinHits}, mean {lap.MeanHits:F1}, worst gap {lap.MaxGapSeconds:F1}s, deaths {lap.Deaths})");
         }
 
         // A rival walking at a resting bomb kicks it along their heading at 12 cells/s.

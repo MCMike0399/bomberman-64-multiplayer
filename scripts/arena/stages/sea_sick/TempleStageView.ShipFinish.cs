@@ -46,7 +46,7 @@ public partial class TempleStageView
         flag.Name="CutterSignalCloth";flag.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
         _shipLife.Add(t=>
         {
-            cloth.SetShaderParameter("life_clock",t);
+            cloth.SetShaderParameter(Uniform.LifeClock,t);
             pennant.Basis=PresentationMath.Rotation(new(0,.16f+PresentationMath.Sin(t*.8f)*.12f,-GlobalBasis.Z.Y*.6f));
         });
     }

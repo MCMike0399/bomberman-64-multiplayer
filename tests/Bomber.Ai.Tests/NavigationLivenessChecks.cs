@@ -68,6 +68,19 @@ static class NavigationLivenessChecks
         diagonal.Session.AiTestAddItem(8,8,"heart");diagonal.Step(180);
         if(!cornered.HasHeart)throw new Exception("Diagonal body contact must not permanently prevent a CPU centering before a turn");
         Console.WriteLine("PASS diagonal body contact resolves through ordinary lateral movement before centering");
-        return 5;
+        // A remote in the next row overlaps the direct route to a pickup.
+        // Its owner must go around before the stale-remote timeout.
+        var remote=new Fixture(Fixture.Flat(spawns:[(4,5),(10,10)]),2);
+        remote.Session.AiTestAddHuman("cpu-1",1);
+        remote.Session.AiTestPosition("cpu-1",10.5f,10.5f);
+        remote.Step(61);
+        var owner=remote.Session.AiTestPlayers.Single(p=>p.Id=="cpu-0");
+        owner.HasRemote=true;owner.ActiveBombs=1;
+        remote.Session.AiTestAddBomb(new BlastBomb{Id="offset",OwnerId=owner.Id,IsRemote=true,X=5.5f,Z=6.1f,CellX=5,CellZ=6});
+        remote.Session.AiTestAddItem(7,5,"heart");
+        remote.Step(70);
+        if(!owner.HasHeart)throw new Exception($"CPU kept re-centering next to its own off-center remote at ({owner.X:F2},{owner.Z:F2})");
+        Console.WriteLine("PASS CPU routes around a remote overlapping the next row");
+        return 6;
     }
 }

@@ -23,8 +23,8 @@ public partial class TempleStageView
         if(WeatherActive)_blizzardClock+=delta;
         foreach(var material in _frozenMaterials)
         {
-            material.SetShaderParameter("weather_clock",_blizzardClock);
-            material.SetShaderParameter("wind",_blizzardWind);
+            material.SetShaderParameter(Uniform.WeatherClock,_blizzardClock);
+            material.SetShaderParameter(Uniform.Wind,_blizzardWind);
             if(_graphicsRevision!=GraphicsQuality.Revision)GraphicsQuality.ApplyShaderDetail(material);
         }
         ProcessGlacierBowl();

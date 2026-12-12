@@ -111,6 +111,17 @@ internal static class OnlineRoomChecks
         FullSend(roster[0], "party.start", new { });
         int fullEpoch = full.Frames.Last(f => f.Type == "party.status").Data.GetProperty("epoch").GetInt32();
         full.Frames.Clear();
+        // Use unescaped UTF-8 so counting UTF-16 characters would admit the larger input.
+        string envelope = JsonSerializer.Serialize(new { epoch = fullEpoch, to = roster[0].PlayerId, payload = new { t = "input", text = "~" } });
+        int padding = 2048 - System.Text.Encoding.UTF8.GetByteCount(envelope) + 1;
+        foreach (int extra in new[] { 0, 1 })
+        {
+            string text = new string('é', padding / 2) + new string('x', padding % 2 + extra);
+            using var frame = JsonDocument.Parse(envelope.Replace("~", text));
+            fullRoom.OnMessage(full, roster[1], new("peer.frame", frame.RootElement, null, full.Now));
+            Check(full.Frames.Count == (extra == 0 ? 1 : 0), $"relay applies the input limit at {2048 + extra} UTF-8 bytes");
+            full.Frames.Clear();
+        }
         var state = new { t = "state", d = new { terrain = new string('x', 40000) } };
         for (int tick = 0; tick < 15; tick++)
             foreach (var peer in roster.Skip(1))

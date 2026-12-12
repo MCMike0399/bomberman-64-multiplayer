@@ -24,7 +24,10 @@ public partial class PlaytestDriver
             Check(NamedButton("PerformanceMetrics").HasFocus(),"metrics leave focus on the toggle");
             await Frames(40);
             Check(bar.SampleCount>samples&&bar.Fps>0&&bar.FrameMilliseconds>0&&double.IsFinite(bar.ProcessMilliseconds),"live engine counters update while visible");
-            Event("performance-metrics",new {bar.Fps,bar.FrameMilliseconds,bar.ProcessMilliseconds,bar.VideoMemoryBytes,bar.DrawCalls,cpuTemperatureAvailable=false});
+            static string Expected(double? reading)=>reading?.ToString("0",System.Globalization.CultureInfo.InvariantCulture) is string number?number+" °C":"N/A";
+            Check(bar.CpuTemperatureText==Expected(bar.Temperatures.Cpu)&&bar.GpuTemperatureText==Expected(bar.Temperatures.Gpu),
+                "each temperature cell shows its sensor in Celsius or N/A");
+            Event("performance-metrics",new {bar.Fps,bar.FrameMilliseconds,bar.ProcessMilliseconds,bar.VideoMemoryBytes,bar.DrawCalls,cpuCelsius=bar.Temperatures.Cpu,gpuCelsius=bar.Temperatures.Gpu});
             Check(bar.MouseFilter==Control.MouseFilterEnum.Ignore&&bar.FocusMode==Control.FocusModeEnum.None,"overlay passes pointer input and takes no focus");
             await Capture("metrics-settings");
             Check(NamedButton("SettingsBack").GetGlobalRect().End.Y<GetViewport().GetVisibleRect().End.Y-60,"Settings Back stays above the input footer");
@@ -34,6 +37,7 @@ public partial class PlaytestDriver
             Godot.Input.ParseInputEvent(new InputEventKey {Keycode=Key.F3,Pressed=true,Echo=true});await Frames(2);
             Check(bar.Visible,"F3 key repeat does not toggle metrics");
             await KeyPress(Key.F3);
+            Check(bar.Temperatures==default,"hiding clears both temperature readings");
             Check(!bar.Visible&&!NamedButton("PerformanceMetrics").ButtonPressed&&!PlayerPreferences.Load(_root.PreferencesPath).PerformanceMetrics,"F3 hides, persists and synchronizes Settings");
             await KeyPress(Key.F3);await KeyPress(Key.Escape);
             foreach(var size in new[]{new Vector2I(1024,640),new Vector2I(1280,720),new Vector2I(1280,800)})

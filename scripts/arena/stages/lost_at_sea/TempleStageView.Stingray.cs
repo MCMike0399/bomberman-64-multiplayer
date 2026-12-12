@@ -77,7 +77,7 @@ public partial class TempleStageView
         heading.Y *= .12f;
         _stingray.Position = position;
         _stingray.Basis = Basis.LookingAt(heading, Vector3.Up).Rotated(heading.Normalized(), bank);
-        _stingraySkin.SetShaderParameter("swim_phase", Mathf.PosMod(_seaClock * 3.35f, Mathf.Tau));
+        _stingraySkin.SetShaderParameter(Uniform.SwimPhase, Mathf.PosMod(_seaClock * 3.35f, Mathf.Tau));
     }
 
     private static Mesh BuildStingrayMesh()

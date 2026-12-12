@@ -138,9 +138,7 @@ public sealed partial class BlastSession
             bot.BotPlacingBomb=false;
             if(BotBombPlan(bot,start,bot.FacingX,bot.FacingZ,0,out int escape))
             {
-                _aiLastBomb[bot.Id]=_roundTimer;BotNoteBomb(bot);
-                bot.BotEscapeNode=escape;
-                bot.BotBombTapPending=true;bot.Input=new InputState(0,0,true,false,false);return;
+                BotTapBomb(bot,escape);return;
             }
             // The orienting step changed the footprint/escape route. Resume real
             // navigation before retrying instead of oscillating between tiny turns.
@@ -149,9 +147,17 @@ public sealed partial class BlastSession
         if(bot.HasRemote&&!bot.PrevR&&BotRemoteOpportunity(bot))
         {bot.Input=new InputState(0,0,false,false,true);return;}
         _aiFireRemote=BotRemoteWorthFiring(bot);
-        if(!rejectedPlacement&&(!_practice||_tutorialLesson?.Id=="duel")&&BotConsiderThrow(bot,start))return;
-        int waypoint=BotSearch(bot,start,_aiDanger,false,_aiProfile.TacticalDepth);
+        bool canAttack=!rejectedPlacement&&(!_practice||_tutorialLesson?.Id=="duel");
+        if(canAttack&&BotConsiderThrow(bot,start))return;
+
         float blastRadius=(bot.FireLevel*.9f+.4f)*(bot.HasRed?1.25f:1);
+        bool canPlant=canAttack&&!bot.PrevA&&bot.ActiveBombs<bot.BombCapacity&&_aiDanger.BombOwners[start] is null&&
+            (!_aiLastBomb.TryGetValue(bot.Id,out var last)||_roundTimer-last>_aiProfile.BombCooldown);
+        if(canPlant&&BotCanIntercept(bot,start,blastRadius)&&BotBombPlan(bot,start,bot.FacingX,bot.FacingZ,0,out int retreat))
+        {
+            BotTapBomb(bot,retreat);return;
+        }
+        int waypoint=BotSearch(bot,start,_aiDanger,false,_aiProfile.TacticalDepth);
         bool useful=BotAdjacentCover(start)||BotEnemyInRange(bot.X,bot.Y,bot.Z,blastRadius,bot.Id,bot.HasRed)||BotCutsAnyApproach(bot,bot.X,bot.Y,bot.Z,blastRadius);
         // Bombs normally wait for a centered stance. An overdue attacker with a rival
         // in reach takes the off-center shot: two bots seeking alignment otherwise
@@ -159,8 +165,7 @@ public sealed partial class BlastSession
         float offset=Math.Abs(bot.X-(_aiGraph.X(start)+.5f))+Math.Abs(bot.Z-(_aiGraph.Z(start)+.5f));
         bool offCenterAttack=offset>=.2f&&offset<.6f&&BotAttackDue(bot)&&BotEnemyInRange(bot.X,bot.Y,bot.Z,blastRadius,bot.Id,bot.HasRed);
         bool centered=offset<.2f||offCenterAttack;
-        if(!rejectedPlacement&&(!_practice||_tutorialLesson?.Id=="duel")&&useful&&centered&&!bot.PrevA&&bot.ActiveBombs<bot.BombCapacity&&_aiDanger.BombOwners[start] is null&&
-            (!_aiLastBomb.TryGetValue(bot.Id,out var last)||_roundTimer-last>_aiProfile.BombCooldown))
+        if(canPlant&&useful&&centered)
         {
             float best=0,aimX=0,aimZ=0;
             // Evaluate the same near-foot placement and blocked-offset fallback as
@@ -184,6 +189,44 @@ public sealed partial class BlastSession
         }
         BotSteer(bot,start,BotFinishStep(bot,start,waypoint));
     }
+
+    private void BotTapBomb(BlastPlayer bot,int escape)
+    {
+        _aiLastBomb[bot.Id]=_roundTimer;BotNoteBomb(bot);
+        bot.BotEscapeNode=escape;
+        bot.BotBombTapPending=true;bot.Input=new InputState(0,0,true,false,false);
+    }
+
+    // Turning to place costs a whole reaction. If a runner will cross a
+    // quarter cell in that time, take a shot already lined up at our feet.
+    private bool BotCanIntercept(BlastPlayer bot,int start,float radius)
+    {
+        if(bot.KickBombId is not null||bot.KickRecoveryRemaining>0||bot.Falling||bot.Airborne)return false;
+        // Movement runs before placement. A neutral tap cannot guarantee
+        // the checked footprint while coasting or being steered by a ghost.
+        if((bot.SlideVX!=0||bot.SlideVZ!=0)&&SlipperyGlassRules.OnGlass(_stage,bot.X,bot.Z,bot.Y))return false;
+        if(_ghostsEnabled)
+            foreach(var ghost in _players.Values)if(ghost.LatchedToId==bot.Id)return false;
+        if(bot.ActiveBombs>1||bot.ActiveBombs==1&&!_aiProfile.FollowUpIntercept)return false;
+        if(BotExitCount(start)<_aiProfile.InterceptExits+bot.ActiveBombs)return false;
+        // The primary button would kick instead of planting near a resting bomb.
+        foreach(var bomb in _bombs)if(PrimaryKickTarget(bot,bomb))return false;
+        if(!TryBombPlacement(bot,bot.FacingX,bot.FacingZ,0,out float x,out float z))return false;
+        float y=_stage.SurfaceAt(x,z,bot.Y);
+        const float crossing=.25f;
+        foreach(var rival in _players.Values)
+        {
+            if(!IsRival(bot.Id,rival)||!HasBody(rival)||!_aiSightings.TryGetValue(rival.Id,out var seen))continue;
+            // Spending a second slot needs a sustained run. A quick feint
+            // can draw the opening drop without drawing another one.
+            float dx=(bot.ActiveBombs==0?seen.VX:seen.HeadingX)*_aiSteeringInterval;
+            float dz=(bot.ActiveBombs==0?seen.VZ:seen.HeadingZ)*_aiSteeringInterval;
+            if(dx*dx+dz*dz>=crossing*crossing&&
+                BlastGeometry.IncludesPlayerCenterline(_stage,_softBlocks,x,y,z,radius,rival.X,rival.Y,rival.Z,bot.HasRed))return true;
+        }
+        return false;
+    }
+
     /// <summary>Visible displacement since the previous authority tick, smoothed.
     /// Players see each other walk; no input or future decision is read.</summary>
     private void BotObserveRivals()
@@ -299,7 +342,11 @@ public sealed partial class BlastSession
         _aiCandidate.FireLevel=bot.FireLevel;_aiCandidate.Pumps=0;_aiCandidate.Mode=bot.HasRemote?"normal":bot.BombType;
         _aiCandidate.FuseTimer=BlastBomb.FuseSeconds-.25f;_aiCandidate.State=BombState.Resting;
         _aiCandidateBombs.Clear();_aiCandidateBombs.AddRange(_bombs);_aiCandidateBombs.Add(_aiCandidate);
-        _aiPlacementDanger.Build(_softBlocks,_aiCandidateBombs,_hazards,_meteors);BotAddKickLanes(_aiPlacementDanger,_aiCandidateBombs);
+        _aiPlacementDanger.Build(_softBlocks,_aiCandidateBombs,_hazards,_meteors);
+        // Escape search allows leaving an already burning cell. A voluntary
+        // drop must first allow time to depart before a chain can ignite it.
+        if(!_aiPlacementDanger.Safe(start,0,BotStepSeconds(bot)+TransitMargin,bot.Id))return false;
+        BotAddKickLanes(_aiPlacementDanger,_aiCandidateBombs);
         AddCoverWarnings(_aiPlacementDanger);
         escape=BotSearch(bot,start,_aiPlacementDanger,true,_aiProfile.EscapeDepth);
         return escape>=0&&escape!=start;
@@ -324,9 +371,14 @@ public sealed partial class BlastSession
         if(_softBlocks.IsAlive(x,z)&&Math.Abs(_stage.SurfaceAt(x+.5f,z+.5f)-_aiGraph.Height[cell])<1)return false;
         if(cell==start)return true;
         if(danger.BombOwners[cell] is not null||BotAvoidsCell(bot,cell))return false;
-        // Terrain edges alone do not describe routes through visible player bodies.
-        // Use the same body clearance as authority contacts at the destination.
         float px=x+.5f,pz=z+.5f,y=_aiGraph.Height[cell];
+        // A waiting remote can block the center of the next cell from the
+        // adjacent row even while its owner sees no timed danger there.
+        if(bot.HasRemote&&bot.ActiveBombs>0)
+            foreach(var b in _bombs)
+                if(b.IsRemote&&b.OwnerId==bot.Id&&!b.OwnerMayLeave&&b.State==BombState.Resting&&!b.Exploded&&
+                    Math.Abs(BombY(b)-y)<=.6f&&Dist2(px,pz,b.X,b.Z)<(PlayerRadius+BlastBomb.Radius)*(PlayerRadius+BlastBomb.Radius))return false;
+        // Use the same body clearance as authority contacts at the destination.
         foreach(var other in _players.Values)
             if(other.Id!=bot.Id&&HasBody(other)&&Math.Abs(other.Y-y)<HeadHeight-.05f&&
                 Dist2(px,pz,other.X,other.Z)<(PlayerRadius*2+.04f)*(PlayerRadius*2+.04f))return false;

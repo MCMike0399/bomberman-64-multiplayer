@@ -173,13 +173,14 @@ void fragment(){
     private static readonly Mesh FlareMesh=PrimitiveTemplates.Get("CylinderMesh",("top_radius",0),("bottom_radius",.19f),("height",1),("radial_segments",3),("rings",1));
     private static readonly Mesh SparkMesh=PrimitiveTemplates.Get("SphereMesh",("radius",.5f),("height",1),("radial_segments",4),("rings",2));
     private static readonly Mesh PuffMesh=PrimitiveTemplates.Get("SphereMesh",("radius",.5f),("height",1),("radial_segments",8),("rings",4));
+    private static readonly StringName AgeParameter=new("age"),SpinParameter=new("spin");
     private static int _serial;
     private readonly ShaderMaterial _fire,_boundary,_star,_streak,_sparkFire,_shockFire,_ring,_puffFire;
     private readonly ShaderMaterial[] _aged;
     private readonly MeshInstance3D _body,_starBurst,_shock,_wave,_shell;
     private readonly MultiMeshInstance3D _flareSet,_sparkSet,_puffSet;
     private readonly OmniLight3D? _light;
-    private readonly List<Vector3> _flares=[];
+    private readonly List<(Vector3 Direction,Basis Orientation)> _flares=[];
     private readonly List<(Vector3 Direction,float Speed,float Life)> _sparks=[];
     private readonly List<(Vector3 Direction,float Delay)> _puffs=[];
     private readonly float _radius,_duration,_starLife,_spin;
@@ -230,7 +231,8 @@ void fragment(){
         for(int i=0;i<flares;i++)
         {
             float angle=(i+(i%2)*.35f)*Mathf.Tau/flares;
-            _flares.Add(new Vector3(Mathf.Cos(angle),.12f+(i%3)*.27f,Mathf.Sin(angle)).Normalized());
+            var direction=new Vector3(Mathf.Cos(angle),.12f+(i%3)*.27f,Mathf.Sin(angle)).Normalized();
+            _flares.Add((direction,new Basis(new Quaternion(Vector3.Up,direction))));
         }
         // Sparks leave in a few directional jets rather than an even, floaty spray.
         int jets=lighter?3:Tier=="small"?4:5,perJet=lighter?2:Tier=="large"?5:4;
@@ -299,9 +301,8 @@ void fragment(){
     private void Render()
     {
         float a=_age;
-        float growth=BlastGeometry.BloomProgress(a);
         float tail=Mathf.Clamp((a-BlastGeometry.HazardSeconds)/(_duration-BlastGeometry.HazardSeconds),0,1);
-        foreach(var material in _aged)material.SetShaderParameter("age",a);
+        foreach(var material in _aged)material.SetShaderParameter(AgeParameter,a);
         _shell.Visible=HazardActive;
         VisualExtent=BlastGeometry.RadiusAtAge(_radius,a);
         _shell.Scale=Vector3.One*2*VisualExtent;
@@ -309,7 +310,7 @@ void fragment(){
         _starBurst.Visible=a<_starLife;
         float pop=Mathf.Clamp(a/.05f,0,1),settle=Mathf.Clamp((a-.05f)/(_starLife-.05f),0,1);
         _starBurst.Scale=Vector3.One*_radius*(.4f+1.3f*pop-.45f*settle);
-        _star.SetShaderParameter("spin",_spin+a*(_power?1.6f:2.4f));
+        _star.SetShaderParameter(SpinParameter,_spin+a*(_power?1.6f:2.4f));
         _shock.Visible=a<.2f;
         _shock.Scale=Vector3.One*2*_radius*(.6f+.75f*(1-Mathf.Exp(-a*16)));
         _wave.Visible=_power&&a<.42f;
@@ -321,34 +322,61 @@ void fragment(){
             _light.Visible=a<.35f;
             _light.LightEnergy=3.2f*Mathf.Clamp(a/.025f,0,1)*Mathf.Exp(-a*11);
         }
+        RenderFlares(a);
+        RenderSparks(a);
+        RenderPuffs(a);
+    }
+
+    // Particle poses depend only on seed and age, so a snapshot can jump straight
+    // into a visible layer without simulating the frames it missed.
+    private void RenderFlares(float a)
+    {
+        bool visible=_flares.Count>0&&a<.28f;
+        _flareSet.Visible=visible;
+        if(!visible)return;
         var flares=_flareSet.Multimesh;
+        float growth=BlastGeometry.BloomProgress(a);
         float flareGrowth=Mathf.Sin(Mathf.Clamp(a/.28f,0,1)*Mathf.Pi);
-        _flareSet.Visible=_flares.Count>0&&a<.28f;
         for(int i=0;i<_flares.Count;i++)
         {
-            var direction=_flares[i];float length=1+(i%3)*.22f;
-            var basis=new Basis(new Quaternion(Vector3.Up,direction)).Scaled(new Vector3(.8f,.75f*length,.8f)*_radius*Math.Max(.001f,flareGrowth));
+            var (direction,orientation)=_flares[i];float length=1+(i%3)*.22f;
+            var basis=orientation.Scaled(new Vector3(.8f,.75f*length,.8f)*_radius*Math.Max(.001f,flareGrowth));
             flares.SetInstanceTransform(i,new Transform3D(basis,direction*_radius*(.7f+.2f*growth)));
         }
+    }
+
+    private void RenderSparks(float a)
+    {
+        bool visible=a<.45f;
+        _sparkSet.Visible=visible;
+        if(!visible)return;
         var sparks=_sparkSet.Multimesh;
-        _sparkSet.Visible=_sparks.Count>0&&a<.45f;
+        float decay=Mathf.Exp(-a*7),drag=1-decay;
+        var drop=Vector3.Down*_radius*.9f*a*a;
+        var fall=Vector3.Down*_radius*1.8f*a;
         for(int i=0;i<_sparks.Count;i++)
         {
             var (direction,speed,life)=_sparks[i];
-            float t=Mathf.Clamp(a/life,0,1),drag=1-Mathf.Exp(-a*7);
+            float t=Mathf.Clamp(a/life,0,1);
             // Heavy drag with a little gravity: sparks streak out, slow, droop and burn out.
-            var position=direction*_radius*(.35f+1.05f*speed*drag)+Vector3.Down*_radius*.9f*a*a;
-            var velocity=direction*_radius*speed*7*Mathf.Exp(-a*7)+Vector3.Down*_radius*1.8f*a;
+            var position=direction*_radius*(.35f+1.05f*speed*drag)+drop;
+            var velocity=direction*_radius*speed*7*decay+fall;
             float stretch=Mathf.Clamp(velocity.Length()*.07f,.15f,_radius*.45f),width=_radius*.06f*(1-t*.6f);
             var forward=velocity.LengthSquared()>.0001f?velocity.Normalized():direction;
             var basis=new Basis(new Quaternion(Vector3.Back,forward)).Scaled(new Vector3(width,width,stretch));
             sparks.SetInstanceTransform(i,new Transform3D(t<1?basis:basis.Scaled(Vector3.Zero),position));
             sparks.SetInstanceCustomData(i,new Color(1-t,t<1?1:0,0,0));
         }
-        var puffs=_puffSet.Multimesh;
+    }
+
+    private void RenderPuffs(float a)
+    {
         // Power puffs pop just outside the rim; ordinary smoke sits inside, behind the burning body.
         const float PuffStart=.26f;
-        _puffSet.Visible=_puffs.Count>0&&a>=PuffStart;
+        bool visible=a>=PuffStart;
+        _puffSet.Visible=visible;
+        if(!visible)return;
+        var puffs=_puffSet.Multimesh;
         for(int i=0;i<_puffs.Count;i++)
         {
             var (direction,delay)=_puffs[i];

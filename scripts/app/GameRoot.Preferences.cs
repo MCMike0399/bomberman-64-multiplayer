@@ -57,7 +57,8 @@ public partial class GameRoot
         var layer=new CanvasLayer {Layer=100};AddChild(layer);
         // The same warm charcoal and clay wordmark as the menus, so preparation never flashes the old navy.
         var backdrop=new ColorRect {Color=StudioTheme.Night,FocusMode=Control.FocusModeEnum.All};layer.AddChild(backdrop);
-        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);backdrop.GrabFocus();
+        backdrop.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        if (!EditingChat) backdrop.GrabFocus();
         var center=new CenterContainer();backdrop.AddChild(center);center.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
         var column=StudioTheme.Column(center,28);
         StudioTheme.Sticker(column,"Blast Circuit",58).HorizontalAlignment=HorizontalAlignment.Center;
