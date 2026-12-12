@@ -39,7 +39,7 @@ public partial class ArenaView
                 case "lift":_audio.Lift();break;
                 case "player-grab":_audio.Lift();CountEffect(kind);break;
                 case "player-throw":_audio.Throw();CountEffect(kind);break;
-                case "player-release":case "recover":_audio.Pickup();CountEffect(kind);break;
+                case "player-release":case "recover":_audio.Recover();CountEffect(kind);break;
                 case "player-land":_audio.Kick();break;
                 case "sea-surge-warning":
                     _audio.Lift();
@@ -63,7 +63,7 @@ public partial class ArenaView
                 case "ghost-latch":_audio.Lift();CountEffect(kind);break;
                 case "ghost-detach":_audio.Throw();CountEffect(kind);break;
                 case "knockdown":
-                    _audio.Kick();CountEffect(kind);
+                    _audio.Knockdown();CountEffect(kind);
                     PowerupMessage(PositionOf(e),reason switch {"rolling-bomb"=>"KICK IMPACT!", "sea-surge"=>"WAVE HIT!",_=>"FALLING BOMB HIT!"},false);break;
                 case "pump":_audio.Pump((int)F(e,"magnitude"));break;
                 case "throw":

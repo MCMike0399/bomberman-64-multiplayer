@@ -29,9 +29,12 @@ public partial class PlaytestDriver
         {
             _root.StartLocal(new SessionSettings(Bots:0){Advanced=new AdvancedRules{EffectSeconds=5,DisabledItems=string.Join(',',AdvancedRules.ItemTypes.Where(t=>t!=kind))}},1,practice:true);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"status practice starts: "+kind,150);
+            int pickups=Cue("pickup");
             await MoveTo(x,12.5f,100);await MoveTo(x,z,70);
             await WaitState(_=>Player.GetProperty("statusEffect").GetString()==kind,"ordinary walking collects "+kind,15);
             await Frames(3);
+            string sound=kind is "tiny" or "haste"?"pickup-boost":"pickup-hindrance";
+            Check(Cue("pickup")==pickups+1&&_root.BattleAudio.LastPlayedClip==sound,"one matching pickup cue for "+kind);
             var model=LightingArena.FindChildren("*","",true,false).OfType<BomberModel>().Single(m=>m.IsVisibleInTree());
             Check(Math.Abs(model.Scale.X-1.12f*scale)<.01f,"actual character renders the accepted status size: "+kind);
             await Capture("status-"+kind);
