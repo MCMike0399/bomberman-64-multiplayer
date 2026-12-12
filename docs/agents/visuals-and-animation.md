@@ -928,6 +928,20 @@ so repeated snapshots neither replay every sound nor lose short actions. Audio
 is original synthesized PCM: keep bounded peaks, clean edges, caching and voice
 limits; listen to captured output as well as checking sample statistics.
 
+### Sound cues
+
+The menu confirm, start signal and victory fanfare share a D–A motif. A planted
+bomb has a hollow knock, and each accepted pump raises the pitch. The three blast
+sizes share a quick attack but build progressively deeper, longer tails. The
+knockout slides down after the flash so the impact gets the first beat.
+
+The five [pickup badges](#pickup-personality-2026-10-27-source-work) share a
+coin strike. Upgrades ring high, abilities play a two-note answer, bomb types
+play a short arpeggio, boosts sweep up and hindrances bend down.
+[BattleAudio](../../scripts/audio/BattleAudio.cs) counts all five as `pickup`.
+Select the sound from `lastPickup` when the accepted serial advances. Knockdown
+and recovery have their own sounds, and escaping a grab uses recovery.
+
 ## References and finish criteria
 
 Use [character references](../history/iteration16-character.md), [current rig decisions](../history/iteration18-walking.md)

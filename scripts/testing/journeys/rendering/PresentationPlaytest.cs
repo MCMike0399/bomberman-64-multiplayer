@@ -96,6 +96,7 @@ public partial class PlaytestDriver
             var red=State.GetProperty("items").EnumerateArray().First(item=>item.GetProperty("type").GetString()=="red");
             await MoveTo(red.GetProperty("cx").GetInt32()+.5f,red.GetProperty("cz").GetInt32()+.5f,120);
             Check(Player.GetProperty("red").GetBoolean(),"walking onto red power arms power bombs for the blast check");
+            Check(_root.BattleAudio.LastPlayedClip=="pickup-equipment","power bomb plays the equipment chime");
             Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);
             await WaitState(s=>s.GetProperty("hazards").GetArrayLength()>0,"real power bomb detonates",130);
             var power=Presentation.GetProperty("explosions").EnumerateArray().Single();

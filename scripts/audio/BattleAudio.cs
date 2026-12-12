@@ -1,3 +1,4 @@
+using Bomber.Game.Simulation.Rules;
 using Godot;
 namespace BlastCircuit.Audio;
 
@@ -27,7 +28,16 @@ public partial class BattleAudio : Node
     }
     public void Bomb()=>Play("bomb");
     public void Blast(float radius=1.3f)=>Play(radius<=1.6f?"blast-small":radius<=2.7f?"blast-medium":"blast-large","blast");
-    public void Pickup()=>Play("pickup");
+    public void Pickup(string kind)=>Play(kind switch
+    {
+        "tiny" or "haste" => "pickup-boost",
+        "big" or "slow" => "pickup-hindrance",
+        _ when PowerUpRules.IsAbility(kind) => "pickup-ability",
+        _ when PowerUpRules.IsBombType(kind) => "pickup-equipment",
+        _ => "pickup"
+    },"pickup");
+    public void Knockdown()=>Play("knockdown");
+    public void Recover()=>Play("recover");
     public void Pump(int charge)=>Play("pump-"+Math.Clamp(charge,1,3),"pump");
     public void Hurry()=>Play("hurry");
     public void Kick()=>Play("kick");

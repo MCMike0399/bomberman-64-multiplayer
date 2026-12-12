@@ -14,7 +14,7 @@ public partial class PlaytestDriver
         Event("grapple-input-policy",new {source="ordinary authoritative three-human training sessions; real movement/action inputs",fixtures=false,stateMutation=false});
         await PrepareGrapple(detonateAtImpact:true);
         await PrepareGrapple();
-        int recoverBefore=GrappleEffect("recover");
+        int recoverBefore=GrappleEffect("recover"),recoverySounds=Cue("recover"),pickups=Cue("pickup");
         var passive=GrappleValue(GrapplePlayer(1),"recoveryRemaining");
         await Capture("grapple-knocked-down");
         int recoveryFrames=0;
@@ -25,6 +25,7 @@ public partial class PlaytestDriver
         Input(1,default);await Frames(2);
         Check(!GrapplePlayer(1).GetProperty("stunned").GetBoolean()&&recoveryFrames/30f<passive,"victim-owned alternating stick/button input accelerates finite recovery");
         Check(State.GetProperty("bombs").GetArrayLength()==1,"recovery mashing produces no buffered bomb");
+        Check(Cue("recover")==recoverySounds+1&&Cue("pickup")==pickups,"standing back up plays one recovery sound without a pickup chime");
         Check(GrappleEffect("recover")>recoverBefore,"recover presentation reaches actual arena renderer");await Capture("grapple-recovered");
 
         await PrepareGrapple();await GrabGrappleVictim();
@@ -68,7 +69,7 @@ public partial class PlaytestDriver
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"three-human grapple training reaches fight",150);
         await GrappleWalk(0,10,13);Check(GrapplePlayer(0).GetProperty("remote").GetBoolean(),"kicker collects the real training remote pickup");
         await GrappleWalk(0,9,13);await GrappleWalk(1,13,13);await GrappleWalk(2,15,12);
-        int knockBefore=GrappleEffect("knockdown"),kickCueBefore=Cue("kick");
+        int knockBefore=GrappleEffect("knockdown"),kickCueBefore=Cue("kick"),hitCueBefore=Cue("knockdown");
         // Face along the victim's real corridor before near-foot placement; a second primary press deliberately strikes.
         Input(0,new PlayerInput(1,0));await Frames(1);Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);await Frames(7);Input(0,new PlayerInput(0,0,A:true));
         await WaitState(s=>s.GetProperty("bombs").EnumerateArray().Any(b=>b.GetProperty("state").GetInt32()==1),"contact input starts real bomb rolling",25);
@@ -77,7 +78,8 @@ public partial class PlaytestDriver
         await Frames(1);
         Check(GrapplePlayer(1).GetProperty("knockdownReason").GetString()=="rolling-bomb","snapshot identifies physical rolling-bomb cause");
         Check(!GrapplePlayer(0).GetProperty("stunned").GetBoolean(),"kicker avoids outgoing bomb self-hit");
-        Check(GrappleEffect("knockdown")>knockBefore&&Cue("kick")>kickCueBefore,"knockdown event reaches actual renderer and cue path");
+        Check(GrappleEffect("knockdown")>knockBefore&&Cue("kick")==kickCueBefore+1&&Cue("knockdown")==hitCueBefore+1,
+            "one kick and the following knockdown play separate sounds once each");
         Check(GrapplePlayer(1).GetProperty("airborne").GetBoolean(),"bomb impact launches victim through real authority flight");
         if(detonateAtImpact)
         {

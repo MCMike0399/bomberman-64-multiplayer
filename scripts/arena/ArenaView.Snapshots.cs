@@ -114,7 +114,7 @@ public partial class ArenaView
                 {
                     string kind=pickup.GetString()??"";
                     bool maximum=kind=="fire"&&F(p,"fire")>=(p.TryGetProperty("maxFire",out var mf)?mf.GetInt32():5)||kind=="bomb"&&F(p,"bombs")>=(p.TryGetProperty("maxBombs",out var mb)?mb.GetInt32():5);
-                    PowerupMessage(node.Position,kind,maximum);_audio.Pickup();
+                    PowerupMessage(node.Position,kind,maximum);_audio.Pickup(kind);
                 }
                 _pickups[id]=value;
             }
