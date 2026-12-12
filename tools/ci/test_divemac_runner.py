@@ -115,6 +115,15 @@ class DiveMacRunnerTests(unittest.TestCase):
             with self.subTest(changed=changed):
                 self.assertFalse(mac.eligible({**RUN, **changed}, SHA))
 
+    def test_only_the_main_update_job_can_claim_the_third_guest(self):
+        job = dict(STARTUP, id=458, name='Release gate: update from published',
+                   labels=['blast-divemac-update-gate-123'])
+        with patch.object(mac, 'fetch', return_value={'jobs': [job]}):
+            self.assertEqual(mac.workflow_jobs(RUN), {'update-gate': job})
+            self.assertEqual(mac.workflow_jobs(dict(RUN, event='pull_request')), {})
+        with patch.object(mac, 'fetch', return_value={'jobs': [dict(job, labels=['macos-15'])]}):
+            self.assertEqual(mac.workflow_jobs(RUN), {})
+
     def test_lookup_requires_unique_exact_jobs(self):
         with patch.object(mac, 'fetch', return_value={'jobs': [JOB, STARTUP]}) as fetch:
             self.assertEqual(mac.workflow_jobs(RUN), {'package': JOB, 'startup-gate': STARTUP})

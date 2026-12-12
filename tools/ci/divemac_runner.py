@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Serve trusted Apple Silicon package and startup jobs in disposable Tart guests."""
+"""Serve trusted Apple Silicon package, startup and update jobs in disposable Tart guests."""
 
 import argparse
 import json
@@ -20,7 +20,8 @@ REPO = 'MCMike0399/bomberman-64-multiplayer'
 API = 'repos/' + REPO
 WORKFLOW = '.github/workflows/ci.yml'
 JOBS = {'package': 'Trusted Apple Silicon package',
-        'startup-gate': 'Release gate: saved-settings startup'}
+        'startup-gate': 'Release gate: saved-settings startup',
+        'update-gate': 'Release gate: update from published'}
 TOUR = 'pr-tour'
 TOUR_NAME = 'Exported macos-arm64 regression (tours-1)'
 READY = 'BLAST_DIVEMAC_READY_AT'
@@ -29,7 +30,7 @@ RUNNER_TOOLS = RUNNER_HOME + '/network-tools'
 PROVISION_SECONDS = 240
 PICKUP_SECONDS = 90
 PERMIT_SECONDS = 40
-JOB_SECONDS = 26 * 60
+JOB_MINUTES = {'package': 26, 'startup-gate': 26, 'update-gate': 45, TOUR: 95}
 
 
 def gh(*args, payload=None):
@@ -44,13 +45,15 @@ def fetch(path):
 def heartbeat(stamp, publish_tour=False):
     gh('--method', 'PATCH', API + '/actions/variables/' + READY, '--input', '-',
        payload={'value': str(stamp)})
+    signals = ['BLAST_UPDATE_READY_AT']
     if publish_tour:
+        signals.append('BLAST_TOUR_READY_AT')
+    for signal_name in signals:
         try:
-            gh('--method', 'PATCH', API + '/environments/divemac-routing/variables/BLAST_TOUR_READY_AT',
+            gh('--method', 'PATCH', API + '/environments/divemac-routing/variables/' + signal_name,
                '--input', '-', payload={'value': str(stamp)})
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
-            print('DiveMac tour heartbeat update failed; previous signal expires in 120 seconds', flush=True)
-
+            print(f'{signal_name} update failed. Previous signal expires in 120 seconds.', flush=True)
 
 
 def eligible(run, source):
@@ -264,7 +267,7 @@ chmod 700 {RUNNER_TOOLS}/ssh
             runner = start_runner(args.tart, name, registration['encoded_jit_config'])
             await_assignment(args.tart, name, runner, name, run, stage, job)
             print(f"Assigned {stage} job {job['id']} to {name}", flush=True)
-            if runner.wait(timeout=95 * 60 if stage == TOUR else JOB_SECONDS):
+            if runner.wait(timeout=JOB_MINUTES[stage] * 60):
                 raise RuntimeError('GitHub runner exited unsuccessfully')
     finally:
         if machine and machine.poll() is None:
