@@ -24,7 +24,8 @@ The repository root is the Godot project root (`res://`). Folders that contain a
 | `tools/` | Python/shell tooling with colocated `test_*.py` contracts | Ignored |
 | `deploy/` | Compose/Docker files for server and cluster hosts | Not a resource |
 | `docs/` | Agent guides, current reference docs, `history/` evidence, media | Not a resource |
-| `native/`, `artifacts/`, `burbuja-kernel/` | Local SDL build, outputs, pinned external kernel (all Git-ignored) | Ignored |
+| `native/ios/` | UIKit pointer bridge compiled into the game during NativeAOT publish | Native source |
+| `native/macos/`, `artifacts/`, `burbuja-kernel/` | Local SDL build, outputs, pinned external kernel (all Git-ignored) | Ignored |
 
 ## Assemblies and dependency direction
 

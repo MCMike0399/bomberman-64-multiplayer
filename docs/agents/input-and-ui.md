@@ -508,15 +508,20 @@ uses the existing arrow/A-D/controller navigation. See the
 [rendering guide](visuals-and-animation.md#four-stage-lighting-variants-2026-10-23)
 for the palettes, older-server fallback and `stage-lighting` graphical witness.
 
-On iPhone and iPad, menu taps use Godot mouse emulation. Gameplay ignores
-those mouse bindings so the left stick cannot plant a bomb. The first local
+On iPhone and iPad, menu taps use Godot mouse emulation. Touch gameplay
+ignores those mouse bindings so the left stick cannot plant a bomb. The first local
 seat shares touch and controller input. Press Bomb, Carry, Remote or Stop
 with a second finger. Lifting ends the hold and focus loss clears all fingers.
 The HUD anchors the player groups to the outer safe edges, leaving the timer
 centered. The same inset governs the touch stick and buttons on both devices.
 An attached hardware keyboard uses the desktop mappings for both seats.
-A key press hides the touch pad, and touching the playfield restores it.
-Removing the keyboard clears held keys and restores touch controls.
+Godot 4.7.2 delivers trackpad clicks as touches, so keyboard attachment
+owns the input mode. Clicks use the primary mouse binding and keep the
+touch pad hidden. Removing the keyboard clears held keys and restores touch.
+[BattlePointer.m](../../native/ios/BattlePointer.m) samples UIKit hover in the
+Godot view and supplies the battle crosshair. The game maps normalized hover
+to the viewport before the existing arena ray cast. The landing marker still
+uses the shared throw projection and can stop short of the cursor at cover.
 The system controls window size. Use Settings to change quality or the 60 FPS cap.
 
 **Graphics** selects Low, Medium (desktop default) or High (iOS default) and saves `video/graphicsPreset`.

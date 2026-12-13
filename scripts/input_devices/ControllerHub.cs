@@ -39,14 +39,21 @@ public partial class ControllerHub : Node
     internal TouchPad Touch {get;}=new();
     private bool _hardwareKeyboard;
     private readonly HashSet<Key> _mobileKeys=[];
-    internal bool TouchMode { get; private set; }
-    internal void UseTouch(bool active)
+    internal bool TouchMode=>OS.HasFeature("ios")&&!_hardwareKeyboard;
+    internal Vector2? HoverPosition {get;private set;}
+#if GODOT_IOS
+    [System.Runtime.InteropServices.DllImport("BlastPointer")]
+    private static extern int BlastReadPointer(nint view,out float x,out float y);
+
+    private nint _pointerView;
+    private void ReadPointer(bool active)
     {
-        if(TouchMode==active)return;
-        TouchMode=active;
-        Touch.Reset();
-        PromptChanged?.Invoke();
+        if(!active&&_pointerView==0)return;
+        _pointerView=active?(nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowView):0;
+        HoverPosition=BlastReadPointer(_pointerView,out float x,out float y)!=0
+            ?new Vector2(x,y)*GetViewport().GetVisibleRect().Size:null;
     }
+#endif
 
     public void RearmControls()
     {
@@ -110,7 +117,6 @@ public partial class ControllerHub : Node
     public override void _Ready()
     {
         Current=this;
-        TouchMode=OS.HasFeature("ios");
         ConfigureMenuActions();
         Input.JoyConnectionChanged+=OnConnection;
         if(OperatingSystem.IsMacOS()&&DisplayServer.GetName()!="headless")
@@ -215,7 +221,7 @@ public partial class ControllerHub : Node
                 _hardwareKeyboard=attached;
                 _mobileKeys.Clear();
                 RearmControls();
-                UseTouch(!attached);
+                PromptChanged?.Invoke();
             }
         }
         var next=_testDevices?.Select(d=>new ControllerDevice(d,ControllerProfile.Family(d.Name),true,"Synthetic QA")).ToList()
@@ -258,6 +264,9 @@ public partial class ControllerHub : Node
     }
     public override void _Process(double delta)
     {
+#if GODOT_IOS
+        ReadPointer(_hardwareKeyboard&&_inMatch&&_focused&&!MenuNavigationEnabled);
+#endif
         PollNative();
         PollMenuSticks(delta);
         _refreshClock+=delta;
@@ -393,7 +402,6 @@ public partial class ControllerHub : Node
         }
         if(@event is InputEventKey {Pressed:true,Echo:false} key)
         {
-            if(OS.HasFeature("ios")&&_hardwareKeyboard)UseTouch(false);
             var pressed=ControlDefaults.Key(key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode);
             // A key the second seat owns selects its prompts; everything else (menus included) is the first seat.
             int keyboardSeat=Controls.ActionFor(BindingScheme.Keyboard2,pressed) is not null?1:0;
@@ -401,7 +409,7 @@ public partial class ControllerHub : Node
             SetActiveFamily(ControllerFamily.Keyboard);
             if(_inMatch&&_focused)for(int seat=0;seat<2;seat++)KeyboardTap(seat,pressed);
         }
-        else if(OS.HasFeature("ios")&&@event is InputEventMouse)return;
+        else if(TouchMode&&@event is InputEventMouse)return;
         else if(@event is InputEventMouseMotion mouse)
         {
             if(_inMatch&&_focused)
@@ -498,5 +506,11 @@ public partial class ControllerHub : Node
         string pad=index is {} i?playable[i].Device.Name:"";
         return keyboard.Length>0?(pad.Length>0?$"{keyboard}  •  {pad}":keyboard):pad.Length>0?pad:"CONNECT GAMEPAD";
     }
-    public override void _ExitTree(){StopVibration();Input.JoyConnectionChanged-=OnConnection;_native?.Dispose();}
+    public override void _ExitTree()
+    {
+#if GODOT_IOS
+        ReadPointer(false);
+#endif
+        StopVibration();Input.JoyConnectionChanged-=OnConnection;_native?.Dispose();
+    }
 }

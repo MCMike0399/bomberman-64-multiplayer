@@ -37,7 +37,7 @@ public partial class GameRoot : Node3D
     private double _elapsed,_smokeDuration=8;
     private ulong _sampleStart;
     private int _sampleFrames;
-    private bool _smokeMoved,_smokeBomb;
+    private bool _smokeMoved,_smokeBomb,_smokeHover,_smokeAim;
     private SessionSettings _lastSettings=new();
     private int _lastHumans=1;
     private int[]? _lastAppearances;
@@ -320,6 +320,7 @@ public partial class GameRoot : Node3D
     /// <summary>One Back press: closes the top overlay, leaves a session for its origin, or steps back a page.</summary>
     public void Back()
     {
+        if(OS.HasFeature("ios")&&ScreenName=="Modes")return;
         if(ScreenName==ForgeScreen){_menu.Forge.RequestBack();return;}
         if(_connecting&&_router.Top.Layer!=RouteLayer.Overlay)
         {CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
@@ -471,6 +472,7 @@ public partial class GameRoot : Node3D
         var offset=hub.AimStickOffset(seat,carrying,delta);
         bool mouse=hub.MouseAimActive(seat,carrying,stickAiming:offset.HasValue);
         if(offset is {} stick)return input with {AimTarget=stick,AimRelative=true};
+        if(seat==0&&carrying&&hub.HoverPosition is {} hover)return input with {AimTarget=_arena.ArenaPoint(hover)};
         return mouse?input with {AimTarget=_arena.ArenaPoint(GetViewport().GetMousePosition())}:input;
     }
     private int _warmupEndFrame;
@@ -526,7 +528,7 @@ public partial class GameRoot : Node3D
                 {
                     double seconds=(Time.GetTicksUsec()-_sampleStart)/1_000_000d;
                     int frames=Engine.GetFramesDrawn()-_sampleFrames;
-                    if(OS.HasFeature("ios"))GD.Print($"MOBILE_INPUT keyboard={DisplayServer.HasHardwareKeyboard()} touch={ControllerHub.Current.TouchMode} movedWithoutTouch={_smokeMoved} bombWithoutTouch={_smokeBomb}");
+                    if(OS.HasFeature("ios"))GD.Print($"MOBILE_INPUT keyboard={DisplayServer.HasHardwareKeyboard()} touch={ControllerHub.Current.TouchMode} movedWithoutTouch={_smokeMoved} bombWithoutTouch={_smokeBomb} hover={_smokeHover} aim={_smokeAim}");
                     GD.Print($"BATTLE_SAMPLE frames={frames} seconds={seconds:F3} cap={Engine.MaxFps} render={DisplayModeController.Current.RenderSize} {SmokeSettings()}");
                 }
                 bool captured=true;
@@ -546,7 +548,16 @@ public partial class GameRoot : Node3D
                         sourceRevision=Bomber.Game.Online.OnlineProtocol.SourceRevision,
                         graphicsWarmupMilliseconds=GraphicsWarmupMilliseconds,graphicsWarmupPhases=GraphicsWarmupPhases}));
                 }
-                bool passed=captured&&(_capture is "menu" or "roster"||SnapshotCount>0);GD.Print($"{(passed?"GODOT_SMOKE_OK":"GODOT_SMOKE_FAILED")} {_capture} snapshots={SnapshotCount} {SmokeSettings()}");RequestQuit(passed?0:1);return;
+                bool passed=captured&&(_capture is "menu" or "roster"||SnapshotCount>0);
+                GD.Print($"{(passed?"GODOT_SMOKE_OK":"GODOT_SMOKE_FAILED")} {_capture} snapshots={SnapshotCount} {SmokeSettings()}");
+                // iOS owns process lifetime. Quit would stop rendering but keep sampling the same frame.
+                if(OS.HasFeature("ios"))
+                {
+                    _smoke=false;
+                    if(_session!=null)LeaveSession();
+                }
+                else RequestQuit(passed?0:1);
+                return;
             }
         }
         if(!OS.HasFeature("ios"))UpdateMatchCursor();
@@ -568,6 +579,8 @@ public partial class GameRoot : Node3D
             {
                 _smokeMoved|=input.X!=0||input.Z!=0;
                 _smokeBomb|=input.A;
+                _smokeHover|=ControllerHub.Current.HoverPosition.HasValue;
+                _smokeAim|=input.AimTarget.HasValue;
             }
             _fixtureInputPublication.PublishFrame(publication,input);
             if(playerId!=null)_arena.SetLocalInput(playerId,input);

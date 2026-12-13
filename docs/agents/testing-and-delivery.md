@@ -36,12 +36,14 @@ metrics, start a local battle, move while planting a bomb and pause with Menu.
 Resume with no fingers held and check for stale input. Measure sustained play
 on the physical iPhone 16 Pro Max and 11-inch M2 iPad Air separately.
 Simulator captures establish layout only. With a Magic Keyboard attached,
-check WASD movement and J for Bomb. Switch to touch and back, then detach
-while moving and check that movement stops. Verify arrows and N in seat two.
+check WASD movement and J for Bomb. Carry a bomb and hover before clicking.
+Check that the cursor and throw preview respond before button-down, the
+click throws, and the touch pad stays hidden. Detach while moving and
+check that movement stops and the touch pad appears. Verify arrows and N in seat two.
 For a timed local match pass `--log-file user://battle.log --print-fps -- --smoke --smoke-seconds=30`
 to the app. Use `--smoke-eight` in place of `--smoke` for a full lineup.
 Look for `BATTLE_SAMPLE` and `GODOT_SMOKE_OK` in Documents/battle.log.
-The sample excludes the first five seconds. Inspect Documents/captures/gameplay.png
+The sample excludes the first five seconds and returns to the menu on iOS. Inspect Documents/captures/gameplay.png
 for the HUD and reject paused, interrupted or backgrounded runs.
 
 ## Arena size checks

@@ -37,7 +37,7 @@ public static class ControlPrompts
     /// <summary>Up to <paramref name="max"/> bound inputs, joined as " / " for <see cref="UI.PromptBar"/>; "Unbound" when empty.</summary>
     public static string Names(BindingScheme scheme,BindingAction action,int max=1)
     {
-        var names=Map[scheme,action].Take(max).Select(binding=>Label(binding,Family(scheme))).ToArray();
+        var names=Map[scheme,action].Where(binding=>binding.Source!=BindingSource.Mouse||!OS.HasFeature("ios")||(!ControllerHub.Current.TouchMode&&binding.Code==(long)MouseButton.Left)).Take(max).Select(binding=>Label(binding,Family(scheme))).ToArray();
         return names.Length==0?"Unbound":string.Join(" / ",names);
     }
 
@@ -53,7 +53,7 @@ public static class ControlPrompts
 
     public static string Pointer(BindingScheme scheme)=>scheme switch
     {
-        BindingScheme.Keyboard1=>"mouse / trackpad",
+        BindingScheme.Keyboard1=>OS.HasFeature("ios")?(ControllerHub.Current.TouchMode?"":"trackpad"):"mouse / trackpad",
         BindingScheme.Keyboard2=>"",
         _=>"right stick"
     };

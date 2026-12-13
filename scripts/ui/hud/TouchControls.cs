@@ -56,7 +56,6 @@ public partial class TouchControls : Control
     {
         if(!IsVisibleInTree() || !ControllerHub.Current.HasApplicationFocus)return;
         if(input is not (InputEventScreenTouch or InputEventScreenDrag))return;
-        if(input is InputEventScreenTouch {Pressed:true,Canceled:false})ControllerHub.Current.UseTouch(true);
         if(!ControllerHub.Current.TouchMode)return;
         var local=MakeInputLocal(input);
         System.Numerics.Vector2 Stick(Vector2 position)
