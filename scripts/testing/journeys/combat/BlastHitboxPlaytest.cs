@@ -148,7 +148,7 @@ public partial class PlaytestDriver
 
     private async Task BlastLateEntry()
     {
-        foreach(int pumps in new[]{3,0})
+        foreach(int pumps in new[]{0,3})
         {
             _root.Back();await Frames(3);
             for(int seat=0;seat<3;seat++)Input(seat,default);
@@ -183,6 +183,20 @@ public partial class PlaytestDriver
             Check(State.GetProperty("hazards").GetArrayLength()==1&&!Died(),"victim survives ignition outside the blast");
             Event("late-entry-ignition",new{pumps,bomb,victim=GrapplePlayer(1)});
             await Capture($"blast-late-entry-{pumps}-ignition",0);
+            bool FireballActive()=>Presentation.GetProperty("explosions").EnumerateArray().Any(e=>
+                e.GetProperty("hazard").GetBoolean()&&AimNumber(e,"extent")>=radius-.01f);
+            if(pumps==0)
+            {
+                await KeyPress(Godot.Key.Escape);
+                Check(_root.ScreenName=="Pause","local pause opens during the small blast");
+                await Frames(30);
+                await ActivateNamed("ResumeGame");
+                Check(_root.ScreenName=="Match"&&State.GetProperty("hazards").GetArrayLength()==1,
+                    "resume returns to a still-dangerous blast");
+                Event("blast-resume",new{hazard=State.GetProperty("hazards")[0],effects=Presentation.GetProperty("explosions")});
+                Check(FireballActive(),"resume shows the still-dangerous fireball before the player moves");
+                await Capture("blast-resume",0);
+            }
             Input(1,new PlayerInput(0,-1));
             await WaitState(_=>Died(),"entering the visible active bloom kills the victim",8);
             Input(1,default);
@@ -194,7 +208,17 @@ public partial class PlaytestDriver
             float reach=radius+BlastGeometry.PlayerRadius;
             Check(dx*dx+dz*dz<=reach*reach,"late-entry death overlaps the actual blast sphere");
             Event("late-entry-hit",new{pumps,hazard,death});
+            Check(FireballActive(),"late-entry damage has a visible full-size fireball at contact");
             await Capture($"blast-late-entry-{pumps}-hit",0);
+            for(int i=0;i<14&&State.GetProperty("hazards").GetArrayLength()>0;i++)
+            {
+                Check(FireballActive(),"the fireball stays active through the last dangerous snapshot");
+                await Frames(1);
+            }
+            Check(State.GetProperty("hazards").GetArrayLength()==0&&
+                Presentation.GetProperty("explosions").EnumerateArray().Single().GetProperty("phase").GetString()=="vapor",
+                "the first safe snapshot ends the active fireball");
+            await Capture($"blast-late-entry-{pumps}-safe",0);
         }
     }
 

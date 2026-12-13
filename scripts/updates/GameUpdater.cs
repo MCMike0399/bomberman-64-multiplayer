@@ -21,6 +21,7 @@ public partial class GameUpdater : Node
     public string Status {get;private set;}="Updates are available in installed releases.";
     public bool UpdateReady=>_ready!=null;
     public bool Busy=>_busy;
+    public bool LegacyMacHandoff {get;private set;}
     public override async void _Ready()
     {
         if(OS.HasFeature("editor")||OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--playtest=")))return;
@@ -38,6 +39,8 @@ public partial class GameUpdater : Node
                 if(Directory.Exists(stage)&&new DirectoryInfo(stage).LinkTarget is null)
                 {
                     _healthPath=Path.Combine(stage,"healthy");
+                    // Pre-receipt Mac helpers allow just 45 seconds, even for a live process.
+                    LegacyMacHandoff=!_desktop&&!File.Exists(Path.Combine(stage,"preparing.json"));
                     using var process=System.Diagnostics.Process.GetCurrentProcess();
                     // Keep the Mac shell updater's legacy PID format unchanged.
                     string marker=Path.Combine(stage,"newpid");
@@ -46,7 +49,7 @@ public partial class GameUpdater : Node
                 }
             }
             Version=_desktop?OnlineProtocol.ReleaseVersion:await MacUpdateInstaller.PlistValue(_bundle,"CFBundleShortVersionString",_stop.Token);
-            if(_desktop&&tokenArg is null&&!_recovery)DesktopUpdateInstaller.CleanupCompleted(_bundle,Version);
+            if(tokenArg is null&&!_recovery)DesktopUpdateInstaller.CleanupCompleted(_bundle,Version);
             Status="Updates are verified before installation.";
             string history=Path.Combine(_historyDirectory,"last-update.txt");
             if(File.Exists(history))
@@ -61,16 +64,17 @@ public partial class GameUpdater : Node
         }
         catch(Exception error){Status="Updates unavailable: "+error.Message;}
     }
-    public void Tick(double delta,bool automatic,bool idle)
+    public void Tick(double delta,bool automatic,bool idle,bool startupReady)
     {
         _uptime+=delta;
-        if(_healthPath!=null&&_initialized&&_uptime>=3&&Engine.GetFramesDrawn()>2)
+        if(_healthPath!=null&&_initialized&&_uptime>=3&&startupReady)
         {
             var backend=RendererBackend.Observe();
+            var root=GetParent() as BlastCircuit.App.GameRoot;
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(_healthPath)!,"health.json"),System.Text.Json.JsonSerializer.Serialize(new {
                 version=Version,platform=OS.GetName(),driver=backend.Driver,requestedDriver=backend.RequestedDriver,fallbackReason=backend.FallbackReason,
                 method=RenderingServer.GetCurrentRenderingMethod(),rendererState=RendererBackend.State,adapter=RenderingServer.GetVideoAdapterName(),
-                graphics=GetParent() is BlastCircuit.App.GameRoot root?root.AppliedGraphicsPreset:"unknown",
+                graphics=root?.AppliedGraphicsPreset??"unknown",screen=root?.ScreenName,legacyMacHandoff=LegacyMacHandoff,
                 window=GetWindow().Mode.ToString().ToLowerInvariant()}));
             DesktopUpdateTransaction.PublishHealth(_healthPath,Version);_healthPath=null;
             GD.Print("BLAST_UPDATE_HEALTHY "+Version);
@@ -100,7 +104,7 @@ public partial class GameUpdater : Node
     public async Task<bool> Install()
     {
         if(_ready is not {} ready||_busy)return false;
-        _busy=true;Status="Restarting to install the update…";
+        _busy=true;_installing=true;Status="Restarting to install the update…";
         try
         {
             var args=OS.GetCmdlineUserArgs();
@@ -119,9 +123,9 @@ public partial class GameUpdater : Node
                 await DesktopUpdateInstaller.Schedule(ready,pid,_stop.Token,windowed,windowsRendererOverride);
             }
             else await MacUpdateInstaller.Schedule(ready,(int)OS.GetProcessId(),_stop.Token,windowed);
-            _installing=true;return true;
+            return true;
         }
-        catch(Exception error){_busy=false;Status="Could not restart: "+error.Message;return false;}
+        catch(Exception error){_installing=false;_busy=false;Status="Could not restart: "+error.Message;return false;}
     }
     public override void _ExitTree()
     {

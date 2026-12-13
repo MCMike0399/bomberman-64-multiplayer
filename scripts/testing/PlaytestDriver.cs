@@ -420,11 +420,11 @@ public partial class PlaytestDriver : Node
             throw new InvalidOperationException("Observed nudge requires its owned server-hosted session");
         int generation=connection.ConnectionGeneration;
         long started=Stopwatch.GetTimestamp();
-        // Ordinary speed is 4.5 cells/s. Reserve .25 of the verified corridor
-        // for scheduling/network jitter, then reject any final spatial overrun.
-        long corridorTicks=(long)(Stopwatch.Frequency*(NetworkNudgeDistance-.25d)/4.5d);
+        // Reserve .25 cells for scheduling and network jitter. The final
+        // position must still be inside the verified corridor.
+        long fullStickTicks=(long)(Stopwatch.Frequency*(NetworkNudgeDistance-.25d)/Bomber.Game.Simulation.BlastSession.OrdinaryPlayerSpeed);
         var gate=new ObservedInputNudge(press,generation,connection.LatestInputSend?.TotalSentSamples??0,
-            started,Stopwatch.Frequency*5,corridorTicks,requiredSamples);
+            started,Stopwatch.Frequency*5,fullStickTicks,requiredSamples);
         using var publication=_root.OwnInputPublicationForPlaytest(connection,0);
         Input(0,hold);
         if(!publication.Publish(press))throw new InvalidOperationException("Nudge session changed before publication");
@@ -437,7 +437,7 @@ public partial class PlaytestDriver : Node
                 // thread-pool timer that may itself be delayed by a hitch.
                 while(gate.Pressed(connection.LatestInputSend,Stopwatch.GetTimestamp(),connection.ConnectionGeneration))Thread.Sleep(1);
                 if(!publication.Publish(hold))throw new InvalidOperationException("Nudge session changed before release");
-                long stopDeadline=started+Stopwatch.Frequency*5+corridorTicks;
+                long stopDeadline=started+Stopwatch.Frequency*5+gate.CorridorTicks;
                 InputSendObservation? neutral;
                 while(true)
                 {

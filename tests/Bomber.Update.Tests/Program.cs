@@ -16,22 +16,8 @@ string version=await MacUpdateInstaller.PlistValue(source,"CFBundleShortVersionS
 string oldVersion=await MacUpdateInstaller.PlistValue(previous,"CFBundleShortVersionString");
 if(UpdateRelease.ParseVersion(version)<=UpdateRelease.ParseVersion(oldVersion))throw new Exception("Fixtures need a newer app.");
 var results=new List<object>();
-// Every transaction installs at this exact path. Warming another bundle path on
-// a hosted Metal VM does not reliably warm Launch Services' replacement app.
+// All cases exercise the same Launch Services installation path.
 string installRoot=Path.Combine(output,"Installed"),target=Path.Combine(installRoot,"Blast Circuit.app");
-Directory.CreateDirectory(installRoot);
-var warmup=Stopwatch.StartNew();
-await Tool("/usr/bin/ditto",source,target);
-try
-{
-    string warmupOutput=Path.Combine(output,"warmup");Directory.CreateDirectory(warmupOutput);
-    string log=await Tool(Path.Combine(target,"Contents/MacOS/Blast Circuit"),"--windowed","--","--display-windowed","--smoke","--smoke-seconds=1",
-        "--smoke-output="+warmupOutput,"--smoke-preferences="+Path.Combine(warmupOutput,"preferences.cfg"));
-    if(!log.Contains("GODOT_SMOKE_OK"))throw new Exception("Candidate did not complete renderer warmup at the install path.");
-}
-finally{Directory.Delete(target,true);}
-warmup.Stop();
-Console.WriteLine($"WARM install path: {warmup.Elapsed.TotalSeconds:F3}s");
 string goodArchive=Path.Combine(output,"good.zip"),badArchive=Path.Combine(output,"bad.zip");
 await Tool("/usr/bin/ditto","-c","-k","--sequesterRsrc","--keepParent",source,goodArchive);
 string badRoot=Path.Combine(output,"crash-fixture"),badApp=Path.Combine(badRoot,"Blast Circuit.app");Directory.CreateDirectory(badRoot);
@@ -45,7 +31,48 @@ try
     await Tool("/usr/bin/ditto","-c","-k","--sequesterRsrc","--keepParent",badApp,badArchive);
 }
 finally{if(Directory.Exists(badRoot))Directory.Delete(badRoot,true);}
+// Test the installed helper's deadline before any candidate launch in this fixture.
+Directory.CreateDirectory(installRoot);
+await Tool("/usr/bin/ditto",source,target);
+try
+{
+    // Older installed helpers pass the token without a preparation receipt.
+    // Exercise their 45-second contract against the real candidate menu.
+    string token=Guid.NewGuid().ToString("N");
+    string stage=Directory.CreateDirectory(Path.Combine(installRoot,".blast-update-"+token)).FullName;
+    string legacy=Directory.CreateDirectory(Path.Combine(output,"legacy-handoff")).FullName;
+    string prefs=Path.Combine(legacy,"preferences.cfg");
+    File.WriteAllText(prefs,"[player]\nautomaticUpdates=false\n");
+    try
+    {
+        DateTime started=DateTime.UtcNow;
+        string menu=await Tool(Path.Combine(target,"Contents/MacOS/Blast Circuit"),"--windowed","--","--display-windowed",
+            "--update-token="+token,"--smoke-menu","--smoke-seconds=5","--smoke-output="+legacy,"--smoke-preferences="+prefs);
+        string marker=Path.Combine(stage,"healthy");
+        using var health=JsonDocument.Parse(File.ReadAllText(Path.Combine(stage,"health.json")));
+        if(!menu.Contains("GODOT_SMOKE_OK menu")||File.ReadAllText(marker).Trim()!=version||
+            File.GetLastWriteTimeUtc(marker)-started>=TimeSpan.FromSeconds(45)||
+            health.RootElement.GetProperty("screen").GetString()!="Modes"||
+            !health.RootElement.GetProperty("legacyMacHandoff").GetBoolean())
+            throw new Exception("Candidate did not reach the menu within the installed Mac helper deadline.");
+    }
+    finally {Directory.Delete(stage,true);}
+}
+finally{Directory.Delete(target,true);}
 await RunCase("successful-install",goodArchive,true);
+Directory.CreateDirectory(installRoot);
+var warmup=Stopwatch.StartNew();
+await Tool("/usr/bin/ditto",source,target);
+try
+{
+    string warmupOutput=Path.Combine(output,"warmup");Directory.CreateDirectory(warmupOutput);
+    string log=await Tool(Path.Combine(target,"Contents/MacOS/Blast Circuit"),"--windowed","--","--display-windowed","--smoke","--smoke-seconds=1",
+        "--smoke-output="+warmupOutput,"--smoke-preferences="+Path.Combine(warmupOutput,"preferences.cfg"));
+    if(!log.Contains("GODOT_SMOKE_OK"))throw new Exception("Candidate did not complete renderer warmup at the install path.");
+}
+finally{Directory.Delete(target,true);}
+warmup.Stop();
+Console.WriteLine($"WARM install path: {warmup.Elapsed.TotalSeconds:F3}s");
 await RunCase("failed-launch-rollback",badArchive,false);
 if(highFullscreen)await RunCase("successful-install-high-fullscreen",goodArchive,true,highStartup:true);
 File.WriteAllText(Path.Combine(output,"summary.json"),JsonSerializer.Serialize(new{passed=true,warmupSeconds=warmup.Elapsed.TotalSeconds,cases=results},new JsonSerializerOptions{WriteIndented=true}));
@@ -66,8 +93,8 @@ async Task RunCase(string name,string archive,bool success,bool highStartup=fals
     object Asset(string file)=>new{name=file,browser_download_url=Base(file)};
     byte[] feed=JsonSerializer.SerializeToUtf8Bytes(new{draft=false,prerelease=false,tag_name="v"+version,assets=new[]{Asset(UpdateRelease.ArchiveName),Asset(UpdateRelease.ManifestName),Asset(UpdateRelease.ManifestName+".sig")}});
     using var service=new UpdateService(new FixtureHttp(new(){[UpdateRelease.Feed.AbsoluteUri]=feed,[Base(UpdateRelease.ArchiveName)]=archiveBytes,[Base(UpdateRelease.ManifestName)]=manifest,[Base(UpdateRelease.ManifestName+".sig")]=signature}),Convert.ToBase64String(key.ExportSubjectPublicKeyInfo()));
-    // Fixture budget only; the installer keeps its own 60 s handoff and 45 s health deadlines.
-    using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(180));
+    // Fixture budget only; the installer keeps its own 60 s handoff and 180 s live startup deadlines.
+    using var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(315));
     string? preferences=null;byte[]? savedPreferences=null;
     try
     {
@@ -136,7 +163,7 @@ async Task RunCase(string name,string archive,bool success,bool highStartup=fals
     {
         // A timeout may leave the helper finishing a rollback. Never delete its
         // files or start the next case while it still owns this installation.
-        using var cleanup=new CancellationTokenSource(TimeSpan.FromSeconds(125));
+        using var cleanup=new CancellationTokenSource(TimeSpan.FromSeconds(260));
         await WaitForInstaller(cleanup.Token);
         foreach(int pid in await OwnedPids(target))
         {try{using var process=Process.GetProcessById(pid);process.Kill();await process.WaitForExitAsync();}catch(ArgumentException){}}

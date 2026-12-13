@@ -21,7 +21,8 @@ public partial class ArcadeMenu : Control
     private Button _lessonStart=null!;
     public event Action<int>? AppearanceChanged;
     private readonly Dictionary<string,int> _lobbyAppearances=[];
-    private readonly Dictionary<string,CharacterPreview> _lobbyPreviews=[];
+    private sealed record LobbyRow(PanelContainer Panel,CharacterPreview Preview,Label Seat,Label Name,Label Team,Label State);
+    private readonly Dictionary<string,LobbyRow> _lobbyRows=[];
     public event Action? RoomSettingsChanged;
     /// <summary>Pause → Leave ends the session; the composition root decides which page it returns to.</summary>
     public event Action? LeaveRequested, QuitRequested;

@@ -71,6 +71,12 @@ public static class BombThrowRules
     public static float Weight(int pumps) => 1 + .2f*Math.Clamp(pumps,0,3);
     public static bool CanBounce(int count,float verticalSpeed) => count<3 && verticalSpeed < -2;
     public static float BounceVelocity(float verticalSpeed) => MathF.Abs(verticalSpeed)*.62f;
+    internal static Vector3 GroundRebound(Vector3 velocity,int pumps)
+    {
+        // Heavier throws lose a little more forward speed on each landing. Wall ricochets stay elastic.
+        float retention=1-.075f*Weight(pumps);
+        return new(velocity.X*retention,BounceVelocity(velocity.Y),velocity.Z*retention);
+    }
     public static float Speed(float stickMagnitude,int pumps) =>
         BlastBomb.FlySpeed * (.75f + .25f * Math.Clamp(stickMagnitude,0,1)) + Math.Clamp(pumps,0,3) * .65f;
     public static Vector3 Velocity(float facingX,float facingZ,float stickMagnitude,int pumps)
@@ -189,7 +195,7 @@ public static class BombThrowRules
                 var end=(stage is null ? landingKind?.Invoke(position.X,position.Z) : kindAt((int)MathF.Floor(position.X),(int)MathF.Floor(position.Z))) switch{
                     CellKind.Water=>ThrowProjectionEnd.Water,CellKind.Void=>ThrowProjectionEnd.Void,_=>stopped?ThrowProjectionEnd.Obstructed:ThrowProjectionEnd.Landing};
                 if(bounce && pumps>0 && end is not (ThrowProjectionEnd.Water or ThrowProjectionEnd.Void) && CanBounce(bounces,velocity.Y))
-                { bounces++;velocity.Y=BounceVelocity(velocity.Y);continue; }
+                { bounces++;velocity=GroundRebound(velocity,pumps);continue; }
                 return new(points,end);
             }
             points.Add(position);

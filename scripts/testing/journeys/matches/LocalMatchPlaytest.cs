@@ -65,6 +65,7 @@ public partial class PlaytestDriver
         await Capture("powerups-visible-cache");
         await MoveTo(10.5f,12.5f,80);
         Check(Player.GetProperty("fire").GetInt32()==2,"walking onto first flame increases fire level");
+        Check(_root.BattleAudio.LastPlayedClip=="pickup","flame plays the upgrade chime");
         await MoveTo(9.5f,12.5f,60);
         Check(Player.GetProperty("fire").GetInt32()==3,"second flame reaches blast stack 3");
         await MoveTo(14.5f,12.5f,120);
@@ -73,6 +74,7 @@ public partial class PlaytestDriver
         Check(Player.GetProperty("red").GetBoolean()&&!Player.GetProperty("remote").GetBoolean(),"walking onto red power selects red bomb mode");
         await MoveTo(12.5f,13.5f,80);
         Check(Player.GetProperty("heart").GetBoolean(),"walking onto heart grants extra hit");
+        Check(_root.BattleAudio.LastPlayedClip=="pickup-ability","heart plays the ability chime");
         await MoveTo(10.5f,13.5f,80);
         Check(Player.GetProperty("remote").GetBoolean()&&!Player.GetProperty("red").GetBoolean(),"walking onto remote replaces red with command detonation");
         Check(Player.GetProperty("pickupSerial").GetInt64()>=6,"six real pickups accepted by authority");

@@ -39,7 +39,7 @@ public partial class ArenaView
                 case "lift":_audio.Lift();break;
                 case "player-grab":_audio.Lift();CountEffect(kind);break;
                 case "player-throw":_audio.Throw();CountEffect(kind);break;
-                case "player-release":case "recover":_audio.Pickup();CountEffect(kind);break;
+                case "player-release":case "recover":_audio.Recover();CountEffect(kind);break;
                 case "player-land":_audio.Kick();break;
                 case "sea-surge-warning":
                     _audio.Lift();
@@ -63,7 +63,7 @@ public partial class ArenaView
                 case "ghost-latch":_audio.Lift();CountEffect(kind);break;
                 case "ghost-detach":_audio.Throw();CountEffect(kind);break;
                 case "knockdown":
-                    _audio.Kick();CountEffect(kind);
+                    _audio.Knockdown();CountEffect(kind);
                     PowerupMessage(PositionOf(e),reason switch {"rolling-bomb"=>"KICK IMPACT!", "sea-surge"=>"WAVE HIT!",_=>"FALLING BOMB HIT!"},false);break;
                 case "pump":_audio.Pump((int)F(e,"magnitude"));break;
                 case "throw":
@@ -96,7 +96,7 @@ public partial class ArenaView
                     else if (reason == "block-respawn")
                     {
                         var look=player!=null&&_lastLooks.TryGetValue("p:"+player,out var popped)?popped:(Suit:Colors[0],Facing:0f);
-                        // Ride the cover that is rising under the accepted death point.
+                        // Keep the flattened toy on the surface of the returning block.
                         var rising=_effects.GetChildren().OfType<CoverRiseEffect>()
                             .OrderBy(cover=>new Vector2(cover.Position.X-pos.X,cover.Position.Z-pos.Z).LengthSquared()).FirstOrDefault();
                         float top=_terrain!.Layout.SoftBlockHeight*TempleStageView.HeightScale;

@@ -175,7 +175,14 @@ public partial class GameRoot : Node3D
         _menu.InstallUpdateRequested+=async ()=>{if(_session==null&&!_connecting&&await _updater.Install())RequestQuit();};
         bool coldEffects=args.Any(a=>a.StartsWith("--playtest="))&&args.Contains("--playtest-cold-effects");
         _skipGraphicsPreparation=DisplayServer.GetName()=="headless"||coldEffects;
-        if(!_skipGraphicsPreparation)
+        if(!_skipGraphicsPreparation&&_updater.LegacyMacHandoff)
+        {
+            // Reach the rendered menu within the installed helper's deadline.
+            // Arena previews and battle effects are only needed after Mode Select.
+            _deferredEffects=_arenaPreviewsDeferred=ArenaPreviewsDeferredAtStartup=true;
+            _arena.PrimeFirstUseGeometry=true;
+        }
+        else if(!_skipGraphicsPreparation)
         {
             var warmupClock=System.Diagnostics.Stopwatch.StartNew();
             _preparingGraphics=true;
@@ -204,6 +211,7 @@ public partial class GameRoot : Node3D
             finally
             {
                 GraphicsWarmupMilliseconds=warmupClock.Elapsed.TotalMilliseconds;
+                _warmupEndFrame=Engine.GetFramesDrawn();
                 _preparingGraphics=false;
                 if(GodotObject.IsInstanceValid(loading))loading.QueueFree();
                 if(GodotObject.IsInstanceValid(this)&&IsInsideTree()){ScreenName="Modes";_menu.Visible=true;_menu.ShowScreen("Modes");}
@@ -234,14 +242,6 @@ public partial class GameRoot : Node3D
             }
             catch(Exception error){GD.PushError(error.ToString());RequestQuit(1);}
             return;
-        }
-        if(RendererBackend.State=="compatibility-reduced")
-        {
-            var compatibilityLayer=new CanvasLayer {Layer=1000};AddChild(compatibilityLayer);
-            var notice=new Label {Name="CompatibilityNotice",Text="Compatibility renderer: reduced graphics",HorizontalAlignment=HorizontalAlignment.Center,MouseFilter=Control.MouseFilterEnum.Ignore};
-            compatibilityLayer.AddChild(notice);notice.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopWide);notice.OffsetTop=8;notice.OffsetBottom=44;
-            notice.AddThemeFontSizeOverride("font_size",22);notice.AddThemeColorOverride("font_color",new Color("ffdb72"));
-            notice.AddThemeColorOverride("font_outline_color",new Color("141426"));notice.AddThemeConstantOverride("outline_size",5);
         }
         BlastCircuit.Testing.PlaytestDriver.TryAttach(this);
     }
@@ -469,6 +469,7 @@ public partial class GameRoot : Node3D
         if(offset is {} stick)return input with {AimTarget=stick,AimRelative=true};
         return mouse?input with {AimTarget=_arena.ArenaPoint(GetViewport().GetMousePosition())}:input;
     }
+    private int _warmupEndFrame;
     private bool _launcherHealthyReported,_crashVulkanFirstFrame;
     private bool _matchCursor;
     /// <summary>In matches the pointer is a crosshair while the mouse is in use and hides when idle,
@@ -500,12 +501,12 @@ public partial class GameRoot : Node3D
             Console.WriteLine("BLAST_QA_FIRST_FRAME_CRASH");Console.Out.Flush();
             System.Diagnostics.Process.GetCurrentProcess().Kill();return;
         }
-        if(!_launcherHealthyReported&&!_preparingGraphics&&ScreenName!="Loading"&&Engine.GetFramesDrawn()>2)
+        if(!_launcherHealthyReported&&!_preparingGraphics&&ScreenName!="Loading"&&Engine.GetFramesDrawn()-_warmupEndFrame>2)
         {
             var backend=RendererBackend.Observe();
             _launcherHealthyReported=WindowsLaunchGuard.ReportHealthy(OS.GetCmdlineUserArgs(),backend.Driver,backend.FallbackReason);
         }
-        _updater.Tick(delta,_preferences.AutomaticUpdates,_session==null&&!_connecting);
+        _updater.Tick(delta,_preferences.AutomaticUpdates,_session==null&&!_connecting,startupReady:_launcherHealthyReported);
         _menu.UpdateStatus(_updater.Version,_updater.Status,_updater.Busy,_updater.UpdateReady,_session==null&&!_connecting);
         if(_smoke)
         {

@@ -131,8 +131,12 @@ Bomberman assets. Menus and matches reuse the same character. Locate the actual
 node/viewport being inspected: a hidden preview instance can make a geometry or
 animation assertion pass while the visible player remains wrong.
 
-An explosion effect fades on the render clock. The arena remembers its hazard
-ID while snapshots still advertise it, including during the frozen finish.
+During Fight and Hurry, an explosion animates up to one snapshot interval
+ahead of its accepted age. Keep the danger shell visible until the hazard
+disappears, even across a local pause or delayed snapshot. The first safe
+snapshot starts cosmetic vapor. When a round ends or a tutorial succeeds
+or fails, the deciding blast can fade while the final snapshot is frozen.
+The arena remembers its hazard ID while snapshots still advertise it.
 The `round-ending` journey checks that a deciding bomb plays once and fades
 during both round and match announcements.
 
@@ -367,12 +371,14 @@ Only a cell that showed that warning animates when its cover returns:
 the floor past full height and settles it in 0.5 s while the motes scatter.
 Initial and round-start cover still appears at once. Authority makes the cell
 solid on the first frame; the rise is presentation only.
-A player caught by returning cover gets
-[CoverPopEffect](../../scripts/arena/effects/CoverPopEffect.cs) (added
-2026-12-04): the stand-in rides the rising cover with squeezed eyes, windmills
-wide-eyed on top, crouches, is corked off spinning with dizzy eyes and
-vanishes as a glinting star. The ride reads the rise's age, so both share
-`CoverRiseEffect.Lift`. `cover-layout` checks both effects and captures each beat.
+For a `block-respawn` death, [CoverPopEffect](../../scripts/arena/effects/CoverPopEffect.cs)
+presses the stand-in face up against the rising block in 0.16 seconds. The
+splayed toy recoils, stays flat and disappears in white dust. The upper face
+keeps the pose visible from the battle camera. Only the surface height uses
+the existing rise clock so a delayed death still shows the full squash.
+This original pose follows the December 12 crush request. The
+[Rock Garden observations](gameplay-and-ai.md#block-respawn) leave the original
+death animation uncertain. `cover-layout` captures impact, hold and dust.
 
 Circuit Garden has its own grass, range marks, banners and low-terrace composition; its camera leaves room for tutorial instructions. [Tutorial visuals and ownership](../tutorial.md) keep this local training arena separate from the battle-map rebuilds.
 
@@ -934,6 +940,20 @@ hand/kick/water/death cues through accepted events. Follow event sequence handli
 so repeated snapshots neither replay every sound nor lose short actions. Audio
 is original synthesized PCM: keep bounded peaks, clean edges, caching and voice
 limits; listen to captured output as well as checking sample statistics.
+
+### Sound cues
+
+The menu confirm, start signal and victory fanfare share a D–A motif. A planted
+bomb has a hollow knock, and each accepted pump raises the pitch. The three blast
+sizes share a quick attack but build progressively deeper, longer tails. The
+knockout slides down after the flash so the impact gets the first beat.
+
+The five [pickup badges](#pickup-personality-2026-10-27-source-work) share a
+coin strike. Upgrades ring high, abilities play a two-note answer, bomb types
+play a short arpeggio, boosts sweep up and hindrances bend down.
+[BattleAudio](../../scripts/audio/BattleAudio.cs) counts all five as `pickup`.
+Select the sound from `lastPickup` when the accepted serial advances. Knockdown
+and recovery have their own sounds, and escaping a grab uses recovery.
 
 ## References and finish criteria
 

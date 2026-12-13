@@ -61,6 +61,21 @@ internal static class InputSendChecks
             var sent=crossplayTracker.Complete(crossplayTracker.Capture(crossplay,i+1,now));
             Check(crossplayGate.Pressed(sent,now,1)==(i<2),"Crossplay releases after three completed analog sends");
         }
+        // Mac crossplay saw only two completed sends after 224 ms. At 60%
+        // stick this is still inside the one-cell movement budget.
+        var slow=new ObservedInputNudge(crossplay,1,0,1000,5000,222,ObservedInputNudge.CrossplaySamples);
+        var delayed=new InputSendTracker(1);
+        var firstPulse=delayed.Complete(delayed.Capture(crossplay,1,1000));
+        var secondPulse=delayed.Complete(delayed.Capture(crossplay,2,1177));
+        Check(slow.Pressed(firstPulse,1000,1)&&slow.Pressed(secondPulse,1224,1),
+            "A partial-stick pulse still has room for its third send after the full-stick cutoff");
+        var thirdPulse=delayed.Complete(delayed.Capture(crossplay,3,1240));
+        Check(!slow.Pressed(thirdPulse,1240,1)&&slow.Decision is {Delivered:true},
+            "The delayed third completed send releases the partial-stick pulse");
+        var stalled=new ObservedInputNudge(crossplay,1,0,1000,5000,222,ObservedInputNudge.CrossplaySamples);
+        Check(stalled.Pressed(firstPulse,1000,1)&&!stalled.Pressed(secondPulse,1371,1)&&
+            stalled.Decision is {Delivered:false,Reason:"corridor-cutoff"},
+            "A third send missing beyond one cell of partial-stick movement still fails");
         foreach(int ticks in new[]{2,10,13})
         {
             var (distance,supported)=ReplayPulse(crossplay,ticks);

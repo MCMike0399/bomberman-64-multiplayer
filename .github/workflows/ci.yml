@@ -35,6 +35,7 @@ jobs:
       already-published: ${{ steps.baseline.outputs.already-published }}
       divemac-ready: ${{ steps.scope.outputs.divemac-ready }}
       divemac-tour: ${{ steps.scope.outputs.divemac-tour }}
+      divemac-update: ${{ steps.scope.outputs.divemac-update }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -69,6 +70,7 @@ jobs:
           PR_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
           DIVEMAC_PR_TOUR: ${{ vars.BLAST_DIVEMAC_PR_TOUR }}
           DIVEMAC_TOUR_READY_AT: ${{ vars.BLAST_TOUR_READY_AT }}
+          DIVEMAC_UPDATE_READY_AT: ${{ vars.BLAST_UPDATE_READY_AT }}
           DIVEMAC_READY_AT: ${{ vars.BLAST_DIVEMAC_READY_AT }}
           DRAFT_PR: ${{ github.event.pull_request.draft }}
         run: python3 tools/ci/verification_scope.py --base "$BASE_SHA"
@@ -306,11 +308,7 @@ jobs:
             !/docs/images/
             !/docs/media/
             !/docs/videos/
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.temp) || '' }}
-        with:
-          dotnet-version: ${{ runner.environment == 'self-hosted' && '10.0.405' || '10.0.x' }}
+      - uses: ./.github/actions/mac-dotnet
       - name: Fetch pinned private dependency
         env:
           KERNEL_REPOSITORY: ${{ secrets.KERNEL_REPOSITORY }}
@@ -431,19 +429,33 @@ jobs:
 
   update-gate:
     name: 'Release gate: update from published'
-    # Reuse the startup slot so three regressions and Quick Play can run alongside it.
+    # The DiveMac controller serves one disposable guest at a time.
     needs: [scope, package, startup-gate]
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.KERNEL_CI_ENABLED == 'true'
-    runs-on: ${{ needs.scope.outputs.already-published == 'true' && 'ubuntu-24.04' || 'macos-15' }}
+    runs-on: >-
+      ${{ needs.scope.outputs.already-published == 'true' && 'ubuntu-24.04' ||
+          github.run_attempt == 1 && needs.scope.outputs.divemac-update == 'true' &&
+          format('blast-divemac-update-gate-{0}', github.run_id) || 'macos-15' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        if: runner.os == 'macOS'
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/images/
+            !/docs/media/
+            !/docs/videos/
+      - name: Prepare the Python tool cache in the disposable DiveMac guest
+        if: runner.environment == 'self-hosted'
+        run: sudo -n install -d -m 0755 -o "$(id -un)" /Users/runner/hostedtoolcache
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        if: runner.environment == 'self-hosted'
         with:
-          dotnet-version: 10.0.x
+          python-version: '3.13'
+      - uses: ./.github/actions/mac-dotnet
+        if: runner.os == 'macOS'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-macos-arm64-ad-hoc
@@ -917,11 +929,7 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.13'
-      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
-        env:
-          DOTNET_INSTALL_DIR: ${{ runner.environment == 'self-hosted' && format('{0}/dotnet', runner.temp) || '' }}
-        with:
-          dotnet-version: ${{ runner.environment == 'self-hosted' && '10.0.405' || '10.0.x' }}
+      - uses: ./.github/actions/mac-dotnet
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-macos-arm64-ad-hoc

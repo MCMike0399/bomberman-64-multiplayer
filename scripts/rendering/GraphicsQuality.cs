@@ -83,14 +83,15 @@ public static class GraphicsQuality
     {
         environment.SsaoEnabled=Current!=GraphicsPreset.Low;
         environment.GlowEnabled=Current!=GraphicsPreset.Low;
-        environment.SsilEnabled=Current==GraphicsPreset.High;
+        bool highEffects=Current==GraphicsPreset.High&&RendererBackend.State!="compatibility-reduced";
+        environment.SsilEnabled=highEffects;
         // Opaque screen-space reflections stay off on every preset: on the polished ice
         // they produced no visible mirror at the 37° battle camera, even with a metallic
         // term, for about 2 ms per frame at panel resolution (2026-10-27). Water mirrors
         // the scene through its own transparent-pass shader instead.
         if(camera==null)return;
         // Diorama depth of field only touches scenery outside the fitted arena; High only.
-        camera.DofBlurFarEnabled=Current==GraphicsPreset.High;
-        camera.DofBlurNearEnabled=Current==GraphicsPreset.High;
+        camera.DofBlurFarEnabled=highEffects;
+        camera.DofBlurNearEnabled=highEffects;
     }
 }

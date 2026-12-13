@@ -19,6 +19,7 @@ internal static class BlastHitboxChecks
         foreach(bool expired in new[]{false,true})
         {CheckLateEntry(pumps,heart,expired);count++;}
         CheckLateEntry(3,false,false,4);count++;
+        Check("entering on tick 11 hits and the same entry on tick 12 is safe",CheckExpiryBoundary);
         foreach(bool red in new[]{false,true}){CheckCoverDuringBloom(red);count++;}
         foreach(int pumps in new[]{3,0})
         foreach(bool practice in new[]{false,true})
@@ -212,6 +213,34 @@ internal static class BlastHitboxChecks
         Step(match,15);
         Assert(State(match).GetProperty("hazards").GetArrayLength()==0&&Player(match,1).GetProperty("alive").GetBoolean(),
             "Overlapping explosions bypassed protection during ignition or the active bloom.");
+    }
+
+    private static void CheckExpiryBoundary()
+    {
+        foreach(int entryTick in new[]{11,12})
+        {
+            var stage=new StageLayout{Id="fixture",Width=15,Height=15,Cells=FlatArena([(5,5)],15).Cells,
+                Spawns=[(5,5),(8,5),(12,12),(2,12)],SoftBlockDensity=0,InitialItems=[(5,5,"remote")]};
+            var match=new LocalMatch(new MatchOptions{HumanPlayers=4,BotPlayers=0,Ghosts=false,SuddenDeath=false},stage);
+            Fight(match);
+            match.SetInput(0,new PlayerInput(0,0,A:true));Step(match,2);
+            match.SetInput(0,new PlayerInput(0,0,R:true));Step(match,2);
+            int ignition=Events(match).Single(e=>Kind(e)=="blast").GetProperty("tick").GetInt32();
+            var hazard=State(match).GetProperty("hazards")[0];
+            // The runner starts three cells away and crosses the rim on its ninth step.
+            Step(match,ignition+entryTick-9-(int)match.TickNumber);
+            match.SetInput(1,new PlayerInput(-1,0));Step(match,9);
+            match.SetInput(1,default);Step(match,3);
+            var runner=Player(match,1);
+            float dx=runner.GetProperty("x").GetSingle()-hazard.GetProperty("x").GetSingle();
+            float dz=runner.GetProperty("z").GetSingle()-hazard.GetProperty("z").GetSingle();
+            float reach=hazard.GetProperty("r").GetSingle()+BlastGeometry.PlayerRadius;
+            Assert(dx*dx+dz*dz<=reach*reach&&State(match).GetProperty("hazards").GetArrayLength()==0,
+                $"Runner must finish inside the expired radius on entry +{entryTick}: {dx}, {dz}.");
+            var deaths=Events(match).Where(e=>Kind(e)=="death"&&e.GetProperty("playerId").GetString()=="local-1").ToArray();
+            Assert(entryTick==11 ? deaths.Length==1&&deaths[0].GetProperty("tick").GetInt32()==ignition+11 :
+                deaths.Length==0&&runner.GetProperty("alive").GetBoolean(),$"Unexpected damage at entry +{entryTick}.");
+        }
     }
 
     private static void CheckLateEntry(int pumps,bool heart,bool expired,int firePickups=0)

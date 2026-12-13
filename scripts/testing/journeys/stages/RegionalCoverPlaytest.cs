@@ -2,6 +2,7 @@ using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Stages;
 using BlastCircuit.Arena.Effects;
+using BlastCircuit.Arena.Stages;
 using BlastCircuit.Rendering;
 using Godot;
 namespace BlastCircuit.Testing;
@@ -75,9 +76,8 @@ public partial class PlaytestDriver
                 var rise=AuditDescendants(LightingArena).OfType<CoverRiseEffect>().FirstOrDefault(AtCover);
                 var pop=AuditDescendants(LightingArena).OfType<CoverPopEffect>().FirstOrDefault(AtCover);
                 Check(rise!=null,"restored sandstone grows out of its cell instead of popping in");
-                Check(pop!=null&&!AuditDescendants(LightingArena).OfType<BurnoutEffect>().Any(),"returning cover pops its occupant's stand-in off the top");
-                if(rise!=null&&pop!=null)await InspectCoverPop(rise,pop);
-                await Capture("block-respawn-crush");
+                Check(pop!=null&&!AuditDescendants(LightingArena).OfType<BurnoutEffect>().Any(),"returning cover uses a dedicated crush stand-in");
+                if(rise!=null&&pop!=null)await InspectCoverPop(rise,pop,stage.SoftBlockHeight*TempleStageView.HeightScale);
             }
             _root.Back();await Frames(3);
             _root.StartLocal(new SessionSettings(Stage:id,Bots:0,SuddenDeath:false,Ghosts:false){Advanced=new AdvancedRules{DropPercent=100,DisabledItems="remote,red,bounce,heart,focus,tiny,big,haste,slow"}},2,seed:9876);
@@ -106,8 +106,8 @@ public partial class PlaytestDriver
         if(!_headless)await SelectGraphics(previousPreset);
     }
 
-    /// <summary>Freezes only the cosmetic stand-in and steps it through its beats beside the real cover.</summary>
-    private async Task InspectCoverPop(CoverRiseEffect rise,CoverPopEffect pop)
+    /// <summary>Step both cosmetic effects together on the restored battle block.</summary>
+    private async Task InspectCoverPop(CoverRiseEffect rise,CoverPopEffect pop,float height)
     {
         var battle=_root.GetViewport().GetCamera3D()!;
         var camera=new Camera3D {Fov=40,Near=.05f,Far=100};_root.AddChild(camera);
@@ -118,25 +118,35 @@ public partial class PlaytestDriver
             camera.Position=cover+new Vector3(.8f,3.8f,2.4f);camera.LookAt(cover);camera.MakeCurrent();
             Event("cover-rise-inspection",new {age=rise.Age,scale=new[]{rise.Cover.Scale.X,rise.Cover.Scale.Y}});
             await Capture("block-respawn-rise",0);
-            rise.ProcessMode=ProcessModeEnum.Inherit;
-            foreach(var (age,label) in new[]{(.2f,"shoved"),(.6f,"teeter"),(.8f,"crouch"),(1f,"launch"),(1.58f,"twinkle")})
+            foreach(var (age,label) in new[]{(.17f,"impact"),(.52f,"hold"),(.99f,"dust")})
             {
                 pop._Process(Math.Max(0,age-pop.Age));
-                var target=pop.GlobalPosition+new Vector3(0,2.1f,-1.1f);
-                camera.Position=target+new Vector3(0,3.2f,8.5f);camera.LookAt(target);camera.MakeCurrent();
-                if(label=="teeter")Check(pop.Puppet.IsVisibleInTree()&&pop.PuppetOffset.Y>.5f,"stand-in balances on top of the returned cover");
-                if(label=="twinkle")Check(pop.Twinkling&&!pop.Puppet.IsVisibleInTree(),"stand-in vanishes into a twinkle");
-                await Capture("block-respawn-pop-"+label,0);
+                if(label!="dust")rise._Process(Math.Max(0,age-rise.Age));
+                if(label=="dust")Check(!pop.Puppet.IsVisibleInTree(),"the flattened player disappears into dust");
+                else
+                {
+                    var pose=pop.Puppet.GlobalBasis;
+                    Check(pop.Puppet.IsVisibleInTree()&&pose.Z.Y>.05f&&pose.Z.Length()<pose.X.Length()*.25f,
+                        "victim lies face up and paper thin during "+label);
+                    float surface=rise.Cover.GlobalPosition.Y+height*rise.Cover.GlobalBasis.Y.Length();
+                    Check(Mathf.Abs(pop.Puppet.GlobalPosition.Y-surface)<.12f,"victim stays against the block during "+label);
+                }
+                await Capture("block-respawn-"+label,0);
+                if(label=="hold")
+                {
+                    battle.MakeCurrent();
+                    await Capture("block-respawn-crush",0);
+                    camera.MakeCurrent();
+                }
             }
         }
         finally
         {
             battle.MakeCurrent();camera.QueueFree();
+            if(IsInstanceValid(rise))rise.ProcessMode=ProcessModeEnum.Inherit;
             if(IsInstanceValid(pop))pop.ProcessMode=ProcessModeEnum.Inherit;
         }
-        // The glint must stay legible from the ordinary battle camera.
-        await Capture("block-respawn-pop-twinkle-battle",0);
-        await Frames(70);
-        Check(!IsInstanceValid(pop),"cover pop stand-in cleans itself up");
+        await Frames(20);
+        Check(!IsInstanceValid(pop)&&!IsInstanceValid(rise),"crush and rise effects clean themselves up");
     }
 }

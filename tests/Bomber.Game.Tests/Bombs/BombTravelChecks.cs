@@ -20,6 +20,29 @@ internal static class BombTravelChecks
             Assert(falling,"Downward terrace edge stopped the shot instead of starting gravity.");
             Assert(resumed&&F(Bomb(m),"z")>28,"Landing discarded the kick momentum before a two-second trip.");
         });
+        Check("a short run-up carries the kick hop smoothly over the lip",()=>{
+            var m=Match((x,z)=>z<5?CellDef.Floor2:CellDef.Floor0);Kick(m);
+            for(int i=0;i<8&&Bomb(m).GetProperty("state").GetInt32()!=3;i++)Step(m,1);
+            var first=Bomb(m);
+            Assert(F(first,"z")>=5&&F(first,"y")>2.09f,$"Kick snapped back to floor height at the edge: {first}.");
+            Step(m,6);
+            Assert(F(Bomb(m),"y")<2&&F(Bomb(m),"z")>F(first,"z")+2,"The hop floated above the drop or lost forward speed.");
+        });
+        Check("stopping a falling kick changes only its horizontal travel",()=>{
+            var rolling=Match((x,z)=>z<8?CellDef.Floor2:CellDef.Floor0);
+            var stopped=Match((x,z)=>z<8?CellDef.Floor2:CellDef.Floor0);
+            Kick(rolling);Kick(stopped);
+            for(int i=0;i<20&&Bomb(rolling).GetProperty("state").GetInt32()!=3;i++){Step(rolling,1);Step(stopped,1);}
+            Assert(Bomb(rolling).GetProperty("state").GetInt32()==3,"Fixture never left the terrace.");
+            stopped.SetInput(0,new PlayerInput(0,0,Stop:true));
+            for(int i=0;i<10;i++)
+            {
+                Step(rolling,2);Step(stopped,2);
+                float movingY=F(Bomb(rolling),"y"),stoppedY=F(Bomb(stopped),"y");
+                Assert(Math.Abs(movingY-stoppedY)<.002f,$"Stop changed fall height from {movingY} to {stoppedY}.");
+            }
+            Assert(F(Bomb(rolling),"z")>F(Bomb(stopped),"z")+7&&F(Bomb(stopped),"y")==0,"Expected two landings with separate travel.");
+        });
         Check("kick preserves momentum through successive terrace drops",()=>{
             var m=Match((x,z)=>z<8?CellDef.Floor2:z<19?CellDef.Floor1:CellDef.Floor0);Kick(m);int drops=0;bool wasFalling=false;
             for(int i=0;i<60;i++){Step(m,1);bool falling=Bomb(m).GetProperty("state").GetInt32()==3;if(falling&&!wasFalling)drops++;wasFalling=falling;}

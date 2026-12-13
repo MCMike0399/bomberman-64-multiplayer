@@ -13,8 +13,8 @@ public partial class GameRoot
 {
     private string _graphicsPreparationPhase="idle";
     private int _graphicsPreparationSerial,_activeGraphicsPreparations;
-    private bool _arenaPreviewsDeferred,_preparingArenaPreviews,_preparingStageForPlay;
-    /// <summary>Deferred software-rasterizer preparation (arena previews, or an arena before
+    private bool _deferredEffects,_arenaPreviewsDeferred,_preparingArenaPreviews,_preparingStageForPlay;
+    /// <summary>Deferred graphics preparation (arena previews, or an arena before
     /// play) is holding input behind the overlay.</summary>
     public bool DeferredGraphicsPreparing=>_preparingArenaPreviews||_preparingStageForPlay;
     // Software rasterizers: arenas whose gameplay pipelines are warm in the current format.
@@ -90,7 +90,7 @@ public partial class GameRoot
             await RunGraphicsPreparation("Applying graphics...",async batch=>
             {
                 _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
-                _graphicsPreparationPhase="effect-warmup";await _arena.PrepareEffects(batch);
+                _graphicsPreparationPhase="effect-warmup";await _arena.PrepareEffects(batch);_deferredEffects=false;
                 _graphicsPreparationPhase="miniature-warmup";await _menu.PrepareArenas(batch);
                 _arenaPreviewsDeferred=false;
                 // Arena warmups used the previous format; the next play warms again.
@@ -101,7 +101,7 @@ public partial class GameRoot
     private bool WarmsStagesBeforePlay=>ArenaPreviewsDeferredAtStartup&&!_skipGraphicsPreparation;
     private bool StageNeedsWarm(string stage)=>WarmsStagesBeforePlay&&!_warmedStages.Contains(stage);
 
-    /// <summary>Warm one arena's gameplay pipelines on a software rasterizer, once per format.
+    /// <summary>Warm one arena's deferred gameplay pipelines once per format.
     /// Warmups run one at a time; a request for a pending arena shares its task.</summary>
     private Task WarmStage(string stage)
     {
@@ -119,7 +119,11 @@ public partial class GameRoot
         {
             if(!StageNeedsWarm(stage))return;
             int revision=GraphicsQuality.Revision;var clock=System.Diagnostics.Stopwatch.StartNew();
-            using(var batch=new PreparationDrawBatch())await _arena.PrepareStage(stage,batch);
+            using(var batch=new PreparationDrawBatch())
+            {
+                await PrepareDeferredEffects(batch);
+                await _arena.PrepareStage(stage,batch);
+            }
             if(revision==GraphicsQuality.Revision)_warmedStages.Add(stage);
             _stageWarmTimings.Add(new{stage,milliseconds=clock.Elapsed.TotalMilliseconds,current=revision==GraphicsQuality.Revision});
         }
@@ -129,9 +133,16 @@ public partial class GameRoot
     private readonly List<object> _stageWarmTimings=[];
     public IReadOnlyList<object> StageWarmTimings=>_stageWarmTimings;
 
+    private async Task PrepareDeferredEffects(PreparationDrawBatch batch)
+    {
+        if(!_deferredEffects)return;
+        await _arena.PrepareEffects(batch);
+        _deferredEffects=false;
+    }
+
     /// <summary>A local match takes input only on the Match screen, so warm its arena behind
     /// the overlay first.</summary>
-    private async void EnterMatchAfterStageWarm(ISession session,string stage)
+    private async void EnterMatchAfterStageWarm(ISession session,string? stage)
     {
         _preparingStageForPlay=true;
         try
@@ -139,7 +150,13 @@ public partial class GameRoot
             await RunGraphicsPreparation("Getting ready...",async batch=>
             {
                 _graphicsPreparationPhase="overlay-draw";await EffectWarmup.Draw(this,batch);
-                _graphicsPreparationPhase="stage-warmup";await WarmStage(stage);
+                if(stage is null)
+                {
+                    _graphicsPreparationPhase="effect-warmup";
+                    await _stageWarmTail;
+                    await PrepareDeferredEffects(batch);
+                }
+                else {_graphicsPreparationPhase="stage-warmup";await WarmStage(stage);}
             },restoreFocus:null);
             if(!EffectWarmup.Stopping&&ReferenceEquals(_session,session)&&GodotObject.IsInstanceValid(this)&&IsInsideTree())EnterMatch();
         }
@@ -163,7 +180,7 @@ public partial class GameRoot
         finally {_preparingStageForPlay=false;}
     }
 
-    /// <summary>Software rasterizers defer the arena miniatures from startup. The first page
+    /// <summary>Software rasterizers and legacy Mac updates defer the arena miniatures. The first page
     /// with the arena dial prepares all of them before it accepts input, so choosing a
     /// map never compiles pipelines on any renderer.</summary>
     private async void PrepareDeferredArenaPreviews(bool restoreFocus)

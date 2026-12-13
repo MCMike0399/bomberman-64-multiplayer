@@ -62,7 +62,7 @@ def mac_ci_parts(*, pull_request, layout='full'):
             parts['tours-2'] = ('tour-21',)
         return parts
     if layout == 'wide':
-        # DiveMac owns startup. Four hosted desktops leave one for Quick Play.
+        # DiveMac takes startup on main or the first tour part on a full PR.
         cuts = ('tour-09', 'tour-19', 'tour-21')
     elif layout == 'full':
         cuts = ('tour-16', 'tour-21')

@@ -1,0 +1,18 @@
+name: Mac .NET SDK
+description: Use hosted setup or a checksum-verified public SDK in the disposable DiveMac guest.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      if: runner.environment == 'github-hosted'
+      with:
+        dotnet-version: 10.0.x
+    - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+      if: runner.environment == 'self-hosted'
+      with:
+        path: ${{ runner.temp }}/dotnet-sdk.tar.gz
+        key: dotnet-osx-arm64-${{ hashFiles('.github/actions/mac-dotnet/install.sh') }}
+    - name: Install the pinned SDK including its bundled runtime
+      if: runner.environment == 'self-hosted'
+      shell: bash
+      run: bash "$GITHUB_ACTION_PATH/install.sh"

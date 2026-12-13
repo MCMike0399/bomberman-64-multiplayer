@@ -25,13 +25,25 @@ def divemac_ready(environment, now):
 
 def tour_slot_available(environment, now):
     head = environment.get('PR_HEAD', '')
-    if (environment.get('GITHUB_EVENT_NAME') != 'pull_request' or environment.get('DRAFT_PR') != 'false'
-            or environment.get('PR_BASE') != 'main' or not re.fullmatch('[0-9a-f]{40}', head)
-            or environment.get('PR_REPOSITORY') != environment.get('GITHUB_REPOSITORY')
-            or environment.get('DIVEMAC_PR_TOUR') not in ('auto', head)
-            or environment.get('GITHUB_RUN_ATTEMPT') != '1' or not fresh_heartbeat(environment.get('DIVEMAC_TOUR_READY_AT', ''), now)):
+    if environment.get('GITHUB_EVENT_NAME') != 'pull_request':
         return False
-    # An older active PR has first claim. Main takes priority regardless of run number.
+
+    def hosted(reason):
+        print(f'Mac tours: hosted ({reason}).')
+        return False
+
+    if (environment.get('DRAFT_PR') != 'false' or environment.get('PR_BASE') != 'main'
+            or not re.fullmatch('[0-9a-f]{40}', head)
+            or environment.get('PR_REPOSITORY') != environment.get('GITHUB_REPOSITORY')):
+        return hosted('requires a ready same-repository PR to main')
+    if environment.get('DIVEMAC_PR_TOUR') not in ('auto', head):
+        return hosted('controller disabled or pilot head differs')
+    if environment.get('GITHUB_RUN_ATTEMPT') != '1':
+        return hosted('rerun')
+    if not fresh_heartbeat(environment.get('DIVEMAC_TOUR_READY_AT', ''), now):
+        return hosted('tour heartbeat missing or stale')
+
+    status = 'run identity'
     try:
         here = int(environment['GITHUB_RUN_ID'])
         for status in ('queued', 'in_progress', 'waiting', 'pending', 'requested'):
@@ -39,16 +51,26 @@ def tour_slot_available(environment, now):
                 ['gh', 'api', f'repos/{{owner}}/{{repo}}/actions/workflows/ci.yml/runs?status={status}&per_page=100'],
                 text=True, timeout=5))
             if page['total_count'] > len(page['workflow_runs']):
-                return False
+                return hosted(f"incomplete {status} listing, {len(page['workflow_runs'])} of {page['total_count']} runs")
             for run in page['workflow_runs']:
                 if run['id'] == here:
                     continue
-                if ((run['event'] in ('push', 'workflow_dispatch') and run['head_branch'] == 'main')
-                        or (run['event'] == 'pull_request' and run['id'] < here
-                            and (environment['DIVEMAC_PR_TOUR'] == 'auto' or run['head_sha'] == head))):
-                    return False
-    except (KeyError, ValueError, OSError, subprocess.SubprocessError):
-        return False
+                if run['event'] in ('push', 'workflow_dispatch') and run['head_branch'] == 'main':
+                    return hosted(f"main run {run['id']} is {status}")
+                if (run['event'] != 'pull_request' or run['id'] > here or run['run_attempt'] != 1
+                        or environment['DIVEMAC_PR_TOUR'] not in ('auto', run['head_sha'])):
+                    continue
+                # Verification cancels the previous run for this merge ref. Its old
+                # head can still appear in Actions listings after the replacement starts.
+                pulls = run.get('pull_requests') or []
+                if (len(pulls) == 1 and run['head_sha'] != head
+                        and environment.get('GITHUB_REF') == f"refs/pull/{pulls[0]['number']}/merge"):
+                    print(f"Mac tours: ignoring superseded run {run['id']} ({status}).")
+                    continue
+                return hosted(f"earlier PR run {run['id']} is {status}")
+    except (KeyError, ValueError, OSError, subprocess.SubprocessError) as error:
+        return hosted(f'{status} lookup failed, {type(error).__name__}')
+    print('Mac tours: DiveMac selected for tours-1.')
     return True
 
 
@@ -109,6 +131,12 @@ def main():
     ready = divemac_ready(os.environ, now)
     scope, layout = verification_plan(event, args.base, draft,
                                       published=os.environ.get('ALREADY_PUBLISHED') == 'true', divemac=ready)
+    tour_ready = scope == 'game' and tour_slot_available(os.environ, now)
+    update_ready = (ready and scope == 'game' and os.environ.get('GITHUB_RUN_ATTEMPT') == '1'
+                    and os.environ.get('ALREADY_PUBLISHED') != 'true'
+                    and fresh_heartbeat(os.environ.get('DIVEMAC_UPDATE_READY_AT', ''), now))
+    if tour_ready and layout == 'full':
+        layout = 'wide'
     parts = list(mac_ci_parts(pull_request=event == 'pull_request', layout=layout))
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
@@ -116,8 +144,8 @@ def main():
             stream.write('game=' + str(scope == 'game').lower() + '\n')
             stream.write('mac-layout=' + layout + '\n')
             stream.write('mac-parts=' + json.dumps(parts) + '\n')
-            tour_ready = scope == 'game' and tour_slot_available(os.environ, now)
             stream.write('divemac-tour=' + str(tour_ready).lower() + '\n')
+            stream.write('divemac-update=' + str(update_ready).lower() + '\n')
             stream.write('divemac-ready=' + str(ready).lower() + '\n')
     print(f'Verification scope: {scope}. Mac regression: {layout if scope == "game" else "skipped"}.')
 

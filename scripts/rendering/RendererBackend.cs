@@ -47,6 +47,12 @@ public static class RendererBackend
             if(intended=="vulkan"&&launchReason is VulkanFallbackReason or WindowsLaunchGuard.PreviousVulkanFailure){requested=intended;reason=launchReason;}
             else if(requested=="d3d12")reason="directx12-explicit-choice";
         }
+        else if (OS.GetName()=="Windows" && (actual is "opengl3" or "opengl3_angle") &&
+                 launchReason==WindowsLaunchGuard.PreviousDeviceFailures && intended=="vulkan")
+        {
+            requested=intended;
+            reason=launchReason;
+        }
         else if (OS.GetName()=="Windows" && (actual is "opengl3" or "opengl3_angle") && (requested is "vulkan" or "d3d12"))
         {
             reason=CompatibilityFallbackReason;

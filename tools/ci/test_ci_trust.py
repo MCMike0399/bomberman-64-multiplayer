@@ -76,6 +76,11 @@ class FunctionalWorkflowTrust(unittest.TestCase):
 
     def test_mac_update_waits_for_startup_but_regression_does_not(self):
         self.assertEqual({'scope','package','startup-gate'},self.needs('update-gate'))
+        update = self.job('update-gate')
+        self.assertIn("already-published == 'true' && 'ubuntu-24.04'", update)
+        self.assertIn("github.run_attempt == 1 && needs.scope.outputs.divemac-update == 'true'", update)
+        self.assertIn("format('blast-divemac-update-gate-{0}', github.run_id) || 'macos-15'", update)
+        self.assertIn('tools/ci/update_from_published.py', update)
         self.assertEqual({'scope','package','server'},self.needs('mac-regression-parts'))
 
     def test_mac_regression_uses_same_plan_for_runners_and_join(self):

@@ -124,10 +124,9 @@ def run_transactions(candidate, previous_app, folder, timeout, project):
 def run_update(candidate, previous_app, output, timeout, project, receipt, attempts=ATTEMPTS):
     """Run all transactions; retry only a failure with no native crash report.
 
-    On hosted paravirtual GPUs a healthy relaunch occasionally misses the
-    installer's 45 s health deadline (observed about one run in three). A crash
-    is never retried: any crash report fails the gate at once, and every failed
-    attempt stays in the receipt for review.
+    Hosted paravirtual GPUs have missed startup deadlines on cold launches.
+    Any crash report fails the gate at once. Every failed attempt stays in
+    the receipt for review.
     """
     receipt['failedAttempts'] = []
     receipt['attempts'] = []

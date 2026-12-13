@@ -154,6 +154,10 @@ public partial class PlaytestDriver
             await Until(()=>host.IsLeader&&host.Party?.CanStart==true&&guests.All(p=>p.Party?.CanStart==true&&
                 rosters.GetValueOrDefault(p.PlayerId!)==8&&p.Party.Epoch==host.Party.Epoch),"eight compatible peers converge on the complete roster before start");
             var authorityClock=Stopwatch.StartNew();host.RequestStart();
+            // A queued Start can spend most of its wait qualifying a host.
+            // Match links are created only after the server elects that host.
+            await Until(()=>host.Party is {Phase:"playing",HostId:not null},
+                "eight-player room starts with a qualified peer authority");
             Exception? directFailure=null;
             try
             {await Until(()=>host.PeerTransport=="Direct P2P"&&guests.All(p=>p.PeerTransport=="Direct P2P"&&states.TryGetValue(p.PlayerId!,out var state)&&state.GetProperty("players").GetArrayLength()==8&&state.GetProperty("phase").GetInt32()==1),"eight direct peers receive complete authoritative fight snapshots");}

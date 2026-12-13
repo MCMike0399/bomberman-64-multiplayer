@@ -150,6 +150,8 @@ foreach (var testCase in new[] { (Name:"successful-install",Interrupt:false,High
             using var health = JsonDocument.Parse(await File.ReadAllTextAsync(Path.Combine(prepared.Stage, "health.json"), timeout.Token));
             var report = health.RootElement;
             healthReport = report.Clone();
+            if (report.GetProperty("screen").GetString() != "Modes")
+                throw new Exception("Updated game reported health before reaching Mode Select.");
             if (report.GetProperty("version").GetString() != version ||
                 report.GetProperty("driver").GetString() != (image ? "vulkan" : "d3d12") ||
                 report.GetProperty("method").GetString() != "forward_plus" || string.IsNullOrWhiteSpace(report.GetProperty("adapter").GetString()))

@@ -114,7 +114,7 @@ public partial class ArenaView
                 {
                     string kind=pickup.GetString()??"";
                     bool maximum=kind=="fire"&&F(p,"fire")>=(p.TryGetProperty("maxFire",out var mf)?mf.GetInt32():5)||kind=="bomb"&&F(p,"bombs")>=(p.TryGetProperty("maxBombs",out var mb)?mb.GetInt32():5);
-                    PowerupMessage(node.Position,kind,maximum);_audio.Pickup();
+                    PowerupMessage(node.Position,kind,maximum);_audio.Pickup(kind);
                 }
                 _pickups[id]=value;
             }
@@ -144,6 +144,11 @@ public partial class ArenaView
             }
         }
         _snapshotHazards.Clear();
+        // Lessons can freeze the deciding blast without leaving Fight.
+        bool lessonFinished=data.TryGetProperty("tutorial",out var lesson)&&lesson.ValueKind==JsonValueKind.Object&&
+            (lesson.TryGetProperty("failed",out var failed)&&failed.ValueKind==JsonValueKind.True||
+             lesson.TryGetProperty("complete",out var complete)&&complete.ValueKind==JsonValueKind.True);
+        bool live=(phase is RoundPhase.Fight or RoundPhase.Hurry)&&!lessonFinished;
         foreach(var h in data.GetProperty("hazards").EnumerateArray())
         {
             string id=h.GetProperty("id").GetString()!;
@@ -151,7 +156,7 @@ public partial class ArenaView
             float age=h.TryGetProperty("age",out var lifeAge)?lifeAge.GetSingle():0;
             if(_explosions.TryGetValue(id,out var existing))
             {
-                if(GodotObject.IsInstanceValid(existing))existing.ObserveAge(age);
+                if(GodotObject.IsInstanceValid(existing))existing.ObserveAge(age,live);
                 continue;
             }
             float y=h.TryGetProperty("y",out var yValue)?yValue.GetSingle()*TempleStageView.HeightScale:_terrain.Surface(F(h,"x"),F(h,"z"));
@@ -159,6 +164,7 @@ public partial class ArenaView
             bool red=h.TryGetProperty("red",out var redValue)&&redValue.GetBoolean();
             bool reducedDetail=_explosions.Count>=16&&_explosions.Values.Count(GodotObject.IsInstanceValid)>=16;
             var blast=new ExplosionView(_art,radius,red,age,reducedDetail){Position=new(F(h,"x"),y+.3f,F(h,"z"))};
+            blast.ObserveAge(age,live);
             float verticalRadius = BlastGeometry.VerticalRadius(_terrain.Layout, radius);
             if (verticalRadius < radius)
                 blast.Scale = new(1, verticalRadius / radius, 1);
@@ -166,6 +172,8 @@ public partial class ArenaView
             CountEffect("blast-"+blast.Tier);_shake=Mathf.Max(_shake,Mathf.Clamp(radius*.024f,.04f,.15f));
             if(!eventsAvailable)_audio.Blast(radius);
         }
+        foreach(var (id,explosion) in _explosions)
+            if(!_snapshotHazards.Contains(id)&&GodotObject.IsInstanceValid(explosion))explosion.EndHazard();
         if(data.TryGetProperty("meteors",out var meteors))foreach(var meteor in meteors.EnumerateArray())
         {
             string id="m:"+meteor.GetProperty("id").GetString();seen.Add(id);
