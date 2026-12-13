@@ -74,6 +74,7 @@ public partial class GameRoot : Node3D
         {
             if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
             _screenName=value;
+            UpdateLightingFilters();
             if (EditingChat && !ChatAvailable) CloseChat(restore: false);
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
             _arena?.SetBattleActive(value=="Match",value==FreeCameraScreen&&_session is NetworkSession);
@@ -560,7 +561,7 @@ public partial class GameRoot : Node3D
             switch(envelope.GetProperty("t").GetString())
             {
                 case "stage":
-                    LatestStage=data.Clone();_arena.Stage(data);_hud.Stage(data,SupportsLatchedBombCarry);
+                    LatestStage=data.Clone();_arena.Stage(data);UpdateLightingFilters();_hud.Stage(data,SupportsLatchedBombCarry);
                     if(session is NetworkSession&&ScreenName=="Match")HoldMatchInputUntilStageWarm(data.GetProperty("id").GetString()!);
                     break;
                 case "state":

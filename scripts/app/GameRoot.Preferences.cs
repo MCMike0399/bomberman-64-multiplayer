@@ -1,5 +1,6 @@
 using Godot;
 using Bomber.Client.Sessions;
+using Bomber.Game.Simulation.Stages;
 using System.Text.Json;
 using BlastCircuit.Arena;
 using BlastCircuit.Arena.Effects;
@@ -49,8 +50,14 @@ public partial class GameRoot
         if(_session is NetworkSession)
             time=LatestState is {} state&&state.TryGetProperty("stageLighting",out var lighting)&&lighting.ValueKind==JsonValueKind.String
                 ?StageLighting.FromWire(lighting.GetString()):StageTime.Midday;
-        if(_arena.TimeOfDay!=time)_arena.SetTimeOfDay(time);
+        if(_arena.TimeOfDay==time)return;
+        _arena.SetTimeOfDay(time);
+        UpdateLightingFilters();
     }
+
+    private void UpdateLightingFilters() =>
+        GraphicsQuality.SetNightTemple(ScreenName=="Match" && LatestStage.HasValue &&
+            _arena.StageId==BlastStages.SunkenTemple && _arena.TimeOfDay==StageTime.Night);
 
     private CanvasLayer PreparationOverlay(string message)
     {

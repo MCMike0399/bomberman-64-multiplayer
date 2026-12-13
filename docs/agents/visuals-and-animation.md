@@ -809,12 +809,12 @@ low-quality SSAO and the authored glow. The 2048 sun map uses two splits, withou
 `StageScenery` meshes in its caster list. Exterior scenery and characters
 keep the authored per-frame motion.
 High stays at native resolution with 2× MSAA, 4096 shadows, half-resolution
-medium-quality SSAO and restrained menu contact shading. All menus remain at
+medium-quality SSAO by default and restrained menu contact shading. All menus remain at
 output pixel density with preset AA and no temporal AA.
 Low skips fine shader noise/ripples and keeps opaque water. Medium keeps clear refracting shallows,
 and High alone adds caustic webs and sun glints (`WATER_SPARKLE`), diorama
 depth of field, contact-hardening sun shadows outside Rock Garden,
-half-resolution low-quality SSIL bounce, screen-space scene reflections in the
+half-resolution SSIL bounce (Low by default), screen-space scene reflections in the
 water (`SCENE_REFLECTIONS` variant) and
 the `quality_premium` surface tier on every stage shader (layered ice, carved snow
 and glitter, lawn wind and lichen, joints with depth, mica flecks, glazed pool
@@ -825,6 +825,15 @@ ideas the user rejected on sight, in [graphics research](../graphics-research.md
 Arena shadow depth bias doubles for Morning/Afternoon. Medium's smaller atlas
 needs more bias to avoid diagonal self-shadow marks under grazing light.
 A switch back to High restores the authored scenery caster modes.
+
+During High Night battles on Sunken Temple, `GraphicsQuality` uses Low SSAO,
+Very Low SSIL and bilinear glow upscaling. Both lighting passes still run at
+half resolution. Lamps, shadow filtering, reflections, glow strength and
+render scale stay the same. Godot applies these filters globally. `GameRoot`
+selects them from the active match, accepted stage and local or server lighting.
+Pause, Free Camera, menus, other stages and other times of day restore the
+preset defaults. Changing the preset reapplies the filters for the new tier.
+Keep previews and scratch viewports out of this decision.
 
 Stone/water share immutable Shader resources but have independent ShaderMaterial
 uniforms. Stone seams and fine noise use pixel-footprint filtering; wet highlights

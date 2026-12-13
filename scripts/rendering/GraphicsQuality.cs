@@ -48,23 +48,34 @@ public static class GraphicsQuality
         RenderingServer.DirectionalShadowAtlasSetSize(Current switch {GraphicsPreset.Low=>1024,GraphicsPreset.High=>4096,_=>2048},true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(Current switch
         {GraphicsPreset.Low=>RenderingServer.ShadowQuality.SoftVeryLow,GraphicsPreset.High=>RenderingServer.ShadowQuality.SoftMedium,_=>RenderingServer.ShadowQuality.SoftLow});
-        // Half-resolution, medium-quality SSAO on every preset: at native panel density the
-        // bilateral upsample measured within 10/255 of full resolution (about 1.8 ms per High
-        // frame), and High's extra samples changed static blocks by under 0.2/255 on average
-        // for 0.1-0.5 ms (2026-10-27 native A/B, graphics-benchmark --benchmark-tweak).
-        // Medium, the budget preset, takes low quality: its static blocks moved under 0.1/255
-        // in the same A/B for about 0.2 ms, and its contact shading reads the same.
-        RenderingServer.EnvironmentSetSsaoQuality(Current==GraphicsPreset.High?RenderingServer.EnvironmentSsaoQuality.Medium:RenderingServer.EnvironmentSsaoQuality.Low,
-            true,.5f,2,50,300);
+        ApplyLightingFilters();
         RenderingServer.ScreenSpaceRoughnessLimiterSetActive(true,.25f,.18f);
-        // Indirect bounce exists only on High; it is half-resolution and fades with distance.
-        // Low quality: the same native A/B put its static-block change under 0.5/255 while it
-        // saved 0.5-1.3 ms per frame, the largest single saving toward 70 FPS at panel size.
-        RenderingServer.EnvironmentSetSsilQuality(RenderingServer.EnvironmentSsilQuality.Low,true,.5f,2,50,300);
         // Low bokeh quality everywhere: the blur only touches scenery outside the arena and
         // medium quality cost 0.36 ms more per frame without a visible difference.
         RenderingServer.CameraAttributesSetDofBlurQuality(RenderingServer.DofBlurQuality.Low,true);
         RenderingServer.CameraAttributesSetDofBlurBokehShape(RenderingServer.DofBokehShape.Circle);
+    }
+
+    // These filters are renderer-wide. Only the live game may select the Night
+    // profile, so a preview or a secondary viewport cannot change another scene.
+    private static bool _nightTemple;
+    internal static void SetNightTemple(bool active)
+    {
+        if(_nightTemple==active)return;
+        _nightTemple=active;
+        ApplyLightingFilters();
+    }
+
+    private static void ApplyLightingFilters()
+    {
+        bool high=Current==GraphicsPreset.High;
+        bool night=high&&_nightTemple;
+        RenderingServer.EnvironmentSetSsaoQuality(high&&!night
+            ?RenderingServer.EnvironmentSsaoQuality.Medium:RenderingServer.EnvironmentSsaoQuality.Low,true,.5f,2,50,300);
+        RenderingServer.EnvironmentSetSsilQuality(night
+            ?RenderingServer.EnvironmentSsilQuality.VeryLow:RenderingServer.EnvironmentSsilQuality.Low,true,.5f,2,50,300);
+        RenderingServer.EnvironmentGlowSetUseBicubicUpscale(!night&&
+            ProjectSettings.GetSettingWithOverride("rendering/environment/glow/upscale_mode").AsInt32()!=0);
     }
 
     /// <summary>Canvas, mesh, surface, draw and background-specialization pipeline compilations so far.</summary>
