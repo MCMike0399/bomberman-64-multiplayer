@@ -35,6 +35,9 @@ public partial class GameRoot : Node3D
     private string _capture="gameplay";
     private string? _smokeOutput;
     private double _elapsed,_smokeDuration=8;
+    private ulong _sampleStart;
+    private int _sampleFrames;
+    private bool _smokeMoved,_smokeBomb,_smokeHover,_smokeAim;
     private SessionSettings _lastSettings=new();
     private int _lastHumans=1;
     private int[]? _lastAppearances;
@@ -73,7 +76,7 @@ public partial class GameRoot : Node3D
         private set
         {
             if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
-            _screenName=value;
+            _screenName=value;_touchTarget=null;
             GraphicsQuality.SetGameplayActive(value=="Match");
             if (EditingChat && !ChatAvailable) CloseChat(restore: false);
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
@@ -221,12 +224,13 @@ public partial class GameRoot : Node3D
         _smoke=args.Any(a=>a.StartsWith("--smoke"));
         var duration=args.FirstOrDefault(a=>a.StartsWith("--smoke-seconds="));
         if(duration!=null&&double.TryParse(duration.Split('=')[1],out var seconds))_smokeDuration=Math.Clamp(seconds,1,120);
-        if(args.Contains("--smoke-roster")){_capture="roster";Navigate("Roster");}
+        if(args.Contains("--smoke-lesson"))StartTutorial("move");
+        else if(args.Contains("--smoke-roster")){_capture="roster";Navigate("Roster");}
         else if(args.Contains("--smoke-menu"))_capture="menu";
         else if(args.Contains("--smoke-online")){_capture="online";_ = StartOnlineAsync(new Uri("http://127.0.0.1:18496"),"Player",new SessionSettings(Bots:7),NetworkMode.CreatePrivate);}
         else if(_smoke)
         {
-            var settings=new SessionSettings();
+            var settings=new SessionSettings(Bots:args.Contains("--smoke-eight")?7:3);
             if(args.Contains("--smoke-tier")){settings=settings with { Stage="up-and-down"};_capture="tiers";}
             StartLocal(settings);
         }
@@ -317,6 +321,7 @@ public partial class GameRoot : Node3D
     /// <summary>One Back press: closes the top overlay, leaves a session for its origin, or steps back a page.</summary>
     public void Back()
     {
+        if(OS.HasFeature("ios")&&ScreenName=="Modes")return;
         if(ScreenName==ForgeScreen){_menu.Forge.RequestBack();return;}
         if(_connecting&&_router.Top.Layer!=RouteLayer.Overlay)
         {CancelConnection();_menu.SetBusy(false,"Connection cancelled.");ScreenName="Online";_menu.ShowScreen("Online",restoreFocus:true);return;}
@@ -412,9 +417,12 @@ public partial class GameRoot : Node3D
         if(ScreenName=="Match"&&_tutorialHud.Finished&&_tutorialLessonId is not null)Navigate("Tutorial",restoreFocus:true);
         else if(ScreenName=="Match")OpenGameMenu();else Back();
     }
+    private Vector2? _touchTarget;
     public override void _UnhandledInput(InputEvent @event)
     {
         if(EditingChat||_preparingGraphics||ScreenName==FreeCameraScreen||_menu.HasOpenPopup)return;
+        if(ScreenName=="Match"&&ControllerHub.Current.TouchMode&&@event is InputEventScreenTouch {Pressed:true,Canceled:false} tap)
+            _touchTarget=tap.Position;
         bool start=@event is InputEventJoypadButton {Pressed:true,ButtonIndex:JoyButton.Start};
         bool cancel=@event is InputEventKey {Pressed:true,Echo:false,Keycode:Key.Escape}
             || (ScreenName!="Controls"&&(ScreenName!="Match"||_tutorialLessonId is not null&&_tutorialHud.Finished)&&@event.IsActionPressed("ui_cancel"));
@@ -467,8 +475,11 @@ public partial class GameRoot : Node3D
         bool carrying=playerId!=null&&_arena.LocalCarrier(playerId,out _);
         var offset=hub.AimStickOffset(seat,carrying,delta);
         bool mouse=hub.MouseAimActive(seat,carrying,stickAiming:offset.HasValue);
+        // The session samples at 30 Hz. Keep a tap through intervening render frames.
+        if(seat==0&&(!carrying||!hub.TouchMode||offset.HasValue))_touchTarget=null;
         if(offset is {} stick)return input with {AimTarget=stick,AimRelative=true};
-        return mouse?input with {AimTarget=_arena.ArenaPoint(GetViewport().GetMousePosition())}:input;
+        if(seat==0&&_touchTarget is {} target)return input with {AimTarget=_arena.ArenaPoint(target)};
+        return mouse?input with {AimTarget=_arena.ArenaPoint(hub.HoverPosition??GetViewport().GetMousePosition())}:input;
     }
     private int _warmupEndFrame;
     private bool _launcherHealthyReported,_crashVulkanFirstFrame;
@@ -512,8 +523,20 @@ public partial class GameRoot : Node3D
         if(_smoke)
         {
             _elapsed+=delta;
+            if(_sampleStart==0&&_elapsed>=5&&SnapshotCount>0&&ScreenName=="Match")
+            {
+                _sampleStart=Time.GetTicksUsec();
+                _sampleFrames=Engine.GetFramesDrawn();
+            }
             if(_elapsed>_smokeDuration)
             {
+                if(_sampleStart!=0&&ScreenName=="Match")
+                {
+                    double seconds=(Time.GetTicksUsec()-_sampleStart)/1_000_000d;
+                    int frames=Engine.GetFramesDrawn()-_sampleFrames;
+                    if(OS.HasFeature("ios"))GD.Print($"MOBILE_INPUT keyboard={DisplayServer.HasHardwareKeyboard()} touch={ControllerHub.Current.TouchMode} movedWithoutTouch={_smokeMoved} bombWithoutTouch={_smokeBomb} hover={_smokeHover} aim={_smokeAim}");
+                    GD.Print($"BATTLE_SAMPLE frames={frames} seconds={seconds:F3} cap={Engine.MaxFps} render={DisplayModeController.Current.RenderSize} {SmokeSettings()}");
+                }
                 bool captured=true;
                 if(DisplayServer.GetName()!="headless")
                 {
@@ -531,10 +554,19 @@ public partial class GameRoot : Node3D
                         sourceRevision=Bomber.Game.Online.OnlineProtocol.SourceRevision,
                         graphicsWarmupMilliseconds=GraphicsWarmupMilliseconds,graphicsWarmupPhases=GraphicsWarmupPhases}));
                 }
-                bool passed=captured&&(_capture is "menu" or "roster"||SnapshotCount>0);GD.Print($"{(passed?"GODOT_SMOKE_OK":"GODOT_SMOKE_FAILED")} {_capture} snapshots={SnapshotCount} {SmokeSettings()}");RequestQuit(passed?0:1);return;
+                bool passed=captured&&(_capture is "menu" or "roster"||SnapshotCount>0);
+                GD.Print($"{(passed?"GODOT_SMOKE_OK":"GODOT_SMOKE_FAILED")} {_capture} snapshots={SnapshotCount} {SmokeSettings()}");
+                // iOS owns process lifetime. Quit would stop rendering but keep sampling the same frame.
+                if(OS.HasFeature("ios"))
+                {
+                    _smoke=false;
+                    if(_session!=null)LeaveSession();
+                }
+                else RequestQuit(passed?0:1);
+                return;
             }
         }
-        UpdateMatchCursor();
+        if(!OS.HasFeature("ios"))UpdateMatchCursor();
         var session=_session;if(session==null)return;
         if(session is NetworkSession reconnecting&&reconnecting.ConnectionGeneration!=_networkGeneration)
         {_networkGeneration=reconnecting.ConnectionGeneration;_fixtureInputPublication.Invalidate();session.ReleaseInputs();ControllerHub.Current.RearmControls();}
@@ -549,6 +581,13 @@ public partial class GameRoot : Node3D
             var publication=_fixtureInputPublication.Capture(session,i);
             if (session is NetworkSession && publication.Generation != _networkGeneration) continue;
             var input=_injected.TryGetValue(i,out var injected)?injected():WithPointer(PlayerControls.Read(i,session.LocalPlayerCount,SupportsLatchedBombCarry),i,playerId,(float)delta);
+            if(_smoke&&i==0&&OS.HasFeature("ios")&&!ControllerHub.Current.TouchMode)
+            {
+                _smokeMoved|=input.X!=0||input.Z!=0;
+                _smokeBomb|=input.A;
+                _smokeHover|=ControllerHub.Current.HoverPosition.HasValue;
+                _smokeAim|=input.AimTarget.HasValue;
+            }
             _fixtureInputPublication.PublishFrame(publication,input);
             if(playerId!=null)_arena.SetLocalInput(playerId,input);
             if (previewSession is not null)

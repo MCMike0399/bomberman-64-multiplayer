@@ -10,21 +10,23 @@ public sealed record ControllerSeatBinding(int Seat,bool EligibleForGamepad,int?
 public sealed class MatchControllerBindings
 {
     private readonly int _humans;
+    private readonly bool _touchOnly;
     private readonly GamepadDevice?[] _last;
     private readonly int?[] _ids;
     private readonly bool[] _ambiguous;
     private GamepadDevice[] _devices=[];
     public IReadOnlyList<ControllerSeatBinding> Seats {get;private set;}=[];
-    public MatchControllerBindings(int humanCount,IReadOnlyList<GamepadDevice> devices)
+    public MatchControllerBindings(int humanCount,IReadOnlyList<GamepadDevice> devices,bool touchOnly=false)
     {
         if(humanCount is <1 or >8)throw new ArgumentOutOfRangeException(nameof(humanCount));
+        _touchOnly=touchOnly;
         _humans=humanCount;_last=new GamepadDevice?[humanCount];_ids=new int?[humanCount];_ambiguous=new bool[humanCount];
         _devices=Validate(devices);
         for(int seat=0;seat<_humans;seat++)
-            if(LocalControllerLayout.GamepadIndex(seat,humanCount,_devices.Length) is {} index)Assign(seat,_devices[index]);
+            if(LocalControllerLayout.GamepadIndex(seat,humanCount,_devices.Length,touchOnly) is {} index)Assign(seat,_devices[index]);
         Snapshot();
     }
-    private bool Eligible(int seat)=>_humans<=2||seat>=2;
+    private bool Eligible(int seat)=>LocalControllerLayout.Eligible(seat,_humans,_touchOnly);
     public int? DeviceIdForSeat(int seat)
     {
         if(seat<0||seat>=_humans)throw new ArgumentOutOfRangeException(nameof(seat));

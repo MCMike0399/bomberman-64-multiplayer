@@ -24,7 +24,7 @@ public partial class GameUpdater : Node
     public bool LegacyMacHandoff {get;private set;}
     public override async void _Ready()
     {
-        if(OS.HasFeature("editor")||OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--playtest=")))return;
+        if(OS.HasFeature("ios")||OS.HasFeature("editor")||OS.GetCmdlineUserArgs().Any(a=>a.StartsWith("--playtest=")))return;
         try
         {
             _desktop=!OperatingSystem.IsMacOS();

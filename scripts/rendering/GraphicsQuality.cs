@@ -33,6 +33,7 @@ public static class GraphicsQuality
     public static string Description(GraphicsPreset value)=>value switch
     {
         GraphicsPreset.Low=>"Fastest: 75% 3D resolution, simpler scenery and no dynamic sun shadows.",
+        GraphicsPreset.High when OS.HasFeature("ios")=>"Detailed water, stone, snow and lawn with sun shadows and 2× antialiasing.",
         GraphicsPreset.High=>"Mirror-like water and ice, bounce light, diorama blur and richer stone, snow and lawn detail.",
         _=>"Balanced: 90% 3D resolution with scenery, clear water and softer contact shading."
     };
@@ -44,8 +45,8 @@ public static class GraphicsQuality
         ApplyViewport(viewport);
         viewport.Scaling3DScale=RenderScale;
         // Spatial upscaling is portable across Metal/Vulkan; UI always stays native.
-        viewport.Scaling3DMode=RenderScale<1?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
-        RenderingServer.DirectionalShadowAtlasSetSize(Current switch {GraphicsPreset.Low=>1024,GraphicsPreset.High=>4096,_=>2048},true);
+        viewport.Scaling3DMode=RenderScale<1&&!OS.HasFeature("ios")?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
+        RenderingServer.DirectionalShadowAtlasSetSize(OS.HasFeature("ios")&&Current==GraphicsPreset.High?2048:Current switch {GraphicsPreset.Low=>1024,GraphicsPreset.High=>4096,_=>2048},true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(Current switch
         {GraphicsPreset.Low=>RenderingServer.ShadowQuality.SoftVeryLow,GraphicsPreset.High=>RenderingServer.ShadowQuality.SoftMedium,_=>RenderingServer.ShadowQuality.SoftLow});
         ApplyLightingFilters();
@@ -91,9 +92,9 @@ public static class GraphicsQuality
     }
     public static void ApplyArena(Godot.Environment environment,CameraAttributesPractical? camera=null)
     {
-        environment.SsaoEnabled=Current!=GraphicsPreset.Low;
+        environment.SsaoEnabled=Current!=GraphicsPreset.Low&&RenderingServer.GetCurrentRenderingMethod()!="mobile";
         environment.GlowEnabled=Current!=GraphicsPreset.Low;
-        bool highEffects=Current==GraphicsPreset.High&&RendererBackend.State!="compatibility-reduced";
+        bool highEffects=Current==GraphicsPreset.High&&RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
         environment.SsilEnabled=highEffects;
         // Opaque screen-space reflections stay off on every preset: on the polished ice
         // they produced no visible mirror at the 37° battle camera, even with a metallic

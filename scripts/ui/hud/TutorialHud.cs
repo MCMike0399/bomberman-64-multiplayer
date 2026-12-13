@@ -13,6 +13,7 @@ public partial class TutorialHud : Control
     private HBoxContainer _actions=null!;
     private Button _next=null!,_retry=null!;
     private TutorialLesson? _lesson;
+    private TouchControls? _touch;
     private bool _finished;
     public bool Finished=>_finished;
     public override void _Ready()
@@ -26,6 +27,19 @@ public partial class TutorialHud : Control
         _live=StudioTheme.Text(heading,"",16,StudioTheme.Muted);_live.HorizontalAlignment=HorizontalAlignment.Center;
         var bottom=new PanelContainer {Name="TutorialInstructions",AnchorLeft=.5f,AnchorRight=.5f,AnchorTop=1,AnchorBottom=1,OffsetLeft=-620,OffsetRight=620,OffsetTop=-190,OffsetBottom=-20,GrowVertical=GrowDirection.Begin};
         bottom.AddThemeStyleboxOverride("panel",StudioTheme.Card(18,.92f));AddChild(bottom);
+        if(OS.HasFeature("ios"))
+        {
+            _touch=new TouchControls();AddChild(_touch);
+            void LayoutLesson()
+            {
+                float inset=TouchControls.SideInset(this);
+                _touch.SetInset(inset);
+                float halfWidth=Math.Min(620,Size.X/2-inset-300);
+                bottom.OffsetLeft=-halfWidth;bottom.OffsetRight=halfWidth;
+            }
+            Resized+=LayoutLesson;
+            LayoutLesson();
+        }
         var body=StudioTheme.Column(bottom,8);
         _instructions=StudioTheme.Text(body,"",21);_instructions.AutowrapMode=TextServer.AutowrapMode.WordSmart;
         _tip=StudioTheme.Text(body,"",16,StudioTheme.Muted);_tip.AutowrapMode=TextServer.AutowrapMode.WordSmart;
@@ -71,13 +85,18 @@ public partial class TutorialHud : Control
     private void Refresh()
     {
         if(_lesson is null)return;
+        if(_touch!=null)_touch.Visible=!_finished;
         if(!_finished)_instructions.Text=Instructions(_lesson.Description);
         var family=ControllerHub.Current.ActiveFamily;
+        if(ControllerHub.Current.TouchMode){_tip.Text=_lesson.Tip;return;}
         string key=family==ControllerFamily.Keyboard?"Esc":ControllerProfile.ButtonName(family,_finished?ControllerProfile.CancelButton(family):JoyButton.Start);
         _tip.Text=_lesson.Tip+"  ·  "+key+(_finished?": lessons":": pause");
     }
     public static string Instructions(string text)
     {
+        if(ControllerHub.Current.TouchMode)
+            return text.Replace("{move}","the stick").Replace("{bomb}","Bomb").Replace("{carry}","Carry")
+                .Replace("{point}","tap the arena").Replace("{remote}","Remote").Replace("{stop}","Stop");
         var f=ControllerHub.Current.ActiveFamily;
         bool keys=f==ControllerFamily.Keyboard;
         // Lessons are solo play on the first keyboard seat.

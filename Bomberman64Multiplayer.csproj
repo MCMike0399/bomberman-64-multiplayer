@@ -5,4 +5,29 @@
     <EnableDynamicLoading>true</EnableDynamicLoading><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup><Compile Include="scripts/**/*.cs"/><ProjectReference Include="src/Bomber.Client/Bomber.Client.csproj"/></ItemGroup>
+  <PropertyGroup Condition="'$(GodotTargetPlatform)' == 'ios'">
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GodotTargetPlatform)' == 'ios'">
+    <!-- The iOS NativeAOT linker embedded an unrelocated address for the Lost at Sea
+         beacon table on both devices. Keep optimized code but initialize statics at runtime. -->
+    <IlcArg Include="--nopreinitstatics" />
+    <DirectPInvoke Include="BlastPointer" />
+    <LinkerArg Include="-framework UIKit" />
+    <LinkerArg Include="-framework CoreGraphics" />
+    <TrimmerRootAssembly Include="Bomber.Game" />
+    <TrimmerRootAssembly Include="Bomber.Client" />
+  </ItemGroup>
+  <Target Name="BuildBattlePointer" BeforeTargets="SetupOSSpecificProps" Condition="'$(GodotTargetPlatform)' == 'ios'">
+    <PropertyGroup>
+      <PointerSdk>iphoneos</PointerSdk>
+      <PointerSdk Condition="$(RuntimeIdentifier.Contains('simulator'))">iphonesimulator</PointerSdk>
+      <PointerVariant Condition="$(RuntimeIdentifier.Contains('simulator'))">-simulator</PointerVariant>
+      <PointerArch>arm64</PointerArch>
+      <PointerArch Condition="'$(RuntimeIdentifier)' == 'iossimulator-x64'">x86_64</PointerArch>
+    </PropertyGroup>
+    <MakeDir Directories="$(NativeIntermediateOutputPath)" />
+    <Exec Command="xcrun --sdk $(PointerSdk) clang -fobjc-arc -target $(PointerArch)-apple-ios17.0$(PointerVariant) -O2 -c native/ios/BattlePointer.m -o &quot;$(NativeIntermediateOutputPath)BattlePointer.o&quot;" />
+    <ItemGroup><NativeLibrary Include="$(NativeIntermediateOutputPath)BattlePointer.o" /></ItemGroup>
+  </Target>
 </Project>

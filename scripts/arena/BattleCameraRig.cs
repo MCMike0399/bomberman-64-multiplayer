@@ -106,6 +106,14 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         const float pyramidRise=.44f;
         var direction=_castle||_blizzard?new Vector3(0,.72f,.694f):
             _pyramid?new Vector3(0,pyramidRise,Mathf.Sqrt(1-pyramidRise*pyramidRise)):new Vector3(0,.60f,.80f);
+        // Ease the view down on wide handhelds so the fit can move closer
+        // without cropping the front or back row. Keep the tablet viewpoint.
+        float wide=OS.HasFeature("ios")&&!_training?Mathf.SmoothStep(16f/9,2.1f,viewport.Aspect()):0;
+        if(wide>0)
+        {
+            float rise=direction.Y*(1-.14f*wide);
+            direction=new(0,rise,Mathf.Sqrt(1-rise*rise));
+        }
         var projection=_portableFit?default:camera.GetCameraProjection();
         // Centered frontal view keeps the broad stepped silhouette and visible vertical risers.
         bool Place(float distance)
