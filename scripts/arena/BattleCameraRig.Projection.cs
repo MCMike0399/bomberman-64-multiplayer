@@ -22,8 +22,8 @@ public sealed partial class BattleCameraRig
         };
     }
 
-    // Rock Garden and Up & Down use one managed operation order for the fit and
-    // depth cues so native projection and basis rounding cannot change their inputs.
+    // Fit and measure depth in the same managed operation order to avoid
+    // platform-dependent rounding in native camera projection and orientation.
     private Func<Vector3,(double X,double Y,double Z)> PortableView()
     {
         var basis=camera.GlobalBasis;var origin=camera.GlobalPosition;

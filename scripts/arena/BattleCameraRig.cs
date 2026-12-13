@@ -23,7 +23,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         _bounds.Clear();_compositionBounds.Clear();_shipFitBounds.Clear();_shipCompositionBounds.Clear();
         _buoy=stage.GetProperty("id").GetString()=="lost-at-sea";
         _hollow=stage.GetProperty("id").GetString()=="field-of-grass";
-        _portableFit=stage.GetProperty("id").GetString() is BlastStages.RockGarden or BlastStages.UpAndDown;
+        _portableFit=stage.GetProperty("id").GetString() is BlastStages.RockGarden or BlastStages.UpAndDown or BlastStages.SunkenTemple;
         _ship=stage.GetProperty("id").GetString()==BlastStages.SeaSick;
         _blizzard=stage.GetProperty("id").GetString()=="blizzard-battle";
         _castle=stage.GetProperty("id").GetString() is "top-rules" or "greedy-trap" or "field-of-grass" or "in-the-gutter" or "lost-at-sea";
@@ -111,7 +111,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         bool Place(float distance)
         {
             camera.Position=_center+direction*distance;
-            if(_portableFit)camera.Basis=new(Vector3.Right,new(0,.8f,-.6f),new(0,.6f,.8f));
+            if(_portableFit)camera.Basis=new(Vector3.Right,new(0,direction.Z,-direction.Y),direction);
             else camera.LookAt(_center);
             camera.HOffset=0;camera.VOffset=0;
             for(int pass=0;pass<5;pass++)
