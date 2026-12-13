@@ -19,6 +19,8 @@ public partial class BattleHud : Control
     private Label _phase=null!,_phaseDetail=null!,_connection=null!,_recovery=null!;
     private PanelContainer _hint=null!;
     private PromptBar _controls=null!;
+    private TouchControls? _touch;
+    private Control _escapeHint=null!;
     private readonly Dictionary<int,PlayerToken> _tokens=[];
     private string _signature="";
     private bool _connectionWarning,_latchedBombCarry;
@@ -53,14 +55,36 @@ public partial class BattleHud : Control
             ContentMarginLeft=8,ContentMarginRight=8,ContentMarginTop=6,ContentMarginBottom=6};
         footer.AddThemeStyleboxOverride("panel",footerStyle);AddChild(footer);
         var row=ArcadeTheme.Row(footer,18);_connection=ArcadeTheme.Text(row,"Local battle",15,ArcadeTheme.Muted);_connection.Name="ConnectionStatus";_connection.SizeFlagsHorizontal=SizeFlags.ExpandFill;_connection.VerticalAlignment=VerticalAlignment.Center;_connection.ClipText=true;_connection.TextOverrunBehavior=TextServer.OverrunBehavior.TrimEllipsis;
-        _controls=new PromptBar {KeySize=13};row.AddChild(_controls);UpdateControls();ControllerHub.Current.PromptChanged+=UpdateControls;
+        _controls=new PromptBar {KeySize=13};row.AddChild(_controls);
         _restart=ArcadeTheme.Quiet(ArcadeTheme.Button(row,"Reset practice",()=>RestartRequested?.Invoke()));_restart.Visible=false;
         var escape=new HBoxContainer {MouseFilter=MouseFilterEnum.Ignore};escape.AddThemeConstantOverride("separation",0);row.AddChild(escape);
-        escape.AddChild(PromptBar.Keycap("Esc",13));
+        if(OS.HasFeature("ios"))
+        {
+            _touch=new TouchControls();AddChild(_touch);
+            _leftTeam.AnchorLeft=0;_leftTeam.Alignment=BoxContainer.AlignmentMode.Begin;
+            _rightTeam.AnchorRight=1;_rightTeam.Alignment=BoxContainer.AlignmentMode.End;
+            void LayoutMobile()
+            {
+                float margin=TouchControls.SideInset(this);
+                _leftTeam.OffsetLeft=margin;_rightTeam.OffsetRight=-margin;
+                footer.OffsetLeft=margin;footer.OffsetRight=-margin;
+                _touch.SetInset(margin);
+            }
+            Resized+=LayoutMobile;
+            LayoutMobile();
+            footer.OffsetTop=-100;footer.OffsetBottom=-46;
+        }
+        _escapeHint=PromptBar.Keycap("Esc",13);escape.AddChild(_escapeHint);
+        UpdateControls();ControllerHub.Current.PromptChanged+=UpdateControls;
         var leave=ArcadeTheme.Quiet(ArcadeTheme.Button(escape,"Menu",()=>LeaveRequested?.Invoke()));
         foreach(var button in new[]{_restart,leave}){button.CustomMinimumSize=new(0,40);button.AddThemeFontSizeOverride("font_size",15);button.FocusMode=FocusModeEnum.None;}
     }
-    private void UpdateControls()=>_controls.SetPrompt(ControlPrompts.Actions(ControllerHub.Current.ActiveFamily,ControllerHub.Current.ActiveKeyboardSeat,_latchedBombCarry));
+    private void UpdateControls()
+    {
+        var hub=ControllerHub.Current;
+        _controls.Visible=_escapeHint.Visible=!hub.TouchMode;
+        _controls.SetPrompt(ControlPrompts.Actions(hub.ActiveFamily,hub.ActiveKeyboardSeat,_latchedBombCarry));
+    }
     public override void _ExitTree(){ControllerHub.Current.PromptChanged-=UpdateControls;}
     /// <summary>Round length and win target arrive with each stage snapshot.</summary>
     public void Stage(JsonElement stage,bool latchedBombCarry)

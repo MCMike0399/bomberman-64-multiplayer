@@ -21,11 +21,15 @@ public sealed class LocalRoster
         _slots[slot]=new(role,appearance);
     }
     public int[] AuthorityAppearances()=>_slots.Where(s=>s.Role==RosterRole.Human).Concat(_slots.Where(s=>s.Role==RosterRole.Cpu)).Select(s=>s.Appearance).ToArray();
-    public string? ValidationError(int connectedPads)
+    public string? ValidationError(int connectedPads,bool touchOnly=false)
     {
         if(Humans<1)return "Choose at least one human player.";
         if(Participants<2)return "Add a CPU rival or another human for a battle.";
-        if(Humans>LocalControllerLayout.Capacity(connectedPads))return $"Connect {Humans-2} gamepads for {Humans} humans, or change missing seats to CPU.";
+        if(Humans>LocalControllerLayout.Capacity(connectedPads,touchOnly))
+        {
+            int required=Humans-LocalControllerLayout.Capacity(0,touchOnly);
+            return $"Connect {required} {(required==1?"gamepad":"gamepads")} for {Humans} humans, or change missing seats to CPU.";
+        }
         return null;
     }
     public string Binding(int slot,int connectedPads)

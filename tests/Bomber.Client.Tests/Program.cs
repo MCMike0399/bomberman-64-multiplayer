@@ -3,6 +3,28 @@ using Bomber.Client.Controls;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 
+if(args.Contains("--mobile-aot"))
+{
+    if(System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
+        throw new InvalidOperationException("Publish this probe with NativeAOT first.");
+    foreach(var stage in new[]{"sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle",
+        "greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"})
+    {
+        var match=new LocalMatch(new MatchOptions { Stage=stage, BotPlayers=7 });
+        match.SetAppearance(0,2);
+        for(int tick=0;tick<180;tick++)
+        {
+            match.SetInput(0,new(1,0,A:tick==90));
+            match.Tick();
+        }
+        var state=match.StateMessage!.Value;
+        if(match.StageMessage!.Value.GetProperty("d").GetProperty("id").GetString()!=stage||
+           state.GetProperty("k").GetInt64()<180||state.GetProperty("d").GetProperty("players").GetArrayLength()!=8)
+            throw new InvalidOperationException($"Missing native match messages for {stage}");
+        Console.WriteLine($"PASS NativeAOT {stage}");
+    }
+    return;
+}
 if(args.Contains("--menu-router")){Console.WriteLine($"PASS: {MenuRouterChecks.Run()} menu router checks");return;}
 if(args.Contains("--forge")){ForgeLibraryChecks.Run();return;}
 if(args.Contains("--movement-preview")){Console.WriteLine($"PASS: {LocalMovementPreviewChecks.Run()} movement preview checks");return;}

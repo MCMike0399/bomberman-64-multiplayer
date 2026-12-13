@@ -87,7 +87,7 @@ public sealed class LocalMatch
         if(appearance is <0 or >7)throw new ArgumentOutOfRangeException(nameof(appearance));
         if(IsEnded)return;
         _session.OnMessage(_context,_context.Players[localSlot],new InboundMessage("appearance",
-            JsonSerializer.SerializeToElement(new {index=appearance}),null,_context.Now));
+            JsonSerializer.SerializeToElement(new System.Text.Json.Nodes.JsonObject { ["index"]=appearance }),null,_context.Now));
     }
 
     public void Tick()
@@ -104,11 +104,19 @@ public sealed class LocalMatch
 
     public void RequestStage() => _session.OnMessage(_context, _context.Players[0], new InboundMessage("stage", default, null, _context.Now));
 
+    // A parameterless envelope avoids reflection-created constructor converters on NativeAOT.
+    private sealed class LocalMessage
+    {
+        public required string T { get; init; }
+        public long K { get; init; }
+        public object? D { get; init; }
+    }
+
     private void Receive(string type, object? payload)
     {
         // Serialize once into an owned, immutable document. Local presentation can
         // retain its elements directly instead of encoding a string and parsing it again.
-        var message = JsonSerializer.SerializeToElement(new { t = type, k = _context.Tick, d = payload }, RealtimeJson.Default);
+        var message = JsonSerializer.SerializeToElement(new LocalMessage { T = type, K = _context.Tick, D = payload }, RealtimeJson.Default);
         string? json=Message is null?null:message.GetRawText();
         if (type == "stage") {StageMessage=message;_stageJson=json;}
         if (type == "state") {StateMessage=message;_stateJson=json;}

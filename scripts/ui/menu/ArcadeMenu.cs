@@ -185,7 +185,7 @@ public partial class ArcadeMenu : Control
     private VBoxContainer _results=null!;
     public override void _Process(double delta)
     {
-        if (Visible) _menuFooter.Visible = _screen != "Forge" && !ExternalTextFocused;
+        if (Visible) _menuFooter.Visible = _screen != "Forge" && !ExternalTextFocused && !ControllerHub.Current.TouchMode;
         if(_screen=="Results"&&_standingsBoard.IsVisibleInTree())FitStandings();
         if(_screen is "Setup" or "Teams" or "Advanced" or "Pause" or "Results")UpdateHints();
     }
@@ -238,7 +238,7 @@ public partial class ArcadeMenu : Control
         foreach(var dial in _ruleDials)dial.Disabled=_practice;
         _difficulty.Disabled=_practice;_bots.Editable=!_practice;_wins.Editable=!_practice;_rounds.Editable=!_practice;_sudden.Disabled=_practice;_ghosts.Disabled=_practice;
         _hostBotBox.Visible=screen is "HostSetup" or "RematchSetup";_editPlayers.Visible=screen=="Setup";
-        if(screen is "Setup" or "Practice" or "HostSetup" or "RematchSetup")RefreshCpuLevel();
+        if(_screen=="Setup"){RefreshCpuLevel();UpdateStageDescription();}
         int humans=_localPlayers.Roster.Humans,cpu=_localPlayers.Roster.CpuPlayers;
         _rosterSummary.Text=_practice?"Solo training":screen is "HostSetup" or "RematchSetup"?"Online room":$"{_localPlayers.Roster.Participants} bombers  ·  {humans} {(humans==1?"human":"humans")}  ·  {cpu} CPU";
         if(_practice)_notice.Text="Collect training power-ups. No timer, no win target.";

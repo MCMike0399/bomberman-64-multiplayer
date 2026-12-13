@@ -55,6 +55,10 @@ public sealed partial class BlastSession
     {
         _aiSessionProfile=BotDifficultyProfile.For(options.Settings.GetValueOrDefault("bot-difficulty"));
         BotUseProfile(_aiSessionProfile);
+    }
+
+    private void BotBindStage()
+    {
         _aiGraph=NavigationGraph.For(_stage);_aiDanger=new(_aiGraph,_stage);_aiPlacementDanger=new(_aiGraph,_stage);
         if(_stage.Id==BlastStages.BlizzardBattle)
         {

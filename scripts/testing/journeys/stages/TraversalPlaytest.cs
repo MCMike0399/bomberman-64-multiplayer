@@ -1,7 +1,6 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
-using Bomber.Game.Simulation.Stages;
 using System.Text.Json;
 using BlastCircuit.Arena.Models;
 using BlastCircuit.Arena.Stages;
@@ -16,7 +15,7 @@ public partial class PlaytestDriver
         if(_root.ActiveSession!=null){_root.Back();await Frames(3);}
         _root.StartLocal(new SessionSettings(Stage:"sunken-temple",Bots:0),1,practice:true);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"temple ledge practice reaches fight",150);
-        var layout=BlastStages.Get("sunken-temple");
+        var layout=BattleLayout;
         var cover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
         bool Clear(int x,int z)=>(cover[(z*layout.Width+x)/8]&(1<<((z*layout.Width+x)%8)))==0;
         var ledges=new[]{(X:16,Z:4,Direction:1),(X:8,Z:4,Direction:-1)};
@@ -48,13 +47,14 @@ public partial class PlaytestDriver
         Check((GrappleValue(GrapplePlayer(0),"x")-(ledge.Direction>0?17:8))*ledge.Direction>=-.01f,"upper cliff retains a solid face after landing");
         await Capture("temple-upward-cliff-blocked");
 
-        int shoreX=Enumerable.Range(5,11).First(x=>Clear(x,24)&&Clear(x,25));
-        await GrappleWalk(0,shoreX,25);
+        int shoreZ=layout.Height-2;
+        int shoreX=Enumerable.Range(7,11).First(x=>Clear(x,shoreZ-1)&&Clear(x,shoreZ));
+        await GrappleWalk(0,shoreX,shoreZ);
         Input(0,new PlayerInput(0,.35f));
-        await WaitState(_=>GrappleValue(GrapplePlayer(0),"z")>=25.72f,"ordinary inputs reach the dry shoreline with body radius over water",40);
+        await WaitState(_=>GrappleValue(GrapplePlayer(0),"z")>=shoreZ+.72f,"ordinary inputs reach the dry shoreline with body radius over water",40);
         Input(0,default);await Frames(8);
         var shore=GrapplePlayer(0);
-        Check(GrappleValue(shore,"z")<26&&GrappleValue(shore,"y")==0&&!shore.GetProperty("airborne").GetBoolean(),"grazing the shore leaves the feet supported by real land");
+        Check(GrappleValue(shore,"z")<shoreZ+1&&GrappleValue(shore,"y")==0&&!shore.GetProperty("airborne").GetBoolean(),"grazing the shore leaves the feet supported by real land");
         await Capture("temple-shore-grazing-dry");
         Input(0,new PlayerInput(0,.6f));
         await WaitState(_=>GrapplePlayer(0).GetProperty("falling").GetBoolean(),"crossing the low shore starts a real gravity fall",30);
@@ -120,7 +120,7 @@ public partial class PlaytestDriver
     {
         _root.StartLocal(new SessionSettings(Stage:"sunken-temple",Bots:0),3,practice:false);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"stock covered Pyramid reaches fight",150);
-        var layout=BlastStages.Get(BlastStages.SunkenTemple);
+        var layout=BattleLayout;
         var soft=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
         bool Covered(int x,int z)=>(soft[(z*layout.Width+x)/8]&(1<<((z*layout.Width+x)%8)))!=0;
         var start=((int)GrappleValue(GrapplePlayer(0),"x"),(int)GrappleValue(GrapplePlayer(0),"z"));
@@ -132,8 +132,8 @@ public partial class PlaytestDriver
             if(reached.Contains(next)||!layout.CanCross(cell.X,cell.Z,next.X,next.Z)||Covered(next.X,next.Z))continue;
             reached.Add(next);queue.Enqueue(next);
         }
-        var exits=(from z in Enumerable.Range(15,11) from x in new[]{4,20}
-            let direction=x==4?1:-1
+        var exits=(from z in Enumerable.Range(15,7) from x in new[]{5,19}
+            let direction=x==5?1:-1
             where reached.Contains((x,z))&&Covered(x+direction,z)
             select (X:x,Z:z,Direction:direction)).ToArray();
         Check(exits.Length>0,"ordinary Pyramid has a reachable side ledge above stock lower-court cover");

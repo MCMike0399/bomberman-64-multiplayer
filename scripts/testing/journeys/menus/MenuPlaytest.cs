@@ -1,6 +1,7 @@
 using Godot;
 using System.Text.Json;
 using Bomber.Client.Sessions;
+using BlastCircuit.Arena.Stages;
 using System.Diagnostics;
 namespace BlastCircuit.Testing;
 
@@ -158,6 +159,20 @@ public partial class PlaytestDriver
         Check(_root.ScreenName=="Setup","roster continues to match rules");
         var menu=AuditDescendants(_root).OfType<BlastCircuit.UI.Menu.ArcadeMenu>().Single();
         await Frames(3);
+        TempleStageView Preview()=>AuditDescendants(menu).OfType<TempleStageView>()
+            .Single(t=>t.GetParent().Name=="ArenaDiorama" && t.IsVisibleInTree());
+        NamedButton("StageSelector").GrabFocus();
+        for(int i=0;i<10 && menu.Settings.Stage!="sunken-temple";i++)await KeyPress(Key.Right);
+        var compact=Preview();
+        await ActivateNamed("EditPlayers");
+        await SelectRole("Slot1Role",2);
+        await ActivateNamed("RosterContinue");
+        Check(Preview().Layout.Id==compact.Layout.Id && Preview().Depth>compact.Depth,
+            "adding a fifth seat previews the larger arena before launch");
+        await ActivateNamed("EditPlayers");
+        await SelectRole("Slot1Role",0);
+        await ActivateNamed("RosterContinue");
+        Check(Preview()==compact,"returning to four players restores the compact preview");
         var difficulty=NamedButton("CPUlevel");
         string initialLevel=menu.Settings.BotDifficulty;
         difficulty.GrabFocus();await KeyPress(Key.Right);
@@ -182,6 +197,7 @@ public partial class PlaytestDriver
         await Capture("roster-difficulty-setup");
         await Click("Start Battle");
         await WaitState(s=>s.GetProperty("players").GetArrayLength()==4,"roster starts four-contender match",150);
+        Check(_root.LatestStage!.Value.GetProperty("height").GetInt32()==compact.Depth,"match honors the confirmed roster preview");
         var packed=State.GetProperty("players").EnumerateArray().OrderBy(p=>p.GetProperty("slot").GetInt32()).ToArray();
         Check(packed.Select(p=>p.GetProperty("appearance").GetInt32()).SequenceEqual(new[]{6,3,1,6}),"noncontiguous roster appearances reach packed human and CPU authority slots");
         Check(packed.Count(p=>p.GetProperty("bot").GetBoolean())==2,"selected CPU roles reach match");

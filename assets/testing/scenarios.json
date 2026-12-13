@@ -2406,6 +2406,18 @@
       "manual": false
     },
     {
+      "id": "stage-sizes",
+      "method": "StageSizes",
+      "domains": [
+        "rendering",
+        "gameplay",
+        "ui"
+      ],
+      "headless": true,
+      "timeout": 300,
+      "manual": false
+    },
+    {
       "id": "stage-review-matrix",
       "method": "StageReviewMatrix",
       "domains": [

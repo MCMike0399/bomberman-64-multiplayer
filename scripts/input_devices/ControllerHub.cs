@@ -36,9 +36,31 @@ public partial class ControllerHub : Node
     private bool _focused=true,_inMatch,_vibrationEnabled;
     public int VibrationRequestCount {get;private set;}
     public bool VibrationEnabled {get=>_vibrationEnabled;set{_vibrationEnabled=value;if(!value)StopVibration();}}
+    internal TouchPad Touch {get;}=new();
+    private bool _hardwareKeyboard;
+    private readonly HashSet<Key> _mobileKeys=[];
+    internal bool TouchMode=>OS.HasFeature("ios")&&!_hardwareKeyboard;
+    internal Vector2? HoverPosition {get;private set;}
+#if GODOT_IOS
+    [System.Runtime.InteropServices.DllImport("BlastPointer")]
+    private static extern int BlastReadPointer(nint view,out float x,out float y);
+
+    private nint _pointerView;
+    private void ReadPointer(bool active)
+    {
+        if(!active&&_pointerView==0)return;
+        _pointerView=active?(nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowView):0;
+        var previous=HoverPosition;
+        HoverPosition=BlastReadPointer(_pointerView,out float x,out float y)!=0
+            ?new Vector2(x,y)*GetViewport().GetVisibleRect().Size:null;
+        if(HoverPosition is {} point)
+            _mouseAim.MouseMoved(previous?.DistanceTo(point)??MouseAimGate.MotionThreshold,Time.GetTicksMsec()/1000d);
+    }
+#endif
+
     public void RearmControls()
     {
-        ClearEdges();Array.Fill(_armed,false);
+        Touch.Reset();ClearEdges();Array.Fill(_armed,false);
         Array.Clear(_aimStickReady);
         foreach(var stick in _aimSticks)stick.Reset();
         _mouseAim.Reset();
@@ -138,7 +160,9 @@ public partial class ControllerHub : Node
     }
     public void BeginMatch(int humanCount)
     {
-        RefreshDevices();Bindings=new(humanCount,_devices.Where(d=>d.Mapped).Select(d=>d.Device).ToArray());_inMatch=true;MenuNavigationEnabled=false;RearmControls();
+        // A multi-seat iOS start already refreshed and validated this exact device list.
+        if(!OS.HasFeature("ios")||humanCount==1)RefreshDevices();
+        Bindings=new(humanCount,_devices.Where(d=>d.Mapped).Select(d=>d.Device).ToArray(),TouchMode);_inMatch=true;MenuNavigationEnabled=false;RearmControls();
     }
     private readonly HashSet<Key> _heldTextKeys = [];
     public void IgnoreHeldMovementKeys()
@@ -149,7 +173,8 @@ public partial class ControllerHub : Node
                     _heldTextKeys.Add((Key)binding.Code);
     }
 
-    internal bool GameplayKeyDown(Key key) => !_heldTextKeys.Contains(key) && Input.IsPhysicalKeyPressed(key);
+    internal bool GameplayKeyDown(Key key) => !_heldTextKeys.Contains(key) &&
+        (OS.HasFeature("ios")?_mobileKeys.Contains(key):Input.IsPhysicalKeyPressed(key));
 
     public void EndMatch(){_heldTextKeys.Clear();StopVibration();_inMatch=false;MenuNavigationEnabled=true;Bindings=null;ClearEdges();}
     public PlayerInput Read(int seat,bool latchedBombCarry=false)
@@ -186,17 +211,35 @@ public partial class ControllerHub : Node
             if(id is {} device&&_taps.Remove(device,out var taps))
                 stick=stick with {A=stick.A||taps.Bomb,B=stick.B||latchedBombCarry&&taps.Carry,R=stick.R||taps.Remote,Stop=stick.Stop||taps.Stop};
         }
-        return InputPolicy.Resolve(keyboard,stick,dpad) with {LatchedBombCarry=latchedBombCarry};
+        var input=InputPolicy.Resolve(keyboard,stick,dpad) with {LatchedBombCarry=latchedBombCarry};
+        return seat==0&&TouchMode?Touch.Read(input):input;
     }
     private static bool Button(int id,JoyButton button)=>Input.IsJoyButtonPressed(id,button);
     private void OnConnection(long id,bool connected)=>RefreshDevices();
     public void RefreshDevices()
     {
+        bool keyboardChanged=false;
+        if(OS.HasFeature("ios"))
+        {
+            bool attached=DisplayServer.HasHardwareKeyboard();
+            if(attached!=_hardwareKeyboard)
+            {
+                keyboardChanged=true;
+                _hardwareKeyboard=attached;
+                _mobileKeys.Clear();
+                RearmControls();
+                PromptChanged?.Invoke();
+            }
+        }
         var next=_testDevices?.Select(d=>new ControllerDevice(d,ControllerProfile.Family(d.Name),true,"Synthetic QA")).ToList()
             ??Input.GetConnectedJoypads().Select(DescribeGodotDevice).ToList();
         if(_testDevices==null&&_native!=null)
             next.AddRange(_native.Devices.Select(d=>new ControllerDevice(new(NativeId(d.Id),d.Guid,d.Name),ControllerFamily.Nintendo,true,"USB")));
-        if(_devices.SequenceEqual(next))return;
+        if(_devices.SequenceEqual(next))
+        {
+            if(keyboardChanged)DevicesChanged?.Invoke();
+            return;
+        }
         foreach(var previous in _devices.Where(d=>d.Mapped&&!next.Contains(d)))
             _menuSticks.Remove(previous.Device.RuntimeId);
         var oldIds=_devices.Select(d=>d.Device.RuntimeId).ToHashSet();
@@ -232,6 +275,9 @@ public partial class ControllerHub : Node
     }
     public override void _Process(double delta)
     {
+#if GODOT_IOS
+        ReadPointer(_hardwareKeyboard&&_inMatch&&_focused&&!MenuNavigationEnabled);
+#endif
         PollNative();
         PollMenuSticks(delta);
         _refreshClock+=delta;
@@ -356,7 +402,15 @@ public partial class ControllerHub : Node
     public override void _Input(InputEvent @event)
     {
         if (@event is InputEventKey { Echo: false } changed)
-            _heldTextKeys.Remove(changed.PhysicalKeycode == Key.None ? changed.Keycode : changed.PhysicalKeycode);
+        {
+            var code=changed.PhysicalKeycode==Key.None?changed.Keycode:changed.PhysicalKeycode;
+            _heldTextKeys.Remove(code);
+            if(OS.HasFeature("ios")&&_focused)
+            {
+                if(changed.Pressed)_mobileKeys.Add(code);
+                else _mobileKeys.Remove(code);
+            }
+        }
         if(@event is InputEventKey {Pressed:true,Echo:false} key)
         {
             var pressed=ControlDefaults.Key(key.PhysicalKeycode==Key.None?key.Keycode:key.PhysicalKeycode);
@@ -366,6 +420,7 @@ public partial class ControllerHub : Node
             SetActiveFamily(ControllerFamily.Keyboard);
             if(_inMatch&&_focused)for(int seat=0;seat<2;seat++)KeyboardTap(seat,pressed);
         }
+        else if(TouchMode&&@event is InputEventMouse)return;
         else if(@event is InputEventMouseMotion mouse)
         {
             if(_inMatch&&_focused)
@@ -443,7 +498,7 @@ public partial class ControllerHub : Node
     {if(ActiveFamily==family)return;ActiveFamily=family;PromptChanged?.Invoke();}
     public override void _Notification(int what)
     {
-        if(what==NotificationApplicationFocusOut){_focused=false;StopVibration();RearmControls();}
+        if(what==NotificationApplicationFocusOut){_mobileKeys.Clear();_focused=false;StopVibration();RearmControls();}
         if(what==NotificationApplicationFocusIn){_focused=true;Array.Fill(_armed,false);}
     }
     private void ClearEdges(){_triggersHeld.Clear();Array.Clear(_keyboardBomb);Array.Clear(_keyboardCarry);Array.Clear(_keyboardRemote);Array.Clear(_keyboardStop);_taps.Clear();_menuSticks.Clear();_menuDpads.Clear();_menuDpadLast.Clear();}
@@ -456,11 +511,17 @@ public partial class ControllerHub : Node
     public string BindingLabel(int seat,int humans)
     {
         var playable=_devices.Where(d=>d.Mapped).ToArray();
-        int? index=LocalControllerLayout.GamepadIndex(seat,humans,playable.Length);
+        int? index=LocalControllerLayout.GamepadIndex(seat,humans,playable.Length,TouchMode);
         string Keys(BindingScheme scheme)=>$"{ControlPrompts.Move(scheme)} + {ControlPrompts.Names(scheme,BindingAction.Bomb)}/{ControlPrompts.Names(scheme,BindingAction.Carry)}".ToUpperInvariant();
-        var keyboard=seat==0?Keys(BindingScheme.Keyboard1):seat==1?Keys(BindingScheme.Keyboard2):"";
+        var keyboard=TouchMode?(seat==0?"TOUCH":""):seat==0?Keys(BindingScheme.Keyboard1):seat==1?Keys(BindingScheme.Keyboard2):"";
         string pad=index is {} i?playable[i].Device.Name:"";
         return keyboard.Length>0?(pad.Length>0?$"{keyboard}  •  {pad}":keyboard):pad.Length>0?pad:"CONNECT GAMEPAD";
     }
-    public override void _ExitTree(){StopVibration();Input.JoyConnectionChanged-=OnConnection;_native?.Dispose();}
+    public override void _ExitTree()
+    {
+#if GODOT_IOS
+        ReadPointer(false);
+#endif
+        StopVibration();Input.JoyConnectionChanged-=OnConnection;_native?.Dispose();
+    }
 }

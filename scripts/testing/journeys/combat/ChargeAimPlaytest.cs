@@ -71,7 +71,7 @@ public partial class PlaytestDriver
         // The shared arc reaches the visible water plane (-1). Approach the
         // shore through ordinary movement so this throw lands in the water row,
         // rather than on dry ground or past the outer map boundary.
-        await HandlingPractice();await GrappleWalk(0,8,21);
+        await HandlingPractice();await GrappleWalk(0,8,17);
         Input(0,new PlayerInput(0,1));await Frames(3);Input(0,default);await Frames(3);
         Check(Player.GetProperty("fz").GetSingle()>.9f,"shore witness faces south after its real courtyard walk");
         Input(0,new PlayerInput(0,0,A:true));await Frames(14);Input(0,default);await Frames(16);

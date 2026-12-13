@@ -14,7 +14,7 @@ public partial class PlaytestDriver
         _root.StartLocal(new SessionSettings(Stage:BlastStages.SunkenTemple,Bots:0){Advanced=new AdvancedRules{DropPercent=100,DisabledItems="remote,red,bounce,heart,focus,tiny,big,haste,slow"}},2);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"normal two-human temple reaches fight for opening loot",150);
         Check(State.GetProperty("items").GetArrayLength()==0,"normal battle starts without a training pickup cache");
-        var stage=BlastStages.Get(BlastStages.SunkenTemple);
+        var stage=BattleLayout;
         var bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
         bool Covered((int X,int Z) cell){int index=cell.Z*stage.Width+cell.X;return (bits[index/8]&(1<<(index%8)))!=0;}
         var start=((int)GrappleValue(GrapplePlayer(0),"x"),(int)GrappleValue(GrapplePlayer(0),"z"));

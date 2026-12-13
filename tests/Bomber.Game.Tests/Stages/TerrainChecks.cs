@@ -49,7 +49,7 @@ internal static class TerrainChecks
             Assert(seen.Contains((12,2)) && seen.Contains((12,18)), "Crown or sunken court disconnected.");
             for (var seed = 0; seed < 30; seed++)
             {
-                var match = new LocalMatch(new MatchOptions { Seed = seed });
+                var match = new LocalMatch(new MatchOptions { Seed = seed, HumanPlayers = 8, BotPlayers = 0 });
                 var bits = Convert.FromBase64String(State(match).GetProperty("softBlocks").GetString()!);
                 Assert(bits.Sum(b => System.Numerics.BitOperations.PopCount((uint)b)) <= 90, "Temple exceeded expanded cover budget.");
                 for (var z = 3; z <= 13; z++) for (var x = 11; x <= 13; x++)

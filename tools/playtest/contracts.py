@@ -117,10 +117,19 @@ def expanded(name, scenarios):
     return [leaf for child in entry['steps'] for leaf in expanded(child, scenarios)] if 'steps' in entry else [name]
 
 
-def validate_benchmark(receipt, *, stage='sunken-temple', presets=('Low', 'Medium', 'High'), resolution=None, omission='none'):
+def validate_benchmark_lighting(receipt, lighting):
+    # Stage entry records the enum label, graphics uses the lowercase wire name.
+    recorded = receipt.get('lighting')
+    if not isinstance(recorded, str) or recorded.lower() != lighting:
+        return ['Native benchmark lighting does not match requested workload']
+    return []
+
+
+def validate_benchmark(receipt, *, stage='sunken-temple', presets=('Low', 'Medium', 'High'), resolution=None, omission='none', players=8, cap=0):
     """Native timings must never silently accept VM, fixed-step or empty evidence."""
     errors = []
-    if receipt.get('schemaVersion') != 1 or receipt.get('timingMode') != 'realtime-uncapped':
+    timing = 'realtime-60' if cap == 60 else 'realtime-uncapped'
+    if players not in (4, 8) or cap not in (0, 60) or receipt.get('schemaVersion') != 1 or receipt.get('timingMode') != timing:
         errors.append('Invalid native benchmark schema/timing mode')
     gpu = receipt.get('gpu', '')
     if not gpu or any(word in gpu.lower() for word in ('paravirtual', 'llvmpipe', 'swiftshader', 'software')):
@@ -131,7 +140,8 @@ def validate_benchmark(receipt, *, stage='sunken-temple', presets=('Low', 'Mediu
     if receipt.get('diagnosticOmission', 'none') != omission or receipt.get('fullQuality', True) != (omission == 'none'):
         errors.append('Diagnostic pass omissions must not be reported as full-quality results')
     stages = BENCHMARK_STAGES if stage == 'all' else (stage,)
-    battles = tuple('eight-player-temple' if s == 'sunken-temple' else 'eight-player-' + s for s in stages)
+    prefix = 'four-player-' if players == 4 else 'eight-player-'
+    battles = tuple(prefix + ('temple' if s == 'sunken-temple' else s) for s in stages)
     expected = [(scene, preset) for preset in presets for scene in ('menu', *battles)]
     if not isinstance(samples, list) or any(not isinstance(s, dict) for s in samples) or [(s.get('scene'), s.get('preset')) for s in samples] != expected:
         return errors + ['Native benchmark is missing scene/preset coverage']

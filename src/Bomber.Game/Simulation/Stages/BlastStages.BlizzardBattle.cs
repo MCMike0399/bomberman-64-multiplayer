@@ -6,9 +6,10 @@ public static partial class BlastStages
 {
     public const string BlizzardBattle="blizzard-battle";
 
-    private static StageLayout BuildBlizzardBattle()
+    private static StageLayout BuildBlizzardBattle(bool expanded = false)
     {
-        const int size=19;
+        int size=expanded ? 23 : 19;
+        int mid=size/2, edge=size-2;
         var cells=Fill(size,size,CellDef.Floor0);
         for(int n=0;n<size;n++)
         {
@@ -22,12 +23,13 @@ public static partial class BlastStages
         return new StageLayout
         {
             Id=BlizzardBattle,Name="Blizzard Battle",Width=size,Height=size,Cells=cells,
-            Spawns=[(2,2),(16,2),(2,16),(16,16),(9,1),(9,17),(1,8),(17,10)],
-            SoftBlockDensity=1,MaxSoftBlocks=64,OpeningCoverPerSpawn=0,SoftBlockHeight=1.3f,
-            CoverAreas=[new("northwest-bank",.25,1,8,1,8),new("northeast-bank",.25,10,17,1,8),
-                new("southwest-bank",.25,1,8,10,17),new("southeast-bank",.25,10,17,10,17)],
-            ClearCells=Enumerable.Range(1,17).SelectMany(x=>Enumerable.Range(1,17).Select(z=>(X:x,Z:z)))
-                .Where(c=>c.X is 1 or 9 or 17 || c.Z is 1 or 9 or 17).ToHashSet(),
+            Spawns=[(2,2),(edge-1,2),(2,edge-1),(edge-1,edge-1),
+                (mid,1),(mid,edge),(1,mid-1),(edge,mid+1)],
+            SoftBlockDensity=1,MaxSoftBlocks=expanded ? 96 : 64,OpeningCoverPerSpawn=0,SoftBlockHeight=1.3f,
+            CoverAreas=[new("northwest-bank",.25,1,mid-1,1,mid-1),new("northeast-bank",.25,mid+1,edge,1,mid-1),
+                new("southwest-bank",.25,1,mid-1,mid+1,edge),new("southeast-bank",.25,mid+1,edge,mid+1,edge)],
+            ClearCells=Enumerable.Range(1,edge).SelectMany(x=>Enumerable.Range(1,edge).Select(z=>(X:x,Z:z)))
+                .Where(c=>c.X==1 || c.X==mid || c.X==edge || c.Z==1 || c.Z==mid || c.Z==edge).ToHashSet(),
         };
     }
 }

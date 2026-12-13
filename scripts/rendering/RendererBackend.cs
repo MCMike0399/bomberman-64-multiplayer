@@ -16,7 +16,7 @@ public static class RendererBackend
         // a recovered launch selects D3D12 while its original intent remains Vulkan.
         string? selected=WindowsLaunchGuard.Argument(OS.GetCmdlineUserArgs(),"--launcher-engine-driver");
         if(OS.GetName()=="Windows"&&selected is "vulkan" or "d3d12" or "opengl3" or "opengl3_angle")return selected;
-        string platform = OS.GetName() switch { "Windows" => "windows", "macOS" => "macos", _ => "linuxbsd" };
+        string platform = OS.GetName() switch { "iOS" => "ios", "Windows" => "windows", "macOS" => "macos", _ => "linuxbsd" };
         string key = "rendering/rendering_device/driver." + platform;
         string requested = ProjectSettings.HasSetting(key) ? ProjectSettings.GetSetting(key).AsString() :
             ProjectSettings.GetSetting("rendering/rendering_device/driver", "vulkan").AsString();

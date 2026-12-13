@@ -3,7 +3,6 @@ using System.Text.Json;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using Bomber.Game.Simulation.Rules;
-using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
 using BlastCircuit.Testing.Fixtures;
 using Godot;
@@ -158,7 +157,7 @@ public partial class PlaytestDriver
     private Vector2 SafeNetworkNudge(JsonElement player)
     {
         Check(HealthyNetworkActor(player)&&player.GetProperty("statusEffect").GetString()=="none","nudge starts from a healthy actor at its ordinary speed");
-        var stage=BlastStages.Get(_root.LatestStage!.Value.GetProperty("id").GetString()!);
+        var stage=BattleLayout;
         var origin=new Vector2(player.GetProperty("x").GetSingle(),player.GetProperty("z").GetSingle());
         float height=player.GetProperty("y").GetSingle();
         var cover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
@@ -189,7 +188,7 @@ public partial class PlaytestDriver
     {
         Check(HealthyNetworkActor(carrier)&&carrier.GetProperty("carrying").ValueKind==JsonValueKind.Null&&
             carrier.GetProperty("bombType").GetString()=="normal","a healthy empty-handed actor plans an ordinary timed bomb");
-        var stage=BlastStages.Get(_root.LatestStage!.Value.GetProperty("id").GetString()!);
+        var stage=BattleLayout;
         var origin=new Vector2(carrier.GetProperty("x").GetSingle(),carrier.GetProperty("z").GetSingle());
         float height=carrier.GetProperty("y").GetSingle();
         float radius=new BlastBomb{FireLevel=carrier.GetProperty("fire").GetInt32(),Mode="normal"}.BlastRadius;

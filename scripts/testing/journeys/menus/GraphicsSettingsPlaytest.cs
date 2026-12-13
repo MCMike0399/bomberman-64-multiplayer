@@ -609,8 +609,8 @@ public partial class PlaytestDriver
                 await Capture("graphics-preset-route-"+GraphicsQuality.ToWire(from)+"-to-"+GraphicsQuality.ToWire(target));
                 Check(_root.Preferences.Graphics==target&&persisted,"requested native graphics preset is applied and persisted: "+target);
                 Check(sameSession&&_root.ActiveSession is LocalSession,"preset route retains the active local session: "+from+" to "+target);
-                Check(!_root.GraphicsPreparing&&diagnostic.GetProperty("active").GetInt32()==0&&planned==10&&readbacks==planned,
-                    "preset route completes all ten actual miniature readbacks before returning: "+from+" to "+target);
+                Check(!_root.GraphicsPreparing&&diagnostic.GetProperty("active").GetInt32()==0&&planned==17&&readbacks==planned,
+                    "preset route completes all seventeen actual miniature readbacks before returning: "+from+" to "+target);
                 Check(delta==1,"preset route "+from+" to "+target+" requires exactly one preparation; observed "+delta);
                 Check(draws==PreparationDrawBatch.ExpectedDraws(planned),
                     "one direct preset change retains every overlay/effect/miniature draw fence: "+draws);

@@ -9,4 +9,15 @@
   <ItemGroup><Compile Include="../../scripts/testing/fixtures/RetainedFailureObservation.cs" Link="RetainedFailureObservation.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../scripts/app/GodotPeerLink.CandidateAddress.cs" Link="GodotPeerLink.CandidateAddress.cs" /></ItemGroup>
   <ItemGroup><Compile Include="../../scripts/rendering/PreparationDrawBatch.cs" Link="PreparationDrawBatch.cs" /></ItemGroup>
+  <PropertyGroup Condition="'$(MobileProbe)' == 'true'">
+    <PublishAot>true</PublishAot>
+    <DefineConstants>$(DefineConstants);GODOT_IOS</DefineConstants>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(MobileProbe)' == 'true'">
+    <Compile Include="../../scripts/app/AppleJsonContext.cs" Link="AppleJsonContext.cs" />
+    <TrimmerRootAssembly Include="$(AssemblyName)" />
+    <TrimmerRootAssembly Include="Bomber.Game" />
+    <TrimmerRootAssembly Include="Bomber.Client" />
+  </ItemGroup>
 </Project>

@@ -226,8 +226,8 @@ public partial class PlaytestDriver
             Check(Player.GetProperty("y").GetSingle() is >1.25f and <1.75f&&Math.Abs(Player.GetProperty("y").GetSingle()*TempleStageView.HeightScale-renderedY)<.025f,
                 "ordinary mid-slope actor feet meet the actual upward-facing rendered bank mesh");
             await Capture("field-of-grass-real-mid-slope-support");
-            await GrappleWalk(0,12,9);await GrappleWalk(0,21,9);
-            var rightSlope=AuditDescendants(terrain).OfType<MeshInstance3D>().Single(n=>n.Name=="MeadowBankSlope21_9");
+            await GrappleWalk(0,12,9);await GrappleWalk(0,17,9);
+            var rightSlope=AuditDescendants(terrain).OfType<MeshInstance3D>().Single(n=>n.Name=="MeadowBankSlope17_9");
             var rightVertices=rightSlope.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
             var ra=rightVertices[0];var rn=(rightVertices[2]-ra).Cross(rightVertices[1]-ra);
             float rightX=Player.GetProperty("x").GetSingle(),rightZ=Player.GetProperty("z").GetSingle();

@@ -26,6 +26,12 @@ public partial class TempleStageView
     /// <summary>Animated props: boats, birds, flags, flames, beams and blades.</summary>
     public int SceneryMotionCount=>_sceneryMotion.Count;
 
+    private bool MatchesArenaFootprint()
+    {
+        bool Fits(StageLayout stage) => stage.Width==Width && stage.Height==Depth;
+        return Fits(BlastStages.Get(Layout.Id,4)) || Fits(BlastStages.Get(Layout.Id,8));
+    }
+
     private void BuildScenery()
     {
         if(!IncludeScenery)return;
@@ -46,8 +52,7 @@ public partial class TempleStageView
         };
         // Props are authored around the real arena footprint. Older or reduced packets
         // keep only the terrain they actually received.
-        var authored=build==null?null:BlastStages.Get(Layout.Id);
-        if(build==null||authored==null||authored.Width!=Width||authored.Height!=Depth)return;
+        if(build==null || !MatchesArenaFootprint())return;
         _scenery=new Node3D{Name=SceneryNodeName,Visible=GraphicsQuality.Current!=GraphicsPreset.Low};AddChild(_scenery);
         build();
         ApplySceneryShadowBudget();

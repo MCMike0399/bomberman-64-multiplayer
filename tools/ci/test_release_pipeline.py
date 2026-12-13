@@ -18,6 +18,20 @@ TARGETS = {'primary': 'https://primary.example', 'fallback': 'https://fallback.e
 
 
 class IdentityTests(unittest.TestCase):
+    def test_apple_exports_share_version_and_build(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            (root / 'Release.props').write_bytes((release_identity.ROOT / 'Release.props').read_bytes())
+            exports = root / 'export_presets.cfg'
+            exports.write_text(''.join(f'platform="{platform}"\napplication/short_version="0"\napplication/version="0"\n'
+                                       for platform in ('macOS', 'iOS')))
+            release = release_identity.check_exports(root, write=True)
+            self.assertEqual(exports.read_text().count(f'application/version="{release["build"]}"'), 2)
+            self.assertEqual(exports.read_text().count(f'application/short_version="{release["version"]}"'), 2)
+            exports.write_text(exports.read_text().rsplit('application/version=', 1)[0])
+            with self.assertRaisesRegex(ValueError, 'Apple export'):
+                release_identity.check_exports(root)
+
     def test_windows_product_and_file_versions_follow_the_canonical_identity(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

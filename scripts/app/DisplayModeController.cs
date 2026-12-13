@@ -44,6 +44,7 @@ public partial class DisplayModeController : Node
         bool sizeChanged=Resolution!=resolution;
         Fullscreen=fullscreen;Resolution=resolution;
         if(DisplayServer.GetName()=="headless")return;
+        if(OS.HasFeature("ios")){ApplyRenderResolution();return;}
         // Automation's initial window override must never rewrite the saved preference.
         bool windowedOverride=startup&&OS.GetCmdlineUserArgs().Contains("--display-windowed");
         if(startup||modeChanged)RequestMode(fullscreen&&!windowedOverride?Window.ModeEnum.Fullscreen:Window.ModeEnum.Windowed);
@@ -73,11 +74,13 @@ public partial class DisplayModeController : Node
     public void ApplyRenderResolution()
     {
         var window=GetWindow();float scale=1;
-        if(window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen&&Resolution!=Vector2I.Zero)
+        // High renders at panel resolution. Lower presets keep a bounded 3D workload.
+        if(OS.HasFeature("ios"))scale=GraphicsQuality.Current==GraphicsPreset.High?1:Math.Min(1,MathF.Sqrt(1_600_000f/Math.Max(1,window.Size.X*window.Size.Y)));
+        else if(window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen&&Resolution!=Vector2I.Zero)
             scale=Math.Min(1,Math.Min((float)Resolution.X/Math.Max(1,window.Size.X),(float)Resolution.Y/Math.Max(1,window.Size.Y)));
         scale*=GraphicsQuality.RenderScale;
         window.Scaling3DScale=Math.Clamp(scale,.1f,1);
-        window.Scaling3DMode=scale<1?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
+        window.Scaling3DMode=scale<1&&!OS.HasFeature("ios")?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
         var render=new Vector2I(Mathf.RoundToInt(window.Size.X*window.Scaling3DScale),Mathf.RoundToInt(window.Size.Y*window.Scaling3DScale));
         if(render==RenderSize)return;
         RenderSize=render;RenderSizeChanged?.Invoke();
@@ -97,7 +100,7 @@ public partial class DisplayModeController : Node
 
     public override void _Input(InputEvent @event)
     {
-        if(@event is not InputEventKey {Pressed:true,Echo:false} key)return;
+        if(OS.HasFeature("ios")||@event is not InputEventKey {Pressed:true,Echo:false} key)return;
         if(key.Keycode!=Key.F11 && !(key.Keycode==Key.Enter&&key.AltPressed))return;
         if(Time.GetTicksMsec()>_settleUntil)_requested=GetWindow().Mode;
         Fullscreen=_requested is not (Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen);

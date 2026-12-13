@@ -31,7 +31,7 @@ internal static class BlizzardBattleChecks
         {
             foreach(int percent in new[]{0,50,100})
             {
-                var match=new LocalMatch(new MatchOptions{Stage=stage.Id,HumanPlayers=8,BotPlayers=0,Advanced=new AdvancedRules{BlockPercent=percent}});
+                var match=new LocalMatch(new MatchOptions{Stage=stage.Id,HumanPlayers=4,BotPlayers=0,Advanced=new AdvancedRules{BlockPercent=percent}});
                 var bits=Convert.FromBase64String(State(match).GetProperty("softBlocks").GetString()!);
                 Assert(bits.Sum(b=>BitOperations.PopCount((uint)b))==64*percent/100,"Ice cone count ignored advanced settings.");
                 for(int z=0;z<19;z++)for(int x=0;x<19;x++)if((bits[(z*19+x)/8]&(1<<((z*19+x)%8)))!=0)

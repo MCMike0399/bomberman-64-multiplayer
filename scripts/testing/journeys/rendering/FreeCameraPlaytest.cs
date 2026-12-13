@@ -23,6 +23,9 @@ public partial class PlaytestDriver
             await ControllerFocusReady();
             var battle = GetViewport().GetCamera3D()!;
             var battlePose = battle.GlobalTransform;
+            var seabed = AuditDescendants(LightingArena).OfType<MeshInstance3D>().Single(mesh => mesh.Name == "Seabed");
+            bool FloorReceivesShadows() => !((StandardMaterial3D)seabed.MaterialOverride).DisableReceiveShadows;
+            Check(!FloorReceivesShadows(), "battle skips shadows on the hidden ocean floor");
             if (!metrics) await KeyPress(Key.F3);
             var performance = AuditDescendants(_root).OfType<PerformanceBar>().Single();
             var hud = AuditDescendants(_root).OfType<BattleHud>().Single();
@@ -38,6 +41,7 @@ public partial class PlaytestDriver
             var camera = GetViewport().GetCamera3D()!;
             Check(_root.ScreenName == "FreeCamera" && camera != battle && camera.Transform.IsFinite(),
                 "Free camera opens on a separate viewport camera");
+            Check(FloorReceivesShadows(), "Free camera keeps shadows on the floor visible below a flood");
             int snapshots = _root.SnapshotCount;
             await Capture("free-camera-controls");
             Check(!hud.IsVisibleInTree() && !performance.IsVisibleInTree() && _root.ThrowPreviews.Count == 0,
@@ -128,6 +132,7 @@ public partial class PlaytestDriver
 
             CtlAxis(pad, JoyAxis.RightX, .75f);
             await KeyPress(Key.Escape);
+            Check(!FloorReceivesShadows(), "returning to battle skips ocean floor shadows again");
             Check(_root.ScreenName == "Pause" && GetViewport().GetCamera3D() == battle
                 && NamedButton("OpenFreeCamera").HasFocus(), "Back restores the battle camera and its menu opener");
             await KeyPress(Key.Escape);

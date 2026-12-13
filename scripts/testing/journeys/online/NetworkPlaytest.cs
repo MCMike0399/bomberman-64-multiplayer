@@ -5,6 +5,8 @@ using BlastCircuit.InputDevices;
 using Bomber.Game.Matches;
 using System.Text.Json;
 using BlastCircuit.Arena.Models;
+using BlastCircuit.Arena.Stages;
+using BlastCircuit.UI.Menu;
 using BlastCircuit.Audio;
 using BlastCircuit.Rendering;
 using BlastCircuit.UI;
@@ -290,7 +292,26 @@ public partial class PlaytestDriver
         await KeyPress(Key.Escape);await ActivateNamed("ResumeGame");
         Check(_root.ScreenName=="Match"&&ReferenceEquals(_root.ActiveSession,host),"online menu resumes the same match");
         _root.Back(); await Frames(4);
+        await CheckNewRoomPreview();
         await QuickPlayLobby();
+    }
+
+    private async Task CheckNewRoomPreview()
+    {
+        _root.Navigate("Online");await Frames(3);
+        var menu=AuditDescendants(_root).OfType<ArcadeMenu>().Single();
+        var original=menu.OnlineSettings;
+        var card=AuditDescendants(menu).OfType<StagePreview>().Single();
+        menu.Configure(new SessionSettings(Stage:"rock-garden",Bots:3));
+        await ActivateNamed("RoomSettings");
+        TempleStageView Model()=>AuditDescendants(menu).OfType<TempleStageView>()
+            .Single(t=>t.GetParent().Name=="ArenaDiorama" && t.IsVisibleInTree());
+        Check(Model().Width==19 && card.Layout.Width==19,"departed room members do not count in a new four-seat room");
+        NamedButton("CPUrivals").GrabFocus();await KeyPress(Key.Right);
+        Check(Model().Width==23 && card.Layout.Width==23,"both room previews expand when the fifth seat is enabled");
+        await KeyPress(Key.Escape);
+        await Capture("network-new-room-preview");
+        menu.Configure(original);
     }
 
     private async Task QuickPlayLobby()

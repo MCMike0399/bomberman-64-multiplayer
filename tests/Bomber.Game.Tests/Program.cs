@@ -1,3 +1,4 @@
+if(args.Contains("--stage-sizes")){StageSizeChecks.Run((name,check)=>{check();Console.WriteLine("PASS "+name);});return;}
 if(args.Contains("--carried-fuse")){Console.WriteLine($"Passed {CarriedFuseChecks.Run()} carried fuse integration checks.");return;}
 if(args.Contains("--head-impact-measure")){HeadImpactChecks.Measure();return;}
 if(args.Contains("--head-impact")){Console.WriteLine($"Passed {HeadImpactChecks.Run()} head impact checks.");return;}
@@ -87,6 +88,7 @@ HurryWallChecks.Run(Run);
 HurryHazardChecks.Run(Run);
 TeamBattleChecks.Run(Run);
 TerrainChecks.Run(Run);
+StageSizeChecks.Run(Run);
 CoverRespawnChecks.Run(Run);
 GreedyTrapChecks.Run(Run);
 SeaSickChecks.Run(Run);

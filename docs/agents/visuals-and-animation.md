@@ -5,6 +5,14 @@ camera, explosions or sound. This guide preserves the user's corrections and
 failed approaches; exact live values remain in source. Use the
 [testing guide](testing-and-delivery.md) for build/recording ownership and commands.
 
+## Roster-sized terrain
+
+[Match sizing](gameplay-and-ai.md#arena-size-and-lineup) keeps one arena ID per
+theme. Both the miniature cache and battle terrain reuse check its dimensions.
+The camera fits the accepted cells. The ship’s planks, rails and posts use the
+actual deck grid. The carved shell fits between the rails and its inverse
+transform keeps the wake and painted seams aligned as the ship rolls.
+
 ## High-first stage identity (2026-11-16 user direction)
 
 High is the complete visual design. Medium and Low retain each stage's defining
@@ -436,6 +444,18 @@ The `visual-glitches` journey checks actual rear-ring fire pixels on every prese
 stair top separation, and a real charged shoreline blast above/below the water.
 Godot documents [transparent depth drawing](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/spatial_shader.html#render-modes).
 Preserve that rationale when refactoring.
+
+Sunken Temple, Up & Down, Sea Sick, Greedy Trap and In the Gutter use
+`TempleStageView.HiddenSeabed` for the deep floor masked by open water. Keep its
+geometry, color, roughness and lighting for depth of field, shoreline depth,
+indirect light and antialiased edges. Only that floor skips receiving shadows
+in battle. Free Camera can drop below a flood, so it restores floor shadows
+until the battle camera takes over.
+The water, islands, decks and shallows still receive them. Lost at Sea exposes
+its floor through the glass and keeps the regular shadowed material. When
+changing this boundary, compare both lineups in High, including Night, flood
+and free camera views. Inspect the shore and the edges of reflections.
+
 High's water reflection march must validate the **refined** depth hit, not just
 its coarse crossing. At an opaque silhouette, bisection can converge on a screen
 pixel boundary even when the ray never meets that surface. Sampling its bright
@@ -764,7 +784,15 @@ mode and resolution controls; [display behavior](input-and-ui.md) owns their
 window sizing, fullscreen 3D cap and restart persistence. `DisplayModeController`
 combines that cap with the graphics preset's scale, retaining native menu density.
 Settings → Graphics selects Low,
-Medium (default) or High. See the [historical rendering research](../graphics-research.md)
+Medium (desktop default) or High (iOS default).
+On iOS and iPadOS the Metal Mobile renderer keeps High material detail,
+2× MSAA, glow and a 2048 sun shadow atlas. High uses native 3D resolution.
+Low and Medium apply preset scaling after a 1.6 megapixel budget. The UI stays
+native. Wide iOS battle windows ease to a shallower angle above 16:9 so the
+existing camera fit brings the stage closer. The tablet and lesson viewpoints
+stay unchanged. Desktop screen-space
+occlusion, indirect lighting and camera blur require Forward+.
+The 60 FPS target applies to iPhone 16 Pro Max and 11-inch iPad Air M2. See the [historical rendering research](../graphics-research.md)
 for earlier preset budgets and native Metal measurements.
 `GraphicsQuality` owns the live viewport/postprocess/shadow policy, while
 `RenderSurface` sizes decorative menu worlds in output pixels. Root antialiasing
@@ -788,13 +816,13 @@ Medium uses 90% arena resolution with spatial FSR, 2× MSAA, half-resolution
 low-quality SSAO and the authored glow. The 2048 sun map uses two splits, without
 `StageScenery` meshes in its caster list. Exterior scenery and characters
 keep the authored per-frame motion.
-High stays at native resolution with 2× MSAA, 4096 shadows, half-resolution
-medium-quality SSAO and restrained menu contact shading. All menus remain at
+High stays at native resolution with 2× MSAA, 4096 shadows and restrained
+menu contact shading. All menus remain at
 output pixel density with preset AA and no temporal AA.
 Low skips fine shader noise/ripples and keeps opaque water. Medium keeps clear refracting shallows,
 and High alone adds caustic webs and sun glints (`WATER_SPARKLE`), diorama
 depth of field, contact-hardening sun shadows outside Rock Garden,
-half-resolution low-quality SSIL bounce, screen-space scene reflections in the
+half-resolution SSIL bounce, screen-space scene reflections in the
 water (`SCENE_REFLECTIONS` variant) and
 the `quality_premium` surface tier on every stage shader (layered ice, carved snow
 and glitter, lawn wind and lichen, joints with depth, mica flecks, glazed pool
@@ -805,6 +833,14 @@ ideas the user rejected on sight, in [graphics research](../graphics-research.md
 Arena shadow depth bias doubles for Morning/Afternoon. Medium's smaller atlas
 needs more bias to avoid diagonal self-shadow marks under grazing light.
 A switch back to High restores the authored scenery caster modes.
+
+High gameplay uses half-resolution Low SSAO, half-resolution Very Low
+SSIL and bilinear glow upscaling across all stages and times of day. Lamps,
+shadow filtering, reflections, glow strength and render scale stay the same.
+Godot applies these filters globally. `GameRoot` selects them on entry to
+Match and restores the preset defaults for Pause, Free Camera and menus.
+Stage and lighting changes keep the same filters. The controlled full High
+capture explicitly selects the gameplay settings while it owns rendering.
 
 Stone/water share immutable Shader resources but have independent ShaderMaterial
 uniforms. Stone seams and fine noise use pixel-footprint filtering; wet highlights
@@ -1144,9 +1180,10 @@ angles/bases; Rock Garden rock and drifting-leaf bases; pennant and fire-pickup
 motion; Blizzard snow X drift; and Rock Garden camera projection/fit/depth cues.
 `PresentationMath` uses a fixed managed series and direct YXZ basis columns, so
 identical angles are not sent back through native sin/cos. Explicit local scales
-preserve each prop's proportions. Rock Garden and Up & Down use a fixed
-camera basis and one managed projection order. Their playable bounds still
-determine the fog and depth of field distances.
+preserve each prop's proportions. Rock Garden, Up & Down and Sunken Temple use
+a fixed basis derived from each camera's viewing direction and one managed
+projection order. This keeps the compact Pyramid's shallow angle stable across
+platforms. Playable bounds still determine fog and depth of field distances.
 
 2026-10-31 (v0.45.0 sign-off review): the census missed Rock Garden's
 `WindGrass` MultiMesh, whose `Basis.FromEuler` yaw differed by 1–2 float steps

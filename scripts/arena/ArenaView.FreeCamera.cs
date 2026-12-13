@@ -32,6 +32,7 @@ public partial class ArenaView
     public void CloseFreeCamera()
     {
         _freeCameraTarget = null;
+        _terrain?.SetFreeCameraActive(false);
         _camera.MakeCurrent();
         UpdateNameplateVisibility();
     }
@@ -39,6 +40,7 @@ public partial class ArenaView
     public void ResetFreeCamera()
     {
         _freeCameraTarget = null;
+        _terrain!.SetFreeCameraActive(true);
         _freeCamera.Far = _camera.Far;
         var view = _camera.GetCameraTransform();
         var center = _stageAssembly.ToGlobal(new Vector3(_terrain!.Width / 2f, 2, _terrain.Depth / 2f));

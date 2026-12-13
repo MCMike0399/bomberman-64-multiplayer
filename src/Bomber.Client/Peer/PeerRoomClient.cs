@@ -108,11 +108,14 @@ internal sealed class PeerRoomClient(string playerId, string lobbyId, Func<IPeer
             {
                 var rules = party.Settings!;
                 // Team assignment uses the room's reserved seats on either authority.
-                var active = TeamRules.FromSettings(rules).Enabled ? roster :
-                    roster.Where(p => p.GetProperty("connected").GetBoolean()).ToArray();
+                bool teams = TeamRules.FromSettings(rules).Enabled;
+                var active = teams ? roster : roster.Where(p => p.GetProperty("connected").GetBoolean()).ToArray();
+                int[] reserved = teams ? [] : roster.Where(p => !p.GetProperty("connected").GetBoolean())
+                    .Select(p => p.GetProperty("slot").GetInt32()).ToArray();
                 var players = active.Select(p => new RealtimePlayer(p.GetProperty("playerId").GetString()!, p.GetProperty("displayName").GetString()!, p.GetProperty("slot").GetInt32(), new Dictionary<string, string>())).ToArray();
                 var appearances = active.ToDictionary(p => p.GetProperty("playerId").GetString()!, p => p.GetProperty("appearance").GetInt32());
-                _authority = new PeerMatch(lobbyId, rules, data.GetProperty("seed").GetInt32() + party.Match, players, appearances, Publish);
+                _authority = new PeerMatch(lobbyId, rules, data.GetProperty("seed").GetInt32() + party.Match, players, appearances, Publish,
+                    reconnectingSlots: reserved);
                 foreach (var player in players.Where(p => !connected.Contains(p.PlayerId))) _authority.ReleaseInput(player.PlayerId);
             }
             return true;

@@ -243,7 +243,8 @@ public partial class ArenaView : Node3D
         StageCameraMilliseconds=0;
         string id=data.GetProperty("id").GetString()!;
         _closureRoundSeconds=Math.Max(1,data.GetProperty("roundSeconds").GetInt32());
-        if(_stage==id)return;
+        if(_stage==id && _terrain?.Width==data.GetProperty("width").GetInt32() &&
+            _terrain.Depth==data.GetProperty("height").GetInt32())return;
         _closureAdvancing=false;_closureFront=0;
         _stage=id;_shipClock=0;_stageAssembly.Transform=Transform3D.Identity;_cameraRig.MapTransform=Transform3D.Identity;ClearThrowPreviews();
         ApplySunShadowFilter();
