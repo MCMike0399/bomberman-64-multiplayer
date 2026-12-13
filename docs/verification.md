@@ -1,3 +1,44 @@
+# v0.62.0 delivered
+
+[Blast Circuit v0.62.0](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.62.0)
+was published at 2026-12-13T02:00:12Z from
+`29b38cf654e120460f6768c97d6d25799b83fa1f`, build 81, token `10/0.62.0/81`.
+[Release PR #239](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/239)
+combined #234 and #236–238. The Windows marker fix from #235 shipped in v0.61.0.
+
+- [PR Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49044122045)
+  selected four Mac parts. DiveMac completed the first part. The selector
+  now ignores hosted-only retries and superseded heads of the same PR.
+- [Main Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49047826934)
+  passed in 64m 14s across two attempts. Memory pressure withdrew DiveMac
+  readiness before merge. The three hosted Mac parts queued for 2–4 seconds
+  and ran for 31m 04s to 42m 52s. All 25 tours, three native peer repeats,
+  nine saved-settings launches and three-platform Quick Play passed on the
+  first run. The signed update job waited 3 seconds for a Mac. Its first
+  transaction attempt missed the previous helper's menu deadline without
+  a native crash report. Install, rollback and saved High/fullscreen from
+  v0.61.0 passed on the second attempt. The fresh DiveMac update guest
+  remains untested in production CI.
+- [Windows native checks](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49047826934/job/150870877652)
+  timed out after peer host silence interrupted the Field of Grass match.
+  The cause of the stall remains unknown. Rerunning that job and its
+  dependents on the same packages passed 108 meadow assertions in 33.8s.
+- [Windows and Linux GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49048317151)
+  passed on attempt one in 59m 22s, including the wait for Verification.
+- [Deployment and public verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49053570215)
+  verified draft bytes before rollout. The gateway, primary and fallback
+  passed connection, match and cleanup checks with no deferred placement.
+  All 44 assets downloaded anonymously. Both signatures, the tag, latest
+  stable channel and comparison with CI passed.
+  [Signed inventory](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.62.0/Blast-Circuit-release.json)
+
+| Verified archive | SHA-256 |
+| --- | --- |
+| `Blast-Circuit-linux-x64.zip` | `5984542ce3834ee88f5f108fe9d5f96fe17e36372de3b6975ed8264a2dc0a1e1` |
+| `Blast-Circuit-macos-arm64.zip` | `1e4cf049373724980e11b1a1147e906cf029e2e914a22f786d29d89eded92b66` |
+| `Blast-Circuit-server-dotnet10.zip` | `0e166d86b34bdf31b1b06623064e31136a5ef2a6cf20edb8b355067db1a668d0` |
+| `Blast-Circuit-windows-x64.zip` | `dc5a7bf5389d5b3c85aaba6ef82638283391e961fdbeaedabdd6f91d94787738` |
+
 # v0.61.0 delivered
 
 [Blast Circuit v0.61.0](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.61.0)
