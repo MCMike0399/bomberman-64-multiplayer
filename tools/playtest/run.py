@@ -22,11 +22,11 @@ ROOT = Path(__file__).resolve().parents[2]
 NATIVE_BENCHMARKS = {'graphics-benchmark', 'stage-entry-benchmark'}
 
 
-def engine_timing_args(scenario, *, fixed_peer_capacity=False):
+def engine_timing_args(scenario, *, fixed_peer_capacity=False, benchmark_cap=0):
     if scenario == 'peer-capacity' and not fixed_peer_capacity:
         return ['--max-fps', '30', '--disable-vsync']
     if scenario == 'graphics-benchmark':
-        return ['--max-fps', '0', '--disable-vsync']
+        return ['--max-fps', str(benchmark_cap), '--disable-vsync']
     if scenario in ('stage-entry-benchmark', 'controller-aim-observe'):
         return ['--max-fps', '60']
     return ['--max-fps', '30', '--fixed-fps', '30', '--disable-vsync']
@@ -136,6 +136,8 @@ def main():
     parser.add_argument('--benchmark-resolution', default='1920x1200', help='Native benchmark output pixels, WIDTHxHEIGHT')
     parser.add_argument('--benchmark-lighting', choices=('midday', 'night'), default='midday', help='Local lighting for stage-entry-benchmark')
     parser.add_argument('--benchmark-stage', choices=('all', *BENCHMARK_STAGES), default='sunken-temple')
+    parser.add_argument('--benchmark-players', type=int, choices=(4, 8), default=8, help='Total seats including bots in graphics-benchmark')
+    parser.add_argument('--benchmark-cap', type=int, choices=(0, 60), default=0, help='Real-time graphics-benchmark FPS cap (0 is uncapped)')
     parser.add_argument('--benchmark-seconds', type=int, default=10, help='Measured battle duration per preset (10–120 seconds)')
     parser.add_argument('--benchmark-preset', choices=('all', 'low', 'medium', 'high'), default='all')
     parser.add_argument('--benchmark-tweak', default='none', help='Diagnostic comma-separated renderer tweaks: static A/B captures per stage plus a timed battle per tweak; ordinary measurements stay untouched')
@@ -179,6 +181,8 @@ def main():
     if args.headless and not scenarios[args.scenario]['headless']:
         parser.error('Scenario requires graphics; use core-headless for headless gameplay coverage')
     args.timeout = args.timeout if args.timeout is not None else scenarios[args.scenario]['timeout']
+    if args.scenario != 'graphics-benchmark' and (args.benchmark_players != 8 or args.benchmark_cap):
+        parser.error('--benchmark-players and --benchmark-cap require graphics-benchmark')
     if args.scenario == 'graphics-benchmark':
         stages = len(BENCHMARK_STAGES) if args.benchmark_stage == 'all' else 1
         presets = 3 if args.benchmark_preset == 'all' else 1
@@ -280,7 +284,7 @@ def main():
             if args.engine_verbose: command.append('--verbose')
             if args.rendering_driver:
                 command += ['--rendering-driver', args.rendering_driver]
-            timing = engine_timing_args(args.scenario, fixed_peer_capacity=args.fixed_peer_capacity)
+            timing = engine_timing_args(args.scenario, fixed_peer_capacity=args.fixed_peer_capacity, benchmark_cap=args.benchmark_cap)
             command += timing
             fps = timing[timing.index('--max-fps') + 1]
             result['timingMode'] = ('fixed-step-' + fps if '--fixed-fps' in timing else
@@ -308,6 +312,7 @@ def main():
             if args.scenario == 'graphics-benchmark':
                 command += ['--benchmark-resolution=' + args.benchmark_resolution,
                             '--benchmark-stage=' + args.benchmark_stage,
+                            '--benchmark-players=' + str(args.benchmark_players),
                             '--benchmark-preset=' + args.benchmark_preset,
                             '--benchmark-disable=' + args.benchmark_disable,
                             '--benchmark-tweak=' + args.benchmark_tweak,
@@ -371,6 +376,7 @@ def main():
                 receipt_errors.append(str(error))
         if args.scenario == 'graphics-benchmark':
             receipt_errors.extend(validate_benchmark(result['benchmark'], stage=args.benchmark_stage,
+                players=args.benchmark_players, cap=args.benchmark_cap,
                 presets=('Low', 'Medium', 'High') if args.benchmark_preset == 'all' else (args.benchmark_preset.title(),),
                 resolution=tuple(map(int, args.benchmark_resolution.split('x'))), omission=args.benchmark_disable) if result['benchmark'] else ['Missing native benchmark timing receipt'])
             result['desktop']['nativeHostGpuCoverage'] = not receipt_errors

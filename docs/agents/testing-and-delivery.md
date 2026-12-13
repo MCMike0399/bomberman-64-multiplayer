@@ -162,8 +162,11 @@ python3 tools/playtest/run.py --scenario graphics-benchmark --desktop shared --a
 ```
 
 The benchmark rejects VM/software GPUs, headless mode and recording. It uses
-uncapped real time with VSync off, a 1920×1200 window, warmup and wall-clock
-sampling across all presets in menus and real eight-player battles. Keep native
+real time with VSync off, a 1920×1200 window and wall-clock sampling after
+warmup. It defaults to uncapped eight-player battles and menus at all presets.
+Use `--benchmark-players 4` to exercise the smaller lineup and `--benchmark-cap 60`
+to measure capped play. [Native GPU performance](../../tools/playtest/README.md#native-gpu-performance)
+describes the matching receipts. Keep native
 hardware/OS/power state, frame percentiles, actual bomb/explosion witnesses and
 the GPU-counter availability in its receipt. Root GPU timings exclude separate
 menu surfaces; zero/unsupported counters must be reported as unavailable. Prefer

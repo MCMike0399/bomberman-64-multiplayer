@@ -43,6 +43,7 @@ class PlaytestContracts(unittest.TestCase):
         from run import engine_timing_args, native_benchmark_error
         self.assertNotIn('--fixed-fps', engine_timing_args('graphics-benchmark'))
         self.assertEqual(['--max-fps', '0', '--disable-vsync'], engine_timing_args('graphics-benchmark'))
+        self.assertEqual(['--max-fps', '60', '--disable-vsync'], engine_timing_args('graphics-benchmark', benchmark_cap=60))
         self.assertEqual(['--max-fps', '60'], engine_timing_args('stage-entry-benchmark'))
         self.assertEqual(['--max-fps', '60'], engine_timing_args('controller-aim-observe'))
         self.assertEqual(['--max-fps', '30', '--disable-vsync'], engine_timing_args('peer-capacity'))
@@ -72,6 +73,18 @@ class PlaytestContracts(unittest.TestCase):
         for change in [dict(samples=0), dict(fps=float('nan')), dict(rootGpuMedianMs=0), dict(peakHazards=0), dict(rootDrawCallsPeak=0)]:
             modified=json.loads(json.dumps(receipt));modified['measurements'][1].update(change)
             self.assertTrue(validate_benchmark(modified))
+
+    def test_native_benchmark_distinguishes_capped_compact_battles(self):
+        sample = dict(samples=600, seconds=10, fps=60, frameMedianMs=16.6, frameP95Ms=17,
+                      rootGpuMedianMs=10, rootGpuP95Ms=12, preset='High')
+        battle = sample | dict(scene='four-player-temple', peakBombs=2, peakHazards=3, rootDrawCallsPeak=100)
+        receipt = dict(schemaVersion=1, timingMode='realtime-60', gpu='Apple M5 Pro',
+                       measurements=[sample | dict(scene='menu'), battle])
+        options = dict(presets=('High',), players=4, cap=60)
+        self.assertEqual([], validate_benchmark(receipt, **options))
+        for mismatch in (dict(players=8), dict(cap=0)):
+            self.assertTrue(validate_benchmark(receipt, **(options | mismatch)))
+        self.assertTrue(validate_benchmark(receipt | dict(timingMode='fixed-step-60'), **options))
 
     def test_native_benchmark_checks_requested_maps_pixels_and_quality(self):
         sample=dict(samples=100,seconds=10,fps=100,frameMedianMs=10,frameP95Ms=11,

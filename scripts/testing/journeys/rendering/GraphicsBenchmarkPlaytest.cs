@@ -1,5 +1,6 @@
 using Godot;
 using Bomber.Client.Sessions;
+using Bomber.Game.Simulation.Stages;
 using BlastCircuit.Arena;
 using BlastCircuit.InputDevices;
 using BlastCircuit.UI.Menu;
@@ -111,8 +112,9 @@ public partial class PlaytestDriver
     private async Task GraphicsBenchmark()
     {
         string gpu=RenderingServer.GetVideoAdapterName();
-        Check(!_headless&&!OS.GetCmdlineArgs().Contains("--fixed-fps")&&Engine.MaxFps==0,
-            "native benchmark uses real-time uncapped graphical rendering");
+        int cap=Engine.MaxFps;
+        Check(!_headless&&!OS.GetCmdlineArgs().Contains("--fixed-fps")&&cap is 0 or 60,
+            "native benchmark uses real-time graphical rendering, uncapped or at 60 FPS");
         Check(!new[]{"paravirtual","llvmpipe","swiftshader","software"}.Any(s=>gpu.Contains(s,StringComparison.OrdinalIgnoreCase)),
             "native benchmark rejects virtual/software GPU: "+gpu);
         await ControllerFocusReady();
@@ -121,7 +123,9 @@ public partial class PlaytestDriver
         var dimensions=Option("--benchmark-resolution","1920x1200").Split('x');
         var resolution=new Vector2I(int.Parse(dimensions[0]),int.Parse(dimensions[1]));
         string stage=Option("--benchmark-stage","sunken-temple");
-        var stages=stage=="all"?new[]{"sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle","greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"}:new[]{stage};
+        var stages=stage=="all"?ArcadeMenu.BattleStageIds:new[]{stage};
+        int players=int.Parse(Option("--benchmark-players","8"));
+        Check(players is 4 or 8,"benchmark covers the compact or full lineup");
         int seconds=int.Parse(Option("--benchmark-seconds","10"));
         string selected=Option("--benchmark-preset","all");
         string diagnosticOmission=Option("--benchmark-disable","none");
@@ -152,12 +156,16 @@ public partial class PlaytestDriver
                     if(tweaks.Length>0)await CaptureTweakPairs(arena,preset,tweaks);
                     // A 60-second round starts the final-minute flood immediately.
                     // Keep the timed workload in ordinary combat for comparable presets.
-                    _root.StartLocal(new SessionSettings(Stage:arena,Bots:7,Wins:3,RoundSeconds:Math.Max(120,seconds+90)),1);
+                    _root.StartLocal(new SessionSettings(Stage:arena,Bots:players-1,Wins:3,RoundSeconds:Math.Max(120,seconds+90)),1);
                     var ready=Stopwatch.StartNew();
                     while((_root.LatestState is not {} state||state.GetProperty("phase").GetInt32()!=1)&&ready.Elapsed.TotalSeconds<10)
                         await Frames(1);
-                    Check(_root.ActiveSession is LocalSession&&State.GetProperty("phase").GetInt32()==1&&State.GetProperty("players").GetArrayLength()==8,
-                        "benchmark runs real eight-player local authority");
+                    var layout=BlastStages.Get(arena,players);
+                    Check(_root.ActiveSession is LocalSession&&State.GetProperty("phase").GetInt32()==1
+                        &&State.GetProperty("players").GetArrayLength()==players&&_root.LatestStage is {} packet
+                        &&packet.GetProperty("id").GetString()==arena&&packet.GetProperty("width").GetInt32()==layout.Width
+                        &&packet.GetProperty("height").GetInt32()==layout.Height,
+                        $"benchmark runs {players} local seats on {arena} at {layout.Width}x{layout.Height}");
                     var environment=AuditDescendants(LightingArena).OfType<WorldEnvironment>().Single().Environment;
                     var attributes=(CameraAttributesPractical)_root.GetViewport().GetCamera3D()!.Attributes;
                     switch(diagnosticOmission)
@@ -170,7 +178,7 @@ public partial class PlaytestDriver
                         case "water":foreach(var mesh in AuditDescendants(LightingArena).OfType<MeshInstance3D>())
                             if(mesh.MaterialOverride is ShaderMaterial material&&material.Shader.Code.Contains("uniform float seabed_height"))mesh.Visible=false;break;
                     }
-                    string scene=arena=="sunken-temple"?"eight-player-temple":"eight-player-"+arena;
+                    string scene=(players==4?"four-player-":"eight-player-")+(arena=="sunken-temple"?"temple":arena);
                     measurements.Add(await BenchmarkWindow(scene,preset,seconds));
                     await Capture("benchmark-battle-"+arena+"-"+GraphicsQuality.ToWire(preset));
                     foreach(string tweak in tweaks)
@@ -184,11 +192,12 @@ public partial class PlaytestDriver
             }
         }
         finally {_root.Navigate("Modes");await SelectGraphics(original);}
+        Check(Engine.MaxFps==cap,"frame cap stayed unchanged through preset selection");
         var receipt=new
         {
             schemaVersion=1,cpu=OS.GetProcessorName(),gpu,api=RenderingServer.GetVideoAdapterApiVersion(),
             os=OS.GetName(),osVersion=OS.GetVersion(),window=GetWindow().Size.ToString(),
-            timingMode="realtime-uncapped",vsync=DisplayServer.WindowGetVsyncMode().ToString(),
+            timingMode=cap==0?"realtime-uncapped":"realtime-60",vsync=DisplayServer.WindowGetVsyncMode().ToString(),
             screenRefreshHz=DisplayServer.ScreenGetRefreshRate(),
             seed=64,warmupSeconds=3,stage,diagnosticOmission,fullQuality=diagnosticOmission=="none",requestedWidth=resolution.X,requestedHeight=resolution.Y,measurements,
             diagnosticTweaks=tweaks,tweakMeasurements,
