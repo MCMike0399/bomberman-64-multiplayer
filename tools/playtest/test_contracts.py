@@ -86,6 +86,15 @@ class PlaytestContracts(unittest.TestCase):
             self.assertTrue(validate_benchmark(receipt, **(options | mismatch)))
         self.assertTrue(validate_benchmark(receipt | dict(timingMode='fixed-step-60'), **options))
 
+    def test_both_native_benchmarks_reject_wrong_or_missing_lighting(self):
+        from contracts import validate_benchmark_lighting
+        for lighting in ('morning', 'midday', 'afternoon', 'night'):
+            for recorded in (lighting, lighting.title()):
+                self.assertEqual([], validate_benchmark_lighting({'lighting': recorded}, lighting))
+            self.assertTrue(validate_benchmark_lighting({}, lighting))
+        for requested in ('morning', 'afternoon'):
+            self.assertTrue(validate_benchmark_lighting({'lighting': 'Midday'}, requested))
+
     def test_native_benchmark_checks_requested_maps_pixels_and_quality(self):
         sample=dict(samples=100,seconds=10,fps=100,frameMedianMs=10,frameP95Ms=11,
                     rootGpuMedianMs=None,rootGpuP95Ms=None,peakBombs=2,peakHazards=2,rootDrawCallsPeak=100,

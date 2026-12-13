@@ -113,7 +113,8 @@ a fresh process, immediately repeats the last arena, then revisits all ten.
 battle frame, terrain and scenery build time, frame intervals for the next
 750 ms, and pipeline counters. The renderer reports frame completion via
 `FramePostDraw`. Run at least three fresh processes per build and keep the OS
-shader cache intact. Use `--benchmark-lighting night` for Night. The timing
+shader cache intact. Both native benchmarks accept `--benchmark-lighting`
+with `morning`, `midday` (default), `afternoon` or `night`. The timing
 includes the Ready phase and any work that lands on its first rendered frames.
 
 Use the development Mac's physical Apple Silicon GPU for GPU measurements when
@@ -138,7 +139,7 @@ It is deliberately excluded from `all` and never silently replaces a VM test.
 For a capped High battle on the smaller layout, use a rebuilt source client and run
 
 ```sh
-python3 tools/playtest/run.py --scenario graphics-benchmark --desktop shared --windowed --benchmark-players 4 --benchmark-cap 60 --benchmark-preset high --benchmark-stage sunken-temple
+python3 tools/playtest/run.py --scenario graphics-benchmark --desktop shared --windowed --benchmark-players 4 --benchmark-cap 60 --benchmark-preset high --benchmark-stage sunken-temple --benchmark-lighting morning
 ```
 
 Repeat with `--benchmark-players 8` for the larger lineup or `--benchmark-stage all`
@@ -146,6 +147,11 @@ for all ten arenas. The runner checks the seat count and the authority's grid
 before sampling. Look for the dimensions in the assertion log and
 `realtime-60` plus `four-player-temple` or `eight-player-temple` in the receipt.
 The cap sets a ceiling. Compare GPU durations even when both runs reach 60 FPS.
+To check lighting cost, repeat with `--benchmark-lighting night` and reverse
+the order on the next pair to expose warm-up drift. Check `lighting` in
+`graphics-benchmark.json`. The game verifies the active arena lighting before
+each battle sample. Older builds without this field cannot verify an explicitly
+requested lighting setting.
 
 `graphics-benchmark.json` records CPU/GPU/API/OS, actual window size,
 sample counts, frame median/p95, FPS, root render CPU/GPU time and draw calls.

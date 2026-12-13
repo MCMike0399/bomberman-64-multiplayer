@@ -117,6 +117,14 @@ def expanded(name, scenarios):
     return [leaf for child in entry['steps'] for leaf in expanded(child, scenarios)] if 'steps' in entry else [name]
 
 
+def validate_benchmark_lighting(receipt, lighting):
+    # Stage entry records the enum label, graphics uses the lowercase wire name.
+    recorded = receipt.get('lighting')
+    if not isinstance(recorded, str) or recorded.lower() != lighting:
+        return ['Native benchmark lighting does not match requested workload']
+    return []
+
+
 def validate_benchmark(receipt, *, stage='sunken-temple', presets=('Low', 'Medium', 'High'), resolution=None, omission='none', players=8, cap=0):
     """Native timings must never silently accept VM, fixed-step or empty evidence."""
     errors = []

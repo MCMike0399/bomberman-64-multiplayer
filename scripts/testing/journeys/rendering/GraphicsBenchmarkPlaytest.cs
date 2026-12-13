@@ -11,6 +11,17 @@ namespace BlastCircuit.Testing;
 
 public partial class PlaytestDriver
 {
+    private async Task<StageTime> SelectBenchmarkLighting()
+    {
+        const string prefix="--benchmark-lighting=";
+        var option=OS.GetCmdlineUserArgs().FirstOrDefault(a=>a.StartsWith(prefix,StringComparison.Ordinal));
+        string wire=option?[prefix.Length..]??"midday";
+        var time=StageLighting.FromWire(wire);
+        Check(StageLighting.ToWire(time)==wire,"benchmark lighting is a supported time of day");
+        if(_root.Preferences.StageLighting!=time)await SelectLocalLighting(time);
+        return time;
+    }
+
     private async Task StageEntryBenchmark()
     {
         string gpu=RenderingServer.GetVideoAdapterName();
@@ -24,8 +35,7 @@ public partial class PlaytestDriver
             GetWindow().Borderless=true;
         await ResizeWindow(resolution);
         await SelectGraphics(GraphicsPreset.High);
-        if(OS.GetCmdlineUserArgs().Contains("--benchmark-lighting=night"))
-            await SelectLocalLighting(StageTime.Night);
+        var lighting=await SelectBenchmarkLighting();
         var menu=AuditDescendants(_root).OfType<ArcadeMenu>().Single();
         var arena=LightingArena;
         var measurements=new List<object>();
@@ -86,7 +96,7 @@ public partial class PlaytestDriver
                 Check(unfocusedFrames==0,$"stage-entry retains foreground focus: {visit} {stage} ({unfocusedFrames} unfocused draws)");
                 Check(firstDrawMs.HasValue&&intervals.Count>=10
                     &&_root.ActiveSession is LocalSession&&_root.LatestStage?.GetProperty("id").GetString()==stage
-                    &&arena.VisiblePlayerCount==8&&_root.ScreenName=="Match",
+                    &&arena.VisiblePlayerCount==8&&arena.TimeOfDay==lighting&&_root.ScreenName=="Match",
                     $"stage-entry draws the selected eight-player battle: {visit} {stage} ({intervals.Count} draws)");
                 var sorted=intervals.Order().ToArray();
                 var result=new {stage,visit,firstDrawMs,firstRenderedFrameMs,terrainBuildMs=arena.TerrainBuildMilliseconds,
@@ -143,6 +153,7 @@ public partial class PlaytestDriver
             GetWindow().Borderless=true;
         await ResizeWindow(resolution);
         var original=_root.Preferences.Graphics;
+        var lighting=await SelectBenchmarkLighting();
         var measurements=new List<object>();
         try
         {
@@ -166,6 +177,7 @@ public partial class PlaytestDriver
                         &&packet.GetProperty("id").GetString()==arena&&packet.GetProperty("width").GetInt32()==layout.Width
                         &&packet.GetProperty("height").GetInt32()==layout.Height,
                         $"benchmark runs {players} local seats on {arena} at {layout.Width}x{layout.Height}");
+                    Check(LightingArena.TimeOfDay==lighting,$"arena renders {lighting} lighting on {arena}");
                     var environment=AuditDescendants(LightingArena).OfType<WorldEnvironment>().Single().Environment;
                     var attributes=(CameraAttributesPractical)_root.GetViewport().GetCamera3D()!.Attributes;
                     switch(diagnosticOmission)
@@ -199,7 +211,7 @@ public partial class PlaytestDriver
             os=OS.GetName(),osVersion=OS.GetVersion(),window=GetWindow().Size.ToString(),
             timingMode=cap==0?"realtime-uncapped":"realtime-60",vsync=DisplayServer.WindowGetVsyncMode().ToString(),
             screenRefreshHz=DisplayServer.ScreenGetRefreshRate(),
-            seed=64,warmupSeconds=3,stage,diagnosticOmission,fullQuality=diagnosticOmission=="none",requestedWidth=resolution.X,requestedHeight=resolution.Y,measurements,
+            seed=64,warmupSeconds=3,stage,lighting=StageLighting.ToWire(lighting),diagnosticOmission,fullQuality=diagnosticOmission=="none",requestedWidth=resolution.X,requestedHeight=resolution.Y,measurements,
             diagnosticTweaks=tweaks,tweakMeasurements,
             limits="Windowed native hardware; diagnostics add CPU overhead. Root GPU timings cover the arena/UI, not independent menu surfaces. Unavailable GPU counters are null. Not a sustained thermal or other-platform benchmark."
         };

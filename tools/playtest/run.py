@@ -16,7 +16,7 @@ import hashlib
 import signal
 import tempfile
 import contextlib
-from contracts import BENCHMARK_STAGES, catalog, expanded, validate_summary, validate_benchmark, junit, runtime_errors_with_allowlist
+from contracts import BENCHMARK_STAGES, catalog, expanded, validate_summary, validate_benchmark, validate_benchmark_lighting, junit, runtime_errors_with_allowlist
 
 ROOT = Path(__file__).resolve().parents[2]
 NATIVE_BENCHMARKS = {'graphics-benchmark', 'stage-entry-benchmark'}
@@ -134,7 +134,7 @@ def main():
     parser.add_argument('--metal-hud', action='store_true', help='Collect Apple GPU timing logs for the native macOS graphics-benchmark')
     parser.add_argument('--gpu-profile', action='store_true', help='Print engine GPU pass timings during the native benchmark (requires working engine timestamps)')
     parser.add_argument('--benchmark-resolution', default='1920x1200', help='Native benchmark output pixels, WIDTHxHEIGHT')
-    parser.add_argument('--benchmark-lighting', choices=('midday', 'night'), default='midday', help='Local lighting for stage-entry-benchmark')
+    parser.add_argument('--benchmark-lighting', choices=('morning', 'midday', 'afternoon', 'night'), help='Local lighting for graphics and stage-entry benchmarks (default midday)')
     parser.add_argument('--benchmark-stage', choices=('all', *BENCHMARK_STAGES), default='sunken-temple')
     parser.add_argument('--benchmark-players', type=int, choices=(4, 8), default=8, help='Total seats including bots in graphics-benchmark')
     parser.add_argument('--benchmark-cap', type=int, choices=(0, 60), default=0, help='Real-time graphics-benchmark FPS cap (0 is uncapped)')
@@ -309,16 +309,15 @@ def main():
             if args.qa_windows_settings_rows:
                 # Renderer changes go to a scratch launcher state, never the real one.
                 command += ['--qa-windows-settings-rows', '--launcher-state-dir=' + str(folder / 'launcher-state')]
+            if args.scenario in NATIVE_BENCHMARKS:
+                command += ['--benchmark-resolution=' + args.benchmark_resolution, '--benchmark-lighting=' + (args.benchmark_lighting or 'midday')]
             if args.scenario == 'graphics-benchmark':
-                command += ['--benchmark-resolution=' + args.benchmark_resolution,
-                            '--benchmark-stage=' + args.benchmark_stage,
+                command += ['--benchmark-stage=' + args.benchmark_stage,
                             '--benchmark-players=' + str(args.benchmark_players),
                             '--benchmark-preset=' + args.benchmark_preset,
                             '--benchmark-disable=' + args.benchmark_disable,
                             '--benchmark-tweak=' + args.benchmark_tweak,
                             '--benchmark-seconds=' + str(args.benchmark_seconds)]
-            if args.scenario == 'stage-entry-benchmark':
-                command += ['--benchmark-resolution=' + args.benchmark_resolution, '--benchmark-lighting=' + args.benchmark_lighting]
             result['command'] = command
             if args.scenario in NATIVE_BENCHMARKS:
                 result['powerBefore'] = native_power_evidence()
@@ -359,9 +358,6 @@ def main():
                                       if 'Optional Switch 2 USB backend:' in line]
         result['renderer'] = next((line for line in runtime_text.splitlines()
                                    if 'Using Device #' in line), None)
-        if args.scenario == 'graphics-benchmark':
-            benchmark_path = folder / 'graphics-benchmark.json'
-            result['benchmark'] = json.loads(benchmark_path.read_text()) if benchmark_path.is_file() else {}
         summary = json.loads(summary_path.read_text())
         receipt_errors = validate_summary(summary, folder, args.scenario, args.headless)
         if not args.headless and 'display-settings' in expanded(args.scenario, scenarios):
@@ -374,8 +370,14 @@ def main():
                 result['displayRestart'] = restart
             except (RuntimeError, KeyError) as error:
                 receipt_errors.append(str(error))
+        if args.scenario in NATIVE_BENCHMARKS:
+            benchmark_path = folder / (args.scenario + '.json')
+            benchmark = json.loads(benchmark_path.read_text()) if benchmark_path.is_file() else {}
+            if args.benchmark_lighting:
+                receipt_errors.extend(validate_benchmark_lighting(benchmark, args.benchmark_lighting))
         if args.scenario == 'graphics-benchmark':
-            receipt_errors.extend(validate_benchmark(result['benchmark'], stage=args.benchmark_stage,
+            result['benchmark'] = benchmark
+            receipt_errors.extend(validate_benchmark(benchmark, stage=args.benchmark_stage,
                 players=args.benchmark_players, cap=args.benchmark_cap,
                 presets=('Low', 'Medium', 'High') if args.benchmark_preset == 'all' else (args.benchmark_preset.title(),),
                 resolution=tuple(map(int, args.benchmark_resolution.split('x'))), omission=args.benchmark_disable) if result['benchmark'] else ['Missing native benchmark timing receipt'])

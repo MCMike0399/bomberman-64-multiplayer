@@ -165,7 +165,9 @@ The benchmark rejects VM/software GPUs, headless mode and recording. It uses
 real time with VSync off, a 1920×1200 window and wall-clock sampling after
 warmup. It defaults to uncapped eight-player battles and menus at all presets.
 Use `--benchmark-players 4` to exercise the smaller lineup and `--benchmark-cap 60`
-to measure capped play. [Native GPU performance](../../tools/playtest/README.md#native-gpu-performance)
+to measure capped play. For a lighting comparison, set `--benchmark-lighting`
+explicitly to `morning`, `midday`, `afternoon` or `night`. Verify the same lineup,
+actual output size and cap on both sides. [Native GPU performance](../../tools/playtest/README.md#native-gpu-performance)
 describes the matching receipts. Keep native
 hardware/OS/power state, frame percentiles, actual bomb/explosion witnesses and
 the GPU-counter availability in its receipt. Root GPU timings exclude separate
