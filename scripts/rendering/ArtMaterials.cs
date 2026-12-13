@@ -29,6 +29,16 @@ public sealed partial class ArtMaterials
         if(color.A<1) {material.Transparency=BaseMaterial3D.TransparencyEnum.Alpha; material.DepthDrawMode=BaseMaterial3D.DepthDrawModeEnum.Disabled;}
         _cache[key]=material;return material;
     }
+
+    // Water masks the seabed, but shoreline reconstruction and depth of field need its
+    // depth. Keep lighting for indirect color and MSAA edges, but skip the sun shadow
+    // filter across the ocean floor.
+    // Lost at Sea exposes its floor through glass and needs the regular material.
+    public static StandardMaterial3D HiddenSeabed(Color color,float roughness)=>new()
+    {
+        AlbedoColor=color,Roughness=roughness,DisableReceiveShadows=true
+    };
+
     public ShaderMaterial Stone(bool cobble=false,bool courtCutaway=false)=>StoneMaterial(cobble?1:0,courtCutaway);
     public ShaderMaterial Masonry(bool courtCutaway=false)=>StoneMaterial(2,courtCutaway);
     public ShaderMaterial Bedrock(bool courtCutaway=false)=>StoneMaterial(3,courtCutaway);

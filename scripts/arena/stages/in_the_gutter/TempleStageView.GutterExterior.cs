@@ -105,7 +105,7 @@ public partial class TempleStageView
         _gutterOceanWater.SetShaderParameter("seabed_height",-3.2f);
         _gutterOceanWater.SetShaderParameter("wind_strength",.35f);
         GutterWaterPlane(this,"CopperLockOuterWater",-55,Width+55,-55,Depth+55,GutterOuterWaterline,_gutterOceanWater,90);
-        Box(this,new(Width/2f,-3.2f,Depth/2f),new(150,.05f,150),_art.Color(new Color("254c47"),.94f)).Name="CopperLockSeabed";
+        Box(this,new(Width/2f,-3.2f,Depth/2f),new(150,.05f,150),ArtMaterials.HiddenSeabed(new("254c47"),.94f)).Name="CopperLockSeabed";
     }
 
     private void ApplyGutterOceanLighting()

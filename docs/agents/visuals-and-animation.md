@@ -444,6 +444,16 @@ The `visual-glitches` journey checks actual rear-ring fire pixels on every prese
 stair top separation, and a real charged shoreline blast above/below the water.
 Godot documents [transparent depth drawing](https://docs.godotengine.org/en/stable/tutorials/shaders/shader_reference/spatial_shader.html#render-modes).
 Preserve that rationale when refactoring.
+
+Sunken Temple, Up & Down, Sea Sick, Greedy Trap and In the Gutter use
+`ArtMaterials.HiddenSeabed` for the deep floor masked by open water. Keep its
+geometry, color, roughness and lighting for depth of field, shoreline depth,
+indirect light and antialiased edges. Only that floor skips receiving shadows.
+The water, islands, decks and shallows still receive them. Lost at Sea exposes
+its floor through the glass and keeps the regular shadowed material. When
+changing this boundary, compare both lineups in High, including Night, flood
+and free camera views. Inspect the shore and the edges of reflections.
+
 High's water reflection march must validate the **refined** depth hit, not just
 its coarse crossing. At an opaque silhouette, bisection can converge on a screen
 pixel boundary even when the ray never meets that surface. Sampling its bright

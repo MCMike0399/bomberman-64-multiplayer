@@ -386,9 +386,9 @@ public partial class TempleStageView : Node3D
             ?_pyramidLagoonMesh??=ExtendLagoon(WaterGrid())
             :WaterGrid();
         _water=new MeshInstance3D {Mesh=waterMesh,MaterialOverride=_art.Water(),Position=new Vector3(Width/2f,-.53f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
-        // Never visible (the water shader keeps open sea opaque above it). It gives depth of
-        // field and the shoreline depth reconstruction a real surface instead of the sky.
-        AddChild(new MeshInstance3D {Name="Seabed",Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),MaterialOverride=_art.Color(new("0f3a46"),.95f),
+        var seabed=Layout.Id is BlastStages.SunkenTemple or BlastStages.UpAndDown
+            ?ArtMaterials.HiddenSeabed(new("0f3a46"),.95f):_art.Color(new("0f3a46"),.95f);
+        AddChild(new MeshInstance3D {Name="Seabed",Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),MaterialOverride=seabed,
             Position=new Vector3(Width/2f,SeabedHeight,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
         if(Layout.Id==BlastStages.UpAndDown&&cells.Cast<CellDef>().Any(c=>c.Below!=null)){BuildUpAndDown();return;}
         bool temple=Layout.Id==BlastStages.SunkenTemple;
