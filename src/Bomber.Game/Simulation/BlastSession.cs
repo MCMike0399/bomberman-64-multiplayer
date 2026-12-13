@@ -184,10 +184,16 @@ public sealed partial class BlastSession : GameSession
         }
     }
 
+    private sealed class AppearanceMessage
+    {
+        public required string playerId { get; init; }
+        public int index { get; init; }
+    }
+
     private void SendAppearances(ISessionContext context,string recipient)
     {
         foreach(var player in _players.Values.OrderBy(p=>p.Slot))
-            context.Send(recipient,"appearance",new {playerId=player.Id,index=player.Appearance});
+            context.Send(recipient,"appearance",new AppearanceMessage { playerId=player.Id,index=player.Appearance });
     }
 
     public override void OnMatchStarted(ISessionContext context) => StartMatch(context, []);
@@ -233,7 +239,7 @@ public sealed partial class BlastSession : GameSession
                 value.TryGetInt32(out var index) && index is >=0 and <=7)
             {
                 p.Appearance=index;
-                context.Broadcast("appearance",new {playerId=p.Id,index});
+                context.Broadcast("appearance",new AppearanceMessage { playerId=p.Id,index=index });
             }
             return;
         }

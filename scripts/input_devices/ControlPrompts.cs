@@ -90,7 +90,7 @@ public static class ControlPrompts
         };
         if(named!=null)return named;
         // Physical codes are stable across layouts; show the key cap the player's layout prints there.
-        var printed=DisplayServer.GetName()=="headless"?key:DisplayServer.KeyboardGetLabelFromPhysical(key);
+        var printed=OS.HasFeature("ios")||DisplayServer.GetName()=="headless"?key:DisplayServer.KeyboardGetLabelFromPhysical(key);
         string text=OS.GetKeycodeString(printed==Godot.Key.None?key:printed);
         return text.Length==0?OS.GetKeycodeString(key):text;
     }

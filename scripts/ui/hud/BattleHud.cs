@@ -56,7 +56,14 @@ public partial class BattleHud : Control
         _controls=new PromptBar {KeySize=13};row.AddChild(_controls);UpdateControls();ControllerHub.Current.PromptChanged+=UpdateControls;
         _restart=ArcadeTheme.Quiet(ArcadeTheme.Button(row,"Reset practice",()=>RestartRequested?.Invoke()));_restart.Visible=false;
         var escape=new HBoxContainer {MouseFilter=MouseFilterEnum.Ignore};escape.AddThemeConstantOverride("separation",0);row.AddChild(escape);
-        escape.AddChild(PromptBar.Keycap("Esc",13));
+        if(OS.HasFeature("ios"))
+        {
+            _controls.Visible=false;
+            footer.OffsetLeft=132;footer.OffsetRight=-132;
+            footer.OffsetTop=-100;footer.OffsetBottom=-46;
+            AddChild(new TouchControls());
+        }
+        else escape.AddChild(PromptBar.Keycap("Esc",13));
         var leave=ArcadeTheme.Quiet(ArcadeTheme.Button(escape,"Menu",()=>LeaveRequested?.Invoke()));
         foreach(var button in new[]{_restart,leave}){button.CustomMinimumSize=new(0,40);button.AddThemeFontSizeOverride("font_size",15);button.FocusMode=FocusModeEnum.None;}
     }

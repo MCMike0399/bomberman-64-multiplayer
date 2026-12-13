@@ -13,6 +13,7 @@ Controllers="*res://scripts/input_devices/ControllerHub.cs"
 Shutdown="*res://scripts/app/ApplicationShutdown.cs"
 
 [display]
+window/handheld/orientation.ios=4
 window/size/mode=0
 window/size/viewport_width=1440
 window/size/viewport_height=900
@@ -26,7 +27,8 @@ project/assembly_name="Bomberman64Multiplayer"
 
 [rendering]
 renderer/rendering_method="forward_plus"
-renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.mobile="mobile"
+rendering_device/driver.ios="metal"
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/vram_compression/import_etc2_astc=true
 

@@ -35,6 +35,8 @@ public partial class GameRoot : Node3D
     private string _capture="gameplay";
     private string? _smokeOutput;
     private double _elapsed,_smokeDuration=8;
+    private ulong _sampleStart;
+    private int _sampleFrames;
     private SessionSettings _lastSettings=new();
     private int _lastHumans=1;
     private int[]? _lastAppearances;
@@ -512,8 +514,19 @@ public partial class GameRoot : Node3D
         if(_smoke)
         {
             _elapsed+=delta;
+            if(_sampleStart==0&&_elapsed>=5&&SnapshotCount>0&&ScreenName=="Match")
+            {
+                _sampleStart=Time.GetTicksUsec();
+                _sampleFrames=Engine.GetFramesDrawn();
+            }
             if(_elapsed>_smokeDuration)
             {
+                if(_sampleStart!=0&&ScreenName=="Match")
+                {
+                    double seconds=(Time.GetTicksUsec()-_sampleStart)/1_000_000d;
+                    int frames=Engine.GetFramesDrawn()-_sampleFrames;
+                    GD.Print($"BATTLE_SAMPLE frames={frames} seconds={seconds:F3} cap={Engine.MaxFps} render={DisplayModeController.Current.RenderSize} {SmokeSettings()}");
+                }
                 bool captured=true;
                 if(DisplayServer.GetName()!="headless")
                 {
@@ -534,7 +547,7 @@ public partial class GameRoot : Node3D
                 bool passed=captured&&(_capture is "menu" or "roster"||SnapshotCount>0);GD.Print($"{(passed?"GODOT_SMOKE_OK":"GODOT_SMOKE_FAILED")} {_capture} snapshots={SnapshotCount} {SmokeSettings()}");RequestQuit(passed?0:1);return;
             }
         }
-        UpdateMatchCursor();
+        if(!OS.HasFeature("ios"))UpdateMatchCursor();
         var session=_session;if(session==null)return;
         if(session is NetworkSession reconnecting&&reconnecting.ConnectionGeneration!=_networkGeneration)
         {_networkGeneration=reconnecting.ConnectionGeneration;_fixtureInputPublication.Invalidate();session.ReleaseInputs();ControllerHub.Current.RearmControls();}

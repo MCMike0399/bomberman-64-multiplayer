@@ -114,6 +114,7 @@ public partial class ArcadeMenu
                 Resolution=sizes[(Array.IndexOf(sizes,Resolution)+direction+sizes.Length)%sizes.Length];SettingsChanged?.Invoke();
             }};
         updates.AddChild(resolution);
+        if(OS.HasFeature("ios"))mode.Visible=resolution.Visible=false;
         if(rendererRows)
         {
             // Leave room for the Windows renderer choice without scrolling

@@ -6,6 +6,37 @@ The tools and their `--help` are authoritative for current flags; detailed
 references are [playtests](../../tools/playtest/README.md), [CI](../ci.md),
 [macOS packaging](../macos-app.md), and [verification](../verification.md).
 
+## iPhone and iPad
+
+First check that the AOT compiler can serialize stage and battle messages
+without a JIT. On Apple Silicon, expect ten stage passes.
+
+```sh
+dotnet publish tests/Bomber.Client.Tests -r osx-arm64 -c Release -p:MobileProbe=true -o artifacts/mobile-probe
+artifacts/mobile-probe/Bomber.Client.Tests --mobile-aot
+```
+
+On a Mac with Xcode, the pinned kernel, .NET 10 and Godot 4.7.2 .NET with
+its matching iOS template, build the project and run the headless editor
+import. Export into a fresh ignored directory. Godot builds the native
+library for devices and simulators. Check for .NET errors even on exit 0.
+
+```sh
+mkdir -p artifacts/ios
+godot --headless --export-release iOS "$PWD/artifacts/ios/BlastCircuit.ipa"
+xcodebuild -project artifacts/ios/BlastCircuit.xcodeproj -scheme BlastCircuit \
+  -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+The preset emits an Xcode project only. Replace the placeholder team in
+the generated project for authorized device testing. Keep signing data local.
+On a fresh install verify High and 60 FPS in Settings, enable performance
+metrics, start a local battle, move while planting a bomb and pause with Menu.
+Resume with no fingers held and check for stale input. Measure sustained play
+on the physical iPhone 16 Pro Max and 11-inch M2 iPad Air separately.
+Simulator captures establish layout only.
+
 ## Arena size checks
 
 Run `dotnet run --project tests/Bomber.Game.Tests -- --stage-sizes` for all

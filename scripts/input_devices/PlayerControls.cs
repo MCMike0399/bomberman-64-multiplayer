@@ -22,7 +22,7 @@ public static class PlayerControls
     private static bool IsDown(InputBinding binding)=>binding.Source switch
     {
         BindingSource.Key=>ControllerHub.Current.GameplayKeyDown((Key)binding.Code),
-        BindingSource.Mouse=>Input.IsMouseButtonPressed((MouseButton)binding.Code),
+        BindingSource.Mouse=>!OS.HasFeature("ios")&&Input.IsMouseButtonPressed((MouseButton)binding.Code),
         _=>false
     };
 }

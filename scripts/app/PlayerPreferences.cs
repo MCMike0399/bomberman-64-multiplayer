@@ -17,9 +17,9 @@ public sealed class PlayerPreferences
     public bool Fullscreen {get;set;}=true;
     public bool PerformanceMetrics {get;set;}
     public Vector2I Resolution {get;set;}
-    public GraphicsPreset Graphics {get;set;}=GraphicsPreset.Medium;
+    public GraphicsPreset Graphics {get;set;}=OS.HasFeature("ios")?GraphicsPreset.High:GraphicsPreset.Medium;
     /// <summary>Rendered frames per second; 0 is unlimited (display sync still applies).</summary>
-    public int FrameCap {get;set;}
+    public int FrameCap {get;set;}=OS.HasFeature("ios")?60:0;
     /// <summary>Remapped controls. Only customised actions are written, under <c>[controls]</c>.</summary>
     public Bomber.Client.Controls.ControlBindings Controls {get;}=BlastCircuit.InputDevices.ControlDefaults.Create();
     public static readonly int[] FrameCaps=[30,45,60,75,90,120,144,165,240,0];
@@ -36,14 +36,14 @@ public sealed class PlayerPreferences
         if(name.VariantType==Variant.Type.String)value.PlayerName=name.AsString();
         if(server.VariantType==Variant.Type.String)value.ServerUrl=server.AsString();
         var lighting=file.GetValue("video","stageLighting","midday");
-        var graphics=file.GetValue("video","graphicsPreset","medium");
+        var graphics=file.GetValue("video","graphicsPreset",GraphicsQuality.ToWire(value.Graphics));
         if(graphics.VariantType==Variant.Type.String)value.Graphics=GraphicsQuality.FromWire(graphics.AsString());
         if(lighting.VariantType==Variant.Type.String)value.StageLighting=BlastCircuit.Arena.StageLighting.FromWire(lighting.AsString());
         var fullscreen=file.GetValue("video","fullscreen",true);
         var metrics=file.GetValue("video","performanceMetrics",false);
         if(metrics.VariantType==Variant.Type.Bool)value.PerformanceMetrics=metrics.AsBool();
         if(fullscreen.VariantType==Variant.Type.Bool)value.Fullscreen=fullscreen.AsBool();
-        var frameCap=file.GetValue("video","frameCap",0);
+        var frameCap=file.GetValue("video","frameCap",value.FrameCap);
         if(frameCap.VariantType==Variant.Type.Int)value.FrameCap=ValidFrameCap(frameCap.AsInt32());
         var resolution=file.GetValue("video","resolution",Vector2I.Zero);
         if(resolution.VariantType==Variant.Type.Vector2I)value.Resolution=DisplayModeController.ValidResolution(resolution.AsVector2I());

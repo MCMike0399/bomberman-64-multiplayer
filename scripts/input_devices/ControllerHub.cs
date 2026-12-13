@@ -36,9 +36,10 @@ public partial class ControllerHub : Node
     private bool _focused=true,_inMatch,_vibrationEnabled;
     public int VibrationRequestCount {get;private set;}
     public bool VibrationEnabled {get=>_vibrationEnabled;set{_vibrationEnabled=value;if(!value)StopVibration();}}
+    internal TouchPad Touch {get;}=new();
     public void RearmControls()
     {
-        ClearEdges();Array.Fill(_armed,false);
+        Touch.Reset();ClearEdges();Array.Fill(_armed,false);
         Array.Clear(_aimStickReady);
         foreach(var stick in _aimSticks)stick.Reset();
         _mouseAim.Reset();
@@ -186,7 +187,8 @@ public partial class ControllerHub : Node
             if(id is {} device&&_taps.Remove(device,out var taps))
                 stick=stick with {A=stick.A||taps.Bomb,B=stick.B||latchedBombCarry&&taps.Carry,R=stick.R||taps.Remote,Stop=stick.Stop||taps.Stop};
         }
-        return InputPolicy.Resolve(keyboard,stick,dpad) with {LatchedBombCarry=latchedBombCarry};
+        var input=InputPolicy.Resolve(keyboard,stick,dpad) with {LatchedBombCarry=latchedBombCarry};
+        return seat==0&&OS.HasFeature("ios")?Touch.Read(input):input;
     }
     private static bool Button(int id,JoyButton button)=>Input.IsJoyButtonPressed(id,button);
     private void OnConnection(long id,bool connected)=>RefreshDevices();
@@ -366,6 +368,7 @@ public partial class ControllerHub : Node
             SetActiveFamily(ControllerFamily.Keyboard);
             if(_inMatch&&_focused)for(int seat=0;seat<2;seat++)KeyboardTap(seat,pressed);
         }
+        else if(OS.HasFeature("ios")&&@event is InputEventMouse)return;
         else if(@event is InputEventMouseMotion mouse)
         {
             if(_inMatch&&_focused)

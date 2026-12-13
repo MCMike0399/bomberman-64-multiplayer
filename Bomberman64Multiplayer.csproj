@@ -5,4 +5,14 @@
     <EnableDynamicLoading>true</EnableDynamicLoading><EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup><Compile Include="scripts/**/*.cs"/><ProjectReference Include="src/Bomber.Client/Bomber.Client.csproj"/></ItemGroup>
+  <PropertyGroup Condition="'$(GodotTargetPlatform)' == 'ios'">
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(GodotTargetPlatform)' == 'ios'">
+    <!-- The iOS NativeAOT linker embedded an unrelocated address for the Lost at Sea
+         beacon table on both devices. Keep optimized code but initialize statics at runtime. -->
+    <IlcArg Include="--nopreinitstatics" />
+    <TrimmerRootAssembly Include="Bomber.Game" />
+    <TrimmerRootAssembly Include="Bomber.Client" />
+  </ItemGroup>
 </Project>

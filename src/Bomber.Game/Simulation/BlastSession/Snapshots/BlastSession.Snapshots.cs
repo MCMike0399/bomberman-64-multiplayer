@@ -49,6 +49,13 @@ public sealed partial class BlastSession
 
     // ─── state broadcast ──────────────────────────────────────────────────────
 
+    private sealed class CoverWarningMessage
+    {
+        public int x { get; init; }
+        public int z { get; init; }
+        public float remaining { get; init; }
+    }
+
     private void BroadcastState(ISessionContext context)
     {
         var playerList = _players.Values.Select(p => new
@@ -167,7 +174,7 @@ public sealed partial class BlastSession
             }),
             items = itemList,
             softBlocks = _softBlocks.ToBase64(),
-            coverWarnings = CoverWarnings().Select(warning => new
+            coverWarnings = CoverWarnings().Select(warning => new CoverWarningMessage
             {
                 x = warning.Cell.X, z = warning.Cell.Z, remaining = warning.Seconds
             }),

@@ -87,6 +87,23 @@ static class ControllerChecks
         check(menu.Step(0,.8f,2)==4&&menu.Step(0,.8f,.01)==0&&menu.Step(0,.8f,.12)==4,
             "A stalled frame emits at most one repeat and resumes without a queued burst");
         MenuStickTraces(check);
+        var touchPad=new TouchPad();
+        touchPad.Press(3,TouchPad.Button.Move,new(1,0));
+        touchPad.Press(7,TouchPad.Button.Bomb,default);
+        touchPad.Release(7,false);
+        check(touchPad.Read(default) is { X:1, Z:0, A:true } && !touchPad.Read(default).A,"movement survives a sub-frame bomb tap exactly once");
+        touchPad.Press(9,TouchPad.Button.Carry,default);
+        touchPad.Drag(9,new(-1,0));
+        check(touchPad.Read(new(0,0,LatchedBombCarry:true)) is { X:1, B:true, LatchedBombCarry:true },"carry finger cannot steer");
+        touchPad.Release(9,false);
+        touchPad.Press(4,TouchPad.Button.Remote,default);
+        touchPad.Release(4,true);
+        touchPad.Drag(3,new(0,-2));
+        check(touchPad.Read(default) is { Z:-1, R:false, B:false },"cancel discards pending detonation");
+        touchPad.Press(5,TouchPad.Button.Stop,default);
+        touchPad.Reset();
+        touchPad.Drag(3,new(1,0));
+        check(touchPad.Read(default)==default,"focus loss clears stick and pending edges");
         var cardinal=InputPolicy.Resolve(new PlayerInput(1,0));
         var diagonal=InputPolicy.Resolve(new PlayerInput(1,1));
         var analog=InputPolicy.Resolve(default,new PlayerInput(.3f,.4f));
