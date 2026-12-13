@@ -65,13 +65,7 @@ public partial class BattleHud : Control
             _rightTeam.AnchorRight=1;_rightTeam.Alignment=BoxContainer.AlignmentMode.End;
             void LayoutMobile()
             {
-                var safe=DisplayServer.GetDisplaySafeArea();
-                var pixels=GetWindow().Size;
-                float scale=GetViewport().GetScreenTransform().X.Length();
-                if(scale<=0||pixels.X<=0)return;
-                // Keep the clock centered even when only one side has a cutout.
-                float inset=safe.HasArea()?Math.Max(safe.Position.X,pixels.X-safe.End.X)/scale:0;
-                float margin=Math.Max(24,inset);
+                float margin=TouchControls.SideInset(this);
                 _leftTeam.OffsetLeft=margin;_rightTeam.OffsetRight=-margin;
                 footer.OffsetLeft=margin;footer.OffsetRight=-margin;
                 _touch.SetInset(margin);

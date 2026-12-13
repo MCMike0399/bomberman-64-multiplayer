@@ -124,6 +124,11 @@ static class ControllerChecks
         var buttons=InputPolicy.Resolve(new PlayerInput(1,0,A:true),new PlayerInput(0,1,B:true),new PlayerInput(0,-1,R:true));
         check(buttons.A&&buttons.B&&buttons.R&&Near(Speed(buttons),1),"Alternative buttons remain usable with one movement vector");
         var a=new GamepadDevice(11,"guid-a","Pad Alpha");var b=new GamepadDevice(12,"guid-b","Pad Beta");
+        var tablet=new MatchControllerBindings(2,new[]{a},touchOnly:true);
+        check(LocalControllerLayout.Capacity(0,touchOnly:true)==1&&tablet.DeviceIdForSeat(0)==null&&tablet.DeviceIdForSeat(1)==a.RuntimeId,"touch and the first pad control separate players");
+        tablet.Refresh([]);
+        tablet.Refresh([a]);
+        check(tablet.DeviceIdForSeat(1)==a.RuntimeId,"touch retains its seat when a pad reconnects");
         var bindings=new MatchControllerBindings(4,new[]{a,b});
         check(bindings.DeviceIdForSeat(0)==null&&bindings.DeviceIdForSeat(1)==null&&bindings.DeviceIdForSeat(2)==11&&bindings.DeviceIdForSeat(3)==12,"Initial layout keeps two keyboard seats then pads");
         bindings.Refresh(new[]{b});

@@ -50,8 +50,11 @@ public partial class ControllerHub : Node
     {
         if(!active&&_pointerView==0)return;
         _pointerView=active?(nint)DisplayServer.WindowGetNativeHandle(DisplayServer.HandleType.WindowView):0;
+        var previous=HoverPosition;
         HoverPosition=BlastReadPointer(_pointerView,out float x,out float y)!=0
             ?new Vector2(x,y)*GetViewport().GetVisibleRect().Size:null;
+        if(HoverPosition is {} point)
+            _mouseAim.MouseMoved(previous?.DistanceTo(point)??MouseAimGate.MotionThreshold,Time.GetTicksMsec()/1000d);
     }
 #endif
 
@@ -157,7 +160,7 @@ public partial class ControllerHub : Node
     }
     public void BeginMatch(int humanCount)
     {
-        RefreshDevices();Bindings=new(humanCount,_devices.Where(d=>d.Mapped).Select(d=>d.Device).ToArray());_inMatch=true;MenuNavigationEnabled=false;RearmControls();
+        RefreshDevices();Bindings=new(humanCount,_devices.Where(d=>d.Mapped).Select(d=>d.Device).ToArray(),TouchMode);_inMatch=true;MenuNavigationEnabled=false;RearmControls();
     }
     private readonly HashSet<Key> _heldTextKeys = [];
     public void IgnoreHeldMovementKeys()
@@ -500,9 +503,9 @@ public partial class ControllerHub : Node
     public string BindingLabel(int seat,int humans)
     {
         var playable=_devices.Where(d=>d.Mapped).ToArray();
-        int? index=LocalControllerLayout.GamepadIndex(seat,humans,playable.Length);
+        int? index=LocalControllerLayout.GamepadIndex(seat,humans,playable.Length,TouchMode);
         string Keys(BindingScheme scheme)=>$"{ControlPrompts.Move(scheme)} + {ControlPrompts.Names(scheme,BindingAction.Bomb)}/{ControlPrompts.Names(scheme,BindingAction.Carry)}".ToUpperInvariant();
-        var keyboard=seat==0&&TouchMode?"TOUCH":seat==0?Keys(BindingScheme.Keyboard1):seat==1?Keys(BindingScheme.Keyboard2):"";
+        var keyboard=TouchMode?(seat==0?"TOUCH":""):seat==0?Keys(BindingScheme.Keyboard1):seat==1?Keys(BindingScheme.Keyboard2):"";
         string pad=index is {} i?playable[i].Device.Name:"";
         return keyboard.Length>0?(pad.Length>0?$"{keyboard}  •  {pad}":keyboard):pad.Length>0?pad:"CONNECT GAMEPAD";
     }

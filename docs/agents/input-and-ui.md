@@ -522,6 +522,10 @@ touch pad hidden. Removing the keyboard clears held keys and restores touch.
 Godot view and supplies the battle crosshair. The game maps normalized hover
 to the viewport before the existing arena ray cast. The landing marker still
 uses the shared throw projection and can stop short of the cursor at cover.
+Touch reserves one local seat. In a multiplayer roster, each additional
+human needs a gamepad unless a keyboard is attached at setup. Tap a point
+outside the stick and buttons while carrying to aim. Guided lessons have
+their own touch layer and Free Camera keeps a Back button on screen.
 The system controls window size. Use Settings to change quality or the 60 FPS cap.
 
 **Graphics** selects Low, Medium (desktop default) or High (iOS default) and saves `video/graphicsPreset`.

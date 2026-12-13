@@ -76,7 +76,7 @@ public partial class GameRoot : Node3D
         private set
         {
             if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
-            _screenName=value;
+            _screenName=value;_touchTarget=null;
             UpdateLightingFilters();
             if (EditingChat && !ChatAvailable) CloseChat(restore: false);
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
@@ -224,7 +224,8 @@ public partial class GameRoot : Node3D
         _smoke=args.Any(a=>a.StartsWith("--smoke"));
         var duration=args.FirstOrDefault(a=>a.StartsWith("--smoke-seconds="));
         if(duration!=null&&double.TryParse(duration.Split('=')[1],out var seconds))_smokeDuration=Math.Clamp(seconds,1,120);
-        if(args.Contains("--smoke-roster")){_capture="roster";Navigate("Roster");}
+        if(args.Contains("--smoke-lesson"))StartTutorial("move");
+        else if(args.Contains("--smoke-roster")){_capture="roster";Navigate("Roster");}
         else if(args.Contains("--smoke-menu"))_capture="menu";
         else if(args.Contains("--smoke-online")){_capture="online";_ = StartOnlineAsync(new Uri("http://127.0.0.1:18496"),"Player",new SessionSettings(Bots:7),NetworkMode.CreatePrivate);}
         else if(_smoke)
@@ -416,9 +417,12 @@ public partial class GameRoot : Node3D
         if(ScreenName=="Match"&&_tutorialHud.Finished&&_tutorialLessonId is not null)Navigate("Tutorial",restoreFocus:true);
         else if(ScreenName=="Match")OpenGameMenu();else Back();
     }
+    private Vector2? _touchTarget;
     public override void _UnhandledInput(InputEvent @event)
     {
         if(EditingChat||_preparingGraphics||ScreenName==FreeCameraScreen||_menu.HasOpenPopup)return;
+        if(ScreenName=="Match"&&ControllerHub.Current.TouchMode&&@event is InputEventScreenTouch {Pressed:true,Canceled:false} tap)
+            _touchTarget=tap.Position;
         bool start=@event is InputEventJoypadButton {Pressed:true,ButtonIndex:JoyButton.Start};
         bool cancel=@event is InputEventKey {Pressed:true,Echo:false,Keycode:Key.Escape}
             || (ScreenName!="Controls"&&(ScreenName!="Match"||_tutorialLessonId is not null&&_tutorialHud.Finished)&&@event.IsActionPressed("ui_cancel"));
@@ -471,9 +475,11 @@ public partial class GameRoot : Node3D
         bool carrying=playerId!=null&&_arena.LocalCarrier(playerId,out _);
         var offset=hub.AimStickOffset(seat,carrying,delta);
         bool mouse=hub.MouseAimActive(seat,carrying,stickAiming:offset.HasValue);
+        // The session samples at 30 Hz. Keep a tap through intervening render frames.
+        if(seat==0&&(!carrying||!hub.TouchMode||offset.HasValue))_touchTarget=null;
         if(offset is {} stick)return input with {AimTarget=stick,AimRelative=true};
-        if(seat==0&&carrying&&hub.HoverPosition is {} hover)return input with {AimTarget=_arena.ArenaPoint(hover)};
-        return mouse?input with {AimTarget=_arena.ArenaPoint(GetViewport().GetMousePosition())}:input;
+        if(seat==0&&_touchTarget is {} target)return input with {AimTarget=_arena.ArenaPoint(target)};
+        return mouse?input with {AimTarget=_arena.ArenaPoint(hub.HoverPosition??GetViewport().GetMousePosition())}:input;
     }
     private int _warmupEndFrame;
     private bool _launcherHealthyReported,_crashVulkanFirstFrame;

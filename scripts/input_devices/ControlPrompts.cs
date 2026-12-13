@@ -37,6 +37,7 @@ public static class ControlPrompts
     /// <summary>Up to <paramref name="max"/> bound inputs, joined as " / " for <see cref="UI.PromptBar"/>; "Unbound" when empty.</summary>
     public static string Names(BindingScheme scheme,BindingAction action,int max=1)
     {
+        if(ControllerHub.Current.TouchMode&&scheme==BindingScheme.Keyboard1)return action.ToString();
         var names=Map[scheme,action].Where(binding=>binding.Source!=BindingSource.Mouse||!OS.HasFeature("ios")||(!ControllerHub.Current.TouchMode&&binding.Code==(long)MouseButton.Left)).Take(max).Select(binding=>Label(binding,Family(scheme))).ToArray();
         return names.Length==0?"Unbound":string.Join(" / ",names);
     }
@@ -44,6 +45,7 @@ public static class ControlPrompts
     /// <summary>Keyboard movement as one word when possible ("WASD", "Arrows"); pads always use the stick and D-pad.</summary>
     public static string Move(BindingScheme scheme)
     {
+        if(ControllerHub.Current.TouchMode&&scheme==BindingScheme.Keyboard1)return "the stick";
         if(!ControlBindings.IsKeyboard(scheme))return "the stick / D-pad";
         var keys=new[]{BindingAction.Up,BindingAction.Left,BindingAction.Down,BindingAction.Right}.Select(a=>Map[scheme,a].FirstOrDefault()).ToArray();
         if(keys.SequenceEqual(new[]{Godot.Key.Up,Godot.Key.Left,Godot.Key.Down,Godot.Key.Right}.Select(ControlDefaults.Key)))return "Arrows";

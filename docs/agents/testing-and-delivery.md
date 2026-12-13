@@ -41,7 +41,7 @@ Check that the cursor and throw preview respond before button-down, the
 click throws, and the touch pad stays hidden. Detach while moving and
 check that movement stops and the touch pad appears. Verify arrows and N in seat two.
 For a timed local match pass `--log-file user://battle.log --print-fps -- --smoke --smoke-seconds=30`
-to the app. Use `--smoke-eight` in place of `--smoke` for a full lineup.
+to the app. Use `--smoke-eight` in place of `--smoke` for a full lineup, or `--smoke-lesson` for the movement tutorial.
 Look for `BATTLE_SAMPLE` and `GODOT_SMOKE_OK` in Documents/battle.log.
 The sample excludes the first five seconds and returns to the menu on iOS. Inspect Documents/captures/gameplay.png
 for the HUD and reject paused, interrupted or backgrounded runs.

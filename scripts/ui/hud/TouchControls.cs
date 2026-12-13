@@ -10,6 +10,16 @@ public partial class TouchControls : Control
     private readonly TouchPad _pad = ControllerHub.Current.Touch;
     private static readonly ActionButton[] Buttons = Enum.GetValues<ActionButton>();
     private float _sideInset;
+    internal static float SideInset(Control surface)
+    {
+        var safe=DisplayServer.GetDisplaySafeArea();
+        var pixels=surface.GetWindow().Size;
+        float scale=surface.GetViewport().GetScreenTransform().X.Length();
+        // Keep the clock centered even when only one side has a cutout.
+        float inset=safe.HasArea()&&scale>0?Math.Max(safe.Position.X,pixels.X-safe.End.X)/scale:0;
+        return Math.Max(24,inset);
+    }
+
     public void SetInset(float inset)
     {
         _sideInset=inset;
@@ -39,12 +49,12 @@ public partial class TouchControls : Control
     {
         MouseFilter=MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
-        ControllerHub.Current.PromptChanged+=Reset;
+        ControllerHub.Current.PromptChanged+=QueueRedraw;
         Resized+=Reset;
         VisibilityChanged+=Reset;
     }
 
-    public override void _ExitTree()=>ControllerHub.Current.PromptChanged-=Reset;
+    public override void _ExitTree()=>ControllerHub.Current.PromptChanged-=QueueRedraw;
 
     private void Reset()
     {
@@ -70,6 +80,7 @@ public partial class TouchControls : Control
                 if(tap.Position.DistanceTo(Center(button))<=Radius(button))
                 {
                     _pad.Press(tap.Index,button,Stick(tap.Position));
+                    GetViewport().SetInputAsHandled();
                     break;
                 }
         }

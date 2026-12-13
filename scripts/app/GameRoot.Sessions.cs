@@ -36,8 +36,8 @@ public partial class GameRoot
             _router.Open("Online",replace:true);ShowPage("Online",restoreFocus:true,back:false);return;
         }
         int humans=_menu.HumanCount;
-        if(humans>LocalControllerLayout.Capacity(ControllerHub.Current.PlayableCount))
-        {_menu.Notice($"Connect more gamepads for {humans} human players. Two keyboard seats are available.");return;}
+        if(humans>LocalControllerLayout.Capacity(ControllerHub.Current.PlayableCount,ControllerHub.Current.TouchMode))
+        {_menu.Notice($"Connect more gamepads for {humans} human players.");return;}
         var settings = _menu.Settings;
         if (!settings.Teams.HasOpponents(Enumerable.Range(0, humans), settings.Bots))
         { _menu.Notice("Choose at least two occupied teams in Team Battle settings."); return; }

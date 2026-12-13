@@ -74,8 +74,8 @@ public partial class DisplayModeController : Node
     public void ApplyRenderResolution()
     {
         var window=GetWindow();float scale=1;
-        // Cap the 3D pixel budget independently of Retina UI and arena aspect.
-        if(OS.HasFeature("ios"))scale=Math.Min(1,MathF.Sqrt(1_600_000f/Math.Max(1,window.Size.X*window.Size.Y)));
+        // High renders at panel resolution. Lower presets keep a bounded 3D workload.
+        if(OS.HasFeature("ios"))scale=GraphicsQuality.Current==GraphicsPreset.High?1:Math.Min(1,MathF.Sqrt(1_600_000f/Math.Max(1,window.Size.X*window.Size.Y)));
         else if(window.Mode is Window.ModeEnum.Fullscreen or Window.ModeEnum.ExclusiveFullscreen&&Resolution!=Vector2I.Zero)
             scale=Math.Min(1,Math.Min((float)Resolution.X/Math.Max(1,window.Size.X),(float)Resolution.Y/Math.Max(1,window.Size.Y)));
         scale*=GraphicsQuality.RenderScale;

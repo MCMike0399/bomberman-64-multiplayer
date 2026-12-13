@@ -786,8 +786,11 @@ combines that cap with the graphics preset's scale, retaining native menu densit
 Settings → Graphics selects Low,
 Medium (desktop default) or High (iOS default).
 On iOS and iPadOS the Metal Mobile renderer keeps High material detail,
-2× MSAA, glow and a 2048 sun shadow atlas. The 3D scene fits a 1.6 megapixel
-budget at the window aspect ratio, with native UI. Desktop screen-space
+2× MSAA, glow and a 2048 sun shadow atlas. High uses native 3D resolution.
+Low and Medium apply preset scaling after a 1.6 megapixel budget. The UI stays
+native. Wide iOS battle windows ease to a shallower angle above 16:9 so the
+existing camera fit brings the stage closer. The tablet and lesson viewpoints
+stay unchanged. Desktop screen-space
 occlusion, indirect lighting and camera blur require Forward+.
 The 60 FPS target applies to iPhone 16 Pro Max and 11-inch iPad Air M2. See the [historical rendering research](../graphics-research.md)
 for earlier preset budgets and native Metal measurements.
