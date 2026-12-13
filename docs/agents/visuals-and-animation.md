@@ -5,6 +5,14 @@ camera, explosions or sound. This guide preserves the user's corrections and
 failed approaches; exact live values remain in source. Use the
 [testing guide](testing-and-delivery.md) for build/recording ownership and commands.
 
+## Roster-sized terrain
+
+[Match sizing](gameplay-and-ai.md#arena-size-and-lineup) keeps one arena ID per
+theme. Both the miniature cache and battle terrain reuse check its dimensions.
+The camera fits the accepted cells. The ship’s planks, rails and posts use the
+actual deck grid. The carved shell fits between the rails and its inverse
+transform keeps the wake and painted seams aligned as the ship rolls.
+
 ## High-first stage identity (2026-11-16 user direction)
 
 High is the complete visual design. Medium and Low retain each stage's defining

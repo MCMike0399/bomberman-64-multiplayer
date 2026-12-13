@@ -3,6 +3,8 @@ using Bomber.Client.Sessions;
 using BlastCircuit.Rendering;
 using BlastCircuit.App;
 using BlastCircuit.Arena;
+using BlastCircuit.Arena.Stages;
+using BlastCircuit.UI.Menu;
 using System.Text.Json;
 
 namespace BlastCircuit.Testing;
@@ -12,6 +14,40 @@ public partial class PlaytestDriver
 {
     /// <summary>Comparable real-session captures for the user's final all-map review.
     /// This is a gallery journey, not a frame-time or pixel-equivalence claim.</summary>
+    private async Task StageSizes()
+    {
+        var original=_root.Preferences.Graphics;
+        try
+        {
+            if(!_headless)await SelectGraphics(GraphicsPreset.High);
+            var menu=AuditDescendants(_root).OfType<ArcadeMenu>().Single();
+            foreach(string id in ArcadeMenu.BattleStageIds)
+            foreach(int seats in new[]{4,8})
+            {
+                _root.Navigate("Setup");await Frames(3);
+                var settings=new SessionSettings(Stage:id,Bots:seats-1,SuddenDeath:false);
+                menu.Configure(settings,1);await Frames(3);
+                var model=AuditDescendants(menu).OfType<TempleStageView>().Single(t=>t.GetParent().Name=="ArenaDiorama"&&t.IsVisibleInTree());
+                _root.StartLocal(settings,1,seed:64);
+                await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"lineup reaches "+id,180);
+                var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
+                var stage=_root.LatestStage!.Value;
+                Check(State.GetProperty("players").GetArrayLength()==seats && terrain.Layout.Id==id &&
+                    terrain.Width==stage.GetProperty("width").GetInt32() && terrain.Depth==stage.GetProperty("height").GetInt32() &&
+                    model.Layout.Id==id && model.Width==terrain.Width && model.Depth==terrain.Depth && terrain.Scenery!=null,
+                    $"setup, terrain and authority agree for {seats} seats on {id}");
+                CheckFraming(id,GetWindow().Size);
+                await Capture($"size-{id}-{seats}");
+                _root.Back();await Frames(3);
+            }
+        }
+        finally
+        {
+            _root.Navigate("Modes");
+            if(!_headless)await SelectGraphics(original);
+        }
+    }
+
     private Task StageReviewMatrix()=>StageReviewMatrixCore(false);
     private Task TrainingReviewMatrix()=>StageReviewMatrixCore(true);
 

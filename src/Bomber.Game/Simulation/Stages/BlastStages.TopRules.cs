@@ -10,9 +10,11 @@ public static partial class BlastStages
     // A two-story castle: three longitudinal bridges and one transverse bridge.
     // Bridge cells have a separate walkable floor below, rather than solid risers.
     // Dimensions/extra four spawns are Blast Circuit tuning; see docs/top-rules-research.md.
-    private static StageLayout BuildTopRules()
+    private static StageLayout BuildTopRules(bool expanded = false)
     {
-        const int width = 19, height = 17;
+        int width = expanded ? 23 : 19, height = expanded ? 21 : 17;
+        int middle = width/2, crossing = height/2, wing = expanded ? 6 : 5;
+        int east = width-1-wing, front = height-3;
         var cells = Fill(width, height, CellDef.Floor0);
         var upper = new CellDef { Kind = CellKind.Floor, Tier = TopRulesUpperTier };
         var underpasses = new HashSet<(int X, int Z)>();
@@ -29,18 +31,18 @@ public static partial class BlastStages
             cells[x, 1] = cells[x, height - 2] = upper;
         for (var z = 1; z < height - 1; z++)
             cells[1, z] = cells[width - 2, z] = upper;
-        for (var z = 2; z <= 14; z++)
-            foreach (var x in new[] { 5, 9, 13 })
+        for (var z = 2; z <= front; z++)
+            foreach (var x in new[] { wing, middle, east })
             { cells[x, z] = upper; underpasses.Add((x, z)); }
-        for (var x = 2; x <= 16; x++)
-        { cells[x, 8] = upper; underpasses.Add((x, 8)); }
-        foreach (var x in new[] { 2, 16 })
+        for (var x = 2; x <= width-3; x++)
+        { cells[x, crossing] = upper; underpasses.Add((x, crossing)); }
+        foreach (var x in new[] { 2, width-3 })
         {
             for (int step = 0; step < 4; step++)
             {
                 const float rise = TopRulesUpperTier / 4f;
                 cells[x, 2 + step] = CellDef.Ramp((3 - step) * rise, (4 - step) * rise, 0, -1);
-                cells[x, 11 + step] = CellDef.Ramp(step * rise, (step + 1) * rise, 0, 1);
+                cells[x, front - 3 + step] = CellDef.Ramp(step * rise, (step + 1) * rise, 0, 1);
             }
         }
         foreach(var (x,z) in underpasses)cells[x,z]=new CellDef {Kind=CellKind.Floor,Tier=cells[x,z].Tier,Below=CellDef.Floor0};
@@ -48,9 +50,14 @@ public static partial class BlastStages
         {
             Id = TopRules, Name = "Top Rules", Width = width, Height = height, DecksBlockBlasts=false,
             Cells = cells,
-            Spawns = [(5, 2), (13, 2), (5, 14), (13, 14), (9, 2), (9, 14), (1, 8), (17, 8)],
-            SoftBlockDensity = 1, MaxSoftBlocks = 48,
-            CoverAreas = [
+            Spawns = [(wing,2),(east,2),(wing,front),(east,front),(middle,2),(middle,front),
+                (1,crossing),(width-2,crossing)],
+            SoftBlockDensity = 1, MaxSoftBlocks = expanded ? 76 : 48,
+            CoverAreas = expanded ? [
+                new("northwest-court", .25, 3, 10, 3, 9, 0, 0) { Centers = [(5,4),(9,6)] },
+                new("northeast-court", .25, 12, 19, 3, 9, 0, 0) { Centers = [(17,4),(13,6)] },
+                new("southwest-court", .25, 3, 10, 11, 17, 0, 0) { Centers = [(5,16),(9,14)] },
+                new("southeast-court", .25, 12, 19, 11, 17, 0, 0) { Centers = [(17,16),(13,14)] }] : [
                 new("northwest-court", .25, 3, 8, 3, 7, 0, 0) { Centers = [(6,4),(8,4)] },
                 new("northeast-court", .25, 10, 15, 3, 7, 0, 0) { Centers = [(11,4),(14,4)] },
                 new("southwest-court", .25, 3, 8, 9, 13, 0, 0) { Centers = [(6,12),(8,12)] },
@@ -58,7 +65,8 @@ public static partial class BlastStages
             // Keep the entire upper network, stairs and lower through routes clear.
             ClearCells = Enumerable.Range(0, width).SelectMany(x => Enumerable.Range(0, height).Select(z => (X: x, Z: z)))
                 .Where(c => cells[c.X, c.Z].Tier > 0 || cells[c.X, c.Z].Kind == CellKind.Ramp ||
-                    c.X is 2 or 4 or 10 or 16 || c.Z is 6 or 8 or 10).ToHashSet(),
+                    (expanded ? c.X is 2 or 5 or 12 or 17 or 20 || c.Z is 6 or 10 or 14
+                              : c.X is 2 or 4 or 10 or 16 || c.Z is 6 or 8 or 10)).ToHashSet(),
         };
     }
 }

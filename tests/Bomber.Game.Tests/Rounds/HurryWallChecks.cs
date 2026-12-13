@@ -45,10 +45,10 @@ internal static class HurryWallChecks
             var match = Start(BlastStages.TopRules, 120);
             var nearEnd = Until(match, 1);
             Require(nearEnd.GetProperty("phase").GetInt32() == (int)RoundPhase.Hurry &&
-                nearEnd.GetProperty("closedLeft").GetInt32() == 8 && nearEnd.GetProperty("closedRight").GetInt32() == 8,
+                nearEnd.GetProperty("closedLeft").GetInt32() == 10 && nearEnd.GetProperty("closedRight").GetInt32() == 10,
                 $"Castle must still have the last pair to close at 1s left. Got {nearEnd.GetProperty("closedLeft").GetInt32()}.");
             var ended = Until(match, 0, RoundPhase.Over);
-            Require(ended.GetProperty("closedLeft").GetInt32() == 9 && ended.GetProperty("closedRight").GetInt32() == 9 &&
+            Require(ended.GetProperty("closedLeft").GetInt32() == 11 && ended.GetProperty("closedRight").GetInt32() == 11 &&
                 ended.GetProperty("players").EnumerateArray().Count(p => p.GetProperty("alive").GetBoolean()) == 2,
                 "Timeout must finish the sweep and leave the center lane intact.");
             for (int i = 0; i < 240 && State(match).GetProperty("round").GetInt32() == 1; i++) match.Tick();

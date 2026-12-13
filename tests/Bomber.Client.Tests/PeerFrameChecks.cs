@@ -10,6 +10,57 @@ internal static class PeerFrameChecks
     {
         int checks=0;
         void Check(bool ok,string name){if(!ok)throw new Exception(name);checks++;}
+        var widths=new List<int>();
+        using(var peer=new PeerRoomClient("p0","room",null,(_,_)=>{},frame=>
+        {
+            if(frame.GetProperty("t").ValueEquals("stage"))
+                widths.Add(frame.GetProperty("d").GetProperty("width").GetInt32());
+        },()=>[]))
+        {
+            void Start(int match,int seats)=>peer.Handle(JsonSerializer.SerializeToElement(new
+            {
+                t="party.status",
+                d=new { leaderId="p0", phase="playing", match, canStart=false, bots=0, hosting="peer",
+                    epoch=match, seed=64, adaptive=true,
+                    settings=new SessionSettings(Stage:"rock-garden",Bots:0).ToWireSettings(),
+                    players=Enumerable.Range(0,seats).Select(slot=>new
+                        {playerId=$"p{slot}",displayName=$"P{slot}",slot,connected=slot<4,appearance=slot}) }
+            }));
+            Start(1,5);
+            Start(2,4);
+        }
+        Check(widths.SequenceEqual(new[]{23,19}),
+            "A peer match honors a reconnecting fifth seat until the seat is released before the rematch");
+
+        JsonElement restored=default;
+        long seq=0;
+        using(var host=new PeerRoomClient("p0","room",null,(_,_)=>{},frame=>
+        {
+            if(frame.GetProperty("t").ValueEquals("state"))restored=frame.GetProperty("d");
+        },()=>NetworkSession.EncodeInput(default,++seq)))
+        {
+            void Roster(bool rejoined)=>host.Handle(JsonSerializer.SerializeToElement(new
+            {
+                t="party.status",
+                d=new { leaderId="p0",phase="playing",match=1,canStart=false,bots=1,hosting="peer",
+                    epoch=1,seed=64,adaptive=true,
+                    settings=new SessionSettings(Stage:"rock-garden",Bots:1).ToWireSettings(),
+                    players=Enumerable.Range(0,4).Select(slot=>new
+                        {playerId=$"p{slot}",displayName=$"P{slot}",slot,connected=slot!=1||rejoined,appearance=slot}) }
+            }));
+            Roster(false);
+            Roster(true);
+            var clock=System.Diagnostics.Stopwatch.StartNew();
+            while(restored.ValueKind==JsonValueKind.Undefined && clock.Elapsed.TotalSeconds<3)
+            {
+                host.Advance();
+                Thread.Sleep(4);
+            }
+            var players=restored.GetProperty("players");
+            Check(players.GetArrayLength()==5 && players.EnumerateArray().Any(p=>p.GetProperty("bot").GetBoolean() &&
+                p.GetProperty("slot").GetInt32()==4),"Restoring a reserved human slot must preserve the CPU in the fifth seat");
+        }
+
         var gutter=new LocalMatch(new MatchOptions{Stage="in-the-gutter",HumanPlayers=8,BotPlayers=0,Seed=64});
         for(int tick=0;tick<110;tick++)gutter.Tick();
         Check(PeerFrameRules.Valid(JsonSerializer.SerializeToElement(JsonNode.Parse(gutter.StageJson!)!)),"Gutter authored posts and grates cross peer validation");

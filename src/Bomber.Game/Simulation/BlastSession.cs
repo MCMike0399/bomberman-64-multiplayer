@@ -55,7 +55,9 @@ public sealed partial class BlastSession : GameSession
     /// <summary>CPU players fill the arena, so a lobby with bots starts with one human, as in the original.</summary>
     public override int? MinPlayersToStart => _botCount > 0 ? 1 : null;
     public override bool AcceptsNewPlayers => !_teamRules.Enabled || _roundNum == 0;
-    private readonly StageLayout _stage;
+    private readonly StageLayout? _fixedArena;
+    private readonly string _stageId;
+    private StageLayout _stage = null!;
 
     // ─── round state ─────────────────────────────────────────────────────────
 
@@ -111,7 +113,8 @@ public sealed partial class BlastSession : GameSession
         _lightingOffset=(int)((uint)options.Seed%4);
         _weatherSeed=options.Seed;
         string stageId=options.Settings.GetValueOrDefault("stage",BlastStages.SunkenTemple);
-        _stage = arena ?? BlastStages.Get(!practice && stageId==BlastStages.CircuitGarden ? BlastStages.SunkenTemple : stageId);
+        _fixedArena = arena;
+        _stageId = !practice && stageId==BlastStages.CircuitGarden ? BlastStages.SunkenTemple : stageId;
 
         _winsTarget = TryInt(options, "wins", 2, 1, 5);
         _roundSeconds = TryInt(options, "round-seconds", 120, 60, 300);
@@ -187,11 +190,18 @@ public sealed partial class BlastSession : GameSession
             context.Send(recipient,"appearance",new {playerId=player.Id,index=player.Appearance});
     }
 
-    public override void OnMatchStarted(ISessionContext context)
+    public override void OnMatchStarted(ISessionContext context) => StartMatch(context, []);
+
+    internal void StartMatch(ISessionContext context, IReadOnlyList<int> reconnectingSlots)
     {
-        // Add CPU bots into the player table.
+        // Peer free-for-all holds a returning player's seat without spawning a body.
+        // A CPU assigned to that slot would disappear when the player returns.
+        var occupied = _players.Values.Select(p => p.Slot).ToHashSet();
+        foreach (int slot in reconnectingSlots)
+            if (slot is < 0 or >= 8 || !occupied.Add(slot))
+                throw new ArgumentException("Invalid reserved seat.", nameof(reconnectingSlots));
         int i = 0;
-        foreach (int slot in TeamRules.BotSlots(_players.Values.Select(p => p.Slot), _botCount))
+        foreach (int slot in TeamRules.BotSlots(occupied, _botCount))
         {
             var botId = $"bot-{i}";
             _players[botId] = new BlastPlayer
@@ -202,6 +212,8 @@ public sealed partial class BlastSession : GameSession
         }
 
         if (_teamRules.Enabled) _seatTeams = _teamRules.Assign(_players.Values.Select(p => p.Slot));
+        _stage = _fixedArena ?? BlastStages.Get(_stageId, _players.Count + reconnectingSlots.Count);
+        BotBindStage();
         StartRound(context, 1);
     }
 

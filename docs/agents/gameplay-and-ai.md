@@ -5,6 +5,36 @@ bot navigation or difficulty. Use the source links for current constants; iterat
 documents explain why a rule exists and may describe superseded behavior.
 For keys, prompts and device input, read [input and UI](input-and-ui.md).
 
+## Arena size and lineup
+
+The December 2026 roster sizing decision applies to built-in battle arenas.
+[BlastSession](../../src/Bomber.Game/Simulation/BlastSession.cs) resolves
+[BlastStages.Get(id, players)](../../src/Bomber.Game/Simulation/Stages/BlastStages.cs)
+once when the confirmed lineup includes its CPU seats. A seat held for
+reconnection counts toward size until the room releases it, even in peer
+free-for-all where the absent player has no active body. Practice counts its solo
+player. Local, dedicated and player-hosted matches keep this terrain through
+deaths, disconnects, new arrivals and round resets. A new match resolves again.
+The stage packet carries the chosen grid and eight possible starts, including
+reserves for late seats. Its spawn array length is not the participant count.
+Forge and tutorial layouts retain their own geometry.
+
+| Arena | 1–4 seats | 5–8 seats | Design |
+| --- | --- | --- | --- |
+| Sunken Temple | 25×23 | 25×27 | The dry base contracts from 23×23 to 21×19. Both sizes keep the summit and practice pickups on the same axis. |
+| Rock Garden | 19×19 | 23×23 | The five columns spread out with the four groves. |
+| Top Rules | 19×17 | 23×21 | Wider bridge spacing and longer lower passages retain four corner flights. |
+| Blizzard Battle | 19×19 | 23×23 | Four ice banks frame a clear cross and perimeter. |
+| Greedy Trap | 19×19 | 23×23 | A larger pit and rim make room for four additional mid-side starts. |
+| Field of Grass | 21×15 | 25×19 | Both slopes remain continuous as the meadow grows from 11 to 15 columns. |
+| Sea Sick | 19×15 | 19×19 | A narrower hull brings the stairs and barrel pockets together. |
+
+Dimensions include the water or wall border. Up & Down already separates the
+upper and lower starts. In the Gutter adds channel seats around the four caps,
+and Lost at Sea places the extra seats between the four beacon sectors. These
+three layouts keep their existing routes, current and wave footprints.
+Earlier single-size stage notes describe the original variant of each arena.
+
 ## Forge creations
 
 [ForgeCompiler](../../src/Bomber.Game/Forge/ForgeCompiler.cs) validates a versioned

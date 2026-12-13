@@ -6,6 +6,17 @@ The tools and their `--help` are authoritative for current flags; detailed
 references are [playtests](../../tools/playtest/README.md), [CI](../ci.md),
 [macOS packaging](../macos-app.md), and [verification](../verification.md).
 
+## Arena size checks
+
+Run `dotnet run --project tests/Bomber.Game.Tests -- --stage-sizes` for all
+eight seat counts and a peer departure across a round reset. After building,
+run `python3 tools/playtest/run.py --scenario stage-sizes --windowed`.
+The journey launches four and eight seats consecutively on each stage with
+seed 64, checks setup and battle dimensions against the authority and checks
+camera framing. Compare each pair of `size-*.png` openings in the reported
+output directory. The `roster` journey exercises the 4 → 5 → 4 seat change
+through Player Select. Inspect the failed assertion and trace on a mismatch.
+
 ## Field of Grass (2026-11-15 source work)
 
 [Stage contract and inspected references](../field-of-grass.md) own the grassy valley,

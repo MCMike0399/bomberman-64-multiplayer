@@ -27,8 +27,7 @@ public partial class ArcadeBackdrop : RenderSurface
     private readonly List<(Node3D Node,Vector3 Home,float Phase)> _bobbers=[];
     private readonly List<(MeshInstance3D Spark,float Phase)> _sparks=[];
     private TempleStageView? _miniature;
-    private readonly Dictionary<string,TempleStageView> _miniatures=[];
-    private string _arenaId="";
+    private readonly Dictionary<(string Id,int Width,int Depth),TempleStageView> _miniatures=[];
     private Camera3D _camera=null!;
     private Godot.Environment _environment=null!;
     private Vector2 _parallax;
@@ -147,20 +146,21 @@ public partial class ArcadeBackdrop : RenderSurface
         bottom=Math.Min(bottom,_camera.UnprojectPosition(new Vector3(4,.145f,3.55f)).Y*scale.Y);
         return right>left&&bottom>top?new Rect2(left,top,right-left,bottom-top):null;
     }
-    public void SelectArena(string id)
+    public void SelectArena(StageLayout layout)
     {
-        if(_arenaId==id)return;
+        var key=(layout.Id,layout.Width,layout.Height);
+        if(_miniatures.TryGetValue(key,out var miniature) && miniature==_miniature)return;
         if(_miniature!=null)
         {
             _miniature.Visible=false;
             _miniature.ProcessMode=ProcessModeEnum.Disabled;
         }
-        if(!_miniatures.TryGetValue(id,out var miniature))
+        if(miniature==null)
         {
-            miniature=BuildMiniature(id);
-            _miniatures.Add(id,miniature);
+            miniature=BuildMiniature(layout);
+            _miniatures.Add(key,miniature);
         }
-        _miniature=miniature;_arenaId=id;
+        _miniature=miniature;
         miniature.Visible=true;miniature.ProcessMode=ProcessModeEnum.Inherit;
     }
 
@@ -175,8 +175,10 @@ public partial class ArcadeBackdrop : RenderSurface
         preparationSize=_preparationSize.ToString()};
     public async Task PrepareArenas(IEnumerable<string> ids,PreparationDrawBatch batch)
     {
-        string selected=_arenaId;bool visible=_arenaMount.Visible;
-        var planned=ids.ToArray();_preparationPlanned=planned.Length;_preparationReadbacks=0;_preparationTimings.Clear();
+        var selected=_miniature?.Layout;bool visible=_arenaMount.Visible;
+        var planned=ids.SelectMany(id=>new[]{BlastStages.Get(id,4),BlastStages.Get(id,8)})
+            .DistinctBy(stage=>(stage.Id,stage.Width,stage.Height)).ToArray();
+        _preparationPlanned=planned.Length;_preparationReadbacks=0;_preparationTimings.Clear();
         var outputSize=_viewport.Size;
         try
         {
@@ -193,14 +195,15 @@ public partial class ArcadeBackdrop : RenderSurface
             GraphicsQuality.ApplyViewport(_viewport);
             ApplyGraphics();
             _arenaMount.Visible=true;
-            foreach(string id in planned)
+            foreach(var layout in planned)
             {
+                string id=layout.Id;
                 _preparationArena=id;_preparationStep="before-build-draw";
                 var clock=System.Diagnostics.Stopwatch.StartNew();
                 // Yield before each procedural build so the loading screen can draw.
                 await EffectWarmup.Draw(this,batch);
                 double loadingMs=clock.Elapsed.TotalMilliseconds;clock.Restart();var pipelinesBefore=GraphicsQuality.PipelineCompilations();
-                _preparationStep="select-arena";SelectArena(id);
+                _preparationStep="select-arena";SelectArena(layout);
                 double buildMs=clock.Elapsed.TotalMilliseconds;var drawMs=new double[3];
                 for(int frame=0;frame<3;frame++)
                 {
@@ -225,16 +228,16 @@ public partial class ArcadeBackdrop : RenderSurface
             if(!EffectWarmup.Stopping&&GodotObject.IsInstanceValid(this)&&IsInsideTree())
             {
                 if(_viewport.Size!=outputSize)_viewport.Size=outputSize;
-                if(selected.Length>0)SelectArena(selected);
+                if(selected!=null)SelectArena(selected);
                 _arenaMount.Visible=visible;
             }
             _preparationStep="idle";
         }
     }
 
-    private TempleStageView BuildMiniature(string id)
+    private TempleStageView BuildMiniature(StageLayout layout)
     {
-        var layout=BlastStages.Get(id);
+        string id=layout.Id;
         var data=TempleStageView.LayoutData(layout);
         // Keep the widened Up & Down ring corners inside the round display sea.
         float span=id switch {BlastStages.SeaSick=>8.0f,BlastStages.UpAndDown=>7.7f,_=>8.1f};
@@ -251,7 +254,12 @@ public partial class ArcadeBackdrop : RenderSurface
             if(child is Node3D scenery&&child.Name=="GreedyExterior"){scenery.Visible=false;continue;}
             // The trimmed display plinth has no open sea, so it needs no seabed.
             if(child is MeshInstance3D seabed&&(seabed.Name=="Seabed"||seabed.Name=="ObservationOceanBed"))seabed.Visible=false;
-            if(child is MeshInstance3D water&&PrimitiveTemplates.Is(water.Mesh,"PlaneMesh")){water.Mesh=PrimitiveTemplates.With(water.Mesh,"size",new Vector2(layout.Width+.8f,layout.Height+.8f));water.Position=new(layout.Width/2f,-.53f,layout.Height/2f);}
+            if(child is MeshInstance3D water&&PrimitiveTemplates.Is(water.Mesh,"PlaneMesh"))
+            {
+                var size=PrimitiveTemplates.Parameter(water.Mesh,"size").AsVector2();
+                water.Scale=new((layout.Width+.8f)/size.X,1,(layout.Height+.8f)/size.Y);
+                water.Position=new(layout.Width/2f,-.53f,layout.Height/2f);
+            }
             else if(child is MeshInstance3D exterior&&PrimitiveTemplates.Is(exterior.Mesh,"BoxMesh")&&(child.Name=="GardenExterior"||child.Name=="FrozenExterior"||child.Name=="FieldExterior"))
             {
                 // ArtGeometry caches meshes used by gameplay too; resize a private menu copy.

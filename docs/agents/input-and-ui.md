@@ -614,6 +614,11 @@ fixed-step VM readings establish functionality, not native hardware throughput.
 
 ## Arena selection
 
+Player Select determines the [arena size](gameplay-and-ai.md#arena-size-and-lineup).
+Changing a seat and returning to Setup refreshes the current miniature even
+when the selected arena stays the same. The room editor uses current membership
+and its CPU setting. The server or player host confirms the layout at start.
+
 The native arena dial cycles Sunken Temple, Rock Garden, Up & Down, Top Rules,
 Blizzard Battle, Greedy Trap, Field of Grass, In the Gutter, Sea Sick and Lost at
 Sea. Circuit Garden remains the additional tutorial arena. The real miniatures are built and rendered

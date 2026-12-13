@@ -57,7 +57,7 @@ public partial class TempleStageView
                     Box(this,new(x+.5f+dx*.475f,y+.002f,z+.5f+dz*.475f),new(dx==0?.99f:.045f,.036f,dz==0?.99f:.045f),brass);
         }
         // Original mechanical details on the solid rear wall, above the court.
-        foreach(float x in new[]{3.5f,15.5f})
+        foreach(float x in new[]{3.5f,Width-3.5f})
         {
             Box(this,new(x,4.05f,1.012f),new(1.2f,1.3f,.055f),ink,.05f);
             var hub=new Node3D{Name=$"GreedyFlywheel_{x}",Position=new(x,4.05f,1.075f)};AddChild(hub);_greedyGears.Add(hub);
@@ -91,7 +91,7 @@ public partial class TempleStageView
             foreach(string side in new[]{"Left","Right"})
             {
                 var root=new Node3D{Name="GreedyCrusher"+side};AddChild(root);_greedyCrushers.Add(root);
-                float height=(2+(Layout.At(0,9).ObstacleHeight??1.8f))*HeightScale;
+                float height=(2+(Layout.At(0,Depth/2).ObstacleHeight??1.8f))*HeightScale;
                 Box(root,new(0,(height-.14f)/2,Depth/2f),new(1,height-.14f,Depth-2),_greedyMaterials[1]);
                 Box(root,new(0,height-.07f,Depth/2f),new(1.015f,.14f,Depth-2),_art.Color(new("e3d6b8"),.9f),.02f);
                 foreach(float face in new[]{-.505f,.505f})

@@ -193,6 +193,7 @@ public partial class GameRoot
         var old=_session;_session=null;_fixtureInputPublication.Invalidate();_injected.Clear();_postMatchSetup=false;_startAfterSettings=null;
         _tutorialLessonId=null;_trainingSession=false;if(_tutorialHud!=null)_tutorialHud.Visible=false;
         ControllerHub.Current.EndMatch();
+        if(old is NetworkSession && GodotObject.IsInstanceValid(_menu) && _menu.IsInsideTree())_menu.ResetLobby();
         if(old!=null)_=DisposeSessionAsync(old);
     }
 

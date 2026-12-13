@@ -31,7 +31,7 @@ internal static class SeaSickChecks
             var match=new LocalMatch(new MatchOptions{Stage=BlastStages.SeaSick,HumanPlayers=1,BotPlayers=0,Practice=true});Fight(match);
             Walk(match,4.5f,4.5f);Walk(match,1.5f,4.5f);
             Assert(Math.Abs(Player(match).GetProperty("y").GetSingle()-1)<.01f,"Port stairs did not reach the raised gallery.");
-            Walk(match,1.5f,14.5f);Walk(match,4.5f,14.5f);Walk(match,14.5f,14.5f);Walk(match,17.5f,14.5f);
+            Walk(match,1.5f,11.5f);Walk(match,4.5f,11.5f);Walk(match,14.5f,11.5f);Walk(match,17.5f,11.5f);
             Assert(Math.Abs(Player(match).GetProperty("y").GetSingle()-1)<.01f,"Starboard stairs did not reach the raised gallery.");
             match.SetInput(0,new PlayerInput(1,0));Step(match,45);match.SetInput(0,default);
             Assert(Player(match).GetProperty("x").GetSingle()<18&&Player(match).GetProperty("alive").GetBoolean(),"Visible gunwale allowed an ordinary walk off the ship.");
@@ -68,6 +68,21 @@ internal static class SeaSickChecks
             Assert(state.GetProperty("meteors").GetArrayLength()>0,"Ship omitted its real falling-fireball warning.");
             match.SetInput(0,new PlayerInput(0,1));Step(match,26);match.SetInput(0,default);Step(match,14);
             Assert(Player(match).GetProperty("alive").GetBoolean()&&State(match).GetProperty("hazards").GetArrayLength()>0,"Ordinary motion could not escape the fixed fireball target.");
+        });
+        run("Compact Sea Sick keeps an escape lane from every opening fireball target",()=>
+        {
+            foreach(int seed in Enumerable.Range(0,16))
+            {
+                var match=new LocalMatch(new MatchOptions{Stage=BlastStages.SeaSick,HumanPlayers=4,BotPlayers=0,Seed=seed});
+                var bits=Convert.FromBase64String(State(match).GetProperty("softBlocks").GetString()!);
+                Assert(bits.Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==28,"Compact deck lost its barrel budget.");
+                foreach(int x in new[]{4,14})
+                for(int z=2;z<=12;z++)
+                {
+                    int cell=z*19+x;
+                    Assert((bits[cell/8] & (1<<(cell%8)))==0,$"Barrel blocks the escape lane at {x},{z} on seed {seed}.");
+                }
+            }
         });
         run("Sea Sick room edits accept the supported stage and reject unknown nautical ids",()=>
         {

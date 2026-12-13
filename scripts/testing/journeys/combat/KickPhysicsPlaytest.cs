@@ -1,7 +1,6 @@
 using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
-using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Simulation.State;
 using System.Text.Json;
 namespace BlastCircuit.Testing;
@@ -73,9 +72,9 @@ public partial class PlaytestDriver
         await Capture("kick-remote-command");
         if(inspection!=null){arenaCamera.MakeCurrent();inspection.QueueFree();await Frames(3);}
 
-        await StartKickPractice();await GrappleWalk(0,1,12);
+        await StartKickPractice();await GrappleWalk(0,2,12);
         Check(!GrapplePlayer(0).GetProperty("remote").GetBoolean(),"corner witness uses a normal bomb without remote pickup");
-        // The outside corner of the raised rear terrace is solid at (3,10),
+        // The outside corner of the raised rear terrace is solid at (4,10),
         // approached from the guaranteed-clear tier-one row twelve.
         Input(0,new PlayerInput(.7071f,-.7071f));await Frames(1);
         Input(0,new PlayerInput(0,0,A:true));await Frames(2);Input(0,default);await Frames(2);
@@ -85,7 +84,7 @@ public partial class PlaytestDriver
         Input(0,default);
         await WaitState(_=>State.GetProperty("bombs").GetArrayLength()>0&&KickBomb.GetProperty("state").GetInt32()==0,"normal bomb stops against solid raised corner",20);
         float x=GrappleValue(KickBomb,"x"),z=GrappleValue(KickBomb,"z"),fuse=GrappleValue(KickBomb,"fuse");
-        Check(x>2&&x<3&&z>11&&z<12,"corner stop remains outside the upper terrace footprint");
+        Check(x>3&&x<4&&z>11&&z<12,"corner stop remains outside the upper terrace footprint");
         Check(fuse>0&&fuse<BlastBomb.FuseSeconds,"corner collision retains a running normal fuse");
         await Capture("kick-normal-corner-fuse");
         // Walk away using normal controls while the actual bomb keeps ticking.
@@ -95,7 +94,7 @@ public partial class PlaytestDriver
         Check(GrappleValue(GrapplePlayer(0),"z")>14,"corner witness retreats beyond the collected fire-up blast instead of silently respawning");
         await Capture("kick-normal-corner-exploded");
         await StartKickPractice();
-        var layout=BlastStages.Get("sunken-temple");var cover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
+        var layout=BattleLayout;var cover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
         bool ClearLane(int column)=>Enumerable.Range(15,7).All(row=>(cover[(row*layout.Width+column)/8]&(1<<((row*layout.Width+column)%8)))==0);
         int lane=Enumerable.Range(11,3).First(ClearLane);
         await GrappleWalk(0,lane,13);Input(0,new PlayerInput(0,1));await Frames(1);

@@ -6,46 +6,66 @@ namespace BlastCircuit.UI.Menu;
 
 public partial class StagePreview : Control
 {
-    public int StageIndex { get; set; }
+    public StageLayout Layout { get; set; } = null!;
     public override void _Ready(){MouseFilter=MouseFilterEnum.Ignore;ClipContents=true;Resized+=QueueRedraw;}
     public override void _Draw()
     {
         var ink=StudioTheme.Ink;var frame=StudioTheme.Panel(new Color("8fd9da"),ink,3,16);frame.ShadowColor=ink;frame.ShadowSize=1;frame.ShadowOffset=new(0,5);DrawStyleBox(frame,new Rect2(Vector2.Zero,Size));
-        // The isometric board is measured in tile units s: 13x11 tiles span x -11s..13s and y about -6.2s..5s
-        // (tiers and pillars rise above the far corner). Fit that into the frame above the caption band.
-        const float caption=34;
-        var area=new Rect2(16,12,Size.X-32,Size.Y-12-caption);
-        float s=Math.Min(area.Size.X/24.5f,area.Size.Y/11.4f),h=s*.41f;
-        var center=area.GetCenter()+new Vector2(-s,.62f*s);
-        if(StageIndex==7)DrawGutter(area);
-        else if(StageIndex==4)DrawBlizzard(area);
-        else if(StageIndex==1)DrawGarden(area);
-        else if(StageIndex==2)DrawUpAndDown(area);
-        else if(StageIndex==5)DrawGreedyTrap(area);
-        else if(StageIndex==6)DrawField(area);
-        else if(StageIndex==8)DrawSeaSick(area);
-        else if(StageIndex==9)DrawObservationDeck(area);
-        else for(int z=0;z<11;z++)for(int x=0;x<13;x++)
+        var area=new Rect2(16,12,Size.X-32,Size.Y-46);
+        string detail=Layout.Id switch
         {
-            int tier=StageIndex==3?(x is 0 or 3 or 6 or 9 or 12||z is 0 or 5 or 10?2:0):StageIndex==0?1+(Math.Abs(x-6)>3?2:z<3?3:0):StageIndex==2?x<4?0:x>8?2:1:0;
-            var p=center+new Vector2((x-z)*s,(x+z-11)*h-tier*h);
-            var diamond=new[]{p+new Vector2(0,-h),p+new Vector2(s,0),p+new Vector2(0,h),p+new Vector2(-s,0)};
-            var color=(x+z)%2==0?new Color("f9df9d"):new Color("eaca81");
-            if(StageIndex==0&&x>3&&x<9&&z>3&&z<8)color=new Color("2d9caf");
-            if(StageIndex==3)color=tier==2?(z==5&&x is 3 or 6 or 9?new Color("e6e4cd"):new Color("787c89")):new Color("942c3c");
-            DrawColoredPolygon(diamond,color);DrawPolyline([diamond[0],diamond[1],diamond[2],diamond[3],diamond[0]],new Color("b39253"),1,true);
-            if(StageIndex!=3&&x%3==0&&z%3==0&&x>0&&z>0)
-            {DrawRect(new Rect2(p-new Vector2(.41f*s,1.35f*s),new Vector2(.82f*s,1.35f*s)),new Color("d1b879"));DrawRect(new Rect2(p-new Vector2(.53f*s,1.53f*s),new Vector2(1.06f*s,.3f*s)),new Color("fff0b6"));}
+            BlastStages.SunkenTemple=>"5 levels",
+            BlastStages.RockGarden=>"Walled garden",
+            BlastStages.UpAndDown=>"3 levels",
+            BlastStages.TopRules=>"Castle bridges",
+            BlastStages.BlizzardBattle=>"Wind & avalanches",
+            BlastStages.FieldOfGrass=>"Hidden bombs",
+            BlastStages.SeaSick=>"Pirate deck",
+            BlastStages.InTheGutter=>"Changing currents",
+            BlastStages.LostAtSea=>"Glass & beacon surges",
+            _=>"Reward pit"
+        };
+        switch(Layout.Id)
+        {
+            case BlastStages.InTheGutter: DrawGutter(area); break;
+            case BlastStages.BlizzardBattle: DrawBlizzard(area); break;
+            case BlastStages.RockGarden: DrawGarden(area); break;
+            case BlastStages.UpAndDown: DrawUpAndDown(area); break;
+            case BlastStages.GreedyTrap: DrawGreedyTrap(area); break;
+            case BlastStages.FieldOfGrass: DrawField(area); break;
+            case BlastStages.SeaSick: DrawSeaSick(area); break;
+            case BlastStages.LostAtSea: DrawObservationDeck(area); break;
+            default: DrawTerraces(area); break;
         }
-        string name=StageIndex==0?"Sunken Temple":StageIndex==1?"Rock Garden":StageIndex==2?"Up & Down":StageIndex==4?"Blizzard Battle":StageIndex==3?"Top Rules":StageIndex==6?"Field of Grass":StageIndex==8?"Sea Sick":StageIndex==7?"In the Gutter":StageIndex==9?"Lost at Sea":"Greedy Trap",detail=StageIndex==0?"4 levels":StageIndex==1?"Walled garden":StageIndex==2?"3 levels":StageIndex==4?"Wind & avalanches":StageIndex==3?"Castle bridges":StageIndex==6?"Hidden bombs":StageIndex==8?"Pirate deck":StageIndex==7?"Changing currents":StageIndex==9?"Glass & beacon surges":"Reward pit";
+        string name=Layout.Name;
         var at=new Vector2(20,Size.Y-14);
         DrawStringOutline(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,6,StudioTheme.Paper);DrawString(ArcadeTheme.Display,at,name,HorizontalAlignment.Left,-1,18,ink);
         float width=ArcadeTheme.Display.GetStringSize(name,HorizontalAlignment.Left,-1,18).X;
         DrawString(ArcadeTheme.Body,at+new Vector2(width+12,0),detail,HorizontalAlignment.Left,-1,15,new Color(ink,.75f));
     }
+    private void DrawTerraces(Rect2 area)
+    {
+        bool castle=Layout.Id==BlastStages.TopRules;
+        float span=Layout.Width+Layout.Height;
+        float scale=Math.Min(area.Size.X/span,area.Size.Y/(span*.41f+5));
+        float h=.41f*scale;
+        for(int z=0;z<Layout.Height;z++)for(int x=0;x<Layout.Width;x++)
+        {
+            var cell=Layout.At(x,z);
+            if(cell.IsElimination)continue;
+            float y=Layout.SurfaceAt(x+.5f,z+.5f);
+            var center=area.GetCenter()+new Vector2((x-z-(Layout.Width-Layout.Height)*.5f)*scale,
+                (x+z+1-span*.5f)*h+(2-y)*scale);
+            string color=castle ? cell.Kind==CellKind.Pillar?"68747e":cell.Below!=null?"dfb467":y>0?"e6e4cd":"942c3c" :
+                cell.Kind==CellKind.Ramp?"fff0b6":y==0?"907659":(x+z)%2==0?"f9df9d":"eaca81";
+            DrawColoredPolygon([center+new Vector2(0,-h),center+new Vector2(scale,0),
+                center+new Vector2(0,h),center+new Vector2(-scale,0)],new Color(color));
+        }
+    }
+
     private void DrawGutter(Rect2 area)
     {
-        var layout=BlastStages.Get(BlastStages.InTheGutter);
+        var layout=Layout;
         float scale=Math.Min(area.Size.X/22,area.Size.Y/15);
         var origin=area.GetCenter()-new Vector2(layout.Width*scale/2,layout.Height*scale*.3f);
         for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
@@ -58,7 +78,7 @@ public partial class StagePreview : Control
     }
     private void DrawField(Rect2 area)
     {
-        var layout=BlastStages.Get(BlastStages.FieldOfGrass);
+        var layout=Layout;
         float scale=Math.Min(area.Size.X/(layout.Width+1),area.Size.Y/(layout.Height*.6f+3));
         var origin=area.GetCenter()-new Vector2(layout.Width*scale/2,layout.Height*scale*.3f);
         for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
@@ -71,12 +91,12 @@ public partial class StagePreview : Control
     }
     private void DrawSeaSick(Rect2 area)
     {
-        var layout=BlastStages.Get(BlastStages.SeaSick);
-        float scale=Math.Min(area.Size.X/21,area.Size.Y/17);
-        Vector2 Point(float x,float z,float y=0)=>area.GetCenter()+new Vector2((x-9.5f)*scale,(z-9.5f)*scale*.6f-y*scale*.5f);
+        var layout=Layout;
+        float scale=Math.Min(area.Size.X/(layout.Width+2),area.Size.Y/(layout.Height*.6f+4));
+        Vector2 Point(float x,float z,float y=0)=>area.GetCenter()+new Vector2((x-layout.Width*.5f)*scale,(z-layout.Height*.5f)*scale*.6f-y*scale*.5f);
         for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
         {
-            var cell=layout.At(x,z);bool edge=x is 0 or 18||z is 0 or 18;
+            var cell=layout.At(x,z);bool edge=x==0||x==layout.Width-1||z==0||z==layout.Height-1;
             DrawRect(new Rect2(Point(x,z,cell.Tier),new(scale-.3f,scale*.6f-.3f)),edge?new Color("397367"):cell.Kind==CellKind.Ramp?new Color("d4ae73"):new Color((x+z)%3==0?"c99961":"b98450"));
             if(!edge&&cell.Kind==CellKind.Pillar)
                 DrawLine(Point(x+.5f,z+.5f),Point(x+.5f,z+.5f,x==9?5:1.7f),new Color("795235"),scale*.6f);
@@ -85,7 +105,7 @@ public partial class StagePreview : Control
 
     private void DrawObservationDeck(Rect2 area)
     {
-        var layout=BlastStages.Get(BlastStages.LostAtSea);
+        var layout=Layout;
         float scale=Math.Min(area.Size.X/22,area.Size.Y/16);
         var origin=area.GetCenter()-new Vector2(layout.Width*scale/2,layout.Height*scale*.3f);
         for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
@@ -98,8 +118,8 @@ public partial class StagePreview : Control
     }
     private void DrawGreedyTrap(Rect2 area)
     {
-        var layout=BlastStages.Get(BlastStages.GreedyTrap);
-        float scale=Math.Min(area.Size.X/20,area.Size.Y/15);
+        var layout=Layout;
+        float scale=Math.Min(area.Size.X/(layout.Width+1),area.Size.Y/(layout.Height*.6f+3));
         var origin=area.GetCenter()-new Vector2(layout.Width*scale/2,layout.Height*scale*.3f);
         for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
         {
@@ -111,7 +131,7 @@ public partial class StagePreview : Control
     }
     private void DrawUpAndDown(Rect2 area)
     {
-        var layout=BlastStages.Get(BlastStages.UpAndDown);
+        var layout=Layout;
         int crownStart=TempleStageView.UpAndDownCrownStart(layout);
         var tiles=new List<(int X,int Z,CellDef Cell)>();
         for(int z=0;z<layout.Height;z++)for(int x=0;x<layout.Width;x++)
@@ -141,20 +161,21 @@ public partial class StagePreview : Control
 
     private void DrawBlizzard(Rect2 area)
     {
-        float scale=Math.Min(area.Size.X/20,area.Size.Y/14);
-        Vector2 Point(float x,float z)=>area.GetCenter()+new Vector2((x-9.5f)*scale,(z-9.5f)*scale*.6f);
-        DrawRect(new Rect2(Point(0,0),new(19*scale,19*scale*.6f)),new Color("b9e6ed"));
-        DrawRect(new Rect2(Point(1,1),new(17*scale,17*scale*.6f)),new Color("68b7cd"));
-        var stage=BlastStages.Get(BlastStages.BlizzardBattle);
-        foreach(var (x,z) in Enumerable.Range(1,17).SelectMany(x=>Enumerable.Range(1,17).Select(z=>(x,z))).Where(c=>!stage.ClearCells.Contains(c)))
+        int size=Layout.Width;
+        float scale=Math.Min(area.Size.X/(size+1),area.Size.Y/(size*.6f+2));
+        Vector2 Point(float x,float z)=>area.GetCenter()+new Vector2((x-size*.5f)*scale,(z-size*.5f)*scale*.6f);
+        DrawRect(new Rect2(Point(0,0),new(size*scale,size*scale*.6f)),new Color("b9e6ed"));
+        DrawRect(new Rect2(Point(1,1),new((size-2)*scale,(size-2)*scale*.6f)),new Color("68b7cd"));
+        for(int x=1;x<size-1;x++)for(int z=1;z<size-1;z++)
         {
+            if(Layout.ClearCells.Contains((x,z)))continue;
             var p=Point(x+.5f,z+.5f);DrawColoredPolygon([p+new Vector2(-scale*.4f,0),p+new Vector2(scale*.4f,0),p+new Vector2(0,-scale)],new Color("777bce"));
         }
     }
 
     private void DrawGarden(Rect2 area)
     {
-        var stage=BlastStages.Get(BlastStages.RockGarden);
+        var stage=Layout;
         float scale=Math.Min(area.Size.X/(stage.Width+1),area.Size.Y/(stage.Height*.6f+3));
         Vector2 Project(float x,float z,float y=0)=>area.GetCenter()+new Vector2((x-stage.Width*.5f)*scale,(z-stage.Height*.5f)*scale*.6f-y*scale);
         for(int z=0;z<stage.Height;z++)for(int x=0;x<stage.Width;x++)

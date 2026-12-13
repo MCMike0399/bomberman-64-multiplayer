@@ -17,6 +17,7 @@ public sealed partial class BlastSession
 
     private void SendStage(ISessionContext context, string playerId)
     {
+        if (_roundNum == 0) return; // The opening roster is incomplete until bots take their seats.
         var w = _stage.Width;
         var h = _stage.Height;
         var flat = new object[w * h];

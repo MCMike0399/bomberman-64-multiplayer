@@ -63,7 +63,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         _bounds.RemoveAll(point=>!uniqueBounds.Add(point));
         if(_ship)
         {
-            _compositionBounds.AddRange([new(-1.65f,3.3f,1.2f),new(-1.65f,3.3f,17.8f),new(-1.9f,-2.1f,9.5f),new(25.5f,5.1f,9.5f),new(9.5f,-2.1f,19.10f)]);
+            _compositionBounds.AddRange([new(-1.65f,3.3f,1.2f),new(-1.65f,3.3f,depth-1.2f),new(-1.9f,-2.1f,depth*.5f),new(25.5f,5.1f,depth*.5f),new(9.5f,-2.1f,depth+.1f)]);
             // Fit the whole slow motion envelope once. Fitting only the level
             // deck let a real roll cross the HUD band after a 16:9 resize.
             // The camera remains fixed while the parent subsequently rocks.

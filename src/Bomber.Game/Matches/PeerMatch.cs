@@ -13,7 +13,8 @@ public sealed class PeerMatch : ISessionContext
     private readonly List<RealtimePlayer> _roster;
     private readonly HashSet<string> _disconnected = [];
     public PeerMatch(string lobbyId, IReadOnlyDictionary<string, string> settings, int seed,
-        IReadOnlyList<RealtimePlayer> players, IReadOnlyDictionary<string, int> appearances, Action<string?, string, object?> emit)
+        IReadOnlyList<RealtimePlayer> players, IReadOnlyDictionary<string, int> appearances, Action<string?, string, object?> emit,
+        IReadOnlyList<int>? reconnectingSlots = null)
     {
         LobbyId = lobbyId; Settings = settings; Random = new(seed); _roster = players.ToList(); _emit = emit;
         _game = new BlastSession(new(lobbyId, "blast-peer", settings, seed));
@@ -22,7 +23,7 @@ public sealed class PeerMatch : ISessionContext
             _game.OnPlayerJoined(this, p);
             _game.OnMessage(this, p, new("appearance", JsonSerializer.SerializeToElement(new { index = appearances.GetValueOrDefault(p.PlayerId, p.Slot) }), null, Now));
         }
-        State = LobbyState.Running; _game.OnMatchStarted(this);
+        State = LobbyState.Running; _game.StartMatch(this, reconnectingSlots ?? []);
     }
     public void Receive(string sender, JsonElement frame)
     {

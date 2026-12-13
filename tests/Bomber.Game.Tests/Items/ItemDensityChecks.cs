@@ -73,7 +73,7 @@ internal static class ItemDensityChecks
             for(int seed=0;seed<128;seed++)
             {
                 var match=new LocalMatch(new MatchOptions{Stage=id,HumanPlayers=8,BotPlayers=0,Seed=seed,Advanced=new(){DropPercent=percent}});
-                var session=Session(match);var stage=BlastStages.Get(id);
+                var session=Session(match);var stage=BlastStages.Get(id,8);
                 var grid=(SoftBlockGrid)typeof(BlastSession).GetField("_softBlocks",Private)!.GetValue(session)!;
                 var cells=new List<(int X,int Z)>();
                 for(int z=0;z<stage.Height;z++)for(int x=0;x<stage.Width;x++)if(grid.IsAlive(x,z))cells.Add((x,z));

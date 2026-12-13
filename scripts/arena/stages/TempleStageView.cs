@@ -290,7 +290,7 @@ public partial class TempleStageView : Node3D
 
     public float Surface(float x,float z,float y=float.PositiveInfinity) => Layout.SurfaceAt(x,z,y)*HeightScale;
     public CellKind AimCellKind(float x,float z) => Layout.At((int)MathF.Floor(x),(int)MathF.Floor(z)).Kind;
-    public float OverlaySurface(float x,float z)=>_field&&x>=5&&x<16&&z>=1&&z<Depth-1?1.02f:Surface(x,z);
+    public float OverlaySurface(float x,float z)=>_field&&x>=5&&x<Width-5&&z>=1&&z<Depth-1?1.02f:Surface(x,z);
     public float AimSurface(float x,float z) => AimCellKind(x,z) switch
     {
         CellKind.Water => _targetWater/HeightScale,
@@ -457,11 +457,13 @@ public partial class TempleStageView : Node3D
         // Its crown remains below the lowest playable court and slopes into the sea.
         var surface=new SurfaceTool();surface.Begin(Mesh.PrimitiveType.Triangles);
         const int segments=20;
+        int bank=0;
+        while(bank<Width/2 && !Layout.At(bank,Depth/2).IsPassable)bank++;
         Vector3 Point(int side,int step,float expansion,float y)
         {
             float t=(float)step/segments;
             float wobble=Mathf.Sin(step*2.13f+side*1.7f)*Mathf.Sin(t*Mathf.Pi)*.12f;
-            float left=1-expansion-wobble,right=Width-1+expansion+wobble;
+            float left=bank-expansion-wobble,right=Width-bank+expansion+wobble;
             float back=1-expansion-wobble,front=Depth-1+expansion+wobble;
             return side switch {0=>new(Mathf.Lerp(left,right,t),y,back),1=>new(right,y,Mathf.Lerp(back,front,t)),2=>new(Mathf.Lerp(right,left,t),y,front),_=>new(left,y,Mathf.Lerp(front,back,t))};
         }

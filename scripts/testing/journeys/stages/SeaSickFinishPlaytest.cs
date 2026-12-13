@@ -14,7 +14,7 @@ public partial class PlaytestDriver
 {
     private async Task SeaSickFinishTour()
     {
-        Event("sea-sick-colour-policy",new{ordinaryInputs=true,stateMutation=false,barrels="stock 48",combat="fresh seeded eight-player matches",roll="actual slow two-degree cycle"});
+        Event("sea-sick-colour-policy",new{ordinaryInputs=true,stateMutation=false,barrels="stock per lineup",combat="fresh seeded eight-player matches",roll="actual slow two-degree cycle"});
         if(_root.ActiveSession!=null){_root.Back();await Frames(3);}
         var quality=_root.Preferences.Graphics;var lighting=_root.Preferences.StageLighting;
         try
@@ -95,14 +95,14 @@ public partial class PlaytestDriver
         var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();
         var problems=AuditModelProblems(terrain,out int meshes,out int vertices);
         Check(problems.Count==0,$"finished ship has finite clockwise geometry: {string.Join("; ",problems.Take(3))}");
-        Check(AuditDescendants(LightingArena).Count(n=>n.HasMeta("sea_sick_barrel"))==48,"coloured review restores all stock barrels unchanged");
+        Check(AuditDescendants(LightingArena).Count(n=>n.HasMeta("sea_sick_barrel"))==28,"coloured review restores the compact deck barrels");
     }
 
     private void CheckShipBowHeel()
     {
         var terrain=AuditDescendants(LightingArena).OfType<TempleStageView>().Single();var camera=GetViewport().GetCamera3D()!;
         var viewport=GetViewport().GetVisibleRect().Size;
-        foreach(var p in new[]{new Vector3(25.3f,5.0f,9.5f),new Vector3(25.5f,5.1f,9.5f)})
+        foreach(var p in new[]{new Vector3(25.3f,5.0f,terrain.Depth/2f),new Vector3(25.5f,5.1f,terrain.Depth/2f)})
         {
             var screen=camera.UnprojectPosition(terrain.ToGlobal(p))/viewport;
             Check(screen.X>=.015f&&screen.X<=.985f&&screen.Y>=.13f&&screen.Y<=.90f,"bow stem and bowsprit heel remain framed: "+screen);
@@ -114,7 +114,7 @@ public partial class PlaytestDriver
         var arena=LightingArena;var camera=GetViewport().GetCamera3D()!;
         Event("ship-colour-pose",new{label,lighting=arena.TimeOfDay.ToString(),clock=arena.ShipMotionClock,rollDegrees=Mathf.Asin(arena.ShipRollSine)*180/Mathf.Pi,
             parent=arena.StageAssemblyTransform.ToString(),camera=camera.GetCameraTransform().ToString(),
-            near=arena.ScreenPoint(new System.Numerics.Vector3(9.5f,0,17.5f)).ToString()});
+            near=arena.ScreenPoint(new System.Numerics.Vector3(9.5f,0,BattleLayout.Height-1.5f)).ToString()});
     }
 
     private async Task SeaSickRollColour()

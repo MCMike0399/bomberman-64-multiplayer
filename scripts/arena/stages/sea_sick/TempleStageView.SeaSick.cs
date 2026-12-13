@@ -8,6 +8,7 @@ namespace BlastCircuit.Arena.Stages;
 public partial class TempleStageView
 {
     private const float ShipWaterline=-2.1f;
+    private Transform3D _shipHullInverse=Transform3D.Identity;
     private static readonly Dictionary<string,ArrayMesh> ShipMeshes=[];
 
     private void BuildSeaSick()
@@ -17,9 +18,22 @@ public partial class TempleStageView
         _barrelTimber=ShipPaint("a66f3f");
         var green=_art.Toy(new("356f63"),.65f);var gold=_art.Color(new("c7a15b"),.65f);
         var iron=_art.Color(new("424d53"),.85f);
+        // Fit the carved shell between the rail centers. Planks, steps and posts stay cell-sized.
+        int firstHullChild=GetChildCount();
         BuildShipHull(oak);
-        BuildShipPlanks(oak,pale);
         BuildShipFinish(oak,dark,gold);
+        if(Depth!=19)
+        {
+            float beam=(Depth-1)/18f;
+            var fit=new Transform3D(Basis.Identity.Scaled(new(1,1,beam)),new(0,0,.5f*(1-beam)));
+            _shipHullInverse=fit.AffineInverse();
+            for(int i=firstHullChild;i<GetChildCount();i++)
+            {
+                var child=GetChild<Node3D>(i);
+                child.Transform=fit*child.Transform;
+            }
+        }
+        BuildShipPlanks(oak,pale);
 
         // The collision grid owns the real decks and ramps. Individual broad
         // planks are quiet geometry with recessed joints, never a printed grid.
@@ -41,8 +55,8 @@ public partial class TempleStageView
             // The deck is a thin slab. Only the gallery's inner riser is tall;
             // the outer hull is shaped separately rather than a solid box tray.
             if(x is not (0 or 18))
-                Box(this,new(x+.5f,(y-.14f-.38f)/2,z==0?.775f:z==18?18.225f:z+.5f),new(.998f,y-.14f+.38f,z is 0 or 18?.45f:.998f),dark);
-            if(x is 0 or 18||z is 0 or 18)
+                Box(this,new(x+.5f,(y-.14f-.38f)/2,z==0?.775f:z==Depth-1?Depth-.775f:z+.5f),new(.998f,y-.14f+.38f,z==0||z==Depth-1?.45f:.998f),dark);
+            if(x is 0 or 18||z==0||z==Depth-1)
             {
                 bool side=x is 0 or 18;
                 Box(this,new(x+.5f,y+.20f,z+.5f),new(side?.22f:.99f,.40f,side?.99f:.22f),green,.025f).Name="Gunwale";
@@ -51,8 +65,9 @@ public partial class TempleStageView
                 ShipRope(new(x+(side?.5f:0),y+.55f,z+(side?0:.5f)),new(x+(side?.5f:1),y+.55f,z+(side?1:.5f)),.055f,gold);
             }
         }
-        foreach(var (x,z) in new[]{(9,8),(5,11),(13,11)})
+        for(int z=1;z<Depth-1;z++)for(int x=1;x<Width-1;x++)
         {
+            if(Layout.At(x,z).Kind!=CellKind.Pillar)continue;
             float height=Layout.At(x,z).ObstacleHeight!.Value*HeightScale;
             var post=new Node3D{Name=x==9?"MainMast":"ForwardPost"+x,Position=new(x+.5f,0,z+.5f)};AddChild(post);
             if(x==9)
@@ -93,10 +108,10 @@ public partial class TempleStageView
         {
             var eye=ShipLathe(this,new(x,.445f,.35f),[(0,.105f),(1.2f,.105f)],gold,"far-deadeye");
             eye.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
-            ShipRope(new(9.5f,IncludeScenery?12:6.9f,8.5f),new(x,1.65f,.35f),.075f,gold).Name=$"FarShroud{x}";
+            ShipRope(new(9.5f,IncludeScenery?12:6.9f,Depth/2f-1),new(x,1.65f,.35f),.075f,gold).Name=$"FarShroud{x}";
         }
-        ShipRope(new(9.5f,IncludeScenery?12:6.9f,8.5f),TubbyBowspritTip(),.075f,gold).Name="Forestay";
-        ShipRope(new(9.5f,IncludeScenery?12:6.9f,8.5f),new(-1.3f,3.2f,9.5f),.075f,gold).Name="Backstay";
+        ShipRope(new(9.5f,IncludeScenery?12:6.9f,Depth/2f-1),TubbyBowspritTip() with { Z=Depth/2f },.075f,gold).Name="Forestay";
+        ShipRope(new(9.5f,IncludeScenery?12:6.9f,Depth/2f-1),new(-1.3f,3.2f,Depth/2f),.075f,gold).Name="Backstay";
 
         if(IncludeScenery)
         {
@@ -107,8 +122,7 @@ public partial class TempleStageView
             AddChild(new MeshInstance3D{Name="Seabed",TopLevel=true,Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),
                 MaterialOverride=_art.Color(new("0f3a46"),.95f),Position=new(Width/2f,-4.5f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
             BuildShipSignalCoast();
-            var authored=BlastStages.Get(BlastStages.SeaSick);
-            if(Width==authored.Width&&Depth==authored.Height)BuildShipTraffic();
+            if(MatchesArenaFootprint())BuildShipTraffic();
         }
     }
 
@@ -117,7 +131,7 @@ public partial class TempleStageView
     public void FitSeaSickMiniature(float radius)
     {
         if(!_seaSick||IncludeScenery)return;
-        var disc=ShipLathe(this,new(12.2f,ShipWaterline,9.5f),[(-.06f,radius),(0,radius)],_art.Color(new("24586b"),.72f),"miniature-sea:"+radius);
+        var disc=ShipLathe(this,new(12.2f,ShipWaterline,Depth/2f),[(-.06f,radius),(0,radius)],_art.Color(new("24586b"),.72f),"miniature-sea:"+radius);
         disc.Name="SeaSickMiniatureSea";disc.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
     }
 
@@ -133,8 +147,8 @@ public partial class TempleStageView
             while(run<limit&&x+run<Width&&Layout.At(x+run,z).Tier==cell.Tier&&Layout.At(x+run,z).Kind!=CellKind.Ramp&&!InnerPost(x+run))run++;
             // The end planks enter the rail but stop short of its outer face.
             // At .40 / 18.60 the plank edge shared the timber bulwark's plane.
-            float zz=z==0?.725f:z==18?18.275f:z+.5f;
-            Box(this,new(x+run/2f,cell.Tier*HeightScale-.07f,zz),new(run-.015f,.14f,z is 0 or 18?.55f:.985f),
+            float zz=z==0?.725f:z==Depth-1?Depth-.725f:z+.5f;
+            Box(this,new(x+run/2f,cell.Tier*HeightScale-.07f,zz),new(run-.015f,.14f,z==0||z==Depth-1?.55f:.985f),
                 (x*7+z*13)%4==0?pale:oak,.014f).Name=$"DeckPlank{x}_{z}";
             foreach(float xx in new[]{x+.19f,x+run-.19f})foreach(float dz in new[]{-.25f,.25f})
                 pegs.Add(new Transform3D(Basis.Identity.Scaled(new(.18f,.025f,.18f)),new(xx,cell.Tier*HeightScale+.006f,zz+dz)));
@@ -158,7 +172,8 @@ public partial class TempleStageView
         bool qualityChanged=_graphicsRevision!=GraphicsQuality.Revision;
         if(qualityChanged&&_shipTraffic!=null)_shipTraffic.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;
         if(WeatherActive){_shipLifeClock+=delta;foreach(var motion in _shipLife)motion(_shipLifeClock);}
-        using Variant inverse=GlobalTransform.AffineInverse();
+        // Wake, plank seams and sail shadow share the original hull's coordinates.
+        using Variant inverse=_shipHullInverse*GlobalTransform.AffineInverse();
         float roll=-GlobalBasis.Z.Y;
         foreach(var paint in _shipMaterials){paint.SetShaderParameter(Uniform.ShipInverse,inverse);paint.SetShaderParameter(Uniform.ShipRoll,roll);}
         if(_shipLanternLight!=null)_shipLanternLight.Visible=GraphicsQuality.Current!=GraphicsPreset.Low;

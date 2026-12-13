@@ -42,7 +42,7 @@ public partial class ArcadeMenu
         var host=StudioTheme.Column(columns,14);host.CustomMinimumSize=new(400,0);
         Section(host,"Play with friends");
         Hint(host,"Pick the rules, share the code. Your room stays together between matches.",15);
-        _onlineStage=new StagePreview {CustomMinimumSize=new(400,150),StageIndex=_stage.Selected};host.AddChild(_onlineStage);
+        _onlineStage=new StagePreview {CustomMinimumSize=new(400,150),Layout=NewRoomLayout()};host.AddChild(_onlineStage);
         StudioTheme.Button(host,"Room settings",()=>Navigation?.Invoke("HostSetup")).Name="RoomSettings";
         host.AddChild(new ArcadeRuleDial {Name="PrivateHosting",Caption="Private hosting",ValueWidth=180,
             ReadValue=()=>new[]{"Automatic","Server only","Player hosted"}[_hostingPreference],
@@ -188,6 +188,7 @@ public partial class ArcadeMenu
         if(_party is not {} data)return;
         var lobby=JsonSerializer.SerializeToElement(new {state="open",players=data.GetProperty("players")});
         ShowLobby(lobby,_roomCode,"Connected");
+        if(_screen=="Setup" && _hostBotBox.Visible)UpdateStageDescription();
     }
 
     private void ApplyParty()

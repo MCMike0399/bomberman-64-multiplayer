@@ -48,14 +48,17 @@ internal static class PartySessionChecks
         Tick(180); Check(Last("party.status").GetProperty("phase").GetString()=="lobby","results return to lobby");
         int frames=c.Messages.Count(m=>m.Type=="state");Tick(180);
         Check(frames==c.Messages.Count(m=>m.Type=="state"),"lobby does not replay automatically");
+        Check(Last("stage").GetProperty("width").GetInt32()==19,"two humans and one CPU use the small garden");
+        Send(host,"party.settings",new Dictionary<string,string>{{"bots","3"}});
         Send(host,"party.start",new {});Tick(4);
+        Check(Last("stage").GetProperty("width").GetInt32()==23,"a fifth occupied seat expands the rematch garden");
         Check(Last("party.status").GetProperty("match").GetInt32()==match+1,"same room supports leader rematch");
         Check(Last("state").GetProperty("players").EnumerateArray().All(p=>p.GetProperty("wins").GetInt32()==0),"rematch clears scores");
         c.Connected.Remove("host");game.OnPlayerConnectionChanged(c,host,false);
         Check(Last("party.status").GetProperty("leaderId").GetString()=="peer","disconnect transfers leadership");
         c.Connected.Add("host");game.OnPlayerConnectionChanged(c,host,true);
         Check(Last("party.status").GetProperty("leaderId").GetString()=="peer","reconnect preserves elected leader");
-        Console.WriteLine("PASS 18 persistent party authority checks");return 18;
+        Console.WriteLine("PASS 20 persistent party authority checks");return 20;
         void Tick(int ticks){for(int i=0;i<ticks;i++){c.Tick++;game.OnTick(c);}}
         void Send(RealtimePlayer p,string type,object data)=>game.OnMessage(c,p,new(type,JsonSerializer.SerializeToElement(data),null,c.Now));
         JsonElement Last(string type)=>c.Messages.Last(m=>m.Type==type).Data;
