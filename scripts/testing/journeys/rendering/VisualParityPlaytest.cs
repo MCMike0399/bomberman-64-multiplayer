@@ -44,6 +44,8 @@ public partial class PlaytestDriver
             if(!inputsOnly){await WindowMode(Window.ModeEnum.Windowed,"visual fixture owns a windowed QA surface");await ResizeWindow(new(1280,800));}
             foreach(var view in previousViews.Keys)view.RenderTargetUpdateMode=SubViewport.UpdateMode.Disabled;
             _root.SetProcess(false);existingArena.Visible=false;
+            // The fixture renders a match while the real session is suspended.
+            GraphicsQuality.SetGameplayActive(true);
             GraphicsQuality.Apply(GraphicsPreset.High,GetViewport());
             foreach(string trial in new[]{"warmup","base-a","base-b","dof-off","reflection-off"})
                 await Trial(trial);
@@ -52,6 +54,7 @@ public partial class PlaytestDriver
         {
             existingArena.Visible=arenaVisible;_root.SetProcess(priorRootProcess);
             foreach(var (view,mode) in previousViews)if(GodotObject.IsInstanceValid(view))view.RenderTargetUpdateMode=mode;
+            GraphicsQuality.SetGameplayActive(_root.ScreenName=="Match");
             GraphicsQuality.Apply(original,GetViewport());
             if(errorThreads is not null){ErrorThreadRecorder.Phase="fixture-exit";errorThreads.Write(Path.Combine(_output,"error-threads.json"));}
         }
@@ -160,8 +163,8 @@ public partial class PlaytestDriver
                     viewport=new{size=new[]{viewport.Size.X,viewport.Size.Y},msaa=viewport.Msaa3D.ToString(),viewport.UseTaa,viewport.UseDebanding,
                         viewport.UseHdr2D,aa=viewport.ScreenSpaceAA.ToString(),viewport.Scaling3DScale,scaling=viewport.Scaling3DMode.ToString(),viewport.TransparentBg},
                     policy=new{preset=GraphicsQuality.Current.ToString(),GraphicsQuality.ShaderDetail,GraphicsQuality.ShaderPremium,
-                        shadowAtlas=4096,shadowFilter="SoftMedium",ssao="Medium/half",ssil="Low/half",dof="Low/Circle/jitter-flag-on",
-                        source="Unmodified GraphicsQuality.Apply(High) called before this recipe; global settings have no stock getters"},
+                        shadowAtlas=4096,shadowFilter="SoftMedium",ssao="Low/half",ssil="VeryLow/half",glowUpscale="Bilinear",dof="Low/Circle/jitter-flag-on",
+                        source="High gameplay filters applied before this recipe. Global settings have no stock getters."},
                     environmentAndCameraStorage=new{inventoryIdentitySha256=assetsSha256}};
                 string settingsSha256=VisualDescriptionHash(settingsDescription);
                 var conditions=new{sceneId=stage=="up-and-down"?"full-up-down-high-v2":$"full-{stage}-high-v2",assetsSha256,stateId=VisualDescriptionHash(new{authority=match.StateMessage,inventoryIdentitySha256=assetsSha256}),

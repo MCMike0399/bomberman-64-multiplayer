@@ -120,7 +120,7 @@ public partial class TempleStageView
             _water=new MeshInstance3D{Name="ShipOcean",TopLevel=true,Mesh=PrimitiveTemplates.Get("PlaneMesh",("size",new Vector2(160,160)),("subdivide_width",180),("subdivide_depth",180)),
                 MaterialOverride=new ShaderMaterial{Shader=ArtMaterials.SeaWaterShaderFor(GraphicsQuality.Current),RenderPriority=-16},Position=new(Width/2f,ShipWaterline,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
             AddChild(new MeshInstance3D{Name="Seabed",TopLevel=true,Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),
-                MaterialOverride=_art.Color(new("0f3a46"),.95f),Position=new(Width/2f,-4.5f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
+                MaterialOverride=HiddenSeabed(new("0f3a46"),.95f),Position=new(Width/2f,-4.5f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
             BuildShipSignalCoast();
             if(MatchesArenaFootprint())BuildShipTraffic();
         }

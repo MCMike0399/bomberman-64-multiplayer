@@ -74,6 +74,7 @@ public partial class GameRoot : Node3D
         {
             if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
             _screenName=value;
+            GraphicsQuality.SetGameplayActive(value=="Match");
             if (EditingChat && !ChatAvailable) CloseChat(restore: false);
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
             _arena?.SetBattleActive(value=="Match",value==FreeCameraScreen&&_session is NetworkSession);
