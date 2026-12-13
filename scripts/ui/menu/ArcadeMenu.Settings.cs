@@ -131,14 +131,16 @@ public partial class ArcadeMenu
         HighlightSlider(_frameCap,_frameCapLabel);
         _frameCap.ValueChanged+=_=>{_frameCapLabel.Text=FrameCapText(FrameCap);SettingsChanged?.Invoke();};
         updates.AddChild(new Control {CustomMinimumSize=new(0,4)});
-        SettingsHeading(updates,"Game updates",(icon,at)=>
+        var updater=updates;
+        if(OS.HasFeature("ios")){updater=StudioTheme.Column(updates,4);updater.Visible=false;}
+        SettingsHeading(updater,"Game updates",(icon,at)=>
         {
             icon.DrawArc(at,9,-1.5f*Mathf.Pi,.15f,28,StudioTheme.Butter,2.5f,true);
             icon.DrawPolyline([at+new Vector2(4,-2),at+new Vector2(9,3),at+new Vector2(13,-3)],StudioTheme.Butter,2.5f,true);
         });
-        _automaticUpdates=new ArcadeToggle {Name="AutomaticUpdates",Text="Check automatically",CustomMinimumSize=new(0,56),ButtonPressed=true};updates.AddChild(_automaticUpdates);
+        _automaticUpdates=new ArcadeToggle {Name="AutomaticUpdates",Text="Check automatically",CustomMinimumSize=new(0,56),ButtonPressed=true};updater.AddChild(_automaticUpdates);
         _automaticUpdates.Toggled+=_=>SettingsChanged?.Invoke();
-        _settingsUpdates=BuildUpdateControls(updates,"");
+        _settingsUpdates=BuildUpdateControls(updater,"");
         var back=StudioTheme.Button(box,"Back",()=>BackRequested?.Invoke());back.Name="SettingsBack";back.CustomMinimumSize=new(220,52);back.SizeFlagsHorizontal=SizeFlags.ShrinkEnd;
         RegisterNavigation("Settings",[],[back],Choices(player),Choices(updates));
     }
@@ -201,6 +203,7 @@ public partial class ArcadeMenu
         var exits=StudioTheme.Row(box,12);
         _pauseLeave=StudioTheme.Button(exits,"Leave game",()=>LeaveRequested?.Invoke());_pauseLeave.Name="LeaveGame";_pauseLeave.SizeFlagsHorizontal=SizeFlags.ExpandFill;
         var quit=StudioTheme.Quiet(StudioTheme.Button(exits,"Quit to desktop",()=>Navigation?.Invoke("Quit")));quit.Name="PauseQuit";quit.SizeFlagsHorizontal=SizeFlags.ExpandFill;
+        quit.Visible=!OS.HasFeature("ios");
         var help=HintLine(box,()=>"");help.Name="PauseHelp";
         Control[] column=[resume,_pauseFreeCamera,_retryLesson,settings];
         RegisterNavigation("Pause",[],[_pauseLeave,quit],column);

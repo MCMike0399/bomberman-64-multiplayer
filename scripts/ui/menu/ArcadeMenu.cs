@@ -185,7 +185,7 @@ public partial class ArcadeMenu : Control
     private VBoxContainer _results=null!;
     public override void _Process(double delta)
     {
-        if (Visible) _menuFooter.Visible = _screen != "Forge" && !ExternalTextFocused;
+        if (Visible) _menuFooter.Visible = _screen != "Forge" && !ExternalTextFocused && !ControllerHub.Current.TouchMode;
         if(_screen=="Results"&&_standingsBoard.IsVisibleInTree())FitStandings();
         if(_screen is "Setup" or "Teams" or "Advanced" or "Pause" or "Results")UpdateHints();
     }

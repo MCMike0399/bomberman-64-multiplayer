@@ -512,6 +512,11 @@ On iPhone and iPad, menu taps use Godot mouse emulation. Gameplay ignores
 those mouse bindings so the left stick cannot plant a bomb. The first local
 seat shares touch and controller input. Press Bomb, Carry, Remote or Stop
 with a second finger. Lifting ends the hold and focus loss clears all fingers.
+The HUD anchors the player groups to the outer safe edges, leaving the timer
+centered. The same inset governs the touch stick and buttons on both devices.
+An attached hardware keyboard uses the desktop mappings for both seats.
+A key press hides the touch pad, and touching the playfield restores it.
+Removing the keyboard clears held keys and restores touch controls.
 The system controls window size. Use Settings to change quality or the 60 FPS cap.
 
 **Graphics** selects Low, Medium (desktop default) or High (iOS default) and saves `video/graphicsPreset`.

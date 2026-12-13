@@ -53,6 +53,7 @@ public partial class ArcadeMenu
         StudioTheme.Text(badge,"NEW",13,StudioTheme.Ink).MouseFilter=MouseFilterEnum.Ignore;
         _updateBadge=badge;
         var quit=StudioTheme.Quiet(StudioTheme.Button(screen,"Quit",()=>Navigation?.Invoke("Quit")));quit.Name="OpenQuit";quit.Position=new(1215,62);quit.Size=new(140,48);
+        if(OS.HasFeature("ios"))quit.Visible=updates.Visible=false;
         RegisterNavigation("Modes",[quit],[practice,controls,settings,updates],[local,online,tutorial,forge]);
     }
 

@@ -9,14 +9,27 @@ public partial class TouchControls : Control
 {
     private readonly TouchPad _pad = ControllerHub.Current.Touch;
     private static readonly ActionButton[] Buttons = Enum.GetValues<ActionButton>();
-    private Vector2 Center(ActionButton button) => button switch
+    private float _sideInset;
+    public void SetInset(float inset)
     {
-        ActionButton.Move => new(224,Size.Y-242),
-        ActionButton.Bomb => new(Size.X-183,Size.Y-183),
-        ActionButton.Carry => new(Size.X-319,Size.Y-191),
-        ActionButton.Remote => new(Size.X-190,Size.Y-313),
-        _ => new(Size.X-310,Size.Y-310)
-    };
+        _sideInset=inset;
+        Reset();
+    }
+
+    private Vector2 Center(ActionButton button)
+    {
+        float left=_sideInset+Radius(ActionButton.Move);
+        float right=Size.X-_sideInset-Radius(ActionButton.Bomb);
+        float pitch=Radius(ActionButton.Bomb)*2;
+        return button switch
+        {
+            ActionButton.Move => new(left,Size.Y-242),
+            ActionButton.Bomb => new(right,Size.Y-183),
+            ActionButton.Carry => new(right-pitch,Size.Y-191),
+            ActionButton.Remote => new(right-7,Size.Y-313),
+            _ => new(right-pitch+9,Size.Y-310)
+        };
+    }
     private static float Radius(ActionButton button) => button switch
     {
         ActionButton.Move => 110, ActionButton.Bomb => 68, _ => 54
@@ -26,9 +39,12 @@ public partial class TouchControls : Control
     {
         MouseFilter=MouseFilterEnum.Ignore;
         SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        ControllerHub.Current.PromptChanged+=Reset;
         Resized+=Reset;
         VisibilityChanged+=Reset;
     }
+
+    public override void _ExitTree()=>ControllerHub.Current.PromptChanged-=Reset;
 
     private void Reset()
     {
@@ -40,6 +56,8 @@ public partial class TouchControls : Control
     {
         if(!IsVisibleInTree() || !ControllerHub.Current.HasApplicationFocus)return;
         if(input is not (InputEventScreenTouch or InputEventScreenDrag))return;
+        if(input is InputEventScreenTouch {Pressed:true,Canceled:false})ControllerHub.Current.UseTouch(true);
+        if(!ControllerHub.Current.TouchMode)return;
         var local=MakeInputLocal(input);
         System.Numerics.Vector2 Stick(Vector2 position)
         {
@@ -62,6 +80,7 @@ public partial class TouchControls : Control
 
     public override void _Draw()
     {
+        if(!ControllerHub.Current.TouchMode)return;
         foreach(var button in Buttons)
         {
             var at=Center(button);

@@ -37,6 +37,7 @@ public partial class GameRoot : Node3D
     private double _elapsed,_smokeDuration=8;
     private ulong _sampleStart;
     private int _sampleFrames;
+    private bool _smokeMoved,_smokeBomb;
     private SessionSettings _lastSettings=new();
     private int _lastHumans=1;
     private int[]? _lastAppearances;
@@ -228,7 +229,7 @@ public partial class GameRoot : Node3D
         else if(args.Contains("--smoke-online")){_capture="online";_ = StartOnlineAsync(new Uri("http://127.0.0.1:18496"),"Player",new SessionSettings(Bots:7),NetworkMode.CreatePrivate);}
         else if(_smoke)
         {
-            var settings=new SessionSettings();
+            var settings=new SessionSettings(Bots:args.Contains("--smoke-eight")?7:3);
             if(args.Contains("--smoke-tier")){settings=settings with { Stage="up-and-down"};_capture="tiers";}
             StartLocal(settings);
         }
@@ -525,6 +526,7 @@ public partial class GameRoot : Node3D
                 {
                     double seconds=(Time.GetTicksUsec()-_sampleStart)/1_000_000d;
                     int frames=Engine.GetFramesDrawn()-_sampleFrames;
+                    if(OS.HasFeature("ios"))GD.Print($"MOBILE_INPUT keyboard={DisplayServer.HasHardwareKeyboard()} touch={ControllerHub.Current.TouchMode} movedWithoutTouch={_smokeMoved} bombWithoutTouch={_smokeBomb}");
                     GD.Print($"BATTLE_SAMPLE frames={frames} seconds={seconds:F3} cap={Engine.MaxFps} render={DisplayModeController.Current.RenderSize} {SmokeSettings()}");
                 }
                 bool captured=true;
@@ -562,6 +564,11 @@ public partial class GameRoot : Node3D
             var publication=_fixtureInputPublication.Capture(session,i);
             if (session is NetworkSession && publication.Generation != _networkGeneration) continue;
             var input=_injected.TryGetValue(i,out var injected)?injected():WithPointer(PlayerControls.Read(i,session.LocalPlayerCount,SupportsLatchedBombCarry),i,playerId,(float)delta);
+            if(_smoke&&i==0&&OS.HasFeature("ios")&&!ControllerHub.Current.TouchMode)
+            {
+                _smokeMoved|=input.X!=0||input.Z!=0;
+                _smokeBomb|=input.A;
+            }
             _fixtureInputPublication.PublishFrame(publication,input);
             if(playerId!=null)_arena.SetLocalInput(playerId,input);
             if (previewSession is not null)
