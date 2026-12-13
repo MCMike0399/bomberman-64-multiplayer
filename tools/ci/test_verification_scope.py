@@ -7,6 +7,8 @@ import tempfile
 import unittest
 from unittest.mock import patch
 import json
+import contextlib
+import io
 
 from verification_scope import main, divemac_ready, tour_slot_available, verification_plan
 
@@ -25,6 +27,29 @@ class DiveMacRoutingTests(unittest.TestCase):
                 self.assertEqual(layout, values['mac-layout'])
                 self.assertEqual(count, len(json.loads(values['mac-parts'])))
                 self.assertEqual(str(ready).lower(), values['divemac-tour'])
+
+    def test_superseded_run_cannot_reserve_its_replacements_guest(self):
+        env = dict(GITHUB_EVENT_NAME='pull_request', GITHUB_REF='refs/pull/239/merge', DRAFT_PR='false',
+                   PR_BASE='main', PR_HEAD='a' * 40, PR_REPOSITORY='owner/game', GITHUB_REPOSITORY='owner/game',
+                   GITHUB_RUN_ID='49043068892', GITHUB_RUN_ATTEMPT='1', DIVEMAC_PR_TOUR='auto',
+                   DIVEMAC_TOUR_READY_AT='1797119945')
+        prior = dict(id=49041166790, run_attempt=1, event='pull_request', head_sha='b' * 40)
+        for number, eligible in ((239, True), (238, False)):
+            row = dict(prior, pull_requests=[{'number': number}])
+            with (self.subTest(number=number), patch('subprocess.check_output', return_value=json.dumps(
+                    {'total_count': 1, 'workflow_runs': [row]}))):
+                self.assertEqual(tour_slot_available(env, 1797119952), eligible)
+
+    def test_routing_failure_identifies_the_api_stage_without_exposing_payloads(self):
+        env = dict(GITHUB_EVENT_NAME='pull_request', DRAFT_PR='false', PR_BASE='main', PR_HEAD='a' * 40,
+                   PR_REPOSITORY='owner/game', GITHUB_REPOSITORY='owner/game', GITHUB_RUN_ID='123',
+                   GITHUB_RUN_ATTEMPT='1', DIVEMAC_PR_TOUR='auto', DIVEMAC_TOUR_READY_AT='1797119945')
+        with (patch('subprocess.check_output', side_effect=subprocess.TimeoutExpired('private-data', 5)),
+              contextlib.redirect_stdout(io.StringIO()) as log):
+            self.assertFalse(tour_slot_available(env, 1797119952))
+        self.assertIn('queued', log.getvalue())
+        self.assertIn('TimeoutExpired', log.getvalue())
+        self.assertNotIn('private-data', log.getvalue())
 
     def test_only_an_available_slot_can_route_the_exact_pilot_or_oldest_ready_run(self):
         now = 1796080000

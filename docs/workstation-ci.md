@@ -100,8 +100,11 @@ After a successful pilot, `auto` on both sides admits an eligible ready PR.
 A stale heartbeat, earlier active first-attempt PR in automatic mode, active
 main release or unavailable routing API selects hosted at scope time. PR retries
 always use hosted macOS. They cannot claim the guest even when GitHub keeps a
-[retry listed as queued](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46917239048). Main jobs have priority
-when the controller selects work. An assigned tour runs to completion on its
+[retry listed as queued](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/46917239048).
+A superseded head of the same PR cannot hold the slot after a push. Look for
+`Mac tours:` in the Verification scope log to see the selected route, a
+competing run ID or the failed queue lookup. Main jobs have priority when
+the controller selects work. An assigned tour runs to completion on its
 single guest. A release arriving during that tour sees the withdrawn heartbeat
 and can use hosted macOS. GitHub cannot retarget a job already queued for a
 particular label. If the host disappears after selection, rerun the affected
