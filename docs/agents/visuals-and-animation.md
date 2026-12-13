@@ -446,9 +446,11 @@ Godot documents [transparent depth drawing](https://docs.godotengine.org/en/stab
 Preserve that rationale when refactoring.
 
 Sunken Temple, Up & Down, Sea Sick, Greedy Trap and In the Gutter use
-`ArtMaterials.HiddenSeabed` for the deep floor masked by open water. Keep its
+`TempleStageView.HiddenSeabed` for the deep floor masked by open water. Keep its
 geometry, color, roughness and lighting for depth of field, shoreline depth,
-indirect light and antialiased edges. Only that floor skips receiving shadows.
+indirect light and antialiased edges. Only that floor skips receiving shadows
+in battle. Free Camera can drop below a flood, so it restores floor shadows
+until the battle camera takes over.
 The water, islands, decks and shallows still receive them. Lost at Sea exposes
 its floor through the glass and keeps the regular shadowed material. When
 changing this boundary, compare both lineups in High, including Night, flood

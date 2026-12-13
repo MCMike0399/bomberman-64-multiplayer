@@ -25,7 +25,7 @@ public partial class TempleStageView
         quay.SetShaderParameter("mortar_color",new Color("737768"));
         quay.SetShaderParameter("water_height",GreedyMoatHeight);
         var paving=_art.GardenSurface();paving.SetShaderParameter("stone_color",new Color("b6b8a2"));
-        var bed=ArtMaterials.HiddenSeabed(new("424c65"),.94f);
+        var bed=HiddenSeabed(new("424c65"),.94f);
         _greedyExteriorMaterials.AddRange([quay,paving]);
         var coping=_art.Color(new("e3d6b8"),.9f);
         var slate=_art.Color(new("435779"),.82f);

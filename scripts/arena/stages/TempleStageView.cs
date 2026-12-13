@@ -387,7 +387,7 @@ public partial class TempleStageView : Node3D
             :WaterGrid();
         _water=new MeshInstance3D {Mesh=waterMesh,MaterialOverride=_art.Water(),Position=new Vector3(Width/2f,-.53f,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off};AddChild(_water);
         var seabed=Layout.Id is BlastStages.SunkenTemple or BlastStages.UpAndDown
-            ?ArtMaterials.HiddenSeabed(new("0f3a46"),.95f):_art.Color(new("0f3a46"),.95f);
+            ?HiddenSeabed(new("0f3a46"),.95f):_art.Color(new("0f3a46"),.95f);
         AddChild(new MeshInstance3D {Name="Seabed",Mesh=PrimitiveTemplates.Get("BoxMesh",("size",new Vector3(160,.05f,160))),MaterialOverride=seabed,
             Position=new Vector3(Width/2f,SeabedHeight,Depth/2f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
         if(Layout.Id==BlastStages.UpAndDown&&cells.Cast<CellDef>().Any(c=>c.Below!=null)){BuildUpAndDown();return;}
@@ -540,5 +540,17 @@ public partial class TempleStageView : Node3D
         Box(root,new(0,.39f,.383f),new(.41f,.39f,.025f),dark,.04f);
         var inset=Box(root,new(0,.39f,.407f),new(.23f,.23f,.028f),edge,.025f);inset.RotationDegrees=new(0,0,45);
         return root;
+    }
+
+    private StandardMaterial3D? _hiddenSeabed;
+
+    // The deep floor supplies depth and indirect color. Open water masks its
+    // shadows in battle, but Free Camera can dive below the rising water.
+    private StandardMaterial3D HiddenSeabed(Color color,float roughness) =>
+        _hiddenSeabed=new StandardMaterial3D {AlbedoColor=color,Roughness=roughness,DisableReceiveShadows=true};
+
+    internal void SetFreeCameraActive(bool active)
+    {
+        if(_hiddenSeabed!=null)_hiddenSeabed.DisableReceiveShadows=!active;
     }
 }
