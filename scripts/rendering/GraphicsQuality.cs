@@ -56,25 +56,24 @@ public static class GraphicsQuality
         RenderingServer.CameraAttributesSetDofBlurBokehShape(RenderingServer.DofBokehShape.Circle);
     }
 
-    // These filters are renderer-wide. Only the live game may select the Night
-    // profile, so a preview or a secondary viewport cannot change another scene.
-    private static bool _nightTemple;
-    internal static void SetNightTemple(bool active)
+    // These filters are renderer-wide. Only the main screen transition selects
+    // gameplay filtering so menus and secondary viewports cannot enable it.
+    private static bool _gameplayActive;
+    internal static void SetGameplayActive(bool active)
     {
-        if(_nightTemple==active)return;
-        _nightTemple=active;
-        ApplyLightingFilters();
+        if(_gameplayActive==active)return;
+        _gameplayActive=active;
+        if(Current==GraphicsPreset.High)ApplyLightingFilters();
     }
 
     private static void ApplyLightingFilters()
     {
-        bool high=Current==GraphicsPreset.High;
-        bool night=high&&_nightTemple;
-        RenderingServer.EnvironmentSetSsaoQuality(high&&!night
+        bool highGameplay=Current==GraphicsPreset.High&&_gameplayActive;
+        RenderingServer.EnvironmentSetSsaoQuality(Current==GraphicsPreset.High&&!_gameplayActive
             ?RenderingServer.EnvironmentSsaoQuality.Medium:RenderingServer.EnvironmentSsaoQuality.Low,true,.5f,2,50,300);
-        RenderingServer.EnvironmentSetSsilQuality(night
+        RenderingServer.EnvironmentSetSsilQuality(highGameplay
             ?RenderingServer.EnvironmentSsilQuality.VeryLow:RenderingServer.EnvironmentSsilQuality.Low,true,.5f,2,50,300);
-        RenderingServer.EnvironmentGlowSetUseBicubicUpscale(!night&&
+        RenderingServer.EnvironmentGlowSetUseBicubicUpscale(!highGameplay&&
             ProjectSettings.GetSettingWithOverride("rendering/environment/glow/upscale_mode").AsInt32()!=0);
     }
 
