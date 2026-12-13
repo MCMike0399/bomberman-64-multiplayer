@@ -160,7 +160,9 @@ public partial class ControllerHub : Node
     }
     public void BeginMatch(int humanCount)
     {
-        RefreshDevices();Bindings=new(humanCount,_devices.Where(d=>d.Mapped).Select(d=>d.Device).ToArray(),TouchMode);_inMatch=true;MenuNavigationEnabled=false;RearmControls();
+        // A multi-seat iOS start already refreshed and validated this exact device list.
+        if(!OS.HasFeature("ios")||humanCount==1)RefreshDevices();
+        Bindings=new(humanCount,_devices.Where(d=>d.Mapped).Select(d=>d.Device).ToArray(),TouchMode);_inMatch=true;MenuNavigationEnabled=false;RearmControls();
     }
     private readonly HashSet<Key> _heldTextKeys = [];
     public void IgnoreHeldMovementKeys()
@@ -216,11 +218,13 @@ public partial class ControllerHub : Node
     private void OnConnection(long id,bool connected)=>RefreshDevices();
     public void RefreshDevices()
     {
+        bool keyboardChanged=false;
         if(OS.HasFeature("ios"))
         {
             bool attached=DisplayServer.HasHardwareKeyboard();
             if(attached!=_hardwareKeyboard)
             {
+                keyboardChanged=true;
                 _hardwareKeyboard=attached;
                 _mobileKeys.Clear();
                 RearmControls();
@@ -231,7 +235,11 @@ public partial class ControllerHub : Node
             ??Input.GetConnectedJoypads().Select(DescribeGodotDevice).ToList();
         if(_testDevices==null&&_native!=null)
             next.AddRange(_native.Devices.Select(d=>new ControllerDevice(new(NativeId(d.Id),d.Guid,d.Name),ControllerFamily.Nintendo,true,"USB")));
-        if(_devices.SequenceEqual(next))return;
+        if(_devices.SequenceEqual(next))
+        {
+            if(keyboardChanged)DevicesChanged?.Invoke();
+            return;
+        }
         foreach(var previous in _devices.Where(d=>d.Mapped&&!next.Contains(d)))
             _menuSticks.Remove(previous.Device.RuntimeId);
         var oldIds=_devices.Select(d=>d.Device.RuntimeId).ToHashSet();

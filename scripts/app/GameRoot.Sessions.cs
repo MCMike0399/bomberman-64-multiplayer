@@ -36,7 +36,7 @@ public partial class GameRoot
             _router.Open("Online",replace:true);ShowPage("Online",restoreFocus:true,back:false);return;
         }
         int humans=_menu.HumanCount;
-        if(humans>LocalControllerLayout.Capacity(ControllerHub.Current.PlayableCount,ControllerHub.Current.TouchMode))
+        if(!OS.HasFeature("ios")&&humans>LocalControllerLayout.Capacity(ControllerHub.Current.PlayableCount))
         {_menu.Notice($"Connect more gamepads for {humans} human players.");return;}
         var settings = _menu.Settings;
         if (!settings.Teams.HasOpponents(Enumerable.Range(0, humans), settings.Bots))
@@ -47,6 +47,16 @@ public partial class GameRoot
     public void StartLocal(SessionSettings settings,int humans=1,bool practice=false,IReadOnlyList<int>? playerAppearances=null,int? seed=null)
     {
         if(_connecting)return;
+        if(OS.HasFeature("ios")&&humans>1)
+        {
+            var hub=ControllerHub.Current;
+            hub.RefreshDevices();
+            if(humans>LocalControllerLayout.Capacity(hub.PlayableCount,hub.TouchMode))
+            {
+                _menu.Notice("Connect a keyboard or more gamepads for this lineup.");
+                return;
+            }
+        }
         try
         {
             // Ordinary starts/replays choose a fresh layout; QA can explicitly reproduce a seed.

@@ -67,6 +67,7 @@ public partial class RosterSelection : VBoxContainer
         var footer=StudioTheme.Row(this,20);_notice=StudioTheme.Text(footer,"",16,StudioTheme.CreamSoft);_notice.SizeFlagsHorizontal=SizeFlags.ExpandFill;_notice.AutowrapMode=TextServer.AutowrapMode.WordSmart;_notice.CustomMinimumSize=new(760,44);_notice.VerticalAlignment=VerticalAlignment.Center;
         var next=StudioTheme.Button(footer,"Continue to rules",()=>
         {
+            ControllerHub.Current.RefreshDevices();
             _error=Roster.ValidationError(ControllerHub.Current.PlayableCount,ControllerHub.Current.TouchMode);
             if(_error!=null){UpdateHint();return;}
             ContinueRequested?.Invoke();
