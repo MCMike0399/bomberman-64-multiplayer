@@ -2,6 +2,7 @@ using Godot;
 using BlastCircuit.Rendering;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
+using Bomber.Game.Simulation.Stages;
 using Bomber.Game.Online;
 using Bomber.Game.Tutorial;
 namespace BlastCircuit.UI.Menu;
@@ -52,6 +53,7 @@ public partial class ArcadeMenu
         StudioTheme.Text(badge,"NEW",13,StudioTheme.Ink).MouseFilter=MouseFilterEnum.Ignore;
         _updateBadge=badge;
         var quit=StudioTheme.Quiet(StudioTheme.Button(screen,"Quit",()=>Navigation?.Invoke("Quit")));quit.Name="OpenQuit";quit.Position=new(1215,62);quit.Size=new(140,48);
+        if(OS.HasFeature("ios"))quit.Visible=updates.Visible=false;
         RegisterNavigation("Modes",[quit],[practice,controls,settings,updates],[local,online,tutorial,forge]);
     }
 
@@ -123,7 +125,7 @@ public partial class ArcadeMenu
         var cpu=StudioTheme.Column(rail,2);_cpuGroup=cpu;
         cpu.AddChild(new Control {CustomMinimumSize=new(0,6),MouseFilter=MouseFilterEnum.Ignore});
         GroupLabel(cpu,"Computer rivals");
-        var bots=Dial(cpu,"CPU rivals",()=>((int)_bots.Value).ToString(),direction=>{_bots.Value=Cycle((int)_bots.Value,direction,0,7);RefreshCpuLevel();});_hostBotBox=bots;
+        var bots=Dial(cpu,"CPU rivals",()=>((int)_bots.Value).ToString(),direction=>{_bots.Value=Cycle((int)_bots.Value,direction,0,7);RefreshCpuLevel();UpdateStageDescription();});_hostBotBox=bots;
         _cpuLevel=Dial(cpu,"CPU level",()=>_difficulty.GetItemText(_difficulty.Selected),direction=>_difficulty.Select((_difficulty.Selected+direction+3)%3));
         rail.AddChild(new Control {CustomMinimumSize=new(0,6),MouseFilter=MouseFilterEnum.Ignore});
         // Secondary pages read as one row of links at the foot of the rules.
@@ -286,10 +288,15 @@ public partial class ArcadeMenu
         _difficulty.Select(Array.IndexOf(new[]{"easy","normal","hard"},settings.BotDifficulty=="medium"?"normal":settings.BotDifficulty));_stage.Select(Math.Max(0,Array.IndexOf(StageIds,settings.Stage)));_bots.Value=settings.Bots;_wins.Value=settings.Wins;_rounds.Value=settings.RoundSeconds;_sudden.ButtonPressed=settings.SuddenDeath;_ghosts.ButtonPressed=settings.Ghosts;_localPlayers.ConfigureCounts(humans,settings.Bots);UpdateStageDescription();RefreshCpuLevel();
     }
 
+    private StageLayout NewRoomLayout()=>BlastStages.Get(StageIds[_stage.Selected],1+(int)_bots.Value);
+
     private void UpdateStageDescription()
     {
-        _background.SelectArena(StageIds[_stage.Selected]);
-        if(_onlineStage!=null){_onlineStage.StageIndex=_stage.Selected;_onlineStage.QueueRedraw();}
+        string id=StageIds[_stage.Selected];
+        int seats=_hostBotBox.Visible ? Math.Max(1,TeamMembers(_party).Length)+(int)_bots.Value :
+            _practice ? 1 : _localPlayers.Roster.Participants;
+        _background.SelectArena(BlastStages.Get(id,Math.Min(seats,8)));
+        if(_onlineStage!=null){_onlineStage.Layout=NewRoomLayout();_onlineStage.QueueRedraw();}
         _stageDescription.Text=_stage.Selected switch
         {
             0=>"Throw bombs from the walkways above the rising water.",

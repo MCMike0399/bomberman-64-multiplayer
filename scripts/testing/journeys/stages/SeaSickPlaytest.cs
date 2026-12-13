@@ -32,9 +32,9 @@ public partial class PlaytestDriver
 
         _root.StartLocal(new SessionSettings(Stage:BlastStages.SeaSick,Bots:0,SuddenDeath:false),4);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"ordinary four-player Sea Sick battle starts",150);
-        Check(State.GetProperty("players").GetArrayLength()==4&&Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!).Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==48,"four original corner starts receive generous barrel groves");
+        Check(State.GetProperty("players").GetArrayLength()==4&&Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!).Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==28,"four original corner starts receive generous barrel groves");
         var arena=LightingArena;var terrain=AuditDescendants(arena).OfType<TempleStageView>().Single();
-        Check(AuditDescendants(arena).Count(n=>n.HasMeta("sea_sick_barrel"))==48,"actual destructible cover renders as forty-eight barrels");
+        Check(AuditDescendants(arena).Count(n=>n.HasMeta("sea_sick_barrel"))==28,"actual destructible cover renders as twenty-eight barrels");
         Check(AuditDescendants(terrain).Count(n=>n.Name.ToString().StartsWith("ForwardPost"))==2,"actual deck has two short forward posts");
         var problems=AuditModelProblems(terrain,out int meshes,out int vertices);
         Check(problems.Count==0&&meshes>100,$"ship geometry is finite, correctly wound and textured: {string.Join("; ",problems.Take(4))}");
@@ -121,13 +121,13 @@ public partial class PlaytestDriver
         await GrappleWalk(0,4,4);await GrappleWalk(0,1,4);
         Check(Math.Abs(Player.GetProperty("y").GetSingle()-1)<.02f,"ordinary port stairs reach the side gallery");
         await Capture("sea-sick-port-gallery");
-        await GrappleWalk(0,1,14);await GrappleWalk(0,4,14);await GrappleWalk(0,14,14);await GrappleWalk(0,17,14);
+        await GrappleWalk(0,1,11);await GrappleWalk(0,4,11);await GrappleWalk(0,14,11);await GrappleWalk(0,17,11);
         Check(Math.Abs(Player.GetProperty("y").GetSingle()-1)<.02f,"ordinary starboard stairs reach the opposite gallery");
         Input(0,new PlayerInput(1,0));await Frames(45);Input(0,default);
         Check(Player.GetProperty("x").GetSingle()<18&&Player.GetProperty("alive").GetBoolean(),"gunwale blocks actual walking off the ship");
         await Capture("sea-sick-cleared-deck");
         Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);
-        Input(0,new PlayerInput(0,0,B:true,Aim:true,AimTarget:new System.Numerics.Vector2(13.5f,14.5f)));await Frames(6);
+        Input(0,new PlayerInput(0,0,B:true,Aim:true,AimTarget:new System.Numerics.Vector2(13.5f,11.5f)));await Frames(6);
         Check(Player.GetProperty("carrying").GetString()=="bomb","ordinary gallery carry creates a real throw guide");
         var guide=AuditDescendants(LightingArena).OfType<BombThrowPreview>().Single();
         var endpoint=AuditDescendants(guide).OfType<ThrowEndpointReticle>().Single();
@@ -210,7 +210,7 @@ public partial class PlaytestDriver
 
     private async Task SeaSickLootBattle()
     {
-        var stage=BlastStages.Get(BlastStages.SeaSick);
+        var stage=BlastStages.Get(BlastStages.SeaSick,2);
         _root.StartLocal(new SessionSettings(Stage:stage.Id,Bots:0,SuddenDeath:false,Ghosts:false)
             {Advanced=new AdvancedRules{DropPercent=100,DisabledItems="remote,red,bounce,heart,focus,tiny,big,haste,slow"}},2);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"ordinary ship loot battle starts",150);

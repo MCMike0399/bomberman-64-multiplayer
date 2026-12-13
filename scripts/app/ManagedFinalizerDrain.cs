@@ -4,7 +4,11 @@ namespace BlastCircuit.App;
 /// <summary>Finish queued managed resource destructors while native Godot is still alive.</summary>
 public static class ManagedFinalizerDrain
 {
-    public sealed record Result(bool Completed,long? PendingAtCollection,double Milliseconds,string Detail);
+    public sealed record Result(bool Completed,long? PendingAtCollection,double Milliseconds,string Detail)
+    {
+        [System.Text.Json.Serialization.JsonConstructor]
+        public Result():this(false,null,0,""){}
+    }
 
     public static Result Run(TimeSpan budget)=>Run(budget,()=>
     {

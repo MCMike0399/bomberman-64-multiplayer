@@ -6,6 +6,57 @@ The tools and their `--help` are authoritative for current flags; detailed
 references are [playtests](../../tools/playtest/README.md), [CI](../ci.md),
 [macOS packaging](../macos-app.md), and [verification](../verification.md).
 
+## iPhone and iPad
+
+First check that the AOT compiler can serialize stage and battle messages
+without a JIT. On Apple Silicon, expect ten stage passes.
+
+```sh
+dotnet publish tests/Bomber.Client.Tests -r osx-arm64 -c Release -p:MobileProbe=true -o artifacts/mobile-probe
+artifacts/mobile-probe/Bomber.Client.Tests --mobile-aot
+```
+
+On a Mac with Xcode, the pinned kernel, .NET 10 and Godot 4.7.2 .NET with
+its matching iOS template, build the project and run the headless editor
+import. Export into a fresh ignored directory. Godot builds the native
+library for devices and simulators. Check for .NET errors even on exit 0.
+
+```sh
+mkdir -p artifacts/ios
+godot --headless --export-release iOS "$PWD/artifacts/ios/BlastCircuit.ipa"
+xcodebuild -project artifacts/ios/BlastCircuit.xcodeproj -scheme BlastCircuit \
+  -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+The preset emits an Xcode project only. Replace the placeholder team in
+the generated project for authorized device testing. Keep signing data local.
+On a fresh install verify High and 60 FPS in Settings, enable performance
+metrics, start a local battle, move while planting a bomb and pause with Menu.
+Resume with no fingers held and check for stale input. Measure sustained play
+on the physical iPhone 16 Pro Max and 11-inch M2 iPad Air separately.
+Simulator captures establish layout only. With a Magic Keyboard attached,
+check WASD movement and J for Bomb. Carry a bomb and hover before clicking.
+Check that the cursor and throw preview respond before button-down, the
+click throws, and the touch pad stays hidden. Detach while moving and
+check that movement stops and the touch pad appears. Verify arrows and N in seat two.
+For a timed local match pass `--log-file user://battle.log --print-fps -- --smoke --smoke-seconds=30`
+to the app. Use `--smoke-eight` in place of `--smoke` for a full lineup, or `--smoke-lesson` for the movement tutorial.
+Look for `BATTLE_SAMPLE` and `GODOT_SMOKE_OK` in Documents/battle.log.
+The sample excludes the first five seconds and returns to the menu on iOS. Inspect Documents/captures/gameplay.png
+for the HUD and reject paused, interrupted or backgrounded runs.
+
+## Arena size checks
+
+Run `dotnet run --project tests/Bomber.Game.Tests -- --stage-sizes` for all
+eight seat counts and a peer departure across a round reset. After building,
+run `python3 tools/playtest/run.py --scenario stage-sizes --windowed`.
+The journey launches four and eight seats consecutively on each stage with
+seed 64, checks setup and battle dimensions against the authority and checks
+camera framing. Compare each pair of `size-*.png` openings in the reported
+output directory. The `roster` journey exercises the 4 → 5 → 4 seat change
+through Player Select. Inspect the failed assertion and trace on a mismatch.
+
 ## Field of Grass (2026-11-15 source work)
 
 [Stage contract and inspected references](../field-of-grass.md) own the grassy valley,
@@ -151,8 +202,13 @@ python3 tools/playtest/run.py --scenario graphics-benchmark --desktop shared --a
 ```
 
 The benchmark rejects VM/software GPUs, headless mode and recording. It uses
-uncapped real time with VSync off, a 1920×1200 window, warmup and wall-clock
-sampling across all presets in menus and real eight-player battles. Keep native
+real time with VSync off, a 1920×1200 window and wall-clock sampling after
+warmup. It defaults to uncapped eight-player battles and menus at all presets.
+Use `--benchmark-players 4` to exercise the smaller lineup and `--benchmark-cap 60`
+to measure capped play. For a lighting comparison, set `--benchmark-lighting`
+explicitly to `morning`, `midday`, `afternoon` or `night`. Verify the same lineup,
+actual output size and cap on both sides. [Native GPU performance](../../tools/playtest/README.md#native-gpu-performance)
+describes the matching receipts. Keep native
 hardware/OS/power state, frame percentiles, actual bomb/explosion witnesses and
 the GPU-counter availability in its receipt. Root GPU timings exclude separate
 menu surfaces; zero/unsupported counters must be reported as unavailable. Prefer

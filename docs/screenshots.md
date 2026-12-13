@@ -168,3 +168,10 @@ from PR #223 at `32e3d0a`. The windowed roster journey passed 53 assertions.
 December 11. The Linux Vulkan run used the lighting changes on top of
 `3ad3c5b` before commit `06389e4`. The Forge and Match Setup images in the
 changelog come from the [earlier candidate](#v0590-forge-editor).
+
+## v0.63.0 arena sizes
+
+Rock Garden with [four players](images/release-0630/size-rock-garden-4.png)
+and [eight players](images/release-0630/size-rock-garden-8.png) comes from
+PR #241’s windowed stage-sizes run at 2026-12-13 16:24 UTC. Both images
+are unedited game viewports captured before the High lighting changes in #242.

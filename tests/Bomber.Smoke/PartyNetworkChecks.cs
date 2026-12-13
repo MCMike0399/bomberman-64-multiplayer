@@ -181,6 +181,7 @@ internal static class PartyNetworkChecks
             await Task.Delay(200);
             if(host.Party?.Phase!="lobby")throw new Exception("Full party started without its leader.");
             await Start(host);
+            await Task.WhenAll(clients.Select(client=>ExpectTemple(client,27)));
             await Task.WhenAll(clients.Select(client=>State(client,s=>s.GetProperty("players").GetArrayLength()==8)));
             Console.WriteLine("PASS eight production party clients wait for leader and enter the same eight-human match");
         }
@@ -192,6 +193,7 @@ internal static class PartyNetworkChecks
         await using var host=await NetworkSession.ConnectAsync(origin,"",settings);
         await using var peer=await NetworkSession.ConnectAsync(origin,"Mika",settings,NetworkMode.JoinCode,host.JoinCode);
         await Start(host);
+        await ExpectTemple(peer,23);
         var initial=await State(host,s=>s.GetProperty("phase").GetInt32()==1);
         var players=initial.GetProperty("players").EnumerateArray().ToArray();
         if(players.Single(p=>p.GetProperty("id").GetString()==host.PlayerId).GetProperty("name").GetString()!="P1"||
@@ -215,6 +217,12 @@ internal static class PartyNetworkChecks
         if(later.GetProperty("bombs")[0].GetProperty("z").GetSingle()!=z||later.GetProperty("bombs")[0].GetProperty("x").GetSingle()!=x)throw new Exception("Stopped online bomb kept drifting.");
         Console.WriteLine("PASS real network queued kick-stop tap, peer observation, chosen name and unnamed seat fallback");
     }
+    private static Task ExpectTemple(NetworkSession session,int depth) =>
+        Until(()=>session.DrainMessages().Any(frame=>frame.GetProperty("t").ValueEquals("stage") &&
+            frame.GetProperty("d").GetProperty("id").ValueEquals("sunken-temple") &&
+            frame.GetProperty("d").GetProperty("height").GetInt32()==depth),
+            $"Temple depth {depth} reaches network seat");
+
     private static async Task Until(Func<bool> predicate,string label)
     {
         var clock=Stopwatch.StartNew();while(clock.Elapsed<TimeSpan.FromSeconds(20))

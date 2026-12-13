@@ -131,12 +131,12 @@ public partial class PlaytestDriver
     {
         _root.StartLocal(new SessionSettings(Stage:"sunken-temple",Bots:0){Advanced=new AdvancedRules{DisabledItems="fire,bomb,remote,red,bounce,heart,focus,tiny,big,haste,slow"}},1,practice:true);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"shoreline effect practice starts",150);
-        await MoveTo(8.5f,25.5f,350);
+        await MoveTo(8.5f,21.5f,350);
         Check(Math.Abs(Player.GetProperty("y").GetSingle())<.01f,"ordinary movement reaches the low shoreline court");
         var camera=GetViewport().GetCamera3D()!;var pose=camera.Transform;
         try
         {
-            camera.Position=new(13,10,43);camera.LookAt(new(13,-.3f,25.5f));
+            camera.Position=new(13,10,39);camera.LookAt(new(13,-.3f,21.5f));
             Input(0,new PlayerInput(1,0));await Frames(1);
             Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);
             Input(0,new PlayerInput(0,0,B:true));await Frames(2);

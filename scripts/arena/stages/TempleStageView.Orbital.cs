@@ -37,8 +37,10 @@ public partial class TempleStageView
 
     private void BuildOrreryWallLamps(float upperRise)
     {
-        foreach(float x in new[]{5.5f,13.5f})
+        for(int column=1;column<Width-1;column++)
         {
+            if(column==Width/2 || Layout.At(column,2).Below==null)continue;
+            float x=column+.5f;
             var lamp=Prop(this,"OrreryInnerWallLantern",new(x,3.35f+upperRise,1.96f));
             Box(lamp,Vector3.Zero,new(.7f,.95f,.16f),_art.Color(new("b09255")),.08f);
             Box(lamp,new(0,0,.09f),new(.51f,.72f,.045f),Glow(new("ffc484"),1.35f),.045f);

@@ -14,14 +14,14 @@ public partial class PlaytestDriver
         var previousPreset=_root.Preferences.Graphics;
         if(!_headless)await SelectGraphics(GraphicsPreset.High);
         if((_scenario is "cover-layout" or "cover-regression")&&!_headless)await ResizeWindow(new Vector2I(1600,1000));
-        foreach(var (id,budget) in new[]{(BlastStages.SunkenTemple,90),(BlastStages.RockGarden,64),
+        foreach(var (id,budget) in new[]{(BlastStages.SunkenTemple,56),(BlastStages.RockGarden,64),
             (BlastStages.UpAndDown,36),(BlastStages.TopRules,48),(BlastStages.BlizzardBattle,64),(BlastStages.GreedyTrap,64)})
         {
             Input(0,default);Input(1,default);
             _root.StartLocal(new SessionSettings(Stage:id,Bots:0,SuddenDeath:false,Ghosts:false){Advanced=new AdvancedRules{DropPercent=100,
                 BlockRespawnSeconds=10,DisabledItems="remote,red,bounce,heart,focus,tiny,big,haste,slow"}},2);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"regional cover battle starts: "+id,150);
-            var stage=BlastStages.Get(id);byte[] bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
+            var stage=BattleLayout;byte[] bits=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
             bool Covered((int X,int Z) c){int index=c.Z*stage.Width+c.X;return (bits[index/8]&(1<<(index%8)))!=0;}
             string initialCover=Convert.ToBase64String(bits);
             int count=bits.Sum(b=>System.Numerics.BitOperations.PopCount((uint)b));

@@ -23,7 +23,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         _bounds.Clear();_compositionBounds.Clear();_shipFitBounds.Clear();_shipCompositionBounds.Clear();
         _buoy=stage.GetProperty("id").GetString()=="lost-at-sea";
         _hollow=stage.GetProperty("id").GetString()=="field-of-grass";
-        _portableFit=stage.GetProperty("id").GetString() is BlastStages.RockGarden or BlastStages.UpAndDown;
+        _portableFit=stage.GetProperty("id").GetString() is BlastStages.RockGarden or BlastStages.UpAndDown or BlastStages.SunkenTemple;
         _ship=stage.GetProperty("id").GetString()==BlastStages.SeaSick;
         _blizzard=stage.GetProperty("id").GetString()=="blizzard-battle";
         _castle=stage.GetProperty("id").GetString() is "top-rules" or "greedy-trap" or "field-of-grass" or "in-the-gutter" or "lost-at-sea";
@@ -63,7 +63,7 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         _bounds.RemoveAll(point=>!uniqueBounds.Add(point));
         if(_ship)
         {
-            _compositionBounds.AddRange([new(-1.65f,3.3f,1.2f),new(-1.65f,3.3f,17.8f),new(-1.9f,-2.1f,9.5f),new(25.5f,5.1f,9.5f),new(9.5f,-2.1f,19.10f)]);
+            _compositionBounds.AddRange([new(-1.65f,3.3f,1.2f),new(-1.65f,3.3f,depth-1.2f),new(-1.9f,-2.1f,depth*.5f),new(25.5f,5.1f,depth*.5f),new(9.5f,-2.1f,depth+.1f)]);
             // Fit the whole slow motion envelope once. Fitting only the level
             // deck let a real roll cross the HUD band after a 16:9 resize.
             // The camera remains fixed while the parent subsequently rocks.
@@ -106,12 +106,20 @@ public sealed partial class BattleCameraRig(Camera3D camera)
         const float pyramidRise=.44f;
         var direction=_castle||_blizzard?new Vector3(0,.72f,.694f):
             _pyramid?new Vector3(0,pyramidRise,Mathf.Sqrt(1-pyramidRise*pyramidRise)):new Vector3(0,.60f,.80f);
+        // Ease the view down on wide handhelds so the fit can move closer
+        // without cropping the front or back row. Keep the tablet viewpoint.
+        float wide=OS.HasFeature("ios")&&!_training?Mathf.SmoothStep(16f/9,2.1f,viewport.Aspect()):0;
+        if(wide>0)
+        {
+            float rise=direction.Y*(1-.14f*wide);
+            direction=new(0,rise,Mathf.Sqrt(1-rise*rise));
+        }
         var projection=_portableFit?default:camera.GetCameraProjection();
         // Centered frontal view keeps the broad stepped silhouette and visible vertical risers.
         bool Place(float distance)
         {
             camera.Position=_center+direction*distance;
-            if(_portableFit)camera.Basis=new(Vector3.Right,new(0,.8f,-.6f),new(0,.6f,.8f));
+            if(_portableFit)camera.Basis=new(Vector3.Right,new(0,direction.Z,-direction.Y),direction);
             else camera.LookAt(_center);
             camera.HOffset=0;camera.VOffset=0;
             for(int pass=0;pass<5;pass++)

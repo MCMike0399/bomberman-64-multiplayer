@@ -2,8 +2,9 @@
 
 `visual-parity` builds the real production `ArenaView` for Up & Down at Night,
 using its ordinary camera, meshes, models, lighting, water and shaders. High stays
-at native scale with 2×MSAA, SSAO, SSIL, Circle/Low DOF with the jitter flag on,
-premium detail and scene-reflecting water. It does not use the software-only
+at native scale with 2×MSAA, half-resolution Low SSAO and Very Low SSIL,
+bilinear glow upscaling, Circle/Low DOF with the jitter flag on, premium
+detail and scene-reflecting water. It does not use the software-only
 MSAA-off contrast in the older water diagnostic.
 
 This is a rendering fixture, not evidence that an input/network journey happened.
@@ -57,8 +58,9 @@ scene-unique IDs are locators rather than render inputs and are excluded.
 Unsupported stored object/RID inputs prevent package-manifest emission.
 
 Descriptions also record actual viewport settings and the deterministic global
-`GraphicsQuality.Apply(High)` policy; stock APIs do not expose getters for every
-global quality setting. Original production source is unchanged. The captured
+High gameplay policy. The fixture selects the match filters explicitly and
+restores the current screen's filters on exit. Stock APIs lack getters for
+some global quality settings. Original production source is unchanged. The captured
 image is raw8bit LDR viewport data after production Filmic processing, with no
 additional color conversion or physical-display claim.
 

@@ -13,7 +13,7 @@ internal static class RegionalCoverChecks
             var fingerprints=new HashSet<string>();var regions=new Dictionary<string,HashSet<string>>();int minimum=int.MaxValue,maximum=0;
             for(int seed=0;seed<32;seed++)
             {
-                var stage=BlastStages.Get(id);var options=new MatchOptions{Stage=id,HumanPlayers=8,BotPlayers=0,Seed=seed};
+                var stage=BlastStages.Get(id);var options=new MatchOptions{Stage=id,HumanPlayers=id==BlastStages.SunkenTemple ? 8 : 4,BotPlayers=0,Seed=seed};
                 var a=new LocalMatch(options);var b=new LocalMatch(options);
                 string Encoded(LocalMatch match){using var d=JsonDocument.Parse(match.StateJson!);return d.RootElement.GetProperty("d").GetProperty("softBlocks").GetString()!;}
                 string encoded=Encoded(a);Assert(encoded==Encoded(b),"Cover is not deterministic for "+id);fingerprints.Add(encoded);

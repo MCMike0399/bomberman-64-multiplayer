@@ -17,6 +17,7 @@ public sealed partial class BlastSession
 
     private void SendStage(ISessionContext context, string playerId)
     {
+        if (_roundNum == 0) return; // The opening roster is incomplete until bots take their seats.
         var w = _stage.Width;
         var h = _stage.Height;
         var flat = new object[w * h];
@@ -47,6 +48,13 @@ public sealed partial class BlastSession
     }
 
     // ─── state broadcast ──────────────────────────────────────────────────────
+
+    private sealed class CoverWarningMessage
+    {
+        public int x { get; init; }
+        public int z { get; init; }
+        public float remaining { get; init; }
+    }
 
     private void BroadcastState(ISessionContext context)
     {
@@ -166,7 +174,7 @@ public sealed partial class BlastSession
             }),
             items = itemList,
             softBlocks = _softBlocks.ToBase64(),
-            coverWarnings = CoverWarnings().Select(warning => new
+            coverWarnings = CoverWarnings().Select(warning => new CoverWarningMessage
             {
                 x = warning.Cell.X, z = warning.Cell.Z, remaining = warning.Seconds
             }),

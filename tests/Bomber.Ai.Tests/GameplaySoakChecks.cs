@@ -79,7 +79,7 @@ static class GameplaySoakChecks
         foreach(string difficulty in new[]{"easy","medium","hard"})
         foreach(int bots in new[]{3,7})
         foreach(int seed in new[]{64,9876})
-            results.Add(Measure(BlastStages.Get(stage),difficulty,bots,seed,ticks,ghosts));
+            results.Add(Measure(BlastStages.Get(stage,bots),difficulty,bots,seed,ticks,ghosts));
         string json=JsonSerializer.Serialize(new {
             tickRate=TickRate,idleLimitTicks=IdleLimitTicks,fairnessChecks,ghosts,
             eligibility="Fight/Hurry, alive, non-ghost, not held, stunned, airborne, falling, or in kick recovery; anchor progress >= .12 cell",
@@ -104,7 +104,7 @@ static class GameplaySoakChecks
             string? reference=null;
             foreach(string difficulty in new[]{"easy","medium","hard"})
             {
-                var f=new Fixture(BlastStages.Get(stage),7,9876,difficulty);f.Step();
+                var f=new Fixture(BlastStages.Get(stage,7),7,9876,difficulty);f.Step();
                 string initial=Field<SoftBlockGrid>(f.Session,"_softBlocks").ToBase64()+JsonSerializer.Serialize(f.Session.AiTestPlayers.Select(p=>new{p.X,p.Y,p.Z,p.BombCapacity,p.FireLevel,p.HasHeart,p.HasRed,p.HasRemote,p.InvincibleTimer}));
                 if(reference!=null&&reference!=initial)throw new Exception("Difficulty changes starting arena or physical player resources: "+stage);
                 reference=initial;

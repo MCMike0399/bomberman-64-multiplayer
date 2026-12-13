@@ -28,10 +28,10 @@ internal static class FieldOfGrassChecks
             var match=new LocalMatch(new MatchOptions{Stage=BlastStages.FieldOfGrass,HumanPlayers=1,BotPlayers=0,Practice=true});Fight(match);
             Walk(match,2.5f,9.5f);Walk(match,12.5f,9.5f);
             Assert(Math.Abs(Player(match).GetProperty("y").GetSingle())<.01f,"Player did not reach grassy valley floor.");
-            Walk(match,22.5f,9.5f);
+            Walk(match,18.5f,9.5f);
             Assert(Math.Abs(Player(match).GetProperty("y").GetSingle()-2)<.01f,"Player could not climb opposite continuous slope.");
             match.SetInput(0,new(1,0));Step(match,90);match.SetInput(0,default);
-            Assert(Player(match).GetProperty("x").GetSingle() is >23 and <24&&Player(match).GetProperty("alive").GetBoolean(),"Only the far bank fence stops eastward movement.");
+            Assert(Player(match).GetProperty("x").GetSingle() is >19 and <20&&Player(match).GetProperty("alive").GetBoolean(),"Only the far bank fence stops eastward movement.");
         });
         run("Field of Grass seeded breakable rocks preserve clear crossings and scale with rules",()=>
         {
@@ -59,7 +59,7 @@ internal static class FieldOfGrassChecks
             var state=State(match);var warning=state.GetProperty("meteors")[0];
             Assert(state.GetProperty("hurryMode").GetString()=="meteors"&&state.GetProperty("closedLeft").GetInt32()==0,"Meadow must rain fireballs instead of closing walls.");
             float x=warning.GetProperty("x").GetSingle(),z=warning.GetProperty("z").GetSingle();
-            var stage=BlastStages.Get(BlastStages.FieldOfGrass);var graph=NavigationGraph.For(stage);var danger=new TimedDangerField(graph,stage);
+            var stage=BlastStages.Get(BlastStages.FieldOfGrass,3);var graph=NavigationGraph.For(stage);var danger=new TimedDangerField(graph,stage);
             danger.Build(new SoftBlockGrid(stage.Width,stage.Height),[],[],[new(){Id="bank-warning",X=x,Z=z,Remaining=1.2f}]);
             Assert(!danger.Safe(graph.Cell(x,z,2),1.1f,1.3f),"CPU danger missed elevated fireball target.");
             Step(match,38);

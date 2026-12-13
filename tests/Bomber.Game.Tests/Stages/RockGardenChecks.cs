@@ -62,7 +62,7 @@ internal static class RockGardenChecks
             Assert(!BlastGeometry.Contains(stage,cover,8.5f,0,9.5f,4,10.5f,0,9.5f,true),"Central column failed to shield a piercing blast.");
             foreach(int percent in new[]{0,50,100})
             {
-                var match=new LocalMatch(new MatchOptions{Stage=BlastStages.RockGarden,HumanPlayers=8,BotPlayers=0,Advanced=new AdvancedRules{BlockPercent=percent}});
+                var match=new LocalMatch(new MatchOptions{Stage=BlastStages.RockGarden,HumanPlayers=4,BotPlayers=0,Advanced=new AdvancedRules{BlockPercent=percent}});
                 var bits=Convert.FromBase64String(State(match).GetProperty("softBlocks").GetString()!);
                 Assert(bits.Sum(b=>System.Numerics.BitOperations.PopCount((uint)b))==64*percent/100,"Boulder grove count ignored advanced settings.");
                 if(percent==100)

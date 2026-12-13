@@ -33,6 +33,7 @@ public static class GraphicsQuality
     public static string Description(GraphicsPreset value)=>value switch
     {
         GraphicsPreset.Low=>"Fastest: 75% 3D resolution, simpler scenery and no dynamic sun shadows.",
+        GraphicsPreset.High when OS.HasFeature("ios")=>"Detailed water, stone, snow and lawn with sun shadows and 2× antialiasing.",
         GraphicsPreset.High=>"Mirror-like water and ice, bounce light, diorama blur and richer stone, snow and lawn detail.",
         _=>"Balanced: 90% 3D resolution with scenery, clear water and softer contact shading."
     };
@@ -44,27 +45,37 @@ public static class GraphicsQuality
         ApplyViewport(viewport);
         viewport.Scaling3DScale=RenderScale;
         // Spatial upscaling is portable across Metal/Vulkan; UI always stays native.
-        viewport.Scaling3DMode=RenderScale<1?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
-        RenderingServer.DirectionalShadowAtlasSetSize(Current switch {GraphicsPreset.Low=>1024,GraphicsPreset.High=>4096,_=>2048},true);
+        viewport.Scaling3DMode=RenderScale<1&&!OS.HasFeature("ios")?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
+        RenderingServer.DirectionalShadowAtlasSetSize(OS.HasFeature("ios")&&Current==GraphicsPreset.High?2048:Current switch {GraphicsPreset.Low=>1024,GraphicsPreset.High=>4096,_=>2048},true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(Current switch
         {GraphicsPreset.Low=>RenderingServer.ShadowQuality.SoftVeryLow,GraphicsPreset.High=>RenderingServer.ShadowQuality.SoftMedium,_=>RenderingServer.ShadowQuality.SoftLow});
-        // Half-resolution, medium-quality SSAO on every preset: at native panel density the
-        // bilateral upsample measured within 10/255 of full resolution (about 1.8 ms per High
-        // frame), and High's extra samples changed static blocks by under 0.2/255 on average
-        // for 0.1-0.5 ms (2026-10-27 native A/B, graphics-benchmark --benchmark-tweak).
-        // Medium, the budget preset, takes low quality: its static blocks moved under 0.1/255
-        // in the same A/B for about 0.2 ms, and its contact shading reads the same.
-        RenderingServer.EnvironmentSetSsaoQuality(Current==GraphicsPreset.High?RenderingServer.EnvironmentSsaoQuality.Medium:RenderingServer.EnvironmentSsaoQuality.Low,
-            true,.5f,2,50,300);
+        ApplyLightingFilters();
         RenderingServer.ScreenSpaceRoughnessLimiterSetActive(true,.25f,.18f);
-        // Indirect bounce exists only on High; it is half-resolution and fades with distance.
-        // Low quality: the same native A/B put its static-block change under 0.5/255 while it
-        // saved 0.5-1.3 ms per frame, the largest single saving toward 70 FPS at panel size.
-        RenderingServer.EnvironmentSetSsilQuality(RenderingServer.EnvironmentSsilQuality.Low,true,.5f,2,50,300);
         // Low bokeh quality everywhere: the blur only touches scenery outside the arena and
         // medium quality cost 0.36 ms more per frame without a visible difference.
         RenderingServer.CameraAttributesSetDofBlurQuality(RenderingServer.DofBlurQuality.Low,true);
         RenderingServer.CameraAttributesSetDofBlurBokehShape(RenderingServer.DofBokehShape.Circle);
+    }
+
+    // These filters are renderer-wide. Only the main screen transition selects
+    // gameplay filtering so menus and secondary viewports cannot enable it.
+    private static bool _gameplayActive;
+    internal static void SetGameplayActive(bool active)
+    {
+        if(_gameplayActive==active)return;
+        _gameplayActive=active;
+        if(Current==GraphicsPreset.High)ApplyLightingFilters();
+    }
+
+    private static void ApplyLightingFilters()
+    {
+        bool highGameplay=Current==GraphicsPreset.High&&_gameplayActive;
+        RenderingServer.EnvironmentSetSsaoQuality(Current==GraphicsPreset.High&&!_gameplayActive
+            ?RenderingServer.EnvironmentSsaoQuality.Medium:RenderingServer.EnvironmentSsaoQuality.Low,true,.5f,2,50,300);
+        RenderingServer.EnvironmentSetSsilQuality(highGameplay
+            ?RenderingServer.EnvironmentSsilQuality.VeryLow:RenderingServer.EnvironmentSsilQuality.Low,true,.5f,2,50,300);
+        RenderingServer.EnvironmentGlowSetUseBicubicUpscale(!highGameplay&&
+            ProjectSettings.GetSettingWithOverride("rendering/environment/glow/upscale_mode").AsInt32()!=0);
     }
 
     /// <summary>Canvas, mesh, surface, draw and background-specialization pipeline compilations so far.</summary>
@@ -81,9 +92,9 @@ public static class GraphicsQuality
     }
     public static void ApplyArena(Godot.Environment environment,CameraAttributesPractical? camera=null)
     {
-        environment.SsaoEnabled=Current!=GraphicsPreset.Low;
+        environment.SsaoEnabled=Current!=GraphicsPreset.Low&&RenderingServer.GetCurrentRenderingMethod()!="mobile";
         environment.GlowEnabled=Current!=GraphicsPreset.Low;
-        bool highEffects=Current==GraphicsPreset.High&&RendererBackend.State!="compatibility-reduced";
+        bool highEffects=Current==GraphicsPreset.High&&RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
         environment.SsilEnabled=highEffects;
         // Opaque screen-space reflections stay off on every preset: on the polished ice
         // they produced no visible mirror at the 37° battle camera, even with a metallic

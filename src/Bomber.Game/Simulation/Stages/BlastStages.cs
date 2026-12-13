@@ -5,6 +5,24 @@ namespace Bomber.Game.Simulation.Stages;
 /// <summary>Authored arena layouts shared by local and online authority.</summary>
 public static partial class BlastStages
 {
+    /// <summary>Resolve a battle layout from occupied human and CPU seats.</summary>
+    public static StageLayout Get(string id, int players) => players > 4
+        ? id switch
+        {
+            RockGarden => BuildRockGarden(expanded: true),
+            TopRules => BuildTopRules(expanded: true),
+            BlizzardBattle => BuildBlizzardBattle(expanded: true),
+            GreedyTrap => BuildGreedyTrap(expanded: true),
+            _ => Get(id)
+        }
+        : id switch
+        {
+            SunkenTemple => BuildSunkenTemple(compact: true),
+            FieldOfGrass => BuildFieldOfGrass(compact: true),
+            SeaSick => BuildSeaSick(compact: true),
+            _ => Get(id)
+        };
+
     /// <summary>Returns the stage layout for a given id. Falls back to Sunken Temple for unknown ids.</summary>
     public static StageLayout Get(string id) => id switch
     {

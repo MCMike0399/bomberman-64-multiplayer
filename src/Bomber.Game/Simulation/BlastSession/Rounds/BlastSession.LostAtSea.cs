@@ -107,8 +107,16 @@ public sealed partial class BlastSession
     // wave stays a wave for the rest of its animation.
     private bool SeaSurgeBlasts=>_seaSurgeAge<LostAtSeaRules.WarningSeconds?_phase==RoundPhase.Hurry:_seaBlastAtImpact;
 
+    private sealed class SeaSurgeMessage
+    {
+        public int beacon { get; init; }
+        public float age { get; init; }
+        public bool twin { get; init; }
+        public bool brace { get; init; }
+    }
+
     private object? SnapshotSeaSurge()=>_seaActiveBeacon is int beacon&&_phase is RoundPhase.Fight or RoundPhase.Hurry
-        ?new {beacon,age=_seaSurgeAge,twin=_seaSwellSet,brace=!SeaSurgeBlasts}:null;
+        ?new SeaSurgeMessage { beacon=beacon,age=_seaSurgeAge,twin=_seaSwellSet,brace=!SeaSurgeBlasts }:null;
 
     // CPUs evacuate the whole marked footprint, tread included. Routing onto a
     // brace point led them into crowded dead ends and inverted the Hard/Medium

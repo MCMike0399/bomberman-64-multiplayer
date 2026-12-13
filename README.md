@@ -47,7 +47,9 @@ or the built-in arena selector.
 
 ## Arenas
 
-All ten battle arenas support local, practice and online sessions. Circuit Garden is the separate tutorial and free-practice arena. The [stage expansion and visual review](docs/stage-expansion.md) records the original references, High-first art direction and preset checks.
+All ten battle arenas support local, practice and online sessions. Player Select counts humans and CPUs together. Match Setup previews the smaller arena for 1–4 players or the larger one for 5–8. Online battles use the lineup at match start. The layout stays fixed through every round. Up & Down, In the Gutter and Lost at Sea use one layout for both groups.
+
+Circuit Garden is the separate tutorial and free-practice arena. The [stage expansion and visual review](docs/stage-expansion.md) records the original references, High-first art direction and preset checks.
 
 | Arena | Layout and sudden death |
 | --- | --- |

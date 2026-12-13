@@ -26,8 +26,8 @@ public partial class PlaytestDriver
         {
             var problems=AuditModelProblems(terrain,out int meshes,out int vertices);
             Check(problems.Count==0,$"loft, caps and deck faces have finite geometry and matching clockwise winding: {string.Join("; ",problems.Take(4))}");
-            var hull=terrain.GetNode<MeshInstance3D>("CutterHull");var bounds=hull.Mesh.GetAabb();
-            Check(bounds.Size.X>25&&bounds.Size.Z>18.5f&&bounds.Position.X<0&&bounds.End.X>terrain.Width,
+            var hull=terrain.GetNode<MeshInstance3D>("CutterHull");var bounds=hull.Transform*hull.Mesh.GetAabb();
+            Check(bounds.Size.X>25&&bounds.Size.Z>terrain.Depth-.5f&&bounds.Position.X<0&&bounds.End.X>terrain.Width,
                 "loft makes a broad left-right ship body beyond the unchanged playable rectangle");
             Event("tubby-cutter-shape",new{meshes,vertices,bounds=bounds.ToString(),layout=terrain.Layout.Id});
             var hullVertices=hull.Mesh.SurfaceGetArrays(0)[(int)Mesh.ArrayType.Vertex].AsVector3Array();
@@ -37,7 +37,7 @@ public partial class PlaytestDriver
             {
                 CheckFraming(BlastStages.SeaSick,GetWindow().Size);
                 await Capture(label,0); // The returned telemetry is from the captured post-draw frame.
-                var near=arena.ScreenPoint(new System.Numerics.Vector3(9.5f,0,17.5f));
+                var near=arena.ScreenPoint(new System.Numerics.Vector3(9.5f,0,terrain.Depth-1.5f));
                 var far=arena.ScreenPoint(new System.Numerics.Vector3(9.5f,0,1.5f));
                 Event("ship-roll-capture",new{label,clock=arena.ShipMotionClock,rollSine=arena.ShipRollSine,
                     rollDegrees=Mathf.Asin(arena.ShipRollSine)*180/Mathf.Pi,near=near.ToString(),far=far.ToString(),

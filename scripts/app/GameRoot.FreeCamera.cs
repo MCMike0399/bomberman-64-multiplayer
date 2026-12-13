@@ -8,6 +8,7 @@ namespace BlastCircuit.App;
 public partial class GameRoot
 {
     private const string FreeCameraScreen = "FreeCamera";
+    private Button? _cameraBack;
     private PanelContainer _freeCameraGuide = null!;
     private Label _freeCameraTitle = null!;
     private string? _shownCameraSubject;
@@ -24,6 +25,14 @@ public partial class GameRoot
         };
         _freeCameraGuide.AddThemeStyleboxOverride("panel", StudioTheme.Card(margin: 10, opacity: .9f));
         layer.AddChild(_freeCameraGuide);
+        if(OS.HasFeature("ios"))
+        {
+            _cameraBack=StudioTheme.Button(layer,"Back",Back);
+            _cameraBack.Visible=false;
+            _cameraBack.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+            _cameraBack.OffsetTop=18;_cameraBack.OffsetBottom=80;
+            _cameraBack.OffsetLeft=-90;_cameraBack.OffsetRight=90;
+        }
         var column = StudioTheme.Column(_freeCameraGuide, 3);
         column.MouseFilter = Control.MouseFilterEnum.Ignore;
         _freeCameraTitle = Line("Free camera · Arena", 20, StudioTheme.Butter);
@@ -49,12 +58,14 @@ public partial class GameRoot
         GetViewport().GuiReleaseFocus();
         _arena.OpenFreeCamera();
         _freeCameraGuide.Visible = true;
+        if(_cameraBack!=null)_cameraBack.Visible=true;
     }
 
     private void CloseFreeCamera()
     {
         _arena.CloseFreeCamera();
         _freeCameraGuide.Visible = false;
+        if(_cameraBack!=null)_cameraBack.Visible=false;
         if (Input.MouseMode == Input.MouseModeEnum.Hidden) Input.MouseMode = Input.MouseModeEnum.Visible;
         _shownCameraSubject = null;
         _freeCameraTitle.Text = "Free camera · Arena";

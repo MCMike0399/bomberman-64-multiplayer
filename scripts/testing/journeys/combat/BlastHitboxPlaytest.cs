@@ -77,7 +77,7 @@ public partial class PlaytestDriver
         _root.StartLocal(new SessionSettings(Stage:BlastStages.SunkenTemple,Bots:0,SuddenDeath:false,Ghosts:false)
         {
             Advanced = new AdvancedRules { DropPercent = 0, BlockRespawnSeconds = 0 }
-        },4,seed:64);
+        },5,seed:64);
         await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"blast contact battle reaches fight",150);
         await GrappleWalk(0,12,20);
         await GrappleWalk(1,13,20);
@@ -88,7 +88,7 @@ public partial class PlaytestDriver
         await Frames(2);
 
         (int X,int Z) near=(15,21),corner=(14,21),shielded=(15,22);
-        var stage=BlastStages.Get(BlastStages.SunkenTemple);
+        var stage=BattleLayout;
         byte[] cover=[];
         void ReadCover()=>cover=Convert.FromBase64String(State.GetProperty("softBlocks").GetString()!);
         bool HasCover((int X,int Z) cell)
@@ -156,9 +156,9 @@ public partial class PlaytestDriver
                 DisabledItems="fire,bomb,red,bounce,heart,focus,tiny,big,haste,slow"}},3,practice:true);
             await WaitState(s=>s.GetProperty("phase").GetInt32()==1,"late-entry training reaches fight",150);
             await GrappleWalk(0,10,13);
-            await GrappleWalk(0,12,13);await GrappleWalk(0,12,20);
+            await GrappleWalk(0,12,13);await GrappleWalk(0,12,16);
             await GrappleWalk(1,8,12);await GrappleWalk(1,8,20);
-            await GrappleWalk(1,12,20);await GrappleWalk(1,12,25);
+            await GrappleWalk(1,12,20);await GrappleWalk(1,12,21);
             var thrower=GrapplePlayer(0);
             var target=new Vector2(AimNumber(thrower,"x"),AimNumber(thrower,"z"));
             Input(0,new PlayerInput(0,0,A:true,B:true));await Frames(2);

@@ -13,7 +13,7 @@ internal static class LootAvailabilityChecks
     public static int Run()=>new[]{BlastStages.SunkenTemple,BlastStages.RockGarden,BlastStages.UpAndDown}.Sum(RunFor);
     private static int RunFor(string id)
     {
-        var stage=BlastStages.Get(id);
+        var stage=BlastStages.Get(id,8);
         int covers=0,drops=0;var kinds=new Dictionary<string,int>();
         for(int seed=0;seed<32;seed++)
         {

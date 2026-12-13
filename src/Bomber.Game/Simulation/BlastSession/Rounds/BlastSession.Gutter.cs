@@ -79,11 +79,19 @@ public sealed partial class BlastSession
         }
     }
 
+    private sealed class GutterIrisMessage
+    {
+        public float x { get; init; }
+        public float y { get; init; }
+        public float z { get; init; }
+        public bool locked { get; init; }
+    }
+
     private object? SnapshotGutterIris()
     {
         var target=_gutterIrisLock??GutterIrisTarget();
         if(target is not {} aim)return null;
-        return new {x=aim.X,y=aim.Y,z=aim.Z,locked=_gutterIrisLock.HasValue};
+        return new GutterIrisMessage { x=aim.X,y=aim.Y,z=aim.Z,locked=_gutterIrisLock.HasValue };
     }
 
     private float GutterCurrent=>_stage.Id==BlastStages.InTheGutter?GutterRules.Current(_weatherTime,_weatherSeed,_roundNum):0;

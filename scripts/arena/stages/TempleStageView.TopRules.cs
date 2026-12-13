@@ -90,7 +90,7 @@ public partial class TempleStageView
             bool bridge = _underpasses.Contains(z * Width + x);
             float thickness = bridge ? StageLayout.DeckThickness * HeightScale : deck;
             Box(this, new(x + .5f, deck - (thickness + .08f) / 2, z + .5f), new(.999f, thickness - .08f, .999f), bridge ? slate : wallStone);
-            bool junction = z == 8 && x is 5 or 9 or 13;
+            bool junction = bridge && z == Depth/2 && _underpasses.Contains((z-1)*Width+x);
             Box(this, new(x + .5f, deck - .045f, z + .5f), new(.97f, .07f, .97f), bridge ? gold : wallCap, .018f);
             Box(this, new(x + .5f, deck - .015f, z + .5f), new(.87f, .03f, .87f), junction ? ivory : bridge ? inset : wallCap, .02f);
             if (bridge && !junction)
@@ -106,7 +106,7 @@ public partial class TempleStageView
         foreach (float z in new[] { 2.015f, Depth - 2.015f })
             Box(this, new(Width / 2f, .018f, z), new(Width - 6, .03f, .055f), ember);
         // Recessed columns live on the perimeter's solid riser, clear of the lower walkable floor.
-        foreach (int x in new[] { 3, 7, 11, 15 })
+        for (int x=3; x<Width-2; x+=4)
         {
             Cylinder(this, new(x + .5f, 1.12f + upperRise / 2, 1.94f), .13f, 1.65f, cap)
                 .Scale = new(1, 1 + upperRise / 1.65f, 1);

@@ -6,6 +6,8 @@ using System.Diagnostics;
 using System.Text.Json;
 using BlastCircuit.App;
 using BlastCircuit.Arena.Models;
+using BlastCircuit.Arena.Stages;
+using Bomber.Game.Simulation.Stages;
 using BlastCircuit.Audio;
 using BlastCircuit.Rendering;
 using BlastCircuit.UI;
@@ -194,6 +196,7 @@ public partial class PlaytestDriver : Node
         foreach(var child in node.GetChildren())parts.Add(VisibleText(child));
         return string.Join("\n",parts.Where(p=>p.Length>0));
     }
+    private StageLayout BattleLayout => AuditDescendants(LightingArena).OfType<TempleStageView>().Single().Layout;
     private JsonElement State => _root.LatestState ?? throw new InvalidOperationException("No authoritative state yet.");
     private JsonElement Player => State.GetProperty("players").EnumerateArray().OrderBy(p=>p.GetProperty("slot").GetInt32()).First();
     private void Input(int seat,PlayerInput input)
