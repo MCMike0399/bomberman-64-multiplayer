@@ -1,3 +1,30 @@
+# v0.63.0 delivered
+
+[Blast Circuit v0.63.0](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.63.0) was published at 2026-12-14T02:32:19Z
+from `abaeb8a9be2fe8fc14dd0fa836ca3f591b8563ce`, build 82, token `10/0.63.0/82`.
+[Release PR #244](https://github.com/MCMike0399/bomberman-64-multiplayer/pull/244) combined #241–243. The desktop downloads
+include adaptive arenas and High graphics improvements. The iOS export
+is available in source only.
+
+- [Main Verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49181148320) passed on the first
+  attempt. During PR verification the Mac disk image verifier reported
+  temporary resource unavailability. The package job passed on retry.
+- [GPU qualification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49181741172) passed on Windows
+  and Linux, including the combined host receipt. The automatic candidate
+  timed out while both jobs were queued.
+- [Deployment and public verification](https://github.com/MCMike0399/bomberman-64-multiplayer/actions/runs/49198513218)
+  used the verified main and GPU runs. Public, primary and fallback passed
+  connection checks with no deferred room placement. All 44 anonymous
+  downloads, both signatures, tag, latest stable channel and CI byte
+  comparisons passed. [Signed inventory](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.63.0/Blast-Circuit-release.json)
+
+| Verified archive | SHA-256 |
+| --- | --- |
+| `Blast-Circuit-linux-x64.zip` | `ff76c34598aa7f2daceba2be34b7935f1c86bc678d2e87644005186ebcb070ae` |
+| `Blast-Circuit-macos-arm64.zip` | `204c2300a454945a85a77c58f6df3b4baedb1c610a1700e501c97bddf303edc2` |
+| `Blast-Circuit-server-dotnet10.zip` | `ebc39c4450b3a04916534723429e0fd654bcb5e3a79805467b73d27e93e67ae3` |
+| `Blast-Circuit-windows-x64.zip` | `f616f9844356819a8abbecf4615837113719759a3a83de2e350f96d27da9814f` |
+
 # v0.62.0 delivered
 
 [Blast Circuit v0.62.0](https://github.com/MCMike0399/bomberman-64-multiplayer/releases/tag/v0.62.0)
