@@ -209,7 +209,9 @@ All selected hosts run in parallel from the same Verification artifacts.
 - **Linux** runs the Vulkan device check, original High captures, 2x resources
   and all-stage strict repeats on each selected adapter. In a combined run,
   [the Linux plan](../tools/ci/gpu_linux.py) assigns disjoint cases to the
-  two GPUs. R13 also runs replay, saved startups and diagnostic repeats.
+  two GPUs. R13 runs the terrain and water preset transitions, replay, saved
+  startups and diagnostic repeats. Burbi-box takes the gameplay and menu
+  groups. Both retain their own High checks and the same preparation budget.
   R13 uses two workers (`BLAST_GPU_LINUX_WORKERS`), staggered by 90 seconds
   with separate Xvfb, PulseAudio, server and TMPDIR instances. Workers on
   the same host share an atomic claim directory. Burbi-box has one worker.

@@ -16,11 +16,11 @@ def select_hosts(requested, configured):
 
 def cases(host):
     import desktop_validation
-    # R13 also owns the replay, saved startups and twelve diagnostic repeats.
-    # Allocate about a third of v0.63.0's graphical time to burbi-box and
-    # keep the longest case (tour-21) on the previously measured RTX 3090.
-    secondary = {'tour-02', 'tour-05', 'tour-08', 'tour-11', 'tour-14', 'tour-17',
-          'tour-20', 'tour-23', 'tour-25', 'water-surface'}
+    # Run 50528812378 hit the 20 s High preparation limit on the shared
+    # L4 in the terrain and water cases. Keep those on the 3090 along with
+    # the replay, saved startups and crash repeats. Both GPUs still run High.
+    secondary = {'tour-02', 'tour-04', 'tour-05', 'tour-06', 'tour-08', 'tour-10',
+                 'tour-11', 'tour-12', 'tour-13', 'tour-14', 'tour-15', 'tour-17'}
     if host not in HOSTS:
         raise ValueError('Unknown Linux shard')
     return [case for case in desktop_validation.SHARDED_GRAPHICAL if (case in secondary) == (host == 'burbi-box')]

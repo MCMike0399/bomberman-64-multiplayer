@@ -234,6 +234,8 @@ def run(args):
     print(json.dumps({'target':target,'phase':args.phase,'collectionComplete':report['collectionComplete'],'technicalPassed':report['passed'],'errors':report['errors']}))
     # Core collection also records raw all-stage variance. Both host modes
     # validate the original High controls separately in gpu_release_gates.
+    if shard and args.phase == 'remaining' and not report['passed']:
+        return 1
     return 0 if report['collectionComplete'] else 1
 
 if __name__=='__main__':

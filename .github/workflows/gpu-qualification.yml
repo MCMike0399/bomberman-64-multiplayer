@@ -197,6 +197,10 @@ jobs:
           name: workstation-gpu-linux-x64-diagnostics-${{ matrix.host }}
           path: |
             artifacts/gpu-campaign-linux-x64-remaining/
+            artifacts/Blast-Circuit-linux-x64-repeat-*/**/runtime.log
+            artifacts/Blast-Circuit-linux-x64-repeat-*/**/runner-summary.json
+            artifacts/Blast-Circuit-linux-x64-repeat-*/**/progress.json
+            artifacts/Blast-Circuit-linux-x64-repeat-*/**/linux-crash-capture.json
             artifacts/*-startup*.json
             artifacts/*-startup-details/
             artifacts/*-update*.json

@@ -3,11 +3,13 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
 import desktop_validation
 import gpu_linux
+import gpu_campaign
 import gpu_release_gates as gates
 from test_desktop_packages import RELEASE, SHA, write_desktop
 from test_gpu_release_gates import jobs, stage_both, workstation_receipt
@@ -22,6 +24,10 @@ class ParallelLinuxTests(unittest.TestCase):
             self.assertEqual(gpu_linux.select_hosts(host, 'both'), (host,))
         with self.assertRaises(ValueError):
             gpu_linux.select_hosts('automatic', 'unknown')
+
+    def test_terrain_high_transitions_stay_on_the_3090(self):
+        self.assertTrue({'tour-20', 'tour-23', 'tour-25', 'water-surface'} <= set(gpu_linux.cases('r13')))
+        self.assertTrue({'tour-12', 'tour-13', 'tour-17'} <= set(gpu_linux.cases('burbi-box')))
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -107,6 +113,24 @@ class ParallelLinuxTests(unittest.TestCase):
                 patch('render_fingerprint.calculate', return_value={'sha256': 'fp'}):
             with self.assertRaisesRegex(RuntimeError, 'High evidence'):
                 gates.stage(self.root, 'linux-x64', SHA, '555', split=True)
+
+    def test_failed_worker_exits_nonzero_before_artifact_binding(self):
+        args = SimpleNamespace(target='linux-x64', phase='remaining', expiry='2035-01-01T00:00:00Z',
+                               expected_revision=SHA)
+        def fail_worker(output, report, limit, expiry):
+            report['steps'].append(dict(name='graphical-worker-1', completed=True, exitCode=1))
+        with tempfile.TemporaryDirectory() as root:
+            (Path(root)/'artifacts').mkdir()
+            with (patch.dict(os.environ, BLAST_LINUX_SHARD='burbi-box', GITHUB_RUN_ID='777', VERIFICATION_RUN='555'),
+                  patch.object(gpu_campaign, 'ROOT', Path(root)),
+                  patch.object(gpu_campaign.subprocess, 'check_output', return_value=SHA),
+                  patch.object(gpu_campaign.crossplay_runtime, 'metadata', return_value=dict(revision=SHA, release=RELEASE)),
+                  patch.object(gpu_campaign.download_formats, 'inspect', return_value={}),
+                  patch.object(gpu_campaign, 'run_linux_workers', side_effect=fail_worker)):
+                self.assertEqual(gpu_campaign.run(args), 1)
+            result = json.loads((Path(root)/'artifacts/gpu-campaign-linux-x64-remaining/campaign-result.json').read_text())
+            self.assertTrue(result['collectionComplete'])
+            self.assertFalse(result['passed'])
 
     def test_missing_replay_stops_an_otherwise_complete_merge(self):
         path = self.root/'r13/gpu-campaign-linux-x64-remaining/campaign-result.json'
