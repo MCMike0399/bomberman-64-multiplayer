@@ -4,7 +4,7 @@ run-name: GPU qualification of Verification ${{ inputs.verification-run-id }}
 
 # One run qualifies both targets on single-use JIT runners guarded to this workflow on trusted main.
 # Windows uses R11's `blast-wingpu` VM with an RTX 2080 SUPER reserved from boot via vfio-pci.
-# Linux uses a fresh Ubuntu container on R13's RTX 3090.
+# Linux uses a fresh Ubuntu container on R13's RTX 3090 or burbi-box's Tesla T4.
 # Finalization binds both receipts to this run's two runner jobs in one host receipt.
 #
 # Verification starts it (early=true) for major/minor versions as soon as the GPU inputs exist, so both
@@ -17,6 +17,11 @@ on:
         description: Exact successful current-main Verification run to qualify (both workstation lanes)
         type: string
         required: true
+      linux-host:
+        description: Linux GPU host (automatic uses BLAST_GPU_LINUX_HOST or R13)
+        type: choice
+        options: [automatic, r13, burbi-box]
+        default: automatic
       diagnosed-failure-run:
         description: Retry only; the exact earlier failed qualification run already diagnosed
         type: string
@@ -41,6 +46,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
+      t4: ${{ inputs.linux-host == 'burbi-box' || (inputs.linux-host != 'r13' && vars.BLAST_GPU_LINUX_HOST == 'burbi-box') }}
       run: ${{ steps.workstation.outputs.run }}
       source: ${{ steps.workstation.outputs.source }}
       verification-run-id: ${{ steps.workstation.outputs.verification-run-id }}
@@ -72,7 +78,7 @@ jobs:
     needs: select
     # A failed lane is never re-run in place: a retry is a new run that names diagnosed-failure-run.
     if: needs.select.outputs.run == 'true' && github.run_attempt == 1
-    runs-on: [self-hosted, blast-gpu, Linux, X64]
+    runs-on: [self-hosted, "${{ needs.select.outputs.t4 == 'true' && 'blast-gpu-t4' || 'blast-gpu' }}", Linux, X64]
     timeout-minutes: 330
     env:
       TARGET: linux-x64
@@ -80,10 +86,10 @@ jobs:
       GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
       VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
       EARLY: ${{ inputs.early }}
-      EXPECTED_ADAPTER: RTX 3090
+      EXPECTED_ADAPTER: ${{ needs.select.outputs.t4 == 'true' && 'Tesla T4' || 'RTX 3090' }}
       BLAST_GPU_HOST: workstation
-      # Concurrent remaining-phase workers on the RTX 3090 (default 3); set the repository variable to 1 to serialize.
-      BLAST_GPU_LINUX_WORKERS: ${{ vars.BLAST_GPU_LINUX_WORKERS }}
+      # Serialize T4 tours to leave capacity for the game server.
+      BLAST_GPU_LINUX_WORKERS: ${{ needs.select.outputs.t4 == 'true' && '1' || vars.BLAST_GPU_LINUX_WORKERS }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

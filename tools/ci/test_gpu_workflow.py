@@ -20,7 +20,7 @@ def artifacts():
 
 
 class WorkstationWorkflow(unittest.TestCase):
-    """One run qualifies Windows on R11 and Linux on R13 and binds both promotion artifacts."""
+    """One run qualifies Windows on R11 and Linux on a selected host and binds both promotion artifacts."""
 
     def setUp(self):
         self.source = (ROOT / '.github/workflows/gpu-qualification.yml').read_text()
@@ -44,8 +44,10 @@ class WorkstationWorkflow(unittest.TestCase):
 
     def test_linux_job_runs_in_the_workstation_container_on_the_real_adapter(self):
         native = self.job('native', 'native-windows')
-        self.assertIn('runs-on: [self-hosted, blast-gpu, Linux, X64]', native)
-        self.assertIn('EXPECTED_ADAPTER: RTX 3090', native)
+        self.assertIn("inputs.linux-host != 'r13' && vars.BLAST_GPU_LINUX_HOST == 'burbi-box'", self.source)
+        for t4, r13 in (("'blast-gpu-t4'", "'blast-gpu'"), ("'Tesla T4'", "'RTX 3090'"),
+                        ("'1'", "vars.BLAST_GPU_LINUX_WORKERS")):
+            self.assertIn(f"needs.select.outputs.t4 == 'true' && {t4} || {r13}", native)
         self.assertIn('BLAST_GPU_HOST: workstation', native)
         self.assertIn('name: Workstation GPU linux-x64', native)
         self.assertIn('TARGET: linux-x64', native)

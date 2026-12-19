@@ -14,6 +14,7 @@ qualification in `blast-wingpu`, with the RTX 2080 SUPER reserved from boot.
 | Public gateway and Valkey coordinator | Edge gateway |
 | Deployment runner `blast-deploy` | R13, one single-use runner per job |
 | Linux GPU qualification `blast-gpu` | R13, rootless RTX 3090 container with two parallel workers |
+| Linux GPU qualification `blast-gpu-t4` | burbi-box, rootless Tesla T4 container with one worker |
 | Windows GPU qualification `blast-gpu` | R11, Windows Server 2025 VM `blast-wingpu` on GPU1 |
 | Functional, Mac regression and crossplay lanes | GitHub-hosted |
 | Trusted main Apple Silicon package and saved-settings startup | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
@@ -118,7 +119,7 @@ before disabling the controller option.
   Podman. The game container binds only loopback; its wstunnel relay is the only
   public exposure.
 - GPU CI runs as a separate unprivileged account. Linux jobs execute in a fresh
-  Ubuntu 24.04 container with R13’s RTX 3090 injected through NVIDIA CDI.
+  Ubuntu 24.04 container with the selected GPU injected through NVIDIA CDI.
 - Windows jobs execute in the VM `blast-wingpu` on R11. GPU1 is bound to `vfio-pci`
   from boot and belongs to the VM; the host never uses it. The guest also has an
   emulated display adapter (no Vulkan) for VNC, so Vulkan sees only the NVIDIA
@@ -138,6 +139,25 @@ before disabling the controller option.
   runner credentials. Each runner credential is limited to this repository.
 
 ## GPU qualification
+
+Since December 19, 2026, choose `linux-host` when dispatching Release GPU
+qualification. The options are `r13`, `burbi-box` and `automatic`. Automatic
+uses burbi-box when the repository variable `BLAST_GPU_LINUX_HOST` is
+`burbi-box` and defaults to R13. Each run uses exactly one Linux GPU.
+A queued job stays on that host. Check the controller before dispatch.
+
+On burbi-box, `blast-t4-runner` creates one single-use `blast-t4-linux-*`
+runner for a queued trusted main job with labels
+`[self-hosted, blast-gpu-t4, Linux, X64]`. It requires `blast-ci-firewall`.
+The container has four CPUs and 12 GiB of memory. The T4 runs one tour worker.
+The separate label and prefix keep R13 from claiming or deleting its runners.
+The T4 job guard allows only the Linux qualification job and the
+[Burbi-box T4 gameplay check](../.github/workflows/t4-smoke.yml) on main.
+
+Dispatch the gameplay check to verify registration, the physical Vulkan
+adapter and a windowed High match in the checksum-pinned v0.63.0 AppImage.
+Confirm the runner exits and its registration disappears. This check
+produces no release qualification receipt.
 
 Since 2026-11-29 trusted main Verification starts `gpu-qualification.yml` itself
 (job `Start workstation GPU qualification`, `early=true`) as soon as both desktop
@@ -173,9 +193,9 @@ Finalization stops waiting if main moves past the source.
 Both lanes then run in parallel on their own GPU, each from the exact
 Verification artifacts. Each lane requires its configured physical adapter.
 
-- **Linux** (`native`, R13 RTX 3090): Vulkan device check, original-High core
-  captures, 2x resources, all-stage strict repeats, then the remaining phase as
-  parallel workers on the RTX 3090 (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
+- **Linux** (`native`, RTX 3090 or Tesla T4): Vulkan device check, original-High core
+  captures, 2x resources, all-stage strict repeats, then the remaining phase with
+  one worker on the T4 or parallel workers on the RTX 3090 (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
   variable of that name overrides it, `1` serializes). Each worker owns its Xvfb
   display, PulseAudio sink, server and TMPDIR and starts 90 s after the previous
   one. Workers claim graphical cases from one queue (`verify-desktop.py

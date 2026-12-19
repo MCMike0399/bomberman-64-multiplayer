@@ -209,6 +209,22 @@ class WorkstationHostBinding(unittest.TestCase):
             self.assertEqual(host['runnerMode'],'jit-single-use')
             with self.assertRaises(FileExistsError):gates.bind_host(root,output,SHA,'777',jobs())
 
+    def test_t4_runner_requires_its_label_and_real_t4_receipts(self):
+        for label, adapter in [('blast-gpu-t4', 'Tesla T4'), ('blast-gpu', 'Tesla T4'), ('blast-gpu-t4', 'RTX 3090')]:
+            with self.subTest(label=label, adapter=adapter), tempfile.TemporaryDirectory() as temporary:
+                root = Path(temporary)
+                stage_both(root)
+                path = root/'gpu-release-linux-x64'/gates.receipt_name('linux-x64')
+                path.write_text(path.read_text().replace(ADAPTER, adapter))
+                rows = jobs(**{'linux-x64': {'runnerName': 'blast-t4-linux-123-ab12',
+                                             'labels': ['self-hosted', label, 'Linux', 'X64']}})
+                if label == 'blast-gpu-t4' and adapter == 'Tesla T4':
+                    gates.bind_host(root, root/'q', SHA, '777', rows)
+                    gates.inspect(root/'q', 'linux-x64', SHA, 'a', 'b', 'c', 'fp')
+                else:
+                    with self.assertRaises(RuntimeError):
+                        gates.bind_host(root, root/'q', SHA, '777', rows)
+
     def test_a_host_receipt_missing_either_job_never_qualifies(self):
         # The historical Linux-only host receipt shape is refused outside verify-published.
         with tempfile.TemporaryDirectory()as temporary:

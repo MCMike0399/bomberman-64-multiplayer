@@ -129,6 +129,14 @@ def inspect_bound_graphical(directory,target,data):
     return data
 
 
+def runner_matches(job, target):
+    name = str(job.get('runnerName', ''))
+    labels = job.get('labels', [])
+    if target == 'linux-x64' and name.startswith('blast-t4-linux-'):
+        return 'blast-gpu-t4' in labels and 'blast-gpu' not in labels
+    return name.startswith(RUNNER_PREFIX[target]) and 'blast-gpu' in labels and 'blast-gpu-t4' not in labels
+
+
 def inspect_host(directory,data,target,revision,*,legacy=False):
     """Workstation evidence: the exact trusted run, both single-use runner jobs and the physical adapters used."""
     path=directory/HOST_RECEIPT
@@ -142,8 +150,12 @@ def inspect_host(directory,data,target,revision,*,legacy=False):
             not str(host.get('runId','')).isdigit()or str(host.get('runId'))!=str(data.get('qualificationRunId'))or
             host.get('errors')!=[]or not(set(jobs)==set(WORKSTATION_TARGETS)or legacy and set(jobs)=={'linux-x64'})or
             target not in jobs or job.get('conclusion')!='success'or
-            not str(job.get('runnerName','')).startswith(RUNNER_PREFIX[target])or 'blast-gpu'not in job.get('labels',[])):
+            not runner_matches(job, target)):
         raise RuntimeError('GPU host receipt does not prove this trusted workstation run')
+    if 'blast-gpu-t4' in job['labels']:
+        devices = data['devices'] + [row['device'] for row in data['primaryHigh']['runs']]
+        if any(device['adapter'] != 'Tesla T4' for device in devices):
+            raise RuntimeError('T4 runner requires Tesla T4 graphics evidence')
     return host
 
 
@@ -154,7 +166,7 @@ def bind_host(directory,output,revision,run_id,jobs):
     rows=[]
     for target in WORKSTATION_TARGETS:
         job=next((row for row in jobs if row.get('target')==target),None)
-        if not job or job.get('conclusion')!='success'or not str(job.get('runnerName','')).startswith(RUNNER_PREFIX[target]):
+        if not job or job.get('conclusion')!='success'or not runner_matches(job, target):
             raise RuntimeError('Target did not finish on its workstation runner: '+target)
         rows.append({key:job.get(key)for key in ('target','jobId','runnerName','labels','conclusion','startedAt','completedAt')})
     staged={target:json.loads((directory/('gpu-release-'+target)/receipt_name(target)).read_text())for target in WORKSTATION_TARGETS}
