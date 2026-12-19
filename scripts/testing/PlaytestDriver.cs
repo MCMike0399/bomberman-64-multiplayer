@@ -94,7 +94,7 @@ public partial class PlaytestDriver : Node
                 displayRestartRequested=_displayRestartRequested,displayRestoration=args.Contains("--playtest-restore-display"),
                 release=new {version=OnlineProtocol.ReleaseVersion,build=OnlineProtocol.ReleaseBuild,
                     protocolRevision=OnlineProtocol.Revision,admissionToken=OnlineProtocol.WireRevision,revision=OnlineProtocol.SourceRevision} };
-            File.WriteAllText(Path.Combine(_output,"summary.json"),JsonSerializer.Serialize(summary,new JsonSerializerOptions { WriteIndented=true,NewLine="\n" }));
+            File.WriteAllText(Path.Combine(_output,"summary.json"),JsonSerializer.Serialize(summary,new JsonSerializerOptions(ReportOptions) { WriteIndented=true,NewLine="\n" }));
             _trace.Dispose();
             GD.Print($"PLAYTEST_{(failure==null?"PASS":"FAIL")} scenario={_scenario} frames={_frame} assertions={_checks.Count} screenshots={_screenshots.Count} output={_output}");
             _root.RequestQuit(failure==null?0:1);
@@ -510,7 +510,12 @@ public partial class PlaytestDriver : Node
         NetworkSession.ConnectAsync(server, name, settings, NetworkMode.JoinCode, host.JoinCode,
             peerFactory: settings.Hosting == "peer" ? () => new GodotPeerLink(useStun: !server.IsLoopback) : null);
 
-    private void Event(string type,object data) => _trace.WriteLine(JsonSerializer.Serialize(new {frame=_frame,type,data}));
+#if GODOT_IOS
+    private static readonly JsonSerializerOptions ReportOptions = AppleJsonContext.ReportOptions;
+#else
+    private static readonly JsonSerializerOptions ReportOptions = JsonSerializerOptions.Default;
+#endif
+    private void Event(string type,object data) => _trace.WriteLine(JsonSerializer.Serialize(new {frame=_frame,type,data}, ReportOptions));
     private async Task Capture(string label,int settleFrames=2)
     {
         if(_headless) { Event("screenshot-disabled",new {label,reason="headless display"});return; }
