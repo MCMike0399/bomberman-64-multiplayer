@@ -124,6 +124,17 @@ class DiveMacRunnerTests(unittest.TestCase):
         with patch.object(mac, 'fetch', return_value={'jobs': [dict(job, labels=['macos-15'])]}):
             self.assertEqual(mac.workflow_jobs(RUN), {})
 
+    def test_main_tour_requires_its_run_specific_label_and_job(self):
+        job = dict(STARTUP, id=459, name='Exported macos-arm64 regression (tours-4)',
+                   labels=['blast-divemac-mac-local-123'])
+        with patch.object(mac, 'fetch', return_value={'jobs': [job]}):
+            self.assertEqual(mac.workflow_jobs(RUN), {'mac-local': job})
+            self.assertEqual(mac.workflow_jobs(dict(RUN, event='pull_request')), {})
+        for changes in (dict(labels=['macos-15']), dict(labels=['blast-divemac-mac-local-124']),
+                        dict(name='Exported macos-arm64 regression (tours-3)')):
+            with patch.object(mac, 'fetch', return_value={'jobs': [dict(job, **changes)]}):
+                self.assertEqual(mac.workflow_jobs(RUN), {})
+
     def test_lookup_requires_unique_exact_jobs(self):
         with patch.object(mac, 'fetch', return_value={'jobs': [JOB, STARTUP]}) as fetch:
             self.assertEqual(mac.workflow_jobs(RUN), {'package': JOB, 'startup-gate': STARTUP})

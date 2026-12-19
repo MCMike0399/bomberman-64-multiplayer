@@ -32,6 +32,8 @@ jobs:
       game: ${{ steps.scope.outputs.game }}
       mac-layout: ${{ steps.scope.outputs.mac-layout }}
       mac-parts: ${{ steps.scope.outputs.mac-parts }}
+      mac-immediate: ${{ steps.scope.outputs.mac-immediate }}
+      mac-delayed: ${{ steps.scope.outputs.mac-delayed }}
       already-published: ${{ steps.baseline.outputs.already-published }}
       divemac-ready: ${{ steps.scope.outputs.divemac-ready }}
       divemac-tour: ${{ steps.scope.outputs.divemac-tour }}
@@ -912,8 +914,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ${{ fromJSON(needs.scope.outputs.mac-parts) }}
-    steps:
+        part: ${{ fromJSON(needs.scope.outputs.mac-immediate) }}
+    steps: &mac-regression-steps
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -977,16 +979,50 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+  # Reuse Quick Play's hosted slot without delaying its other two clients.
+  mac-after-crossplay:
+    name: Exported macos-arm64 regression (${{ matrix.part }})
+    needs: [scope, package, server, crossplay]
+    if: >-
+      ${{ !cancelled() && needs.package.result == 'success' && needs.server.result == 'success' &&
+          needs.scope.outputs.mac-delayed == 'true' }}
+    env:
+      BLAST_MAC_LAYOUT: ${{ needs.scope.outputs.mac-layout }}
+    runs-on: macos-15
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        part: [tours-3]
+    steps: *mac-regression-steps
+
+  mac-local:
+    name: Exported macos-arm64 regression (${{ matrix.part }})
+    needs: [scope, package, server, update-gate]
+    if: >-
+      ${{ !cancelled() && needs.package.result == 'success' && needs.server.result == 'success' &&
+          needs.scope.outputs.mac-delayed == 'true' }}
+    env:
+      BLAST_MAC_LAYOUT: ${{ needs.scope.outputs.mac-layout }}
+    runs-on: ${{ github.run_attempt == 1 && needs.scope.outputs.divemac-ready == 'true' && format('blast-divemac-mac-local-{0}', github.run_id) || 'macos-15' }}
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        part: [tours-4]
+    steps: *mac-regression-steps
+
   mac-regression:
     name: Exported macos-arm64 regression
-    needs: [scope, mac-regression-parts]
+    needs: [scope, mac-regression-parts, mac-after-crossplay, mac-local]
     env:
       BLAST_MAC_LAYOUT: ${{ needs.scope.outputs.mac-layout }}
     if: ${{ !cancelled() && needs.mac-regression-parts.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - if: needs.mac-regression-parts.result != 'success'
+      - if: >-
+          needs.mac-regression-parts.result != 'success' ||
+          (needs.scope.outputs.mac-delayed == 'true' &&
+          (needs.mac-after-crossplay.result != 'success' || needs.mac-local.result != 'success'))
         run: |
           echo 'A required Mac regression part failed.' >&2
           exit 1
@@ -1013,6 +1049,16 @@ jobs:
         with:
           name: Blast-Circuit-macos-arm64-regression-tours-3
           path: artifacts/tours-3
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: contains(fromJSON(needs.scope.outputs.mac-parts), 'tours-4')
+        with:
+          name: Blast-Circuit-macos-arm64-regression-tours-4
+          path: artifacts/tours-4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: contains(fromJSON(needs.scope.outputs.mac-parts), 'tours-5')
+        with:
+          name: Blast-Circuit-macos-arm64-regression-tours-5
+          path: artifacts/tours-5
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: Blast-Circuit-macos-arm64-regression-other-cases

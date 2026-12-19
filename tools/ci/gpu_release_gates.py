@@ -89,6 +89,20 @@ def inspect_receipt(data,target,revision,archive,download,server,fingerprint,*,r
     if not devices or not all(physical(row)for row in devices):
         raise RuntimeError('GPU receipt requires initialized physical hardware, never software/paravirtual')
     high=data.get('primaryHigh',{})
+    inspect_high(high, revision, archive, download)
+    if 't4High' in data:
+        from gpu_linux import ADAPTERS
+        other = data['t4High']
+        inspect_high(other, revision, archive, download)
+        if (target != 'linux-x64' or
+                any(run['device']['adapter'] != ADAPTERS[host]
+                    for host, result in [('r13', high), ('burbi-box', other)] for run in result['runs']) or
+                devices != [row['device'] for result in (high, other) for row in result['runs']]):
+            raise RuntimeError('Parallel Linux receipts require both selected physical adapters')
+    return data
+
+
+def inspect_high(high, revision, archive, download):
     if high.get('passed')is not True or high.get('revision')!=revision or high.get('archiveSha256')!=archive or high.get('downloadSha256')!=download:
         raise RuntimeError('GPU High evidence is missing or mismatched')
     runs=high.get('runs',[])
@@ -100,7 +114,6 @@ def inspect_receipt(data,target,revision,archive,download,server,fingerprint,*,r
     expected_names={f'run-{i}/{name}'for i in (0,1)for name in ('same-draw','fresh-target','control-dof','control-mirror')}|{'fresh-process'}
     if set(comparisons)!=expected_names or any((row.get('passed')is not True if '/control-'in name else row.get('exitCode')!=0)for name,row in comparisons.items()):
         raise RuntimeError('GPU High repeats/effect controls did not pass')
-    return data
 
 
 def inspect(directory,target,revision,archive,download,server,fingerprint,*,legacy=False):
@@ -152,6 +165,13 @@ def inspect_host(directory,data,target,revision,*,legacy=False):
             target not in jobs or job.get('conclusion')!='success'or
             not runner_matches(job, target)):
         raise RuntimeError('GPU host receipt does not prove this trusted workstation run')
+    if target == 'linux-x64' and ('t4High' in data or 't4Job' in host):
+        peer = host.get('t4Job', {})
+        if ('t4High' not in data or 'blast-gpu' not in job['labels'] or
+                peer.get('target') != target or peer.get('conclusion') != 'success' or
+                not runner_matches(peer, target) or 'blast-gpu-t4' not in peer.get('labels', []) or
+                peer.get('jobId') == job.get('jobId')):
+            raise RuntimeError('Parallel Linux host receipt requires both successful runner jobs')
     if 'blast-gpu-t4' in job['labels']:
         devices = data['devices'] + [row['device'] for row in data['primaryHigh']['runs']]
         if any(device['adapter'] != 'Tesla T4' for device in devices):
@@ -163,17 +183,23 @@ def bind_host(directory,output,revision,run_id,jobs):
     """Bind both staged receipts of one trusted workflow run to its workstation job identities in one host receipt."""
     directory=Path(directory);output=Path(output)
     if output.exists():raise FileExistsError('Never overwrite a bound qualification artifact')
-    rows=[]
-    for target in WORKSTATION_TARGETS:
-        job=next((row for row in jobs if row.get('target')==target),None)
-        if not job or job.get('conclusion')!='success'or not runner_matches(job, target):
-            raise RuntimeError('Target did not finish on its workstation runner: '+target)
-        rows.append({key:job.get(key)for key in ('target','jobId','runnerName','labels','conclusion','startedAt','completedAt')})
     staged={target:json.loads((directory/('gpu-release-'+target)/receipt_name(target)).read_text())for target in WORKSTATION_TARGETS}
+    split = 't4High' in staged['linux-x64']
+    rows = []
+    for target in WORKSTATION_TARGETS:
+        candidates = [row for row in jobs if row.get('target') == target]
+        if len(candidates) != (2 if split and target == 'linux-x64' else 1):
+            raise RuntimeError('Missing or duplicate workstation runner: ' + target)
+        for job in sorted(candidates, key=lambda row: 'blast-gpu-t4' in row.get('labels', [])):
+            if job.get('conclusion') != 'success' or not runner_matches(job, target):
+                raise RuntimeError('Target did not finish on its workstation runner: ' + target)
+            rows.append({key:job.get(key) for key in ('target','jobId','runnerName','labels','conclusion','startedAt','completedAt')})
     devices=sorted({row['adapter']for data in staged.values()for row in data.get('devices',[])})
     host={'schemaVersion':1,'source':revision,'host':WORKSTATION_HOST,'runId':str(run_id),'runnerMode':'jit-single-use',
-          'jobs':rows,'devices':devices,'passed':True,'errors':[],
+          'jobs':rows[:len(WORKSTATION_TARGETS)],'devices':devices,'passed':True,'errors':[],
           'scope':'Workstation GPU runners, one job per single-use runner: Windows in the VM on passed-through GPU1, Linux in a container on the host GPU.'}
+    if split:
+        host['t4Job'] = rows[-1]
     output.mkdir(parents=True)
     path=output/HOST_RECEIPT;path.write_text(json.dumps(host,indent=2)+'\n')
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
@@ -252,21 +278,32 @@ def block_failed_repeats(directory,target,data,graphical,output):
         raise RuntimeError('Diagnostic repeats failed; GPU qualification is not passed: '+'; '.join(failures))
 
 
-def stage(directory,target,revision,verification_run):
+def stage(directory,target,revision,verification_run, *, split=False):
     import desktop_packages,download_formats,render_fingerprint,release_identity,desktop_validation
     if os.environ.get('BLAST_GPU_HOST')!='workstation'or not str(os.environ.get('GITHUB_RUN_ID','')).isdigit():
         raise RuntimeError('GPU receipts are staged only by a workstation GPU qualification job')
-    core=directory/('gpu-campaign-'+target+'-core')
-    report=json.loads((core/'campaign-result.json').read_text())
-    high=json.loads((core/'high-vulkan/visual-parity-native.json').read_text())
-    fingerprint=render_fingerprint.calculate()
     graphical=directory/('Blast-Circuit-'+target+'-graphical.json')
-    graph=json.loads(graphical.read_text())
+    evidence=directory
+    if split:
+        import gpu_linux
+        if target != 'linux-x64':
+            raise RuntimeError('Only Linux can merge physical runner queues')
+        graph, highs = gpu_linux.merge(directory, revision, release_identity.check_exports(),
+                                       os.environ['GITHUB_RUN_ID'], verification_run)
+        graphical.write_text(json.dumps(graph) + '\n')
+        evidence = directory / 'r13'
+        high = highs['r13']
+    else:
+        core=directory/('gpu-campaign-'+target+'-core')
+        report=json.loads((core/'campaign-result.json').read_text())
+        if not report.get('capabilityPassed') or report.get('source')!=revision or report.get('target')!=target:
+            raise RuntimeError('Original 2x resource capability evidence is missing')
+        high=json.loads((core/'high-vulkan/visual-parity-native.json').read_text())
+        graph=json.loads(graphical.read_text())
+    fingerprint=render_fingerprint.calculate()
     item=desktop_packages.names(target)
     inspect_graphical(graph,target,revision,release_identity.check_exports(),desktop_packages.digest(directory/item['archive']),
                       desktop_packages.digest(directory/download_formats.FILES[target]),desktop_packages.digest(directory/'Blast-Circuit-server-dotnet10.zip'))
-    if not report.get('capabilityPassed')or report.get('source')!=revision or report.get('target')!=target:
-        raise RuntimeError('Original 2x resource capability evidence is missing')
     output=directory/('gpu-release-'+target);output.mkdir(exist_ok=False)
     data={'schemaVersion':1,'target':target,'source':revision,'verificationRunId':str(verification_run),
           'archiveSha256':desktop_packages.digest(directory/item['archive']),
@@ -276,9 +313,12 @@ def stage(directory,target,revision,verification_run):
           'primaryDriver':'vulkan','effectiveSamples':2,'devices':[row['device']for row in high['runs']],
           'primaryHigh':high,'graphicalSha256':desktop_packages.digest(graphical),
           'scope':'Exact-source physical-GPU graphics evidence; visual user approval is separate'}
+    if split:
+        data['t4High'] = highs['burbi-box']
+        data['devices'].extend(row['device'] for row in data['t4High']['runs'])
     data.update(qualificationHost='workstation',hostVerified=False,qualificationRunId=os.environ.get('GITHUB_RUN_ID',''))
     data['scope']='Preliminary exact-source game graphics evidence; promotion rejects it until finalization binds the workstation host receipt.'
-    block_failed_repeats(directory,target,data,graphical,output)
+    block_failed_repeats(evidence,target,data,graphical,output)
     inspect_receipt(data,target,revision,data['archiveSha256'],data['downloadSha256'],data['serverSha256'],fingerprint['sha256'],require_host=False)
     shutil.copy2(graphical,output/graphical.name)
     (output/receipt_name(target)).write_text(json.dumps(data,indent=2)+'\n')
@@ -322,6 +362,7 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--directory',type=Path,default=Path('artifacts'))
     parser.add_argument('--target',choices=('windows-x64','linux-x64'))
     parser.add_argument('--revision',required=True);parser.add_argument('--verification-run')
+    parser.add_argument('--merge-linux', action='store_true')
     parser.add_argument('--bind-host',type=Path,metavar='OUTPUT',help='Finalize: bind both staged receipts to this run\'s workstation jobs')
     args=parser.parse_args()
     if args.bind_host:
@@ -331,4 +372,4 @@ if __name__=='__main__':
         print(bind_host(args.directory.resolve(),args.bind_host.resolve(),args.revision,run,run_jobs(repository,run,gh)))
     else:
         if not args.target or not args.verification_run:parser.error('--target and --verification-run are required to stage')
-        print(stage(args.directory.resolve(),args.target,args.revision,args.verification_run))
+        print(stage(args.directory.resolve(),args.target,args.revision,args.verification_run,split=args.merge_linux))

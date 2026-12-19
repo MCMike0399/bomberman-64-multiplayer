@@ -61,9 +61,17 @@ def mac_ci_parts(*, pull_request, layout='full'):
         if layout == 'pr-scenery':
             parts['tours-2'] = ('tour-21',)
         return parts
-    if layout == 'wide':
-        # DiveMac takes startup on main or the first tour part on a full PR.
-        cuts = ('tour-09', 'tour-19', 'tour-21')
+    if layout == 'hosted' and not pull_request:
+        # Three long groups start beside hosted startup and crossplay. The
+        # shorter middle groups reuse their slots as those jobs finish.
+        return {'tours-1': TOURS[:9], 'tours-3': TOURS[9:17], 'tours-4': TOURS[17:20],
+                'tours-2': TOURS[20:21], 'other-cases': (*MAC_FUNCTIONAL_CASES, *TOURS[21:])}
+    if layout == 'wide' and not pull_request:
+        # v0.63.0 Metal timings: tour 21 alone took 1,148 s. The shorter
+        # groups start after Quick Play (17–19) and the DiveMac gates (20).
+        cuts = ('tour-05', 'tour-16', 'tour-19', 'tour-20', 'tour-21')
+    elif layout == 'wide':
+        cuts = ('tour-05', 'tour-16', 'tour-20', 'tour-21')
     elif layout == 'full':
         cuts = ('tour-16', 'tour-21')
     else:
@@ -74,7 +82,14 @@ def mac_ci_parts(*, pull_request, layout='full'):
         end = TOURS.index(last) + 1
         parts[f'tours-{index}'] = TOURS[start:end]
         start = end
-    parts['other-cases'] = (*MAC_FUNCTIONAL_CASES, *extra, *TOURS[start:])
+    functional = MAC_FUNCTIONAL_CASES
+    if layout == 'wide' and not pull_request:
+        # Keep native peer repeats together. Move 255 s of measured graphical
+        # work off their critical path to the two shorter hosted groups.
+        parts['tours-1'] += ('water-surface',)
+        parts['tours-2'] += ('menu-preview',)
+        functional = tuple(case for case in functional if case not in ('water-surface', 'menu-preview'))
+    parts['other-cases'] = (*functional, *extra, *TOURS[start:])
     return parts
 
 

@@ -44,15 +44,18 @@ class WorkstationWorkflow(unittest.TestCase):
 
     def test_linux_job_runs_in_the_workstation_container_on_the_real_adapter(self):
         native = self.job('native', 'native-windows')
-        self.assertIn("inputs.linux-host != 'r13' && vars.BLAST_GPU_LINUX_HOST == 'burbi-box'", self.source)
+        self.assertIn('fromJSON(needs.select.outputs.linux-hosts)', native)
+        self.assertIn("needs.select.outputs.split == 'true' && matrix.host", native)
+        self.assertIn("gpu-parts-${{ matrix.host }}", native)
+        self.assertIn("--merge-linux", self.job('finalize', 'end'))
         for t4, r13 in (("'blast-gpu-t4'", "'blast-gpu'"), ("'Tesla T4'", "'RTX 3090'"),
                         ("'1'", "vars.BLAST_GPU_LINUX_WORKERS")):
-            self.assertIn(f"needs.select.outputs.t4 == 'true' && {t4} || {r13}", native)
+            self.assertIn(f"matrix.host == 'burbi-box' && {t4} || {r13}", native)
         self.assertIn('BLAST_GPU_HOST: workstation', native)
         self.assertIn('name: Workstation GPU linux-x64', native)
         self.assertIn('TARGET: linux-x64', native)
         self.assertIn("if: needs.select.outputs.run == 'true'", native)
-        for word in ('matrix', 'Windows', 'windows', 'WDDM'):
+        for word in ('Windows', 'windows', 'WDDM'):
             self.assertNotIn(word, native)
 
     def test_windows_job_runs_in_the_workstation_vm_with_every_guest_check(self):

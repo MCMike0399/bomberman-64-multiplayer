@@ -65,8 +65,8 @@ if __name__ == '__main__':
 
 
 class ParallelLinuxPhase(unittest.TestCase):
-    def run_workers(self, fake, workers=3, limit=600):
-        report = {'source': 'a' * 40, 'steps': []}
+    def run_workers(self, fake, workers=3, limit=600, shard=None):
+        report = {'source': 'a' * 40, 'steps': [], 'linuxShard': shard}
         with tempfile.TemporaryDirectory() as folder, patch.object(gpu_campaign, 'LINUX_WORKERS', workers), \
                 patch.object(gpu_campaign, 'LINUX_WORKER_STAGGER_SECONDS', 0), \
                 patch.object(gpu_campaign.subprocess, 'run', side_effect=fake):
@@ -91,6 +91,24 @@ class ParallelLinuxPhase(unittest.TestCase):
         self.assertEqual(len({folder for _, folder in seen}), 3)
         self.assertTrue(all('artifacts' not in folder for _, folder in seen))
         self.assertTrue(all(step['exitCode'] == 0 for step in steps))
+
+    def test_queues_are_disjoint_and_diagnostics_run_once(self):
+        import gpu_linux
+        from desktop_validation import SHARDED_GRAPHICAL
+        all_cases = []
+        for host, count in [('r13', 2), ('burbi-box', 1)]:
+            steps = self.run_workers(lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0),
+                                     workers=count, shard=host)
+            commands = [step['command'] for step in steps if '--claim-dir' in step['command']]
+            self.assertEqual(len(commands), count)
+            queues = {cmd[cmd.index('--linux-shard') + 1] for cmd in commands}
+            self.assertEqual(queues, {host})
+            all_cases.extend(gpu_linux.cases(host))
+            self.assertEqual({cmd[-1] for cmd in commands}, {f'{host}-w{i+1}' for i in range(count)})
+            self.assertEqual({s['name'] for s in steps if '--claim-dir' not in s['command']},
+                             {'actual-package-replay', 'saved-startups', 'repeat-tour-09',
+                              'repeat-roster-popup-stress'} if host == 'r13' else set())
+        self.assertCountEqual(all_cases, SHARDED_GRAPHICAL)
 
     def test_a_worker_past_its_bound_is_a_failed_step_not_a_pass(self):
         def fake(command, **kwargs):

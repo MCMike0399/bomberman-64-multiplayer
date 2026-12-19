@@ -85,13 +85,22 @@ class FunctionalWorkflowTrust(unittest.TestCase):
 
     def test_mac_regression_uses_same_plan_for_runners_and_join(self):
         regression=self.job('mac-regression-parts')
-        self.assertIn('fromJSON(needs.scope.outputs.mac-parts)', regression)
+        self.assertIn('fromJSON(needs.scope.outputs.mac-immediate)', regression)
         scope = self.job('scope')
         self.assertIn('github.event.pull_request.base.sha || github.event.before', scope)
         self.assertNotIn("labels", scope)
         for job in ('mac-regression-parts', 'mac-regression'):
             self.assertIn('BLAST_MAC_LAYOUT: ${{ needs.scope.outputs.mac-layout }}', self.job(job))
         self.assertIn('Blast-Circuit-macos-arm64-pr-regression', self.job('mac-regression'))
+
+    def test_late_mac_groups_reuse_slots_and_join_the_same_gate(self):
+        for job, prerequisite in (('mac-after-crossplay', 'crossplay'), ('mac-local', 'update-gate')):
+            self.assertIn(prerequisite, self.needs(job))
+            self.assertIn(job, self.needs('mac-regression'))
+            self.assertIn('steps: *mac-regression-steps', self.job(job))
+            self.assertIn("needs.scope.outputs.mac-delayed == 'true'", self.job(job))
+        self.assertIn("github.run_attempt == 1 && needs.scope.outputs.divemac-ready == 'true'", self.job('mac-local'))
+        self.assertIn("format('blast-divemac-mac-local-{0}', github.run_id) || 'macos-15'", self.job('mac-local'))
 
     def test_network_fault_campaign_exercises_the_same_pr_merge_as_verification(self):
         network = WORKFLOW.with_name('network-interruption.yml').read_text()
@@ -126,7 +135,7 @@ class FunctionalWorkflowTrust(unittest.TestCase):
         self.assertIn("format('Blast-Circuit-{0}-smoke', matrix.target)", crossplay)
         self.assertIn('name: Exported macos-arm64 regression', text)
         self.assertIn('name: Exported ${{ matrix.target }} smoke', text)
-        for part in ('tours-1', 'tours-2', 'tours-3', 'other-cases'):
+        for part in ('tours-1', 'tours-2', 'tours-3', 'tours-4', 'tours-5', 'other-cases'):
             self.assertIn(f'name: Blast-Circuit-macos-arm64-regression-{part}\n          path: artifacts/{part}', text)
         self.assertNotIn('--functional-only', text)
         self.assertIn("- run: python3 tools/packaging/verify-mac-archive.py --merge-ci-parts", text)

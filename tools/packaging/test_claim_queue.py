@@ -11,8 +11,9 @@ verifier = importlib.util.module_from_spec(SPEC); SPEC.loader.exec_module(verifi
 CASES = list(verifier.validation.SHARDED_GRAPHICAL)
 
 
-def claim_all(directory):
-    return [case for case in CASES if verifier.claim(Path(directory), case)]
+def claim_all(directory, host=None):
+    cases = verifier.gpu_linux.cases(host) if host else CASES
+    return [case for case in cases if verifier.claim(Path(directory), case)]
 
 
 class ClaimQueue(unittest.TestCase):
@@ -23,6 +24,14 @@ class ClaimQueue(unittest.TestCase):
             parts = list(pool.map(claim_all, [directory] * 4))
         claimed = [case for part in parts for case in part]
         self.assertEqual(sorted(claimed), sorted(CASES))
+
+    def test_two_isolated_queues_cover_the_same_catalog_once(self):
+        with tempfile.TemporaryDirectory() as directory, ProcessPoolExecutor(3) as pool:
+            hosts = ['r13', 'r13', 'burbi-box']
+            parts = list(pool.map(claim_all, [Path(directory)/host for host in hosts], hosts))
+        self.assertCountEqual([case for part in parts for case in part], CASES)
+        self.assertTrue(parts[2])
+        self.assertNotIn('tour-21', parts[2])
 
     def test_claim_queue_needs_its_own_part_label_and_rejects_fixed_case_lists(self):
         script = Path(__file__).with_name('verify-desktop.py')

@@ -259,7 +259,10 @@ def main(argv=None):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(json.dumps(wanted, indent=2) + '\n')
     expiry = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=CAMPAIGN_HOURS)).replace(microsecond=0)
-    outputs = {'run': str(approved).lower(), 'source': source, 'verification-run-id': run_id,
+    from gpu_linux import select_hosts
+    hosts = select_hosts(os.environ.get('LINUX_HOST', ''), os.environ.get('DEFAULT_LINUX_HOST', ''))
+    outputs = {'linux-hosts': json.dumps(hosts), 'split': str(len(hosts) == 2).lower(),
+               'run': str(approved).lower(), 'source': source, 'verification-run-id': run_id,
                'expiry': expiry.isoformat().replace('+00:00', 'Z')}
     with Path(os.environ['GITHUB_OUTPUT']).open('a') as output:
         for name, value in outputs.items():

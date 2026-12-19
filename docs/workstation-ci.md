@@ -16,7 +16,7 @@ qualification in `blast-wingpu`, with the RTX 2080 SUPER reserved from boot.
 | Linux GPU qualification `blast-gpu` | R13, rootless RTX 3090 container with two parallel workers |
 | Linux GPU qualification `blast-gpu-t4` | burbi-box, rootless Tesla T4 container with one worker |
 | Windows GPU qualification `blast-gpu` | R11, Windows Server 2025 VM `blast-wingpu` on GPU1 |
-| Functional, Mac regression and crossplay lanes | GitHub-hosted |
+| Functional and crossplay lanes | GitHub-hosted |
 | Trusted main Apple Silicon package and saved-settings startup | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
 | Signed update from the latest published Mac client | Fresh DiveMac guest with both main and updater heartbeats, otherwise GitHub-hosted |
 
@@ -33,7 +33,12 @@ Linux and server jobs run. It uses the existing package commands and uploads
 the same ZIP, DMG and receipts. A second disposable guest runs the saved-settings
 startup gate on those exact bytes. The startup guest also checks both native replays and all arena inputs from
 the DMG. A third fresh guest can run the signed update on the same ZIP.
-Hosted regression and crossplay consume the same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
+On main with DiveMac available, four hosted regression jobs start beside
+startup. Quick Play uses the fifth hosted slot. After crossplay, a hosted job
+runs tours 17–19. After the update gate, DiveMac serves tour 20 in a fresh
+guest with the exact `blast-divemac-mac-local-<run id>` label. Install the
+matching controller before enabling this layout. Regression and crossplay
+consume the same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
 
 The controller in [divemac_runner.py](../tools/ci/divemac_runner.py) needs a
 stopped Apple Silicon Tart guest with the macOS SDK and Python 3 available,
@@ -140,11 +145,12 @@ before disabling the controller option.
 
 ## GPU qualification
 
-Since December 19, 2026, choose `linux-host` when dispatching Release GPU
-qualification. The options are `r13`, `burbi-box` and `automatic`. Automatic
-uses burbi-box when the repository variable `BLAST_GPU_LINUX_HOST` is
-`burbi-box` and defaults to R13. Each run uses exactly one Linux GPU.
-A queued job stays on that host. Check the controller before dispatch.
+On December 19, 2026, the default Linux qualification changed to run R13
+and burbi-box together. The `linux-host` dispatch choices are `both`, `r13`,
+`burbi-box` and `automatic`. Automatic reads `BLAST_GPU_LINUX_HOST` and
+defaults to `both` when unset. A single-host run still covers the entire
+suite. Check both controllers before dispatch. Queued jobs stay on their
+selected hosts.
 
 On burbi-box, `blast-t4-runner` creates one single-use `blast-t4-linux-*`
 runner for a queued trusted main job with labels
@@ -190,18 +196,18 @@ for one Verification run and does not fail Verification if dispatch fails;
 promotion of a major/minor then fails closed until a qualification passes.
 Finalization stops waiting if main moves past the source.
 
-Both lanes then run in parallel on their own GPU, each from the exact
-Verification artifacts. Each lane requires its configured physical adapter.
+All selected hosts run in parallel from the same Verification artifacts.
 
-- **Linux** (`native`, RTX 3090 or Tesla T4): Vulkan device check, original-High core
-  captures, 2x resources, all-stage strict repeats, then the remaining phase with
-  one worker on the T4 or parallel workers on the RTX 3090 (`BLAST_GPU_LINUX_WORKERS`, default 3; the repository
-  variable of that name overrides it, `1` serializes). Each worker owns its Xvfb
-  display, PulseAudio sink, server and TMPDIR and starts 90 s after the previous
-  one. Workers claim graphical cases from one queue (`verify-desktop.py
-  --claim-dir`), so every case still runs once in a fresh process; worker 1 first
-  runs the package replay, saved startups and diagnostic repeats. The part
-  receipts are merged into the one graphical receipt promotion checks.
+- **Linux** runs the Vulkan device check, original High captures, 2x resources
+  and all-stage strict repeats on each selected adapter. In a combined run,
+  [the Linux plan](../tools/ci/gpu_linux.py) assigns disjoint cases to the
+  two GPUs. R13 also runs replay, saved startups and diagnostic repeats.
+  R13 uses two workers (`BLAST_GPU_LINUX_WORKERS`), staggered by 90 seconds
+  with separate Xvfb, PulseAudio, server and TMPDIR instances. Workers on
+  the same host share an atomic claim directory. The T4 has one worker.
+  The hosted finalizer checks each worker's identity, adapter and case list,
+  joins all parts against the exact Verification archives, and retains both
+  High results and the T4 job identity in the Linux and host receipts.
 - **Windows** (`native-windows`, R11 RTX 2080 SUPER): runner-side recheck of the Verification run,
   interactive-session/WDDM preflight that records every display adapter
   (`gpu_windows_desktop.py`), display and virtual-audio verification without
@@ -212,20 +218,20 @@ Verification artifacts. Each lane requires its configured physical adapter.
   first-frame crash/recovery guard, then the remaining phase (package replay and
   the complete graphical suite with the default renderer).
 
-Both GPU jobs use a sparse checkout of the selected revision. It omits the
+All GPU jobs use a sparse checkout of the selected revision. It omits the
 documentation screenshots and videos in `docs/images`, `docs/media` and
 `docs/videos`, while keeping game source, test inputs, and packaging licenses.
 In the R11 checkout trial the sparse fetch and checkout took 2 seconds and
 stored 4.2 MiB of Git pack data. Qualification still consumes the same
 Verification artifacts and runs every native check.
 
-Each lane stages an exact-source receipt with `gpu_release_gates.py --target`.
-A hosted `finalize` job waits for both, then binds both receipts to this run's two
+Each target has one exact-source receipt. The hosted `finalize` job waits
+for every selected runner and binds both target receipts to this run’s
 single-use workstation jobs in one `Blast-Circuit-gpu-host.json` (job IDs, runner
 names, labels, devices). It uploads `release-gate-gpu-windows-x64` and
 `release-gate-gpu-linux-x64`, each with its target receipts plus the same host
 receipt bytes. Promotion refuses a run without both artifacts, a host receipt that
-does not name both jobs, or any differing shared file. Published-release
+does not name every required job, or any differing shared file. Published-release
 verification still accepts the signed historical v0.45-v0.46 shape, whose Windows
 receipt was bound to the retired AWS cleanup audit; promotion and signing never do.
 

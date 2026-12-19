@@ -175,14 +175,14 @@ class CrossplayTests(unittest.TestCase):
                         for name, scenarios in validation.mac_ci_parts(pull_request=True).items()}
             expected_pr = dict(merged, prExtraCases=[cases['team-battle'], cases['shore-blast']])
             self.assertEqual(expected_pr, validation.merge_mac_main(pr_parts, SHA, RELEASE, pull_request=True))
-            for layout, pr in (('pr', True), ('pr-scenery', True), ('wide', False), ('wide', True)):
+            for layout, pr in (('pr', True), ('pr-scenery', True), ('wide', False), ('wide', True), ('hosted', False)):
                 plan = validation.mac_ci_parts(pull_request=pr, layout=layout)
                 split = {name: {**full, 'scope': name, 'cases': [cases[case] for case in scenarios]}
                          for name, scenarios in plan.items()}
                 def join(receipts):
                     return validation.merge_mac_main(receipts, SHA, RELEASE, pull_request=pr, layout=layout)
                 result = join(split)
-                if layout == 'wide':
+                if layout in ('wide', 'hosted'):
                     self.assertEqual(expected_pr if pr else merged, result)
                 else:
                     self.assertEqual('pr-regression', result['scope'])

@@ -4,8 +4,8 @@ run-name: GPU qualification of Verification ${{ inputs.verification-run-id }}
 
 # One run qualifies both targets on single-use JIT runners guarded to this workflow on trusted main.
 # Windows uses R11's `blast-wingpu` VM with an RTX 2080 SUPER reserved from boot via vfio-pci.
-# Linux uses a fresh Ubuntu container on R13's RTX 3090 or burbi-box's Tesla T4.
-# Finalization binds both receipts to this run's two runner jobs in one host receipt.
+# Linux uses a fresh Ubuntu container on each selected GPU, by default both R13 and burbi-box.
+# Finalization binds both receipts to this run's runner jobs in one host receipt.
 #
 # Verification starts it (early=true) for major/minor versions as soon as the GPU inputs exist, so both
 # lanes run beside the hosted lanes; finalization then waits for that Verification run to succeed.
@@ -18,9 +18,9 @@ on:
         type: string
         required: true
       linux-host:
-        description: Linux GPU host (automatic uses BLAST_GPU_LINUX_HOST or R13)
+        description: Linux GPU host (automatic uses BLAST_GPU_LINUX_HOST or both)
         type: choice
-        options: [automatic, r13, burbi-box]
+        options: [automatic, both, r13, burbi-box]
         default: automatic
       diagnosed-failure-run:
         description: Retry only; the exact earlier failed qualification run already diagnosed
@@ -46,7 +46,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     outputs:
-      t4: ${{ inputs.linux-host == 'burbi-box' || (inputs.linux-host != 'r13' && vars.BLAST_GPU_LINUX_HOST == 'burbi-box') }}
+      linux-hosts: ${{ steps.workstation.outputs.linux-hosts }}
+      split: ${{ steps.workstation.outputs.split }}
       run: ${{ steps.workstation.outputs.run }}
       source: ${{ steps.workstation.outputs.source }}
       verification-run-id: ${{ steps.workstation.outputs.verification-run-id }}
@@ -62,6 +63,8 @@ jobs:
           VERIFICATION_RUN: ${{ inputs.verification-run-id }}
           EARLY: ${{ inputs.early }}
           BLAST_RELEASE_KIND_OVERRIDE: ${{ vars.BLAST_RELEASE_KIND_OVERRIDE }}
+          LINUX_HOST: ${{ inputs.linux-host }}
+          DEFAULT_LINUX_HOST: ${{ vars.BLAST_GPU_LINUX_HOST }}
           DIAGNOSED_FAILURE_RUN: ${{ inputs.diagnosed-failure-run }}
         run: python3 tools/ci/gpu_select.py
       - name: Retain the qualification key before either lane starts
@@ -74,22 +77,27 @@ jobs:
           retention-days: 90
 
   native:
-    name: Workstation GPU linux-x64
+    name: Workstation GPU linux-x64 (${{ matrix.host }})
+    strategy:
+      fail-fast: false
+      matrix:
+        host: ${{ fromJSON(needs.select.outputs.linux-hosts) }}
     needs: select
     # A failed lane is never re-run in place: a retry is a new run that names diagnosed-failure-run.
     if: needs.select.outputs.run == 'true' && github.run_attempt == 1
-    runs-on: [self-hosted, "${{ needs.select.outputs.t4 == 'true' && 'blast-gpu-t4' || 'blast-gpu' }}", Linux, X64]
+    runs-on: [self-hosted, "${{ matrix.host == 'burbi-box' && 'blast-gpu-t4' || 'blast-gpu' }}", Linux, X64]
     timeout-minutes: 330
     env:
       TARGET: linux-x64
+      BLAST_LINUX_SHARD: ${{ needs.select.outputs.split == 'true' && matrix.host || '' }}
       PAYLOAD: ${{ needs.select.outputs.source }}
       GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
       VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
       EARLY: ${{ inputs.early }}
-      EXPECTED_ADAPTER: ${{ needs.select.outputs.t4 == 'true' && 'Tesla T4' || 'RTX 3090' }}
+      EXPECTED_ADAPTER: ${{ matrix.host == 'burbi-box' && 'Tesla T4' || 'RTX 3090' }}
       BLAST_GPU_HOST: workstation
       # Serialize T4 tours to leave capacity for the game server.
-      BLAST_GPU_LINUX_WORKERS: ${{ needs.select.outputs.t4 == 'true' && '1' || vars.BLAST_GPU_LINUX_WORKERS }}
+      BLAST_GPU_LINUX_WORKERS: ${{ matrix.host == 'burbi-box' && '1' || vars.BLAST_GPU_LINUX_WORKERS }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -147,7 +155,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: gpu-core-linux-x64
+          name: gpu-core-linux-x64-${{ matrix.host }}
           path: artifacts/gpu-campaign-linux-x64-core/
           if-no-files-found: warn
       - name: Complete real-GPU tours and stage exact-source receipts
@@ -159,9 +167,23 @@ jobs:
           target=os.environ['TARGET']
           command=[str(python),'tools/ci/gpu_campaign.py','--target',target,'--expected-revision',os.environ['PAYLOAD'],'--phase','remaining','--skip-bisection','--expiry',os.environ['GPU_EXPIRY'],'--godot',os.environ['GODOT']]
           subprocess.run([str(python),'tools/packaging/linux-desktop.py','--',*command],check=True)
-          subprocess.run([str(python),'tools/ci/gpu_release_gates.py','--target',target,'--revision',os.environ['PAYLOAD'],'--verification-run',os.environ['VERIFICATION_RUN']],check=True)
+          if not os.environ.get('BLAST_LINUX_SHARD'):
+              subprocess.run([str(python),'tools/ci/gpu_release_gates.py','--target',target,'--revision',os.environ['PAYLOAD'],'--verification-run',os.environ['VERIFICATION_RUN']],check=True)
           PYFINAL
+      - name: Retain host-specific Linux evidence for the combined gate
+        if: needs.select.outputs.split == 'true'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: gpu-parts-${{ matrix.host }}
+          path: |
+            artifacts/gpu-campaign-linux-x64-core/campaign-result.json
+            artifacts/gpu-campaign-linux-x64-core/high-vulkan/visual-parity-native.json
+            artifacts/gpu-campaign-linux-x64-remaining/campaign-result.json
+            artifacts/Blast-Circuit-linux-x64-graphical-part-*.json
+          if-no-files-found: error
+          retention-days: 90
       - name: Retain staged exact-source receipts for host binding
+        if: needs.select.outputs.split != 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: gpu-staged-linux-x64
@@ -171,7 +193,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: always()
         with:
-          name: workstation-gpu-linux-x64-diagnostics
+          name: workstation-gpu-linux-x64-diagnostics-${{ matrix.host }}
           path: |
             artifacts/gpu-campaign-linux-x64-remaining/
             artifacts/*-startup*.json
@@ -351,6 +373,29 @@ jobs:
           name: gpu-staged-windows-x64
           path: artifacts/gpu-release-windows-x64
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.select.outputs.split == 'true'
+        with:
+          name: gpu-parts-r13
+          path: artifacts/r13
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.select.outputs.split == 'true'
+        with:
+          name: gpu-parts-burbi-box
+          path: artifacts/burbi-box
+      - name: Join Linux workers against the exact Verification archives
+        if: needs.select.outputs.split == 'true'
+        env:
+          BLAST_GPU_HOST: workstation
+          GH_TOKEN: ${{ github.token }}
+          VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
+          PAYLOAD: ${{ needs.select.outputs.source }}
+        run: |
+          for name in Blast-Circuit-linux-x64 Blast-Circuit-linux-x64-download Blast-Circuit-server-dotnet10; do
+            gh run download "$VERIFICATION_RUN" --name "$name" --dir artifacts
+          done
+          python3 tools/ci/gpu_release_gates.py --merge-linux --target linux-x64 --revision "$PAYLOAD" --verification-run "$VERIFICATION_RUN"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        if: needs.select.outputs.split != 'true'
         with:
           name: gpu-staged-linux-x64
           path: artifacts/gpu-release-linux-x64

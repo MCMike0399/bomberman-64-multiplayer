@@ -1,8 +1,8 @@
 # Native GPU qualification
 
-> User decision, 2026-12-19. One `gpu-qualification.yml` run qualifies Linux in
-> a container on R13’s RTX 3090 or burbi-box’s Tesla T4, and Windows in
-> R11’s `blast-wingpu` VM on the
+> User decision, 2026-12-19. One `gpu-qualification.yml` run normally qualifies Linux
+> on both R13’s RTX 3090 and burbi-box’s Tesla T4, and Windows in R11’s
+> `blast-wingpu` VM on the
 > passed-through RTX 2080 SUPER. [Workstation hosting](workstation-ci.md).
 
 ## Current acceptance — 2026-10-29
@@ -49,7 +49,7 @@ fixed-expiry headroom is an incomplete failed run, not a waived test. Raw errors
 warnings, device metadata, commands, hashes, images, traces and first differences
 remain in the retained artifacts. Collector completion is not release approval.
 
-Each lane stages exact-source receipts; `finalize` binds both to this run's two
+Each lane stages exact-source receipts; `finalize` binds both to all selected
 single-use runner jobs in one host receipt, and promotion requires both target
 receipts from that one run. Selection, dedupe and the binding are described in
 [workstation GPU qualification](workstation-ci.md#gpu-qualification).

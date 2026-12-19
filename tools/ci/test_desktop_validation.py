@@ -28,7 +28,7 @@ class DesktopValidationTests(unittest.TestCase):
                     self.assertTrue(all(isinstance(case, str) for case in cases))
 
     def test_mac_tour_parts_cover_every_tour_once_in_order(self):
-        for pr, layout, slots in [(True, 'full', 3), (True, 'wide', 4), (False, 'full', 3), (False, 'wide', 4)]:
+        for pr, layout, slots in [(True, 'full', 3), (True, 'wide', 5), (False, 'full', 3), (False, 'wide', 6), (False, 'hosted', 5)]:
             parts = validation.mac_ci_parts(pull_request=pr, layout=layout)
             with self.subTest(pull_request=pr, layout=layout):
                 self.assertEqual(slots, len(parts))

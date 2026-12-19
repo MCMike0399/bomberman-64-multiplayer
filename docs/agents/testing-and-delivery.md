@@ -1147,8 +1147,11 @@ Current three-platform strategy (user decision 2026-10-29): hosted Windows WARP
 and Linux llvmpipe are functional/headless, installer/updater, startup/exit and
 network test surfaces only. Graphics and complete graphical tours use real
 GPUs on the owned workstations. Windows uses R11’s `blast-wingpu` VM with the
-passed-through RTX 2080 SUPER. Linux uses a rootless container on
-R13’s RTX 3090 or burbi-box’s Tesla T4.
+passed-through RTX 2080 SUPER. Linux normally uses both R13’s RTX 3090
+and burbi-box’s Tesla T4 in rootless containers. The [host plan](../../tools/ci/gpu_linux.py)
+splits the tours. Run `test_gpu_linux` and check that both host identities
+survive finalization. Main Mac regression reuses DiveMac after the update
+gate and a hosted slot after Quick Play. [Mac layout](../ci.md).
 Preserve production quality, the measured Mac-to-Mac residual envelope and
 user visual sign-off. [Hosting](../workstation-ci.md) and
 [GPU qualification](../gpu-qualification.md).

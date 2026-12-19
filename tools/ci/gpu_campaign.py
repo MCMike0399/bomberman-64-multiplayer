@@ -99,18 +99,21 @@ def run_linux_workers(output,step_record,limit,expiry):
     if expiry-time.time()<20*60+limit:raise RuntimeError('Insufficient fixed-lifetime headroom for parallel Linux remaining phase')
     desktop=[sys.executable,'tools/packaging/linux-desktop.py','--']
     verify=[sys.executable,'tools/packaging/verify-desktop.py','--target','linux-x64','--graphical','--disposable-desktop']
+    shard = step_record.get('linuxShard')
+    restriction = ['--linux-shard', shard] if shard else []
     queue=output/'graphical-claims'
     deadline=time.monotonic()+limit
     plans=[]
     for index in range(LINUX_WORKERS):
         commands=[]
-        if index==0:
+        if index==0 and shard != 'burbi-box':
             commands+=[('actual-package-replay',[sys.executable,'tools/ci/authority_replay.py','run','--target','linux-x64','--expected-revision',step_record['source'],'--output',str(output/'replay')],300),
                        ('saved-startups',[*desktop,sys.executable,'tools/packaging/startup-desktop.py','--target','linux-x64'],600)]
             # Fresh-process repeats with crash capture. Diagnostic: they cannot qualify anything, and any
             # crash or failure makes the step, and therefore the target, fail.
             commands+=[('repeat-'+case,[*desktop,*verify,'--repeat',case+':'+str(count)],bound)for case,count,bound in LINUX_REPEATS]
-        commands.append(('graphical-worker-'+str(index+1),[*desktop,*verify,'--claim-dir',str(queue),'--part','w'+str(index+1)],limit))
+        part = (shard + '-' if shard else '') + 'w' + str(index+1)
+        commands.append(('graphical-worker-'+str(index+1),[*desktop,*verify,*restriction,'--claim-dir',str(queue),'--part',part],limit))
         plans.append(commands)
     def work(index,commands):
         time.sleep(index*LINUX_WORKER_STAGGER_SECONDS)
@@ -138,6 +141,10 @@ def run(args):
             'source':args.expected_revision,'target':target,'phase':args.phase,'os':platform.platform(),
             'runnerSource':subprocess.check_output(['git','rev-parse','HEAD'],text=True).strip(),
             'expiryUtc':args.expiry,'steps':[],'errors':[]}
+    shard = os.environ.get('BLAST_LINUX_SHARD') if target == 'linux-x64' else None
+    if shard:
+        report.update(linuxShard=shard, qualificationRunId=os.environ['GITHUB_RUN_ID'],
+                      verificationRunId=os.environ['VERIFICATION_RUN'])
     def step(name,command,limit,diagnostic=False):
         if expiry-time.time()<20*60+limit:raise RuntimeError('Insufficient fixed-lifetime headroom for '+name)
         record={'name':name,'command':command,'completed':False};report['steps'].append(record);start=time.monotonic()
@@ -209,11 +216,12 @@ def run(args):
                 try:run_linux_workers(output,report,LINUX_GRAPHICAL_SUITE_BUDGET_SECONDS,expiry)
                 finally:
                     report['diagnosticRepeats']={}
-                    for case,_,_ in LINUX_REPEATS:
+                    for case,_,_ in (() if shard == 'burbi-box' else LINUX_REPEATS):
                         receipt=ROOT/'artifacts'/('Blast-Circuit-linux-x64-repeat-'+case+'.json')
                         report['diagnosticRepeats'][case]=json.loads(receipt.read_text())if receipt.is_file()else{'error':'repeat receipt missing'}
-                # Joins the workers' part receipts; fails unless every graphical case ran once and passed on these bytes.
-                step('merge-native-graphical',[sys.executable,'tools/packaging/verify-desktop.py','--target',target,'--graphical','--merge'],300,diagnostic=True)
+                # Split campaigns join both queues in the hosted finalizer.
+                if not shard:
+                    step('merge-native-graphical',[sys.executable,'tools/packaging/verify-desktop.py','--target',target,'--graphical','--merge'],300,diagnostic=True)
             else:
                 step('actual-package-replay',[sys.executable,'tools/ci/authority_replay.py','run','--target',target,'--expected-revision',args.expected_revision,'--output',str(output/'replay')],300,diagnostic=True)
                 # Tours are last. A headroom failure is explicit partial coverage, never a pass.
@@ -224,7 +232,7 @@ def run(args):
     except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError)as error:report['errors'].append(str(error))
     finally:(output/'campaign-result.json').write_text(json.dumps(report,indent=2)+'\n')
     print(json.dumps({'target':target,'phase':args.phase,'collectionComplete':report['collectionComplete'],'technicalPassed':report['passed'],'errors':report['errors']}))
-    return 0 if report['collectionComplete']else 1
+    return 0 if report['collectionComplete'] and (not shard or report['passed']) else 1
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__);parser.add_argument('--target',choices=('windows-x64','linux-x64'),required=True)

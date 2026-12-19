@@ -137,12 +137,20 @@ def main():
                     and fresh_heartbeat(os.environ.get('DIVEMAC_UPDATE_READY_AT', ''), now))
     if tour_ready and layout == 'full':
         layout = 'wide'
+    main_game = scope == 'game' and event in ('push', 'workflow_dispatch') and os.environ.get('GITHUB_REF') == 'refs/heads/main'
+    if main_game and not ready:
+        layout = 'hosted'
     parts = list(mac_ci_parts(pull_request=event == 'pull_request', layout=layout))
+    # Keep the fifth hosted slot available for crossplay and serialize Tart guests.
+    later = {'tours-3', 'tours-4'} if main_game else set()
+    immediate = [part for part in parts if part not in later]
     if os.environ.get('GITHUB_OUTPUT'):
         with open(os.environ['GITHUB_OUTPUT'], 'a') as stream:
             stream.write('runtime=' + str(scope != 'public').lower() + '\n')
             stream.write('game=' + str(scope == 'game').lower() + '\n')
             stream.write('mac-layout=' + layout + '\n')
+            stream.write('mac-delayed=' + str(bool(later)).lower() + '\n')
+            stream.write('mac-immediate=' + json.dumps(immediate) + '\n')
             stream.write('mac-parts=' + json.dumps(parts) + '\n')
             stream.write('divemac-tour=' + str(tour_ready).lower() + '\n')
             stream.write('divemac-update=' + str(update_ready).lower() + '\n')

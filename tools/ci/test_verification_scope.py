@@ -14,10 +14,10 @@ from verification_scope import main, divemac_ready, tour_slot_available, verific
 
 
 class DiveMacRoutingTests(unittest.TestCase):
-    def test_full_pr_adds_a_fourth_part_only_when_divemac_takes_the_first(self):
+    def test_full_pr_adds_two_parts_only_when_divemac_takes_the_first(self):
         with tempfile.TemporaryDirectory() as directory:
             output = Path(directory) / 'scope'
-            for ready, layout, count in ((True, 'wide', 4), (False, 'full', 3)):
+            for ready, layout, count in ((True, 'wide', 5), (False, 'full', 3)):
                 output.write_text('')
                 with (patch.dict(os.environ, GITHUB_OUTPUT=str(output), GITHUB_EVENT_NAME='pull_request',
                                  DRAFT_PR='false'), patch.object(sys, 'argv', ['verification_scope.py']),
@@ -27,6 +27,23 @@ class DiveMacRoutingTests(unittest.TestCase):
                 self.assertEqual(layout, values['mac-layout'])
                 self.assertEqual(count, len(json.loads(values['mac-parts'])))
                 self.assertEqual(str(ready).lower(), values['divemac-tour'])
+
+    def test_main_reserves_crossplay_and_divemac_until_their_gates_finish(self):
+        with tempfile.TemporaryDirectory() as directory:
+            output = Path(directory) / 'scope'
+            for age in (0, 121):
+                output.write_text('')
+                env = dict(GITHUB_EVENT_NAME='push', GITHUB_REF='refs/heads/main', GITHUB_RUN_ATTEMPT='1',
+                           GITHUB_OUTPUT=str(output), DIVEMAC_READY_AT=str(1796080000-age))
+                with (patch.dict(os.environ, env, clear=True), patch.object(sys, 'argv', ['verification_scope.py']),
+                      patch('time.time', return_value=1796080000)):
+                    main()
+                values = dict(line.split('=', 1) for line in output.read_text().splitlines())
+                all_parts = json.loads(values['mac-parts'])
+                now = json.loads(values['mac-immediate'])
+                self.assertEqual(len(now), 4 if age == 0 else 3)
+                self.assertEqual(values['mac-delayed'], 'true')
+                self.assertCountEqual(all_parts, now + ['tours-3', 'tours-4'])
 
     def test_superseded_run_cannot_reserve_its_replacements_guest(self):
         env = dict(GITHUB_EVENT_NAME='pull_request', GITHUB_REF='refs/pull/239/merge', DRAFT_PR='false',

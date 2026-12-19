@@ -21,7 +21,8 @@ API = 'repos/' + REPO
 WORKFLOW = '.github/workflows/ci.yml'
 JOBS = {'package': 'Trusted Apple Silicon package',
         'startup-gate': 'Release gate: saved-settings startup',
-        'update-gate': 'Release gate: update from published'}
+        'update-gate': 'Release gate: update from published',
+        'mac-local': 'Exported macos-arm64 regression (tours-4)'}
 TOUR = 'pr-tour'
 TOUR_NAME = 'Exported macos-arm64 regression (tours-1)'
 READY = 'BLAST_DIVEMAC_READY_AT'
@@ -30,7 +31,7 @@ RUNNER_TOOLS = RUNNER_HOME + '/network-tools'
 PROVISION_SECONDS = 240
 PICKUP_SECONDS = 90
 PERMIT_SECONDS = 40
-JOB_MINUTES = {'package': 26, 'startup-gate': 26, 'update-gate': 45, TOUR: 95}
+JOB_MINUTES = {'package': 26, 'startup-gate': 26, 'update-gate': 45, 'mac-local': 95, TOUR: 95}
 
 
 def gh(*args, payload=None):

@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/ci'))
 import desktop_packages as desktop
 import desktop_validation as validation
+import gpu_linux
 import download_formats as downloads
 from promote_release import inspect_server
 
@@ -110,6 +111,7 @@ def main():
     parser.add_argument('--software-renderer', action='store_true', help='Allow bounded multi-hour tours on a verified CPU or Windows WARP renderer; provides no native GPU performance evidence')
     parser.add_argument('--cases', help='Comma-separated graphical cases this runner owns; writes a part receipt for --merge')
     parser.add_argument('--part', help='Unique label for this runner\'s part receipt')
+    parser.add_argument('--linux-shard', choices=gpu_linux.HOSTS, help='Limit the local GPU claim queue to one host in a split run')
     parser.add_argument('--claim-dir', type=Path, help='Shared queue: parallel workers on one host claim each graphical case once (longest budget first); needs --part')
     parser.add_argument('--merge', action='store_true', help='Combine every part receipt into the complete graphical receipt without running the game')
     parser.add_argument('--default-renderer', action='store_true', help='Exercise the Windows launcher default; actual Vulkan remains required by the graphical receipt')
@@ -123,6 +125,8 @@ def main():
         parser.error('--cases/--part/--merge require --graphical')
     if args.claim_dir and (not args.graphical or not args.part or args.cases or args.merge or args.repeat):
         parser.error('--claim-dir needs --graphical and --part, without --cases, --merge or --repeat')
+    if args.linux_shard and (not args.claim_dir or args.target != 'linux-x64' or args.software_renderer):
+        parser.error('--linux-shard requires a physical Linux --claim-dir')
     if bool(args.cases) != bool(args.part) and not args.claim_dir or args.merge and args.cases:
         parser.error('--cases and --part go together; --merge runs no cases')
     repeat_case, repeat_count = None, 0
@@ -133,6 +137,8 @@ def main():
             parser.error('--repeat needs --graphical, no --cases/--merge, a graphical regression or repeat-only case and COUNT 1-50')
         repeat_count = int(count)
     owned = args.cases.split(',') if args.cases else list(validation.SHARDED_GRAPHICAL)
+    if args.linux_shard:
+        owned = gpu_linux.cases(args.linux_shard)
     if args.part and not args.part.replace('-', '').isalnum():
         parser.error('--part must be alphanumeric with dashes')
     if any(case not in validation.SHARDED_GRAPHICAL for case in owned) or len(set(owned)) != len(owned):
@@ -258,7 +264,7 @@ def main():
         if args.part:
             receipt.update(suite='graphical-part', part=args.part)
             (directory / (item['graphical'][:-5] + '-part-' + args.part + '.json')).write_text(json.dumps(receipt, indent=2) + '\n')
-            print('PASS packaged ' + args.target + ' graphical part ' + args.part + ': ' + ', '.join(owned))
+            print('PASS packaged ' + args.target + ' graphical part ' + args.part + ': ' + ', '.join(case['scenario'] for case in cases))
             return
         validation.inspect_receipt(receipt, settings, revision, release)
         (directory / item['graphical' if args.graphical else 'smoke']).write_text(json.dumps(receipt, indent=2) + '\n')

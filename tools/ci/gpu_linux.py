@@ -1,0 +1,67 @@
+"""Partition physical Linux coverage before either host opens its local claim queue."""
+import json
+
+import desktop_packages
+import desktop_validation
+
+HOSTS = ('r13', 'burbi-box')
+ADAPTERS = {'r13': 'NVIDIA GeForce RTX 3090', 'burbi-box': 'Tesla T4'}
+
+
+def select_hosts(requested, configured):
+    selection = (configured or 'both') if requested in ('', 'automatic') else requested
+    if selection == 'both':
+        return HOSTS
+    if selection not in HOSTS:
+        raise ValueError('Unknown Linux qualification host')
+    return (selection,)
+
+
+def cases(host):
+    # R13 also owns the replay, saved startups and twelve diagnostic repeats.
+    # Allocate about a third of v0.63.0's graphical time to the T4 and
+    # keep the longest case (tour-21) on the previously measured RTX 3090.
+    t4 = {'tour-02', 'tour-05', 'tour-08', 'tour-11', 'tour-14', 'tour-17',
+          'tour-20', 'tour-23', 'tour-25', 'water-surface'}
+    if host not in HOSTS:
+        raise ValueError('Unknown Linux shard')
+    return [case for case in desktop_validation.SHARDED_GRAPHICAL if (case in t4) == (host == 'burbi-box')]
+
+
+def merge(directory, revision, release, run_id, verification):
+    """Validate the two exact-run inputs before passing the union to the normal release gate."""
+    from gpu_campaign import LINUX_REPEATS
+    parts, highs = [], {}
+    for host in HOSTS:
+        root = directory / host
+        for phase in ('core', 'remaining'):
+            report = json.loads((root / f'gpu-campaign-linux-x64-{phase}' / 'campaign-result.json').read_text())
+            expected = dict(source=revision, runnerSource=revision, target='linux-x64', phase=phase,
+                            linuxShard=host, qualificationRunId=run_id, verificationRunId=verification,
+                            collectionComplete=True, passed=True)
+            if any(report.get(k) != v for k, v in expected.items()) or report.get('errors') != []:
+                raise RuntimeError(f'Incomplete or mismatched {host} {phase} campaign')
+            if phase == 'core' and report.get('capabilityPassed') is not True:
+                raise RuntimeError(f'Missing {host} hardware capability evidence')
+        highs[host] = json.loads((root / 'gpu-campaign-linux-x64-core/high-vulkan/visual-parity-native.json').read_text())
+        workers = report['linuxWorkers']
+        if type(workers) is not int or not 1 <= workers <= (1 if host == 'burbi-box' else 6):
+            raise RuntimeError('Invalid Linux worker count')
+        required = [f'graphical-worker-{i+1}' for i in range(workers)]
+        if host == 'r13':
+            required.extend(['actual-package-replay', 'saved-startups'])
+            required.extend('repeat-' + name for name, _, _ in LINUX_REPEATS)
+        steps = report.get('steps', [])
+        if (sorted(step['name'] for step in steps) != sorted(required) or
+                any(step.get('completed') is not True or step.get('exitCode') != 0 for step in steps)):
+            raise RuntimeError(f'Incomplete {host} worker steps')
+        owned = [json.loads(path.read_text()) for path in sorted(root.glob('Blast-Circuit-linux-x64-graphical-part-*.json'))]
+        if sorted(p['part'] for p in owned) != [f'{host}-w{i+1}' for i in range(workers)]:
+            raise RuntimeError(f'Missing or repeated worker receipt on {host}')
+        rows = [row for part in owned for row in part['cases']]
+        if (sorted(row['scenario'] for row in rows) != sorted(cases(host)) or
+                any(row.get('adapter') != ADAPTERS[host] for row in rows)):
+            raise RuntimeError(f'Incorrect graphical coverage or device on {host}')
+        parts.extend(owned)
+    graph = desktop_validation.merge_parts(parts, desktop_packages.TARGETS['linux-x64'], revision, release)
+    return graph, highs
