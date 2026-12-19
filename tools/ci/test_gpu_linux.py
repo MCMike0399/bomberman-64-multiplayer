@@ -77,14 +77,14 @@ class ParallelLinuxTests(unittest.TestCase):
         stage_both(other)
         (other/'gpu-release-windows-x64').rename(self.root/'gpu-release-windows-x64')
         runners = jobs()
-        t4 = dict(runners[1], runnerName='blast-t4-linux-123-abc', jobId=3,
-                  labels=['self-hosted','blast-gpu-t4','Linux','X64'])
-        for bad in [runners, runners + [runners[1]], runners + [dict(t4, conclusion='failure')]]:
+        secondary = dict(runners[1], runnerName='blast-burbi-linux-123-abc', jobId=3,
+                  labels=['self-hosted','blast-gpu-burbi','Linux','X64'])
+        for bad in [runners, runners + [runners[1]], runners + [dict(secondary, conclusion='failure')]]:
             with tempfile.TemporaryDirectory() as output, self.assertRaises(RuntimeError):
                 gates.bind_host(self.root, Path(output)/'bound', SHA, '777', bad)
-        bound = gates.bind_host(self.root, self.root/'bound', SHA, '777', [t4, *runners])
+        bound = gates.bind_host(self.root, self.root/'bound', SHA, '777', [secondary, *runners])
         gates.inspect(bound, 'linux-x64', SHA, staged['archiveSha256'], staged['downloadSha256'], staged['serverSha256'], 'fp')
-        self.assertEqual(json.loads((bound/gates.HOST_RECEIPT).read_text())['t4Job']['jobId'], 3)
+        self.assertEqual(json.loads((bound/gates.HOST_RECEIPT).read_text())['burbiJob']['jobId'], 3)
 
     def test_raw_all_stage_differences_keep_the_same_gate_as_single_host(self):
         # Release 49181741172 and split run 50500159961 both collected all
@@ -99,7 +99,7 @@ class ParallelLinuxTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             gpu_linux.merge(self.root, SHA, RELEASE, '777', '555')
 
-    def test_t4_high_failure_still_blocks_qualification(self):
+    def test_secondary_high_failure_still_blocks_qualification(self):
         path = self.root/'burbi-box/gpu-campaign-linux-x64-core/high-vulkan/visual-parity-native.json'
         path.write_text(json.dumps(dict(json.loads(path.read_text()), passed=False)))
         with patch.dict(os.environ, BLAST_GPU_HOST='workstation', GITHUB_RUN_ID='777'), \

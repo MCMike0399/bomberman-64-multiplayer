@@ -47,6 +47,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       linux-hosts: ${{ steps.workstation.outputs.linux-hosts }}
+      linux-adapters: ${{ steps.workstation.outputs.linux-adapters }}
       split: ${{ steps.workstation.outputs.split }}
       run: ${{ steps.workstation.outputs.run }}
       source: ${{ steps.workstation.outputs.source }}
@@ -85,7 +86,7 @@ jobs:
     needs: select
     # A failed lane is never re-run in place: a retry is a new run that names diagnosed-failure-run.
     if: needs.select.outputs.run == 'true' && github.run_attempt == 1
-    runs-on: [self-hosted, "${{ matrix.host == 'burbi-box' && 'blast-gpu-t4' || 'blast-gpu' }}", Linux, X64]
+    runs-on: [self-hosted, "${{ matrix.host == 'burbi-box' && 'blast-gpu-burbi' || 'blast-gpu' }}", Linux, X64]
     timeout-minutes: 330
     env:
       TARGET: linux-x64
@@ -94,9 +95,9 @@ jobs:
       GPU_EXPIRY: ${{ needs.select.outputs.expiry }}
       VERIFICATION_RUN: ${{ needs.select.outputs.verification-run-id }}
       EARLY: ${{ inputs.early }}
-      EXPECTED_ADAPTER: ${{ matrix.host == 'burbi-box' && 'Tesla T4' || 'RTX 3090' }}
+      EXPECTED_ADAPTER: ${{ fromJSON(needs.select.outputs.linux-adapters)[matrix.host] }}
       BLAST_GPU_HOST: workstation
-      # Serialize T4 tours to leave capacity for the game server.
+      # Serialize burbi-box tours to leave capacity for the game server.
       BLAST_GPU_LINUX_WORKERS: ${{ matrix.host == 'burbi-box' && '1' || vars.BLAST_GPU_LINUX_WORKERS }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4

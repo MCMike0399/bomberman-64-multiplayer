@@ -8,6 +8,8 @@ import tempfile
 import re
 import os
 
+from gpu_linux import ADAPTERS
+
 SOFTWARE=('warp','basic render','llvmpipe','lavapipe','swiftshader','paravirtual','software')
 # Finalization binds receipts from both workstation lanes to their single-use runner jobs.
 # The wire format preserves the workstation identity used by previously signed releases.
@@ -16,6 +18,11 @@ WORKSTATION_HOST='blast-workstation'
 WORKSTATION_TARGETS=('windows-x64','linux-x64')
 RUNNER_PREFIX={'windows-x64':'blast-gpu-windows-','linux-x64':'blast-gpu-linux-'}
 JOB_NAME='Workstation GPU '
+# Earlier single-host and split receipts identify the former Tesla T4 by label.
+BURBI_RUNNERS = {
+    'blast-gpu-burbi': ('blast-burbi-linux-', ADAPTERS['burbi-box'], 'burbiHigh', 'burbiJob'),
+    'blast-gpu-t4': ('blast-t4-linux-', 'Tesla T4', 't4High', 't4Job'),
+}
 # History (2026-11-29): v0.45.0-v0.46.0 were published with Windows (v0.45.x: both targets) bound to
 # the retired paid AWS builder's cleanup audit, and v0.46.0's host receipt names only the Linux job.
 # Only verify-published accepts those signed historical assets; promotion and signing never do.
@@ -90,13 +97,14 @@ def inspect_receipt(data,target,revision,archive,download,server,fingerprint,*,r
         raise RuntimeError('GPU receipt requires initialized physical hardware, never software/paravirtual')
     high=data.get('primaryHigh',{})
     inspect_high(high, revision, archive, download)
-    if 't4High' in data:
-        from gpu_linux import ADAPTERS
-        other = data['t4High']
+    for _, adapter, field, _ in BURBI_RUNNERS.values():
+        if field not in data:
+            continue
+        other = data[field]
         inspect_high(other, revision, archive, download)
         if (target != 'linux-x64' or
-                any(run['device']['adapter'] != ADAPTERS[host]
-                    for host, result in [('r13', high), ('burbi-box', other)] for run in result['runs']) or
+                any(run['device']['adapter'] != expected
+                    for expected, result in [(ADAPTERS['r13'], high), (adapter, other)] for run in result['runs']) or
                 devices != [row['device'] for result in (high, other) for row in result['runs']]):
             raise RuntimeError('Parallel Linux receipts require both selected physical adapters')
     return data
@@ -145,9 +153,11 @@ def inspect_bound_graphical(directory,target,data):
 def runner_matches(job, target):
     name = str(job.get('runnerName', ''))
     labels = job.get('labels', [])
-    if target == 'linux-x64' and name.startswith('blast-t4-linux-'):
-        return 'blast-gpu-t4' in labels and 'blast-gpu' not in labels
-    return name.startswith(RUNNER_PREFIX[target]) and 'blast-gpu' in labels and 'blast-gpu-t4' not in labels
+    secondary = BURBI_RUNNERS.keys() & set(labels)
+    if secondary:
+        return (target == 'linux-x64' and len(secondary) == 1 and 'blast-gpu' not in labels
+                and name.startswith(BURBI_RUNNERS[next(iter(secondary))][0]))
+    return name.startswith(RUNNER_PREFIX[target]) and 'blast-gpu' in labels
 
 
 def inspect_host(directory,data,target,revision,*,legacy=False):
@@ -165,17 +175,19 @@ def inspect_host(directory,data,target,revision,*,legacy=False):
             target not in jobs or job.get('conclusion')!='success'or
             not runner_matches(job, target)):
         raise RuntimeError('GPU host receipt does not prove this trusted workstation run')
-    if target == 'linux-x64' and ('t4High' in data or 't4Job' in host):
-        peer = host.get('t4Job', {})
-        if ('t4High' not in data or 'blast-gpu' not in job['labels'] or
-                peer.get('target') != target or peer.get('conclusion') != 'success' or
-                not runner_matches(peer, target) or 'blast-gpu-t4' not in peer.get('labels', []) or
-                peer.get('jobId') == job.get('jobId')):
-            raise RuntimeError('Parallel Linux host receipt requires both successful runner jobs')
-    if 'blast-gpu-t4' in job['labels']:
-        devices = data['devices'] + [row['device'] for row in data['primaryHigh']['runs']]
-        if any(device['adapter'] != 'Tesla T4' for device in devices):
-            raise RuntimeError('T4 runner requires Tesla T4 graphics evidence')
+    if target == 'linux-x64':
+        for label, (_, adapter, high_key, job_key) in BURBI_RUNNERS.items():
+            if high_key in data or job_key in host:
+                peer = host.get(job_key, {})
+                if (high_key not in data or 'blast-gpu' not in job['labels'] or
+                        peer.get('target') != target or peer.get('conclusion') != 'success' or
+                        not runner_matches(peer, target) or label not in peer['labels'] or
+                        peer.get('jobId') == job.get('jobId')):
+                    raise RuntimeError('Parallel Linux host receipt requires both successful runner jobs')
+            if label in job['labels']:
+                devices = data['devices'] + [row['device'] for row in data['primaryHigh']['runs']]
+                if any(device['adapter'] != adapter for device in devices):
+                    raise RuntimeError('Burbi-box runner requires matching graphics evidence')
     return host
 
 
@@ -184,13 +196,13 @@ def bind_host(directory,output,revision,run_id,jobs):
     directory=Path(directory);output=Path(output)
     if output.exists():raise FileExistsError('Never overwrite a bound qualification artifact')
     staged={target:json.loads((directory/('gpu-release-'+target)/receipt_name(target)).read_text())for target in WORKSTATION_TARGETS}
-    split = 't4High' in staged['linux-x64']
+    split = 'burbiHigh' in staged['linux-x64']
     rows = []
     for target in WORKSTATION_TARGETS:
         candidates = [row for row in jobs if row.get('target') == target]
         if len(candidates) != (2 if split and target == 'linux-x64' else 1):
             raise RuntimeError('Missing or duplicate workstation runner: ' + target)
-        for job in sorted(candidates, key=lambda row: 'blast-gpu-t4' in row.get('labels', [])):
+        for job in sorted(candidates, key=lambda row: 'blast-gpu' not in row.get('labels', [])):
             if job.get('conclusion') != 'success' or not runner_matches(job, target):
                 raise RuntimeError('Target did not finish on its workstation runner: ' + target)
             rows.append({key:job.get(key) for key in ('target','jobId','runnerName','labels','conclusion','startedAt','completedAt')})
@@ -199,7 +211,7 @@ def bind_host(directory,output,revision,run_id,jobs):
           'jobs':rows[:len(WORKSTATION_TARGETS)],'devices':devices,'passed':True,'errors':[],
           'scope':'Workstation GPU runners, one job per single-use runner: Windows in the VM on passed-through GPU1, Linux in a container on the host GPU.'}
     if split:
-        host['t4Job'] = rows[-1]
+        host['burbiJob'] = rows[-1]
     output.mkdir(parents=True)
     path=output/HOST_RECEIPT;path.write_text(json.dumps(host,indent=2)+'\n')
     digest=hashlib.sha256(path.read_bytes()).hexdigest()
@@ -314,8 +326,8 @@ def stage(directory,target,revision,verification_run, *, split=False):
           'primaryHigh':high,'graphicalSha256':desktop_packages.digest(graphical),
           'scope':'Exact-source physical-GPU graphics evidence; visual user approval is separate'}
     if split:
-        data['t4High'] = highs['burbi-box']
-        data['devices'].extend(row['device'] for row in data['t4High']['runs'])
+        data['burbiHigh'] = highs['burbi-box']
+        data['devices'].extend(row['device'] for row in data['burbiHigh']['runs'])
     data.update(qualificationHost='workstation',hostVerified=False,qualificationRunId=os.environ.get('GITHUB_RUN_ID',''))
     data['scope']='Preliminary exact-source game graphics evidence; promotion rejects it until finalization binds the workstation host receipt.'
     block_failed_repeats(evidence,target,data,graphical,output)

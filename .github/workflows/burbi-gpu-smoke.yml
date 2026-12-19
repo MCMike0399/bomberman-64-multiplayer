@@ -1,4 +1,4 @@
-name: Burbi-box T4 gameplay check
+name: Burbi-box GPU gameplay check
 
 on:
   workflow_dispatch:
@@ -6,30 +6,33 @@ on:
 permissions:
   contents: read
 
-concurrency: blast-t4-smoke
+concurrency: blast-burbi-gpu-smoke
 
 jobs:
   gameplay:
     if: github.repository == 'MCMike0399/bomberman-64-multiplayer' && github.ref == 'refs/heads/main'
-    runs-on: [self-hosted, blast-gpu-t4, Linux, X64]
+    runs-on: [self-hosted, blast-gpu-burbi, Linux, X64]
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-          sparse-checkout: tools/packaging
-      - name: Verify the published AppImage and play on the physical T4
+          sparse-checkout: |
+            tools/packaging
+            tools/ci
+      - name: Verify the published AppImage and play on the Burbi-box GPU
         shell: bash
         run: |
           set -euo pipefail
           vulkaninfo --summary > vulkan.txt 2>&1
-          grep -E 'deviceName\s*= Tesla T4$' vulkan.txt
+          expected=$(PYTHONPATH=tools/ci python3 -c "import gpu_linux; print(gpu_linux.ADAPTERS['burbi-box'])")
+          grep -E "deviceName[[:space:]]*= ${expected}$" vulkan.txt
           curl -fsSL --retry 2 -o game.AppImage https://github.com/MCMike0399/bomberman-64-multiplayer/releases/download/v0.63.0/Blast-Circuit-linux-x64.AppImage
           echo '6876c347b740fb806df72bed1f8201071d2be9d6171cd493370699c0abaabeb2  game.AppImage' | sha256sum -c -
           chmod +x game.AppImage
           printf '[player]\nautomaticUpdates=false\n[video]\ngraphicsPreset="high"\nfullscreen=false\nresolution=Vector2i(0, 0)\n' > preferences.cfg
           python3 tools/packaging/linux-desktop.py -- ./game.AppImage --windowed --rendering-driver vulkan -- \
             --smoke --smoke-seconds=4 --smoke-preferences="$PWD/preferences.cfg" --smoke-output="$PWD/result" |& tee game.log
-          grep -E '^GODOT_SMOKE_OK gameplay snapshots=[1-9][0-9]* graphics=high window=windowed .* adapter=Tesla T4$' game.log
+          grep -E "^GODOT_SMOKE_OK gameplay snapshots=[1-9][0-9]* graphics=high window=windowed .* adapter=${expected}$" game.log
           if grep -E 'ERROR:|Unhandled exception|FATAL:' game.log; then exit 1; fi
           test -s result/gameplay.png

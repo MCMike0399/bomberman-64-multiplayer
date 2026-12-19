@@ -14,7 +14,7 @@ qualification in `blast-wingpu`, with the RTX 2080 SUPER reserved from boot.
 | Public gateway and Valkey coordinator | Edge gateway |
 | Deployment runner `blast-deploy` | R13, one single-use runner per job |
 | Linux GPU qualification `blast-gpu` | R13, rootless RTX 3090 container with two parallel workers |
-| Linux GPU qualification `blast-gpu-t4` | burbi-box, rootless Tesla T4 container with one worker |
+| Linux GPU qualification `blast-gpu-burbi` | burbi-box, rootless NVIDIA L4 container with one worker |
 | Windows GPU qualification `blast-gpu` | R11, Windows Server 2025 VM `blast-wingpu` on GPU1 |
 | Functional and crossplay lanes | GitHub-hosted |
 | Trusted main Apple Silicon package and saved-settings startup | DiveMac with a recent readiness heartbeat, otherwise GitHub-hosted |
@@ -152,13 +152,19 @@ defaults to `both` when unset. A single-host run still covers the entire
 suite. Check both controllers before dispatch. Queued jobs stay on their
 selected hosts.
 
-On burbi-box, `blast-t4-runner` creates one single-use `blast-t4-linux-*`
+On burbi-box, `blast-burbi-runner` creates one single-use `blast-burbi-linux-*`
 runner for a queued trusted main job with labels
-`[self-hosted, blast-gpu-t4, Linux, X64]`. It requires `blast-ci-firewall`.
-The container has four CPUs and 12 GiB of memory. The T4 runs one tour worker.
+`[self-hosted, blast-gpu-burbi, Linux, X64]`. It requires `blast-ci-firewall`.
+The container has four CPUs and 12 GiB of memory. Burbi-box runs one tour worker.
 The separate label and prefix keep R13 from claiming or deleting its runners.
-The T4 job guard allows only the Linux qualification job and the
-[Burbi-box T4 gameplay check](../.github/workflows/t4-smoke.yml) on main.
+The burbi-box job guard allows only the Linux qualification job and the
+[Burbi-box GPU gameplay check](../.github/workflows/burbi-gpu-smoke.yml) on main.
+
+The controller resolves the current GPU UUID through CDI before registration
+and probes Vulkan in a disposable container. On a hardware change, verify
+the adapter in [the Linux plan](../tools/ci/gpu_linux.py) and the controller
+against what the game reports. Keep `BLAST_GPU_LINUX_HOST=r13` while the
+driver is unavailable. Earlier Tesla T4 receipts retain their device identity.
 
 Dispatch the gameplay check to verify registration, the physical Vulkan
 adapter and a windowed High match in the checksum-pinned v0.63.0 AppImage.
@@ -204,10 +210,10 @@ All selected hosts run in parallel from the same Verification artifacts.
   two GPUs. R13 also runs replay, saved startups and diagnostic repeats.
   R13 uses two workers (`BLAST_GPU_LINUX_WORKERS`), staggered by 90 seconds
   with separate Xvfb, PulseAudio, server and TMPDIR instances. Workers on
-  the same host share an atomic claim directory. The T4 has one worker.
+  the same host share an atomic claim directory. Burbi-box has one worker.
   The hosted finalizer checks each worker's identity, adapter and case list,
   joins all parts against the exact Verification archives, and retains both
-  High results and the T4 job identity in the Linux and host receipts.
+  High results and the burbi-box job identity in the Linux and host receipts.
 - **Windows** (`native-windows`, R11 RTX 2080 SUPER): runner-side recheck of the Verification run,
   interactive-session/WDDM preflight that records every display adapter
   (`gpu_windows_desktop.py`), display and virtual-audio verification without

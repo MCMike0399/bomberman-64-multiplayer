@@ -1,11 +1,8 @@
 """Partition physical Linux coverage before either host opens its local claim queue."""
 import json
 
-import desktop_packages
-import desktop_validation
-
 HOSTS = ('r13', 'burbi-box')
-ADAPTERS = {'r13': 'NVIDIA GeForce RTX 3090', 'burbi-box': 'Tesla T4'}
+ADAPTERS = {'r13': 'NVIDIA GeForce RTX 3090', 'burbi-box': 'NVIDIA L4-6Q'}
 
 
 def select_hosts(requested, configured):
@@ -18,18 +15,21 @@ def select_hosts(requested, configured):
 
 
 def cases(host):
+    import desktop_validation
     # R13 also owns the replay, saved startups and twelve diagnostic repeats.
-    # Allocate about a third of v0.63.0's graphical time to the T4 and
+    # Allocate about a third of v0.63.0's graphical time to burbi-box and
     # keep the longest case (tour-21) on the previously measured RTX 3090.
-    t4 = {'tour-02', 'tour-05', 'tour-08', 'tour-11', 'tour-14', 'tour-17',
+    secondary = {'tour-02', 'tour-05', 'tour-08', 'tour-11', 'tour-14', 'tour-17',
           'tour-20', 'tour-23', 'tour-25', 'water-surface'}
     if host not in HOSTS:
         raise ValueError('Unknown Linux shard')
-    return [case for case in desktop_validation.SHARDED_GRAPHICAL if (case in t4) == (host == 'burbi-box')]
+    return [case for case in desktop_validation.SHARDED_GRAPHICAL if (case in secondary) == (host == 'burbi-box')]
 
 
 def merge(directory, revision, release, run_id, verification):
     """Validate the two exact-run inputs before passing the union to the normal release gate."""
+    import desktop_packages
+    import desktop_validation
     from gpu_campaign import LINUX_REPEATS
     parts, highs = [], {}
     for host in HOSTS:

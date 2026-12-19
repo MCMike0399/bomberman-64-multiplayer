@@ -3,4 +3,4 @@ self-hosted-runner:
     - blast-metal
     - blast-deploy
     - blast-gpu
-    - blast-gpu-t4
+    - blast-gpu-burbi

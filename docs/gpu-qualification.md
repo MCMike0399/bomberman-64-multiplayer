@@ -1,7 +1,7 @@
 # Native GPU qualification
 
 > User decision, 2026-12-19. One `gpu-qualification.yml` run normally qualifies Linux
-> on both R13’s RTX 3090 and burbi-box’s Tesla T4, and Windows in R11’s
+> on both R13’s RTX 3090 and burbi-box’s NVIDIA L4, and Windows in R11’s
 > `blast-wingpu` VM on the
 > passed-through RTX 2080 SUPER. [Workstation hosting](workstation-ci.md).
 

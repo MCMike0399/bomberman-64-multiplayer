@@ -48,9 +48,10 @@ class WorkstationWorkflow(unittest.TestCase):
         self.assertIn("needs.select.outputs.split == 'true' && matrix.host", native)
         self.assertIn("gpu-parts-${{ matrix.host }}", native)
         self.assertIn("--merge-linux", self.job('finalize', 'end'))
-        for t4, r13 in (("'blast-gpu-t4'", "'blast-gpu'"), ("'Tesla T4'", "'RTX 3090'"),
-                        ("'1'", "vars.BLAST_GPU_LINUX_WORKERS")):
-            self.assertIn(f"matrix.host == 'burbi-box' && {t4} || {r13}", native)
+        self.assertIn('fromJSON(needs.select.outputs.linux-adapters)[matrix.host]', native)
+        for secondary, r13 in (("'blast-gpu-burbi'", "'blast-gpu'"),
+                               ("'1'", "vars.BLAST_GPU_LINUX_WORKERS")):
+            self.assertIn(f"matrix.host == 'burbi-box' && {secondary} || {r13}", native)
         self.assertIn('BLAST_GPU_HOST: workstation', native)
         self.assertIn('name: Workstation GPU linux-x64', native)
         self.assertIn('TARGET: linux-x64', native)

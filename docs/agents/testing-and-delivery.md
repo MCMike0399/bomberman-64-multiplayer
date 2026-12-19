@@ -1148,7 +1148,7 @@ and Linux llvmpipe are functional/headless, installer/updater, startup/exit and
 network test surfaces only. Graphics and complete graphical tours use real
 GPUs on the owned workstations. Windows uses R11’s `blast-wingpu` VM with the
 passed-through RTX 2080 SUPER. Linux normally uses both R13’s RTX 3090
-and burbi-box’s Tesla T4 in rootless containers. The [host plan](../../tools/ci/gpu_linux.py)
+and burbi-box’s NVIDIA L4 in rootless containers. The [host plan](../../tools/ci/gpu_linux.py)
 splits the tours. Run `test_gpu_linux` and check that both host identities
 survive finalization. Main Mac regression reuses DiveMac after the update
 gate and a hosted slot after Quick Play. [Mac layout](../ci.md).
