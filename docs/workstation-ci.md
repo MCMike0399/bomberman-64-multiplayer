@@ -62,8 +62,10 @@ run, attempt, source, label, runner and current main. A temporarily unavailable
 API leaves the guest waiting inside the original permit window. The runner and
 guest are discarded when the job exits. The controller refreshes `BLAST_DIVEMAC_READY_AT`
 while the host is available (one 4-vCPU, 8 GiB guest). The controller clears
-the heartbeat on its first poll that detects memory pressure, a busy guest or
-desktop lock, or a failed readiness probe. Newly scoped runs then select hosted
+the heartbeat on its first poll that detects critical memory pressure, a busy
+guest or desktop lock, or a failed readiness probe. Green (normal) and yellow
+(warning) permit a single guest. Red (critical) and unknown readings prevent
+new launches. A change in pressure does not interrupt an active job. Newly scoped runs then select hosted
 macOS. If the controller disappears without clearing the heartbeat, it expires
 after two minutes. To return to hosted immediately, stop the controller and set the
 variable to `0`. If a DiveMac job failed after picking up the work,

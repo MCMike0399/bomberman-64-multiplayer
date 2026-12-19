@@ -1,5 +1,6 @@
 """The host only issues the exact main package job and checks actual assignment."""
 
+import json
 import os
 from pathlib import Path
 import socket
@@ -66,6 +67,17 @@ class DiveMacRunnerTests(unittest.TestCase):
                           {'workflow_runs': [dict(RUN, status='queued')]}, {'jobs': []}]) as api:
             self.assertIsNone(mac.next_job('auto'))
             self.assertEqual(api.call_count, 3)
+
+    def test_normal_and_warning_admit_one_guest_critical_or_unknown_admit_none(self):
+        base = dict(Source='local', Name='base', State='stopped')
+        active = dict(Source='local', Name='guest', State='running')
+        for level, guests, expected in [('1', [base], True), ('2', [base], True),
+                                        ('4', [base], False), ('', [base], False),
+                                        ('3', [base], False), ('2', [base, active], False),
+                                        ('2', [], False)]:
+            with self.subTest(level=level, guests=guests), patch.object(
+                    mac.subprocess, 'check_output', side_effect=[level + '\n', json.dumps(guests)]):
+                self.assertEqual(mac.ready('tart', 'base'), expected)
 
     def test_controller_revokes_readiness_before_the_next_sleep_when_host_becomes_busy(self):
         polls = []

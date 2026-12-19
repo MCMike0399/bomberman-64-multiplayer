@@ -294,7 +294,8 @@ chmod 700 {RUNNER_TOOLS}/ssh
 def ready(tart, base_vm):
     pressure = subprocess.check_output(
         ['/usr/sbin/sysctl', '-n', 'kern.memorystatus_vm_pressure_level'], text=True, timeout=10)
-    if pressure.strip() != '1':
+    # macOS reports normal (1), warning (2) or critical (4) as dispatch flags.
+    if pressure.strip() not in ('1', '2'):
         return False
     guests = json.loads(subprocess.check_output([tart, 'list', '--format', 'json'], text=True, timeout=15))
     local = [vm for vm in guests if vm['Source'] == 'local']
