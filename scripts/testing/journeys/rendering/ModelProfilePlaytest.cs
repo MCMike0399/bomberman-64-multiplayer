@@ -2,6 +2,7 @@ using Godot;
 using Bomber.Client.Sessions;
 using Bomber.Game.Matches;
 using BlastCircuit.Arena.Models;
+using BlastCircuit.Arena.Effects;
 using BlastCircuit.Rendering;
 namespace BlastCircuit.Testing;
 
@@ -167,6 +168,68 @@ public partial class PlaytestDriver
         finally {Input(0,default);_root.Back();await Frames(3);}
     }
 
+    private void CheckModelFades(Node3D poseFixture, ArtMaterials art, BomberModel host, BomberModel ghost)
+    {
+        static float Opacity(MeshInstance3D mesh)
+        {
+            var paint = (StandardMaterial3D)mesh.MaterialOverride;
+            float alpha = paint.Transparency == BaseMaterial3D.TransparencyEnum.Disabled ? 1 : paint.AlbedoColor.A;
+            return RenderingServer.GetCurrentRenderingMethod() == "forward_plus" ? alpha * (1 - mesh.Transparency) : alpha;
+        }
+
+        var names = new[] { "HelmetShell", "FaceSurface", "Torso", "LeftGlove", "RightGlove" };
+        var parts = names.Select(name => (MeshInstance3D)ghost.FindChild(name, true, false)).ToArray();
+        var original = parts.Select(part => part.MaterialOverride).ToArray();
+        ghost.Pose(false, false, true);
+        Check(parts.All(part => Mathf.IsEqualApprox(Opacity(part), .1f)), "ghost helmet, face, torso and gloves start at 10% opacity");
+        ghost.Animate(.8f, 0);
+        Check(parts.All(part => Mathf.IsEqualApprox(Opacity(part), .31f)), "ghost fades in over the first half of the rise");
+        ghost.Animate(.8f, 0);
+        Check(parts.All(part => Mathf.IsEqualApprox(Opacity(part), .52f)), "settled ghost stays translucent");
+        Check(names.All(name => Opacity((MeshInstance3D)host.FindChild(name, true, false)) == 1),
+            "the living host retains opaque shared materials");
+        ghost.Pose(false, false, false);
+        Check(parts.Select(part => part.MaterialOverride).SequenceEqual(original) && parts.All(part => Opacity(part) == 1),
+            "revival restores the original opaque materials");
+
+        ghost.SetPreviewTransparency(.8f);
+        ghost.SetSuitColor(ArtMaterials.PlayerColors[2]);
+        Check(parts.All(part => Mathf.IsEqualApprox(Opacity(part), .2f)), "disabled roster preview stays dim after recoloring");
+        ghost.SetPreviewTransparency(0);
+        Check(parts.All(part => Opacity(part) == 1) && parts[0].MaterialOverride == art.Toy(ArtMaterials.PlayerColors[2], .46f),
+            "enabling a seat restores the newly selected suit");
+        ghost.SetSuitColor(ArtMaterials.PlayerColors[1]);
+
+        var splash = new ExitEffect(art, true);
+        poseFixture.AddChild(splash);
+        splash._Process(.4);
+        var ring = splash.GetNode<MeshInstance3D>("Ripple");
+        Check(Mathf.IsEqualApprox(Opacity(ring), .35f), "half-faded ripple preserves its initial 70% alpha");
+        splash.Free();
+
+        var kick = new KickBurst(art, Vector3.Forward);
+        poseFixture.AddChild(kick);
+        kick._Process(.11);
+        Check(kick.GetChildren().OfType<MeshInstance3D>().All(ray => Mathf.IsEqualApprox(Opacity(ray), .5f)),
+            "kick rays fade halfway through their lifetime");
+        kick.Free();
+
+        var crush = new CrushEffect(art, Colors.White, true);
+        poseFixture.AddChild(crush);
+        crush._Process(CrushEffect.PuffAt + .37);
+        var dust = crush.GetChildren().OfType<MeshInstance3D>().ToArray();
+        Check(dust.Length > 0 && dust.All(mesh => Mathf.IsEqualApprox(Opacity(mesh), .5f)), "crush dust fades after impact");
+        crush.Free();
+
+        var burnout = new BurnoutEffect(art, Colors.White, 0);
+        poseFixture.AddChild(burnout);
+        burnout._Process(2.15);
+        var smoke = burnout.GetChildren().OfType<MeshInstance3D>().Where(mesh => mesh.Visible).ToArray();
+        Check(smoke.Any(mesh => Mathf.IsEqualApprox(Opacity(mesh), .25f)), "scorch fades from its original half opacity");
+        Check(smoke.Any(mesh => Mathf.IsEqualApprox(Opacity(mesh), .92f * (1 - .29f / .45f))), "burnout smoke fades after the crumble");
+        burnout.Free();
+    }
+
     private async Task CheckGhostGripProfile(BomberModel reference)
     {
         var poseFixture = new Node3D();
@@ -179,6 +242,7 @@ public partial class PlaytestDriver
             var ghost = new BomberModel(art, ArtMaterials.PlayerColors[1], "");
             poseFixture.AddChild(host);
             poseFixture.AddChild(ghost);
+            CheckModelFades(poseFixture, art, host, ghost);
             ghost.Pose(false, false, true);
             ghost.Animate(1.6f, 0);
             var shell = (MeshInstance3D)host.FindChild("HelmetShell", true, false);

@@ -72,11 +72,6 @@ public partial class CharacterPreview : RenderSurface
         _model=new BomberModel(Materials,ArtMaterials.PlayerColors[_appearance],"");_world.AddChild(_model);_model.ShowName(false);_lastEnabled=null;
         if(Celebrating)_model.StartVictory();
     }
-    private static void DimModel(Node node,float opacity)
-    {
-        if(node is GeometryInstance3D geometry)geometry.Transparency=opacity;
-        foreach(var child in node.GetChildren())DimModel(child,opacity);
-    }
     public override void _Process(double delta)
     {
         base._Process(delta);
@@ -85,7 +80,7 @@ public partial class CharacterPreview : RenderSurface
         if(_graphicsRevision!=GraphicsQuality.Revision)
         {
             if(UseTheatreLighting)MenuTheatreLighting.ApplyGraphics(_environment);
-            else _environment.SsaoEnabled=GraphicsQuality.Current!=GraphicsPreset.Low;
+            else _environment.SsaoEnabled=GraphicsQuality.SupportsSsao&&GraphicsQuality.Current!=GraphicsPreset.Low;
             _graphicsRevision=GraphicsQuality.Revision;
         }
         _clock+=delta;_untilDraw+=delta;if(_untilDraw<GraphicsQuality.MenuFrameInterval)return;
@@ -93,7 +88,7 @@ public partial class CharacterPreview : RenderSurface
         _model.Animate(dt,Selected&&EnabledSeat&&!Celebrating?dt*2.1f:0);
         _model.Position=new(0,Celebrating?0:Mathf.Sin((float)_clock*2.3f)*.025f,0);
         _model.Rotation=new(0,Selected?Mathf.Sin((float)_clock*.7f)*.12f:0,0);
-        if(_lastEnabled!=EnabledSeat){DimModel(_model,EnabledSeat?0:.77f);_lastEnabled=EnabledSeat;}
+        if(_lastEnabled!=EnabledSeat){_model.SetPreviewTransparency(EnabledSeat?0:.77f);_lastEnabled=EnabledSeat;}
         _viewport.RenderTargetUpdateMode=SubViewport.UpdateMode.Once;
     }
 }

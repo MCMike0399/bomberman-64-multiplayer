@@ -367,10 +367,13 @@ public partial class PlaytestDriver
                     CheckGraphicsAntialiasing(view,preset);
                     float renderScale=preset switch {GraphicsPreset.Low=>.75f,GraphicsPreset.Medium=>.9f,_=>1};
                     Check(Mathf.IsEqualApprox(view.Scaling3DScale,renderScale),"arena resolution follows "+preset);
-                    Check(view.Scaling3DMode==(preset==GraphicsPreset.High?Viewport.Scaling3DModeEnum.Bilinear:Viewport.Scaling3DModeEnum.Fsr),
-                        "reduced arena resolutions upscale with spatial FSR at "+preset);
-                    Check(environment.SsaoEnabled==(preset!=GraphicsPreset.Low)&&environment.GlowEnabled==(preset!=GraphicsPreset.Low),"arena effects follow "+preset);
-                    Check(environment.SsilEnabled==(preset==GraphicsPreset.High),"indirect bounce is High-only at "+preset);
+                    string method=RenderingServer.GetCurrentRenderingMethod();
+                    bool forward=method=="forward_plus";
+                    bool highEffects=forward&&preset==GraphicsPreset.High;
+                    Check(view.Scaling3DMode==(preset==GraphicsPreset.High||!forward||OS.HasFeature("ios")?Viewport.Scaling3DModeEnum.Bilinear:Viewport.Scaling3DModeEnum.Fsr),
+                        "arena upscaling matches renderer at "+preset);
+                    Check(environment.SsaoEnabled==(method!="mobile"&&preset!=GraphicsPreset.Low)&&environment.GlowEnabled==(preset!=GraphicsPreset.Low),"arena effects follow "+preset);
+                    Check(environment.SsilEnabled==highEffects,"indirect bounce is High-only at "+preset);
                     Check(!environment.SsrEnabled,"opaque screen-space reflections stay off at "+preset+" on "+stage);
                     var sun=AuditDescendants(LightingArena).OfType<DirectionalLight3D>().First();
                     Check(sun.ShadowEnabled==(preset!=GraphicsPreset.Low),"sun shadows are omitted only on Low: "+stage);
@@ -382,7 +385,7 @@ public partial class PlaytestDriver
                     Check((sun.LightAngularDistance>0)==contactHardening,
                         $"sun shadow filtering matches the stage and preset on {stage} at {preset}");
                     var depthCues=(CameraAttributesPractical)view.GetCamera3D()!.Attributes;
-                    Check(depthCues.DofBlurFarEnabled==(preset==GraphicsPreset.High)&&depthCues.DofBlurNearEnabled==(preset==GraphicsPreset.High),"diorama depth of field is High-only at "+preset);
+                    Check(depthCues.DofBlurFarEnabled==highEffects&&depthCues.DofBlurNearEnabled==highEffects,"diorama depth of field is High-only at "+preset);
                     var playable=LightingArena.PlayableDepth;
                     Check(depthCues.DofBlurFarDistance>playable.Y&&depthCues.DofBlurNearDistance<playable.X&&environment.FogDepthBegin>playable.Y,
                         $"blur and haze stay outside the playable depth {playable} on {stage}");

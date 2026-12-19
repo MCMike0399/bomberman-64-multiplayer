@@ -6,6 +6,7 @@ namespace BlastCircuit.Arena.Effects;
 /// <summary>Short original contact flash; purely visual, with no collision or damage.</summary>
 public partial class KickBurst : Node3D
 {
+    private readonly MeshFade _fade=new();
     private readonly List<(MeshInstance3D Mesh,Vector3 Velocity)> _rays=[];
     private float _age;
     public KickBurst(ArtMaterials art,Vector3 direction)
@@ -22,6 +23,6 @@ public partial class KickBurst : Node3D
     public override void _Process(double delta)
     {
         _age+=(float)delta;if(_age>.22f){QueueFree();return;}
-        foreach(var (ray,velocity) in _rays){ray.Position=velocity*_age;ray.Transparency=_age/.22f;ray.Scale=new Vector3(.06f,.06f,.17f)*(1+_age*2);}
+        foreach(var (ray,velocity) in _rays){ray.Position=velocity*_age;_fade.Apply(ray,_age/.22f);ray.Scale=new Vector3(.06f,.06f,.17f)*(1+_age*2);}
     }
 }

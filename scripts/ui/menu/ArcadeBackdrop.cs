@@ -280,13 +280,8 @@ public partial class ArcadeBackdrop : RenderSurface
         {
             _renderedAppearances[i]=roster.Slots[i].Appearance;
             _rosterModels[i].SetSuitColor(ArtMaterials.PlayerColors[roster.Slots[i].Appearance]);
-            Dim(_rosterModels[i],roster.Slots[i].Role==RosterRole.Off?.80f:0);
+            _rosterModels[i].SetPreviewTransparency(roster.Slots[i].Role==RosterRole.Off?.80f:0);
         }
-    }
-    private static void Dim(Node node,float transparency)
-    {
-        if(node is GeometryInstance3D geometry)geometry.Transparency=transparency;
-        foreach(var child in node.GetChildren())Dim(child,transparency);
     }
     internal static StandardMaterial3D Surface(string color,float roughness=.4f,float metallic=0)=>new(){AlbedoColor=new Color(color),Roughness=roughness,Metallic=metallic};
     internal static MeshInstance3D Box(Node parent,Vector3 position,Vector3 size,Material material)

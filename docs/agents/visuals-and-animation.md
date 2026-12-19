@@ -284,6 +284,15 @@ the ghost's own size and interpolated position. `model-profile` checks glove
 contact at all three sizes and the knockdown clearance. `traversal` captures
 the battle camera plus two inspection angles.
 
+Ghost bodies rise from 10% to 52% opacity over 1.6 seconds. Godot
+[ignores instance transparency on Mobile and Compatibility](https://docs.godotengine.org/en/stable/classes/class_geometryinstance3d.html#class-geometryinstance3d-property-transparency).
+[MeshFade](../../scripts/rendering/MeshFade.cs) uses private copies of standard
+materials on those renderers so living players keep their original paint.
+Run `model-profile` with `--rendering-method mobile` and inspect
+`ghost-grip-knocked-down-inspection.png` for scenery visible through the
+ghost and an opaque host. The journey also checks revival, disabled roster
+colors, kick flashes, ripples, crush dust and burnout fades.
+
 ## Knockdown, held and blast-death poses (2026-10-27 source work)
 
 Original Bomberman 64 battle footage (inspected frame by frame, not shipped):
@@ -806,6 +815,10 @@ preview and Results podium share [the dusk lighting rig](../../scripts/ui/menu/M
 with a shadowed warm key, cool fill, violet ambient light and High-only SSAO.
 The small online room roster previews use their studio rig with sky-fed
 reflections and SSAO on Medium/High.
+
+The preset details below describe Forward+. Mobile uses bilinear scaling
+at reduced resolutions and skips SSAO in the arena and menus, SSIL and
+camera depth of field. iOS also caps High shadows at 2048.
 
 Low uses 75% arena resolution with spatial FSR and FXAA in place of multisampling.
 It omits arena sun shadows, SSAO and glow. The playable geometry, toy silhouettes,

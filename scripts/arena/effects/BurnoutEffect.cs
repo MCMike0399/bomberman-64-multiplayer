@@ -11,6 +11,7 @@ namespace BlastCircuit.Arena.Effects;
 /// </summary>
 public partial class BurnoutEffect : Node3D
 {
+    private readonly MeshFade _fade=new();
     public const float Duration=2.4f;
     private const int FlameCount=20,TrailCount=4,PuffCount=11;
     private static readonly Mesh BlobMesh=PrimitiveTemplates.Get("SphereMesh",("radius",.5f),("height",1),("radial_segments",12),("rings",6));
@@ -123,7 +124,7 @@ public partial class BurnoutEffect : Node3D
             if(!mesh.Visible)continue;
             mesh.Position=ToLocal(_puppet.BurnAnchor(0))+new Vector3(Mathf.Sin(i*2.1f)*.1f,.2f+life*.9f,0);
             mesh.Scale=Vector3.One*(.14f+life*.24f)*fire;
-            mesh.Transparency=life;
+            _fade.Apply(mesh,life);
         }
         // The final poof hides the crumble, billowing out from the ash heap and fading.
         float poof=_age-(BomberModel.BurnoutFlailEnd+.06f);
@@ -134,8 +135,8 @@ public partial class BurnoutEffect : Node3D
             float spread=1-Mathf.Exp(-poof*4.5f);
             mesh.Position=new Vector3(velocity.X*.55f*spread,.45f+velocity.Y*.55f*spread,velocity.Z*.55f*spread);
             mesh.Scale=Vector3.One*(.3f+.5f*spread);
-            mesh.Transparency=Mathf.Clamp((poof-.25f)/.45f,0,1);
+            _fade.Apply(mesh,Mathf.Clamp((poof-.25f)/.45f,0,1));
         }
-        _scorch.Transparency=Mathf.Clamp(1-_age/.15f,0,1)+Mathf.Clamp((_age-1.9f)/.5f,0,1);
+        _fade.Apply(_scorch,Mathf.Clamp(1-_age/.15f,0,1)+Mathf.Clamp((_age-1.9f)/.5f,0,1));
     }
 }
