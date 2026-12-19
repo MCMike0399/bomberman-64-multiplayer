@@ -27,6 +27,12 @@ class DesktopValidationTests(unittest.TestCase):
                     self.assertEqual([case for case in cases if case in tours], list(tours))
                     self.assertTrue(all(isinstance(case, str) for case in cases))
 
+    def test_main_delayed_parts_fit_the_two_reused_slots(self):
+        parts = validation.mac_ci_parts(pull_request=False, layout='wide')
+        self.assertEqual(parts['tours-3'], ('tour-16', 'tour-17', 'tour-18'))
+        self.assertEqual(parts['tours-4'], ('tour-19', 'tour-20', 'water-surface', 'menu-preview'))
+        self.assertEqual(parts['tours-5'], ('tour-21',))
+
     def test_mac_tour_parts_cover_every_tour_once_in_order(self):
         for pr, layout, slots in [(True, 'full', 3), (True, 'wide', 5), (False, 'full', 3), (False, 'wide', 6), (False, 'hosted', 5)]:
             parts = validation.mac_ci_parts(pull_request=pr, layout=layout)

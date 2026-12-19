@@ -35,8 +35,8 @@ startup gate on those exact bytes. The startup guest also checks both native rep
 the DMG. A third fresh guest can run the signed update on the same ZIP.
 On main with DiveMac available, four hosted regression jobs start beside
 startup. Quick Play uses the fifth hosted slot. After crossplay, a hosted job
-runs tours 17–19. After the update gate, DiveMac serves tour 20 in a fresh
-guest with the exact `blast-divemac-mac-local-<run id>` label. Install the
+runs tours 16–18. After the update gate, DiveMac runs tours 19–20, water
+and menu preview in a fresh guest with the exact `blast-divemac-mac-local-<run id>` label. Install the
 matching controller before enabling this layout. Regression and crossplay
 consume the same package. Reruns use `macos-15`. Ready PRs can request the first tour shard as described below.
 

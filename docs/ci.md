@@ -109,9 +109,9 @@ installs the DMG and runs against the matching server.
   `Blast-Circuit-macos-arm64-pr-regression`. Promotion requires the full
   main receipt from the exact source revision and rejects partial cases.
 - With DiveMac available, main runs six parts. Four hosted jobs immediately
-  start tours 01–05, 06–16, 21 and the other cases with tours 22 onward.
-  Quick Play gets the fifth hosted slot before tours 17–19. DiveMac takes
-  tour 20 after startup and update. A full PR with DiveMac runs five parts,
+  start tours 01–05, 06–15, 21 and the other cases with tours 22 onward.
+  Quick Play gets the fifth hosted slot before tours 16–18. DiveMac takes
+  tours 19–20, water and menu preview after startup and update. A full PR with DiveMac runs five parts,
   with DiveMac taking the first. Without DiveMac, main runs three hosted
   groups immediately and two more after crossplay and update. Full hosted
   PRs keep three groups to leave capacity for network tests. All full
