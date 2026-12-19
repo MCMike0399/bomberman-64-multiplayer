@@ -45,6 +45,7 @@ class ParallelLinuxTests(unittest.TestCase):
                     names.extend(['actual-package-replay', 'saved-startups', 'repeat-roster-popup-stress', 'repeat-tour-09'])
                 report['steps'] = [dict(name=name, completed=True, exitCode=0) for name in names]
                 if phase == 'core':
+                    report['allStages'] = dict(collectionComplete=True, repeatsExact=True)
                     high = workstation_receipt('linux-x64')['primaryHigh']
                     high.update(revision=SHA, archiveSha256=base['archiveSha256'], downloadSha256=base['downloadSha256'])
                     for row in high['runs']:
@@ -84,6 +85,28 @@ class ParallelLinuxTests(unittest.TestCase):
         bound = gates.bind_host(self.root, self.root/'bound', SHA, '777', [t4, *runners])
         gates.inspect(bound, 'linux-x64', SHA, staged['archiveSha256'], staged['downloadSha256'], staged['serverSha256'], 'fp')
         self.assertEqual(json.loads((bound/gates.HOST_RECEIPT).read_text())['t4Job']['jobId'], 3)
+
+    def test_raw_all_stage_differences_keep_the_same_gate_as_single_host(self):
+        # Release 49181741172 and split run 50500159961 both collected all
+        # stages with fresh-target differences and passed the High controls.
+        path = self.root/'r13/gpu-campaign-linux-x64-core/campaign-result.json'
+        report = json.loads(path.read_text())
+        report.update(passed=False, allStages=dict(collectionComplete=True, repeatsExact=False))
+        path.write_text(json.dumps(report))
+        gpu_linux.merge(self.root, SHA, RELEASE, '777', '555')
+        report['allStages']['collectionComplete'] = False
+        path.write_text(json.dumps(report))
+        with self.assertRaises(RuntimeError):
+            gpu_linux.merge(self.root, SHA, RELEASE, '777', '555')
+
+    def test_t4_high_failure_still_blocks_qualification(self):
+        path = self.root/'burbi-box/gpu-campaign-linux-x64-core/high-vulkan/visual-parity-native.json'
+        path.write_text(json.dumps(dict(json.loads(path.read_text()), passed=False)))
+        with patch.dict(os.environ, BLAST_GPU_HOST='workstation', GITHUB_RUN_ID='777'), \
+                patch('release_identity.check_exports', return_value=RELEASE), \
+                patch('render_fingerprint.calculate', return_value={'sha256': 'fp'}):
+            with self.assertRaisesRegex(RuntimeError, 'High evidence'):
+                gates.stage(self.root, 'linux-x64', SHA, '555', split=True)
 
     def test_missing_replay_stops_an_otherwise_complete_merge(self):
         path = self.root/'r13/gpu-campaign-linux-x64-remaining/campaign-result.json'

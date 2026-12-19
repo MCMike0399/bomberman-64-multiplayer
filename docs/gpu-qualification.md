@@ -49,6 +49,12 @@ fixed-expiry headroom is an incomplete failed run, not a waived test. Raw errors
 warnings, device metadata, commands, hashes, images, traces and first differences
 remain in the retained artifacts. Collector completion is not release approval.
 
+On both Linux GPUs, collection must complete for every stage. The raw
+all-stage `repeatsExact` result remains in the core artifact. A difference
+there can coexist with passing primary High controls, as in release run
+49181741172. The release gate checks each adapter’s primary High results,
+including fresh-process equality, and every assigned graphical case.
+
 Each lane stages exact-source receipts; `finalize` binds both to all selected
 single-use runner jobs in one host receipt, and promotion requires both target
 receipts from that one run. Selection, dedupe and the binding are described in

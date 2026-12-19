@@ -38,11 +38,17 @@ def merge(directory, revision, release, run_id, verification):
             report = json.loads((root / f'gpu-campaign-linux-x64-{phase}' / 'campaign-result.json').read_text())
             expected = dict(source=revision, runnerSource=revision, target='linux-x64', phase=phase,
                             linuxShard=host, qualificationRunId=run_id, verificationRunId=verification,
-                            collectionComplete=True, passed=True)
+                            collectionComplete=True)
             if any(report.get(k) != v for k, v in expected.items()) or report.get('errors') != []:
                 raise RuntimeError(f'Incomplete or mismatched {host} {phase} campaign')
-            if phase == 'core' and report.get('capabilityPassed') is not True:
-                raise RuntimeError(f'Missing {host} hardware capability evidence')
+            if phase == 'core':
+                stages = report.get('allStages', {})
+                if report.get('capabilityPassed') is not True or stages.get('collectionComplete') is not True:
+                    raise RuntimeError(f'Missing {host} hardware or stage evidence')
+                if report.get('passed') is not True and stages.get('repeatsExact') is not False:
+                    raise RuntimeError(f'Unexplained {host} core failure')
+            elif report.get('passed') is not True:
+                raise RuntimeError(f'Failed {host} remaining campaign')
         highs[host] = json.loads((root / 'gpu-campaign-linux-x64-core/high-vulkan/visual-parity-native.json').read_text())
         workers = report['linuxWorkers']
         if type(workers) is not int or not 1 <= workers <= (1 if host == 'burbi-box' else 6):
