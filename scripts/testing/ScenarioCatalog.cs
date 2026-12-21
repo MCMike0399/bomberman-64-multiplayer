@@ -37,12 +37,12 @@ public partial class PlaytestDriver
                 _leafMemory.Add(new {id,frame=Engine.GetProcessFrames(),seconds=_clock.Elapsed.TotalSeconds,
                     videoMB=Performance.GetMonitor(Performance.Monitor.RenderVideoMemUsed)/1048576,
                     staticMB=Performance.GetMonitor(Performance.Monitor.MemoryStatic)/1048576});
-                File.WriteAllText(Path.Combine(_output,"leaf-memory.json"),JsonSerializer.Serialize(_leafMemory));
+                File.WriteAllText(Path.Combine(_output,"leaf-memory.json"),JsonSerializer.Serialize(_leafMemory, ReportOptions));
             }
             stack.Remove(id);
         }
         await Run(name,[]);
     }
     private void ProgressCheckpoint()=>File.WriteAllText(Path.Combine(_output,"progress.json"),JsonSerializer.Serialize(new
-        {schemaVersion=1,scenario=_scenario,activeScenario=_activeScenario,frame=_frame,assertions=_checks.Count,lastAssertion=_checks.LastOrDefault(),screen=_root.ScreenName,seconds=_clock.Elapsed.TotalSeconds}));
+        {schemaVersion=1,scenario=_scenario,activeScenario=_activeScenario,frame=_frame,assertions=_checks.Count,lastAssertion=_checks.LastOrDefault(),screen=_root.ScreenName,seconds=_clock.Elapsed.TotalSeconds}, ReportOptions));
 }

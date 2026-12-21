@@ -176,7 +176,7 @@ public partial class ArenaView : Node3D
             BackgroundMode=Godot.Environment.BGMode.Sky,Sky=new Sky {SkyMaterial=_sky},
             AmbientLightSource=Godot.Environment.AmbientSource.Color,AmbientLightSkyContribution=0,
             TonemapMode=Godot.Environment.ToneMapper.Filmic,ReflectedLightSource=Godot.Environment.ReflectionSource.Sky,
-            SsaoEnabled=true,SsaoRadius=.7f,SsaoIntensity=1.65f,SsaoPower=1.25f,
+            SsaoRadius=.7f,SsaoIntensity=1.65f,SsaoPower=1.25f,
             GlowEnabled=true,GlowIntensity=.17f,GlowBloom=.025f,GlowHdrThreshold=.9f,
             AdjustmentEnabled=true,AdjustmentContrast=1.08f,AdjustmentSaturation=1.02f,
             // Haze starts beyond the playable arena (see ApplyDepthCues) in the horizon

@@ -7,6 +7,7 @@ namespace BlastCircuit.Arena.Effects;
 /// <summary>A comic paper-flat wall victim; only the stand-in follows the rendered lethal face.</summary>
 public partial class CrushEffect : Node3D
 {
+    private readonly MeshFade _fade=new();
     public const float PuffAt=1.25f,Lifetime=1.95f;
     private readonly Node3D _paper=new();
     private readonly BomberModel _puppet;
@@ -53,7 +54,7 @@ public partial class CrushEffect : Node3D
             float spread=1-Mathf.Exp(-poof*6);
             mesh.Position=new Vector3(0,.8f,0)+velocity*spread*.65f;
             mesh.Scale=Vector3.One*(.24f+.3f*spread);
-            mesh.Transparency=Mathf.Clamp((poof-.12f)/.5f,0,1);
+            _fade.Apply(mesh,Mathf.Clamp((poof-.12f)/.5f,0,1));
         }
     }
 }

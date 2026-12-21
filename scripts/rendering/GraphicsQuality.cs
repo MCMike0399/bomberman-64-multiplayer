@@ -7,6 +7,7 @@ public enum GraphicsPreset { Low, Medium, High }
 public static class GraphicsQuality
 {
     public static GraphicsPreset Current {get;private set;}=GraphicsPreset.Medium;
+    internal static bool SupportsSsao=>RenderingServer.GetCurrentRenderingMethod()!="mobile";
     public static int Revision {get;private set;}
     public static Viewport.Msaa Antialiasing=>Current==GraphicsPreset.Low?Viewport.Msaa.Disabled:Viewport.Msaa.Msaa2X;
     /// <summary>Battle 3D scale relative to the chosen resolution. The HUD and menu surfaces keep native pixels.</summary>
@@ -38,14 +39,17 @@ public static class GraphicsQuality
         _=>"Balanced: 90% 3D resolution with scenery, clear water and softer contact shading."
     };
 
+    internal static Viewport.Scaling3DModeEnum ScalingMode(float scale)=>
+        scale<1&&RenderingServer.GetCurrentRenderingMethod()=="forward_plus"&&!OS.HasFeature("ios")
+            ?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
+
     public static void Apply(GraphicsPreset preset,Viewport viewport)
     {
         Current=Enum.IsDefined(preset)?preset:GraphicsPreset.Medium;
         Revision++;
         ApplyViewport(viewport);
         viewport.Scaling3DScale=RenderScale;
-        // Spatial upscaling is portable across Metal/Vulkan; UI always stays native.
-        viewport.Scaling3DMode=RenderScale<1&&!OS.HasFeature("ios")?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
+        viewport.Scaling3DMode=ScalingMode(RenderScale);
         RenderingServer.DirectionalShadowAtlasSetSize(OS.HasFeature("ios")&&Current==GraphicsPreset.High?2048:Current switch {GraphicsPreset.Low=>1024,GraphicsPreset.High=>4096,_=>2048},true);
         RenderingServer.DirectionalSoftShadowFilterSetQuality(Current switch
         {GraphicsPreset.Low=>RenderingServer.ShadowQuality.SoftVeryLow,GraphicsPreset.High=>RenderingServer.ShadowQuality.SoftMedium,_=>RenderingServer.ShadowQuality.SoftLow});
@@ -92,7 +96,7 @@ public static class GraphicsQuality
     }
     public static void ApplyArena(Godot.Environment environment,CameraAttributesPractical? camera=null)
     {
-        environment.SsaoEnabled=Current!=GraphicsPreset.Low&&RenderingServer.GetCurrentRenderingMethod()!="mobile";
+        environment.SsaoEnabled=Current!=GraphicsPreset.Low&&SupportsSsao;
         environment.GlowEnabled=Current!=GraphicsPreset.Low;
         bool highEffects=Current==GraphicsPreset.High&&RenderingServer.GetCurrentRenderingMethod()=="forward_plus";
         environment.SsilEnabled=highEffects;

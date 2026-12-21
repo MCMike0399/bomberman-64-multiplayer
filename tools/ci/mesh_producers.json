@@ -131,7 +131,7 @@
     {
       "id": "scripts/arena/effects/BurnoutEffect.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/arena/effects/BurnoutEffect.cs",
-      "line": 16,
+      "line": 17,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",12),(\"rings\",6))",
       "callSha256": "0460b6d2fba0e243fec844460720adfc0a60c8e9daf4692ac3034c2ab9288214",
       "domain": "SphereMesh",
@@ -142,7 +142,7 @@
     {
       "id": "scripts/arena/effects/BurnoutEffect.cs:PrimitiveTemplates.Get:2",
       "file": "scripts/arena/effects/BurnoutEffect.cs",
-      "line": 18,
+      "line": 19,
       "call": "PrimitiveTemplates.Get(\"CylinderMesh\",(\"top_radius\",0),(\"bottom_radius\",.5f),(\"height\",1.1f),(\"radial_segments\",10),(\"rings\",3))",
       "callSha256": "dad4c1a66c34123db19a9541261dc1aa463c8cf92276e17e26e3742a85c2db91",
       "domain": "CylinderMesh",
@@ -153,7 +153,7 @@
     {
       "id": "scripts/arena/effects/BurnoutEffect.cs:Cylinder:1",
       "file": "scripts/arena/effects/BurnoutEffect.cs",
-      "line": 34,
+      "line": 35,
       "call": "Cylinder(this,new(0,.025f,0),.5f,.006f,art.Color(new Color(.08f,.06f,.05f,.5f),.95f))",
       "callSha256": "1e2d86c455eaecafa2d266d31126cde74265f67c03eed5d0c7657cf694ba5fce",
       "domain": "owned-generator-or-helper"
@@ -185,7 +185,7 @@
     {
       "id": "scripts/arena/effects/CrushEffect.cs:Sphere:1",
       "file": "scripts/arena/effects/CrushEffect.cs",
-      "line": 27,
+      "line": 28,
       "call": "Sphere(this,Vector3.Zero,Vector3.One,art.Color(new Color(\"e8dfca\"),.94f))",
       "callSha256": "bca86855ef494a2effee91d7e3720134891f8938809d8d620dcc0a9b2448deb2",
       "domain": "owned-generator-or-helper"
@@ -225,7 +225,7 @@
     {
       "id": "scripts/arena/effects/ExitEffect.cs:PrimitiveTemplates.Get:1",
       "file": "scripts/arena/effects/ExitEffect.cs",
-      "line": 18,
+      "line": 19,
       "call": "PrimitiveTemplates.Get(\"TorusMesh\",(\"inner_radius\",.9f),(\"outer_radius\",1),(\"rings\",40),(\"ring_segments\",8))",
       "callSha256": "41fbf32d2df2ee371e2800512198300e9f402ccb89fffaac54e099488bd97b75",
       "domain": "TorusMesh",
@@ -236,7 +236,7 @@
     {
       "id": "scripts/arena/effects/ExitEffect.cs:Sphere:1",
       "file": "scripts/arena/effects/ExitEffect.cs",
-      "line": 23,
+      "line": 24,
       "call": "Sphere(this,Vector3.Zero,Vector3.One*(water?.14f:.18f),art.Color(water?new Color(\"b9f4ff\"):new Color(\"ffe06c\"),.6f,true))",
       "callSha256": "787c0e04ac2c4c98e0bb76340c3a461179f1bf07668effb9ee2bc104ff5df1ba",
       "domain": "owned-generator-or-helper"
@@ -369,7 +369,7 @@
     {
       "id": "scripts/arena/effects/KickBurst.cs:Sphere:1",
       "file": "scripts/arena/effects/KickBurst.cs",
-      "line": 18,
+      "line": 19,
       "call": "Sphere(this,Vector3.Zero,new(.06f,.06f,.17f),art.Color(new(\"ffe4a1\"),.65f,true))",
       "callSha256": "2e0cc2df7592d7ad62e716fdef069b88cf6ebecee8eba6f44bba803a401a13e1",
       "domain": "owned-generator-or-helper"
@@ -508,7 +508,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 151,
+      "line": 152,
       "call": "Sphere(_upperParts,new(0,.722f,0),new(.16f,.065f,.16f),art.Toy(TorsoColor(color),.46f))",
       "callSha256": "53a2177bb703293a1e1a6f7d070238027ef993a57e99d89c16da78dc82aa5dde",
       "domain": "canonical-bomber-library"
@@ -516,7 +516,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 152,
+      "line": 153,
       "call": "RoundedBox(_upperParts,new(0,.405f,.015f),new(.395f,.085f,.34f),dark)",
       "callSha256": "65d27ff9759afa0c49a5f80f3ac76f1025dbcbf84d66c15a226734a33b364b28",
       "domain": "canonical-bomber-library"
@@ -524,7 +524,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 153,
+      "line": 154,
       "call": "RoundedBox(_upperParts,new(0,.41f,.195f),new(.13f,.12f,.055f),gold,.35f)",
       "callSha256": "3ff634010cf050b153a6c75ff67f0b3de04cb854edb047b2a858984edffdad46",
       "domain": "canonical-bomber-library"
@@ -532,7 +532,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:3",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 154,
+      "line": 155,
       "call": "RoundedBox(_upperParts,new(0,.41f,.227f),new(.066f,.06f,.012f),dark,.2f)",
       "callSha256": "fed7f055b1e88cbc3fc5304e02a6dcf90b600f0b6473efb077b0b8695185f859",
       "domain": "canonical-bomber-library"
@@ -540,7 +540,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Cylinder:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 171,
+      "line": 172,
       "call": "Cylinder(_antenna,new(0,.032f,0),.058f,.1f,dark)",
       "callSha256": "a207b7d0b45c554eb5dcbd870d153953d34b9bf80db6672d295a22c07f27916a",
       "domain": "canonical-bomber-library"
@@ -548,7 +548,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 172,
+      "line": 173,
       "call": "Sphere(_antenna,new(0,.116f,0),new(.225f,.225f,.225f),pink)",
       "callSha256": "4d6a0feb8d9cd6802f9adb8c8ee373df99c8e28038661c3e893cf03cf3fa6f6b",
       "domain": "canonical-bomber-library"
@@ -556,7 +556,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:3",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 177,
+      "line": 178,
       "call": "Sphere(arm,new(0,-.073f,0),new(.13f,.19f,.13f),white)",
       "callSha256": "18f089e0e6137cd65440e02f7013e620e2937e80636b5dbce43bc3add42c367e",
       "domain": "canonical-bomber-library"
@@ -564,7 +564,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:RoundedBox:4",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 178,
+      "line": 179,
       "call": "RoundedBox(arm,new(0,-.155f,.015f),new(.165f,.04f,.165f),pink,1)",
       "callSha256": "1b949d4b474de6a285808dd0363a4a729a6a00b992bc042c2b4e25b3829cb8a9",
       "domain": "canonical-bomber-library"
@@ -572,7 +572,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:4",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 179,
+      "line": 180,
       "call": "Sphere(arm,GloveCenter,new(.23f,.225f,.245f),pink)",
       "callSha256": "6d0cb25c7b3b81d40689d2cc25ad6e79130f39c110f0a46de3d18fc051e76c27",
       "domain": "canonical-bomber-library"
@@ -580,7 +580,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:5",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 180,
+      "line": 181,
       "call": "Sphere(arm,new(arm==_leftArm?.09f:-.09f,-.21f,.12f),new(.105f,.14f,.12f),pink)",
       "callSha256": "ee816fcea19f167c893e202be156814ca9390894182a8c4d72fc1c661468e345",
       "domain": "canonical-bomber-library"
@@ -588,7 +588,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:6",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 186,
+      "line": 187,
       "call": "Sphere(leg,new(0,-.075f,0),new(.15f,.19f,.15f),white)",
       "callSha256": "e21b673d63a489af5540372b9197332623e35396c7812a4c262206dff3e42a46",
       "domain": "canonical-bomber-library"
@@ -596,7 +596,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:7",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 189,
+      "line": 190,
       "call": "Sphere(leg,new(outward*.11f,-.225f,leg==_leftLeg?.055f:.045f),new(.315f,.25f,.38f),pink)",
       "callSha256": "3372123c85662c140f388140c16371287c12e13e7fc4d756bb4a800d3f86a94b",
       "domain": "canonical-bomber-library"
@@ -604,7 +604,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Sphere:8",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 190,
+      "line": 191,
       "call": "Sphere(boot,new(0,-.32f,0),new(.84f,.41f,.87f),sole)",
       "callSha256": "30329939e69df616e1c511f50921e921cac76362662ae037f971621e1e758571",
       "domain": "canonical-bomber-library"
@@ -612,7 +612,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Box:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 196,
+      "line": 197,
       "call": "Box(_stars,new(Mathf.Cos(a)*.42f,0,Mathf.Sin(a)*.42f),new(.13f,.13f,.04f),gold,.02f)",
       "callSha256": "8f49107395db326691a3864c190b39d1293b25dc3c37c88fbec523a900b5a7a1",
       "domain": "canonical-bomber-library"
@@ -620,7 +620,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:Cylinder:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 201,
+      "line": 202,
       "call": "Cylinder(this,new(0,.018f,0),.34f,.008f,art.Toy(new Color(.13f,.1f,.08f,.22f)))",
       "callSha256": "53b5bdce6309ceade0e7e15aab41b427751c0fb891914cbadb57c370afea0956",
       "domain": "canonical-bomber-library"
@@ -628,7 +628,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:newSurfaceTool:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 214,
+      "line": 215,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "canonical-bomber-library"
@@ -636,7 +636,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:surface.Commit:1",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 273,
+      "line": 274,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "canonical-bomber-library"
@@ -644,7 +644,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:newSurfaceTool:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 284,
+      "line": 285,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "canonical-bomber-library"
@@ -652,7 +652,7 @@
     {
       "id": "scripts/arena/models/BomberModel.cs:surface.Commit:2",
       "file": "scripts/arena/models/BomberModel.cs",
-      "line": 314,
+      "line": 315,
       "call": "surface.Commit()",
       "callSha256": "3a4b0e22bc74cdecd537891eb2f48df20b98f27fbf269b1803e1cc035b3194ec",
       "domain": "canonical-bomber-library"
@@ -9358,6 +9358,14 @@
       "domain": "owned-generator-or-helper"
     },
     {
+      "id": "scripts/rendering/MeshFade.cs:current.Duplicate:1",
+      "file": "scripts/rendering/MeshFade.cs",
+      "line": 30,
+      "call": "current.Duplicate()",
+      "callSha256": "139e63e8c07a8d986a0fbd538904294828cb274cd3e3cda3836b62f464f7c241",
+      "domain": "owned-generator-or-helper"
+    },
+    {
       "id": "scripts/rendering/PrimitiveTemplates.cs:template.Duplicate:1",
       "file": "scripts/rendering/PrimitiveTemplates.cs",
       "line": 41,
@@ -9910,7 +9918,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Box:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 292,
+      "line": 287,
       "call": "Box(Node parent,Vector3 position,Vector3 size,Material material)",
       "callSha256": "5599077d2bb9f6d4e2d02f9644538f84d91e0a6cfbbbf75e7000ea726f153611",
       "domain": "owned-generator-or-helper"
@@ -9918,7 +9926,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:2",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 293,
+      "line": 288,
       "call": "PrimitiveTemplates.Get(\"BoxMesh\",(\"size\",size))",
       "callSha256": "03ead86cab08ecf8e15d67ed4e38eaa0f66940d9af5a811f6932e3669fc8fcbd",
       "domain": "BoxMesh",
@@ -10109,7 +10117,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:ChamferBox:8",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 294,
+      "line": 289,
       "call": "ChamferBox(Node parent,Vector3 position,Vector3 size,Material material,float bevel=.08f)",
       "callSha256": "00c885caa690a2799ca33da832df86ae4b38b7a838e8dbd53f2ef05071245a56",
       "domain": "owned-generator-or-helper"
@@ -10117,7 +10125,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:newSurfaceTool:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 296,
+      "line": 291,
       "call": "new SurfaceTool()",
       "callSha256": "524d4daa3dd8ade1577b68b52e91ebbe9907def4954bab94da3aeb8c6bb1a4ae",
       "domain": "owned-generator-or-helper"
@@ -10125,7 +10133,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:builder.Commit:1",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 316,
+      "line": 311,
       "call": "builder.Commit()",
       "callSha256": "0fa9eba8369cdf50d554b3a90c44727dd10e15710247b9152b3f1d6e88fde9e6",
       "domain": "owned-generator-or-helper"
@@ -10133,7 +10141,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Sphere:5",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 318,
+      "line": 313,
       "call": "Sphere(Node parent,Vector3 position,Vector3 scale,Material material)",
       "callSha256": "6c6f1a79b819d9830c0383124de59fdbd15a7c793bf3d9770e21f61db86d56d0",
       "domain": "owned-generator-or-helper"
@@ -10141,7 +10149,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:3",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 319,
+      "line": 314,
       "call": "PrimitiveTemplates.Get(\"SphereMesh\",(\"radius\",.5f),(\"height\",1),(\"radial_segments\",32),(\"rings\",16))",
       "callSha256": "57225ceddb5e8b543ed40890b4b1af5b932946dd2dbe272ca74e51478f072aa6",
       "domain": "SphereMesh",
@@ -10152,7 +10160,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:Cylinder:6",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 320,
+      "line": 315,
       "call": "Cylinder(Node parent,Vector3 position,float radius,float height,Material material)",
       "callSha256": "feb343d801dddcd663eaae457c7a72af22886c96f759adc99111a44baaf953af",
       "domain": "owned-generator-or-helper"
@@ -10160,7 +10168,7 @@
     {
       "id": "scripts/ui/menu/ArcadeBackdrop.cs:PrimitiveTemplates.Get:4",
       "file": "scripts/ui/menu/ArcadeBackdrop.cs",
-      "line": 321,
+      "line": 316,
       "call": "PrimitiveTemplates.Get(\"CylinderMesh\",(\"top_radius\",radius),(\"bottom_radius\",radius),(\"height\",height),(\"radial_segments\",48))",
       "callSha256": "fba7dc5591f4d63f8bf28c54421d6a6ce513828b47c11de441fb801890755fbe",
       "domain": "CylinderMesh",
@@ -14186,23 +14194,23 @@
     "scripts/arena/ArenaView.Closure.cs": "d66f0db3a340a4421043fc1932367e55d03e98a2795413b8061233d0c662f5ed",
     "scripts/arena/ArenaView.Presentation.cs": "e2551eef463be1e12ee61d926ce9a89092a9b28441d99e23776ef6b59743d6d9",
     "scripts/arena/ArenaView.Tutorial.cs": "825cf98a8166220f350d47b450199b3a63bce27a2086429accec91489878f604",
-    "scripts/arena/ArenaView.cs": "3bce03d8d70476bc734cfce7b265718697e94f7f8d3bb6b1d3fc713ecdf0a8f2",
+    "scripts/arena/ArenaView.cs": "5e8a3364d720c19557bb420581629fe8bab4448560b7eff07e8d6986dbe104ae",
     "scripts/arena/effects/BlizzardWeather.cs": "f6f1e42af597f937fdacc1deb0682d97302c300deb29a5ebcce59768d8074951",
     "scripts/arena/effects/BombThrowPreview.cs": "b25ab6e401f7c89b586488881937da99b7036624bf504b19f65da83631983d6b",
-    "scripts/arena/effects/BurnoutEffect.cs": "63cd45a769dfb368ba914dd6576f4e5fd432223489390355cf29e5a128c1b6d4",
+    "scripts/arena/effects/BurnoutEffect.cs": "c989087e86119ec504e48a6631f12ec7700b8ea28941645cc6ff07195bf2b534",
     "scripts/arena/effects/CoverPopEffect.cs": "3a80f38207bd085561861be5b0aa625e44781c92e993a9b40ea795859e64dcbb",
     "scripts/arena/effects/CoverRespawnWarning.cs": "010156d1558e5f85b9568939a612cddaf3710a9e63282a927a04953e449a89ab",
     "scripts/arena/effects/CoverRiseEffect.cs": "3f72e104ba88066a44261c695b1e4168fe562cd317b83bf7c8b183ce1a65dc5b",
-    "scripts/arena/effects/CrushEffect.cs": "66dde113dd78783597b6d39750ca9a78f3562be929dc3fb1f3ec21675a013d49",
+    "scripts/arena/effects/CrushEffect.cs": "24d94ba802a950b724987c71197379aee748719635696c75ba683fb6adb85e79",
     "scripts/arena/effects/EffectWarmup.cs": "706b88928ae937307bf2a235150c92b10a2706573a9be272c401a3930960745a",
-    "scripts/arena/effects/ExitEffect.cs": "4b00bdaed054f06f96c1ae33eeca6f74d5fa36eca89f843d3702bac7e4cbb1a7",
+    "scripts/arena/effects/ExitEffect.cs": "36c5e1dd1e61b580f1d62376b59657975927f1817a65e583fdbac82a1eb10b49",
     "scripts/arena/effects/ExplosionView.cs": "1395db0b1dc9f287165dbbfc6ee7731b8e03a098bf69f4cce3e0b5691a4435bc",
-    "scripts/arena/effects/KickBurst.cs": "a98fb15ff94479816f966f655c7ae317abda3b1e29fcdc5e0cc33f81d4b5b5c4",
+    "scripts/arena/effects/KickBurst.cs": "93c9ee353aa7d5b3ddb5d871971de9448000c2bf6fe4ae1d98b334a4d7411f30",
     "scripts/arena/effects/MeteorView.cs": "97da9d901eb10603459cfdfe274855d2ce4d9baf42ad33fc6a69aa8a2e9bec25",
     "scripts/arena/models/BombModel.cs": "4cc08872a87f15bbdafa0960b41728a9249e6fc44de878cc6fd94dfe4b202604",
     "scripts/arena/models/BomberMeshLibrary.cs": "35336275bc2891f2e0e25260cd0f265f9d292ede52a985940519f3a0453fbf37",
     "scripts/arena/models/BomberModel.Mishaps.cs": "63a4349d7180f5332b8b33bbc67148eee9dc9d4f3d40d67f6f0b60d32477bb0b",
-    "scripts/arena/models/BomberModel.cs": "48d0985287d051171302806c5d57f69fcd53a992e21d4428e57c17a446e3b944",
+    "scripts/arena/models/BomberModel.cs": "aed06390e01952e36a65100fc7172dc2376a56d927edf3c0f1c764d5e4538a2c",
     "scripts/arena/models/PowerupModel.cs": "44022f1b2a98bbeab5df0096603048045b272818d0b3753a5a400a56015b49d6",
     "scripts/arena/stages/TempleStageView.Blizzard.cs": "1604aa86ecf2454a4a32604cfb47a4d301243d85531c865cbf00b5303e424d38",
     "scripts/arena/stages/TempleStageView.BlizzardExterior.cs": "19fe945f1ad297d46250454fd5533409eebc59cbae0105524c1d1d106048a6a0",
@@ -14247,13 +14255,14 @@
     "scripts/arena/stages/sea_sick/TempleStageView.ShipDetails.cs": "4cd35a30a883a1373671d2e1abe7efaab58b255bfe992b8d3947e50b4ff5e63e",
     "scripts/arena/stages/sea_sick/TempleStageView.ShipFinish.cs": "8ec5661ab15eb0e20bde97c7c6a79e869c46c37a011f5b0e6ebce55ca8448473",
     "scripts/rendering/ArtGeometry.cs": "32fea3664b4af118fe691a5e0c1eb396eebf0352922996ea2b18896d0ea9764e",
+    "scripts/rendering/MeshFade.cs": "9c5922b8758668e98ee6f7ba13f1f632311a38b071a7e055305e6cfff50b9c5a",
     "scripts/rendering/PrimitiveTemplates.cs": "a217a597e45615d6a71b19529c4b24ca49cf09b1a2473b53e509ee153cce9352",
     "scripts/testing/journeys/rendering/AssetAuditPlaytest.cs": "080b33d640d46659c24993a2777109c9c10d7fb356fcabd38e4168de4c8792d6",
     "scripts/testing/journeys/rendering/PickupShowcasePlaytest.cs": "3c142760084075f88141b82a8f45d77d6e3c4fc56fce2896750b2158fd7dce77",
     "scripts/ui/ArcadeModeButton.cs": "f83daa1c4e9599f2256288e740c68e03be2aa0d50cf42b433b76033b2178d558",
     "scripts/ui/menu/ArcadeBackdrop.Landscape.cs": "6bfccd307507144be87350893022b4496fea542c3adc7b9192d8cf9a720969fe",
-    "scripts/ui/menu/ArcadeBackdrop.cs": "4a4c13d2b45340c46452dc97dad84ddfd155729899ef03f18b25bdaa362c5ebc",
-    "scripts/ui/menu/CharacterPreview.cs": "e4a989176ecc120e0d586f060f302d32ae36b62b25faee2ad93445f8f065e923",
+    "scripts/ui/menu/ArcadeBackdrop.cs": "3f2a960524b6c1e8fe7481f4d4457f948ba84d22801d2573e2a213b392fabd33",
+    "scripts/ui/menu/CharacterPreview.cs": "645c7401e19f86422526fa1e1bedce00d71182f2748ad3c6ef0b7e7a7224427c",
     "scripts/ui/menu/ResultMedals.cs": "30d9ff94b7895686819efb5ca9b558edf7eb69782c8a4b149cbac3064971e860",
     "src/Bomber.Game/Simulation/Stages/BlastStages.BlizzardBattle.cs": "800a6b33471fead373ee4f315328d9b195e2d8fd2fd7f74224737ea5248664c2",
     "src/Bomber.Game/Simulation/Stages/BlastStages.CircuitGarden.cs": "f2ca38d2b9657faa917221e164377c1c5644f2d597a10f10dcfe252ec57016e3",

@@ -7,6 +7,23 @@ if(args.Contains("--mobile-aot"))
 {
     if(System.Runtime.CompilerServices.RuntimeFeature.IsDynamicCodeSupported)
         throw new InvalidOperationException("Publish this probe with NativeAOT first.");
+#if GODOT_IOS
+    var reportOptions = BlastCircuit.App.AppleJsonContext.ReportOptions;
+    var trace = new
+    {
+        frame = 1, type = "state",
+        data = (object)new { screen = "Match", snapshots = 1, state = (JsonElement?)JsonSerializer.SerializeToElement(42) }
+    };
+    var entry = JsonSerializer.SerializeToElement(trace, reportOptions);
+    if (entry.GetProperty("frame").GetInt32() != 1 || entry.GetProperty("data").GetProperty("state").GetInt32() != 42)
+        throw new InvalidOperationException("Missing native playtest trace fields.");
+    var warmup = JsonSerializer.SerializeToElement(new { timings = new[] { .25 }, pipelines = new[] { 3L } }, reportOptions);
+    if (warmup.GetProperty("timings")[0].GetDouble() != .25 || warmup.GetProperty("pipelines")[0].GetInt64() != 3)
+        throw new InvalidOperationException("Missing native warmup diagnostics.");
+    var diagnostics = JsonSerializer.SerializeToElement(new { failed = new[] { entry } });
+    if (diagnostics.GetProperty("failed")[0].GetProperty("type").GetString() != "state")
+        throw new InvalidOperationException("Missing native playtest diagnostics.");
+#endif
     foreach(var stage in new[]{"sunken-temple","rock-garden","up-and-down","top-rules","blizzard-battle",
         "greedy-trap","field-of-grass","in-the-gutter","sea-sick","lost-at-sea"})
     {

@@ -114,6 +114,7 @@ public partial class BomberModel : Node3D
         _suitColor=color;
         foreach(var part in _suitParts)part.MaterialOverride=_art.Toy(color,.46f);
         foreach(var part in _torsoParts)part.MaterialOverride=_art.Toy(TorsoColor(color),.46f);
+        if(_transparency>0)ApplyFade(_body);
     }
     private static Color TorsoColor(Color color)=>color.R>.85f&&color.G>.85f&&color.B>.8f?new Color("315dc5"):color;
     /// <summary>Accepted actions briefly animate joints without moving the authoritative character root.</summary>
@@ -320,13 +321,25 @@ public partial class BomberModel : Node3D
         _carrying=carrying;_stunned=stunned;_liftingPlayer=carrying&&liftingPlayer;
         if(!carrying)_charge=0;
         // A fresh ghost rises out of the blast instead of popping in at full strength.
-        if(_ghost!=ghost){_ghostFade=ghost?1:0;SetGhostOpacity(_body,ghost?GhostTransparency(1):0);}
+        if(_ghost!=ghost){_ghostFade=ghost?1:0;SetBodyTransparency(ghost?GhostTransparency(1):0);}
         _ghost=ghost;
     }
-    private static void SetGhostOpacity(Node node,float transparency)
+    private readonly MeshFade _fade=new();
+    private float _transparency;
+    public void SetPreviewTransparency(float transparency)
     {
-        if(node is GeometryInstance3D geometry)geometry.Transparency=transparency;
-        foreach(var child in node.GetChildren())SetGhostOpacity(child,transparency);
+        _transparency=transparency;
+        ApplyFade(this);
+    }
+    private void SetBodyTransparency(float transparency)
+    {
+        _transparency=transparency;
+        ApplyFade(_body);
+    }
+    private void ApplyFade(Node node)
+    {
+        if(node is MeshInstance3D mesh)_fade.Apply(mesh,_transparency);
+        foreach(var child in node.GetChildren())ApplyFade(child);
     }
     public void Animate(float dt,float distance)
     {
@@ -460,7 +473,7 @@ public partial class BomberModel : Node3D
         ApplyMishapFace();
         _nameLabel.Position=new(0,1.87f+_carryBlend*(.65f+_charge*.35f)+victoryHop,0);
         Scale=Vector3.One*(_ghost?.85f:1.12f*StatusScale);
-        if(_ghost&&_ghostFade>0){_ghostFade=Mathf.MoveToward(_ghostFade,0,dt/1.6f);SetGhostOpacity(_body,GhostTransparency(_ghostFade));}
+        if(_ghost&&_ghostFade>0){_ghostFade=Mathf.MoveToward(_ghostFade,0,dt/1.6f);SetBodyTransparency(GhostTransparency(_ghostFade));}
     }
     private float ApplyVictoryPose(float dt)
     {

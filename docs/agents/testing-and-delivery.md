@@ -9,7 +9,8 @@ references are [playtests](../../tools/playtest/README.md), [CI](../ci.md),
 ## iPhone and iPad
 
 First check that the AOT compiler can serialize stage and battle messages
-without a JIT. On Apple Silicon, expect ten stage passes.
+without a JIT. The probe also checks the event trace, warmup timings and peer
+diagnostics used by the iOS playtest driver. Expect ten stage passes.
 
 ```sh
 dotnet publish tests/Bomber.Client.Tests -r osx-arm64 -c Release -p:MobileProbe=true -o artifacts/mobile-probe
@@ -20,6 +21,9 @@ On a Mac with Xcode, the pinned kernel, .NET 10 and Godot 4.7.2 .NET with
 its matching iOS template, build the project and run the headless editor
 import. Export into a fresh ignored directory. Godot builds the native
 library for devices and simulators. Check for .NET errors even on exit 0.
+For unsigned local QA, set `application/code_sign_identity_release="-"`
+in the disposable export preset. Godot signs dylib debug symbols during
+export, before Xcode applies `CODE_SIGNING_ALLOWED=NO`.
 
 ```sh
 mkdir -p artifacts/ios
@@ -28,6 +32,36 @@ xcodebuild -project artifacts/ios/BlastCircuit.xcodeproj -scheme BlastCircuit \
   -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO build
 ```
+
+For simulator QA, check the actual architectures before linking. The
+[upstream template issue](https://github.com/godotengine/godot/issues/122379)
+also affects the 4.7.2 .NET release template. The folder name can advertise
+arm64 even when the library contains only x86_64.
+
+```sh
+lipo -archs artifacts/ios/BlastCircuit.xcframework/ios-arm64_x86_64-simulator/libgodot.a
+xcrun simctl list runtimes --json
+```
+
+An arm64-only runtime requires an arm64 **simulator** library built from
+the matching Godot revision with Mono enabled. Leave the device slice alone.
+Godot disables Metal in its stock simulator build. Record any custom engine
+changes with the test results. With the app installed on a disposable
+simulator, set `udid` to its identifier and use a fresh writable container
+path for each journey.
+
+```sh
+app=io.github.mcmike0399.blastcircuit
+data=$(xcrun simctl get_app_container "$udid" "$app" data)
+xcrun simctl launch --terminate-running-process "$udid" "$app" \
+  --log-file user://model-profile.log --fixed-fps 30 -- \
+  --playtest=model-profile --playtest-output="$data/Documents/model-profile"
+```
+
+Check `summary.json`, the engine log and the ghost inspection image.
+Repeat with `traversal` in a separate output directory for the shoreline
+elimination and ghost grip. The mobile window is always fullscreen within
+the simulator, so omit the desktop window-mode switches.
 
 The preset emits an Xcode project only. Replace the placeholder team in
 the generated project for authorized device testing. Keep signing data local.

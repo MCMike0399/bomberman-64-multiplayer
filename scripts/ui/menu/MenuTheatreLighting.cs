@@ -47,5 +47,5 @@ internal static class MenuTheatreLighting
     }
 
     internal static void ApplyGraphics(Godot.Environment environment) =>
-        environment.SsaoEnabled = GraphicsQuality.Current == GraphicsPreset.High;
+        environment.SsaoEnabled = GraphicsQuality.SupportsSsao && GraphicsQuality.Current == GraphicsPreset.High;
 }

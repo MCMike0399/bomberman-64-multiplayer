@@ -80,7 +80,7 @@ public partial class DisplayModeController : Node
             scale=Math.Min(1,Math.Min((float)Resolution.X/Math.Max(1,window.Size.X),(float)Resolution.Y/Math.Max(1,window.Size.Y)));
         scale*=GraphicsQuality.RenderScale;
         window.Scaling3DScale=Math.Clamp(scale,.1f,1);
-        window.Scaling3DMode=scale<1&&!OS.HasFeature("ios")?Viewport.Scaling3DModeEnum.Fsr:Viewport.Scaling3DModeEnum.Bilinear;
+        window.Scaling3DMode=GraphicsQuality.ScalingMode(scale);
         var render=new Vector2I(Mathf.RoundToInt(window.Size.X*window.Scaling3DScale),Mathf.RoundToInt(window.Size.Y*window.Scaling3DScale));
         if(render==RenderSize)return;
         RenderSize=render;RenderSizeChanged?.Invoke();
