@@ -175,3 +175,13 @@ Rock Garden with [four players](images/release-0630/size-rock-garden-4.png)
 and [eight players](images/release-0630/size-rock-garden-8.png) comes from
 PR #241’s windowed stage-sizes run at 2026-12-13 16:24 UTC. Both images
 are unedited game viewports captured before the High lighting changes in #242.
+
+## v0.63.1 ghost grip
+
+[Ghost grip](images/release-0631/ghost-grip.png) is the unedited 2360×1640
+viewport capture from the 2026-12-19 iPad Air 11-inch (M2) simulator run of
+`traversal` on iOS 26.5. The journey used local match inputs and its rear
+inspection camera. A custom Godot 4.7.2 arm64 simulator build used Metal
+Mobile with emulated cube arrays and a reduced baked lightmap limit. All
+148 assertions passed. The image shows the ghost's transparency and the
+opaque host. It does not measure physical device performance.
