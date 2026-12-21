@@ -143,7 +143,7 @@ capacity from simultaneous gameplay and retain the busy fallback limitation.
 
 ### Pressure-aware placement extension
 
-`Blast.Cluster` 1.2.0 optionally reads `BlastCluster:AdmissionFile`, configured as
+`Blast.Cluster` 1.3.0 defaults to reading `BlastCluster:AdmissionFile`, configured as
 `/run/blast-admission/placement.json`. The host mounts the **directory**
 `./admission` read-only, so atomic file replacements become visible inside Docker
 (a single-file bind would retain the old inode). The document contains Unix
@@ -165,6 +165,54 @@ snapshot falls back to the existing measured, resource-capped placement policy.
 Thus the monitor is not a new availability dependency for the game. Heavy file
 compute uses a separate fail-closed admission policy because its input can wait.
 Manual drains remain authoritative throughout monitoring failure or recovery.
+
+#### Optional in-process pressure
+
+For a single Linux worker, load only the `Blast.Cluster` plugin from the
+matching server archive. Point `Kernel__PluginsDirectory` at a directory
+containing just the `Blast.Cluster/` subdirectory. These example environment
+settings use the in-memory backplane and keep the cluster HTTP routes off the
+game listener.
+
+```ini
+Kernel__NodeId=host-a
+Realtime__Servers__0__Id=pool-a
+Realtime__Placement=blast-primary-fallback
+BlastCluster__ServerOrder__0=pool-a
+BlastCluster__UseKernelPressure=true
+Cluster__Enabled=true
+Cluster__Role=all
+Cluster__Http=false
+```
+
+List each eligible server ID in the placement order. An unlisted worker will
+receive no rooms even when idle. Kernel pressure requires a registered agent
+and explicit realtime server IDs or a `Kernel:NodeId` for the implicit server.
+
+For an existing [Compose deployment](../deploy/cluster/compose.yaml),
+`BLAST_KERNEL_PRESSURE=true` selects the agent and enables the kernel module.
+The template still needs a private backplane, a public route and a placement
+order matching the deployment. Replace the legacy Pi and Mac entries before
+using it on other hosts. To return to file monitoring, set
+`BLAST_KERNEL_PRESSURE=false` and recreate the worker.
+
+The plugin ignores the file while the agent is selected. Local pressure
+excludes all realtime servers on this worker. Controller advice excludes
+server IDs matching reported node IDs. Placement reads advice on each
+request and claim admission refreshes once a second.
+
+The pinned kernel's built-in load and memory sensors support Linux and macOS.
+Linux can also report thermal zones (the Compose threshold defaults to 78 °C).
+An absent or expired local verdict adds no exclusion. Fresh samples with
+no usable sensor data count as pressure. Three consecutive bad samples defer
+new work until six healthy samples clear the verdict. Use file monitoring
+on hosts without working sensors.
+
+Keep file monitoring for the public fleet. Each Compose worker runs its own
+controller, so it cannot report another worker's pressure. The agent also
+lacks the host monitor's protected-service health checks.
+
+#### Deployment checks
 
 Update the matching server and plugins together when Kernel contracts change.
 Use the protected fleet deployment for release changes that affect admission.
