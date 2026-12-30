@@ -67,8 +67,9 @@ def serve(directory, target, output, origin_path):
         def cancelled(*_): raise KeyboardInterrupt('Crossplay client cancelled')
         signal.signal(signal.SIGTERM, cancelled)
     origin = json.loads(origin_path.read_text()); data = metadata(directory, target)
+    address = origin.get('origin', '')
     if (origin.get('revision') != data['revision'] or origin.get('release') != data['release'] or
-            not re.fullmatch(r'https://[a-z0-9-]+\.trycloudflare\.com', origin.get('origin', ''))):
+            not isinstance(address, str) or not (crossplay.QUICK_ORIGIN.fullmatch(address) or crossplay.SSH_ORIGIN.fullmatch(address))):
         raise RuntimeError('Crossplay may only use this exact candidate on its disposable staging origin')
     process = None
     result = {'exitCode': None, 'error': None}

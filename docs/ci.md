@@ -267,7 +267,13 @@ The private kernel build boundary remains trusted main. Newer updater fixture
 identities are explicitly test-only and are not publication assets.
 
 `crossplay.yml` is shared by candidate and trusted verification. It starts an
-owned temporary server and hash-pinned Quick Tunnel. Each client publishes an
+owned temporary server and hash-pinned Quick Tunnel. If two registered tunnel
+names fail DNS resolution, the third attempt uses a disposable localhost.run
+HTTPS relay. OpenSSH pins the [relay's Ed25519 host key](https://localhost.run/docs/security)
+and forwards only the staged loopback port without user credentials. The client
+accepts only the expected temporary hostname formats. Both routes must serve the
+exact candidate identity over HTTPS before the origin is published.
+Each client publishes an
 attempt-scoped setup artifact once its platform setup and origin download finish.
 All three setup artifacts are required before any game starts warming its renderer.
 The rendered-ready and action barriers then require a shared real-minute match

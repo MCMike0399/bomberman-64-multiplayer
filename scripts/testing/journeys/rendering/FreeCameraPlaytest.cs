@@ -18,7 +18,7 @@ public partial class PlaytestDriver
         bool metrics = _root.Preferences.PerformanceMetrics;
         try
         {
-            _root.StartLocal(new SessionSettings(Stage: "sunken-temple", Bots: 0, SuddenDeath: false), 2, seed: 64);
+            _root.StartLocal(new SessionSettings(Stage: "sunken-temple", Bots: 0, Wins: 1, SuddenDeath: false, Ghosts: false), 2, seed: 64);
             await WaitState(s => s.GetProperty("phase").GetInt32() == 1, "local battle reaches ordinary play", 220);
             await ControllerFocusReady();
             var battle = GetViewport().GetCamera3D()!;
@@ -43,12 +43,46 @@ public partial class PlaytestDriver
                 "Free camera opens on a separate viewport camera");
             Check(FloorReceivesShadows(), "Free camera keeps shadows on the floor visible below a flood");
             int snapshots = _root.SnapshotCount;
+            var frame = (Control)_root.FindChild("FreeCameraFrame", true, false)!;
+            Check(!frame.IsVisibleInTree() && VisibleText(_root).Contains("Match frozen"), "local camera opens frozen without framing lines");
             await Capture("free-camera-controls");
+            await KeyPress(Key.G);
+            Check(frame.IsVisibleInTree() && VisibleText(_root).Contains("Thirds"), "G adds a thirds grid");
+            await Capture("free-camera-thirds");
+            CtlButton(pad, JoyButton.Back, true);
+            await ControllerFrames(3);
+            CtlButton(pad, JoyButton.Back, false);
+            Check(frame.IsVisibleInTree() && VisibleText(_root).Contains("9:16") && VisibleText(_root).Contains("D-pad up"),
+                "controller cycles to vertical framing and shows the matching buttons");
+            await Capture("free-camera-vertical");
             Check(!hud.IsVisibleInTree() && !performance.IsVisibleInTree() && _root.ThrowPreviews.Count == 0,
                 "Free camera hides the battle interface and performance overlay");
             Check(!nameplates.IsVisibleInTree(), "the free view excludes player nameplates");
 
             var overview = camera.GlobalTransform;
+            async Task<float> DragAngle()
+            {
+                var right = camera.GlobalBasis.X;
+                Godot.Input.ParseInputEvent(new InputEventMouseMotion
+                {
+                    ButtonMask = MouseButtonMask.Left, Relative = new(80, 0), ScreenRelative = new(80, 0)
+                });
+                Godot.Input.FlushBufferedEvents();
+                await ControllerFrames(2);
+                return right.AngleTo(camera.GlobalBasis.X);
+            }
+
+            float normal = await DragAngle();
+            await KeyPress(Key.Minus);
+            await KeyPress(Key.R);
+            float slow = await DragAngle();
+            Check(normal > .1f && Mathf.IsEqualApprox(slow * 2, normal) && VisibleText(_root).Contains("Speed 0.5×"),
+                "minus halves mouse orbit and the rate survives a framing reset");
+            CtlButton(pad, JoyButton.RightShoulder, true);
+            await ControllerFrames(2);
+            CtlButton(pad, JoyButton.RightShoulder, false);
+            Check(Mathf.IsEqualApprox(await DragAngle(), normal), "right shoulder restores normal orbit speed");
+            await KeyPress(Key.R);
             await KeyPress(Key.Tab);
             Check(VisibleText(_root).Contains("Following P1"), "Tab focuses the first player");
             Check(FrameSubject(camera, TraversalModel(0)), "the first rendered player is centered in the camera");
@@ -97,14 +131,83 @@ public partial class PlaytestDriver
             CtlAxis(pad, JoyAxis.TriggerLeft, 0);
             Check(camera.GlobalPosition.DistanceTo(subject.GlobalPosition)>zoomedIn+.3f,
                 "the left trigger zooms back out from the followed subject");
+            await KeyPress(Key.Key1);
+            var start = camera.GlobalTransform;
+            await KeyPress(Key.Space);
+            Check(camera.GlobalTransform.IsEqualApprox(start) && VisibleText(_root).Contains("Set end"),
+                "playback with a missing end leaves the shot alone and explains the next step");
+            await DragAngle();
+            var end = camera.GlobalTransform;
+            CtlButton(pad, JoyButton.Y, true);
+            await ControllerFrames(2);
+            CtlButton(pad, JoyButton.Y, false);
+            await KeyPress(Key.Equal);
+            await KeyPress(Key.Equal);
+            Check(VisibleText(_root).Contains("Shot ready · 2 s"), "top face marks the end and double speed halves shot duration");
             await Capture("free-camera-follow");
 
             await KeyPress(Key.H);
             Check(!((Control)_root.FindChild("FreeCameraGuide", true, false)!).IsVisibleInTree()
-                && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden, "H hides controls and cursor");
+                && !frame.IsVisibleInTree() && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden, "H hides controls, framing and cursor");
+            await KeyPress(Key.Space);
+            await ControllerFrames(25);
+            float travel = start.Basis.X.AngleTo(camera.GlobalBasis.X) / start.Basis.X.AngleTo(end.Basis.X);
+            Check(travel is > .35f and < .65f && FrameSubject(camera, subject),
+                "hidden playback reaches the middle of the orbit after one second with P2 centered");
             await Capture("free-camera-clean");
-            await KeyPress(Key.H);
-            Check(VisibleText(_root).Contains("Following P2"), "H restores the selected player's controls");
+            await ControllerFrames(36);
+            Check(camera.GlobalTransform.IsEqualApprox(end), "the shot settles at its saved end");
+            CtlAxis(pad, JoyAxis.RightX, .32f);
+            CtlButton(pad, JoyButton.RightStick, true);
+            await ControllerFrames(6);
+            CtlButton(pad, JoyButton.RightStick, false);
+            Check(camera.GlobalPosition.DistanceTo(start.Origin) < .15f, "stick click replays from the start");
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(15);
+            Check(camera.GlobalPosition.DistanceTo(start.Origin) > .2f, "a tilted stick click plays through release");
+            CtlAxis(pad, JoyAxis.RightX, -.65f);
+            await ControllerFrames(4);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(2);
+            var interrupted = camera.GlobalTransform;
+            await ControllerFrames(5);
+            Check(camera.GlobalTransform.IsEqualApprox(interrupted), "manual orbit takes over without residual movement");
+            CtlButton(pad, JoyButton.RightStick, true);
+            await ControllerFrames(3);
+            CtlAxis(pad, JoyAxis.RightX, .32f);
+            await ControllerFrames(3);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(2);
+            CtlAxis(pad, JoyAxis.RightX, -.32f);
+            CtlButton(pad, JoyButton.RightStick, false);
+            await ControllerFrames(3);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(18);
+            Check(camera.GlobalPosition.DistanceTo(start.Origin) > .4f,
+                "a centered click followed by a wobble during press and release keeps playing");
+            CtlAxis(pad, JoyAxis.RightX, .32f);
+            await ControllerFrames(2);
+            var stop = camera.GlobalTransform;
+            CtlButton(pad, JoyButton.RightStick, true);
+            await ControllerFrames(3);
+            CtlButton(pad, JoyButton.RightStick, false);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(6);
+            Check(camera.GlobalTransform.IsEqualApprox(stop), "a tilt just before the stop click cannot restart the shot");
+            await KeyPress(Key.Minus);
+            await KeyPress(Key.G);
+            Check(!frame.IsVisibleInTree(), "G cycles vertical marks off with the controls hidden");
+            await KeyPress(Key.G);
+            Check(frame.IsVisibleInTree() && !((Control)_root.FindChild("FreeCameraGuide", true, false)!).IsVisibleInTree(),
+                "framing lines can be checked without the control panel");
+            await KeyPress(Key.G);
+            Godot.Input.ParseInputEvent(new InputEventScreenTouch { Index = 0, Position = new(200, 200), Pressed = true });
+            Godot.Input.ParseInputEvent(new InputEventScreenTouch { Index = 0, Position = new(200, 200), Pressed = false });
+            await ControllerFrames(3);
+            Check(VisibleText(_root).Contains("Following P2"), "a tap restores the controls after losing a keyboard or gamepad");
+            Check(frame.IsVisibleInTree(), "restoring the guide brings the crop marks back");
+            await KeyPress(Key.G);
+            Check(!frame.IsVisibleInTree(), "cycling past vertical turns the guides off");
             angle = camera.GlobalBasis;
             Godot.Input.ParseInputEvent(new InputEventMouseMotion
             {
@@ -130,6 +233,44 @@ public partial class PlaytestDriver
             Check(_root.SnapshotCount == snapshots && battle.GlobalTransform.IsEqualApprox(battlePose),
                 "camera input leaves local authority paused and the battle camera fixed");
 
+            await KeyPress(Key.Minus);
+            await KeyPress(Key.Escape);
+            await ActivateNamed("OpenFreeCamera");
+            await KeyPress(Key.Space);
+            Check(camera.GlobalTransform.IsEqualApprox(overview) && VisibleText(_root).Contains("Speed 0.5×")
+                && VisibleText(_root).Contains("Set start and end"), "reopening keeps speed and clears saved angles");
+            await KeyPress(Key.Equal);
+            float playerX = CtlPlayer(0).GetProperty("x").GetSingle();
+            await KeyPress(Key.P);
+            CtlKey(Key.D, true);
+            CtlKey(Key.J, true);
+            await ControllerFrames(12);
+            CtlKey(Key.J, false);
+            CtlKey(Key.D, false);
+            Check(_root.SnapshotCount > snapshots && GetViewport().GetCamera3D() == camera
+                && !camera.GlobalPosition.IsEqualApprox(overview.Origin) && !hud.IsVisibleInTree(),
+                "P lets local action advance while the free camera pans without the HUD");
+            Check(Mathf.IsEqualApprox(CtlPlayer(0).GetProperty("x").GetSingle(), playerX)
+                && State.GetProperty("bombs").GetArrayLength() == 0,
+                "live camera keys cannot steer the local player or plant a bomb");
+            Check(VisibleText(_root).Contains("Match live"), "the guide distinguishes live action from shot playback");
+            await Capture("free-camera-live");
+            await KeyPress(Key.H);
+            await KeyPress(Key.P);
+            snapshots = _root.SnapshotCount;
+            await ControllerFrames(8);
+            Check(_root.SnapshotCount == snapshots && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Hidden,
+                "P freezes the local simulation without revealing the guide or cursor");
+            CtlButton(pad, JoyButton.B, true);
+            await ControllerFrames(5);
+            CtlButton(pad, JoyButton.B, false);
+            Check(_root.SnapshotCount > snapshots, "live action resumes from the frozen frame");
+            await KeyPress(Key.Escape);
+            snapshots = _root.SnapshotCount;
+            await ActivateNamed("OpenFreeCamera");
+            await ControllerFrames(6);
+            Check(_root.SnapshotCount == snapshots && _root.ScreenName == "FreeCamera",
+                "leaving live view pauses the match and the next camera visit starts frozen");
             CtlAxis(pad, JoyAxis.RightX, .75f);
             await KeyPress(Key.Escape);
             Check(!FloorReceivesShadows(), "returning to battle skips ocean floor shadows again");
@@ -151,6 +292,20 @@ public partial class PlaytestDriver
             Check(CtlPlayer(1).GetProperty("aimSet").GetBoolean(),
                 "centering and aiming again returns the right stick to the carrier");
             await Capture("free-camera-resumed");
+
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await KeyPress(Key.Escape);
+            await ActivateNamed("OpenFreeCamera");
+            await KeyPress(Key.Tab);
+            await KeyPress(Key.Tab);
+            await KeyPress(Key.H);
+            await KeyPress(Key.P);
+            await WaitState(_ => !CtlPlayer(1).GetProperty("alive").GetBoolean(),
+                "the carried bomb fuses and eliminates its carrier during a clean live take", 180);
+            await WaitState(_ => _root.ScreenName == "Results", "local Results take over from live camera", 450);
+            Check(GetViewport().GetCamera3D() == battle && Godot.Input.MouseMode == Godot.Input.MouseModeEnum.Visible
+                && !((Control)_root.FindChild("FreeCameraGuide", true, false)!).IsVisibleInTree(),
+                "local Results restore the battle camera and cursor with the guide closed");
         }
         finally
         {

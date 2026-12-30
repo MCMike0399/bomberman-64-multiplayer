@@ -293,6 +293,37 @@ def stop_launcher(output):
         subprocess.run(['taskkill', '/PID', str(pid), '/T', '/F'], check=True, capture_output=True)
 
 
+QUICK_ORIGIN = re.compile(r'https://[a-z0-9-]+\.trycloudflare\.com')
+SSH_ORIGIN = re.compile(r'https://[a-f0-9]{14}\.app\.lhr\.life')
+
+
+def ssh_tunnel_command(local, output):
+    port = re.fullmatch(r'http://127\.0\.0\.1:([0-9]{1,5})', local)
+    if not port or not 0 < int(port[1]) <= 65535:
+        raise ValueError('Crossplay forwarding requires the owned loopback server')
+    known = output / 'known_hosts'
+    # ED25519 fingerprint published at https://localhost.run/docs/security
+    known.write_text('localhost.run ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILVqOuSMnyeGDVO1lG6EaG5In/dXABCchhmHKkuRU2s9\n')
+    return ['ssh', '-F', '/dev/null', '-T', '-o', f'UserKnownHostsFile={known}', '-o', 'GlobalKnownHostsFile=/dev/null',
+            '-o', 'StrictHostKeyChecking=yes', '-o', 'BatchMode=yes', '-o', 'PreferredAuthentications=none',
+            '-o', 'ExitOnForwardFailure=yes', '-o', 'ServerAliveInterval=30', '-R', f'80:127.0.0.1:{port[1]}',
+            'nokey@localhost.run', '--', '--output', 'json']
+
+
+def ssh_origin(log):
+    for line in log.splitlines():
+        if not line.startswith('{'): continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(event, dict) and event.get('type') == 'run.localhost.tunnel.registered':
+            data = event.get('data')
+            if isinstance(data, dict):
+                return SSH_ORIGIN.fullmatch('https://' + str(data.get('address')))
+    return None
+
+
 def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen, read=None, now=time.monotonic, pause=time.sleep, stop=None):
     """Start quick tunnels until one serves this exact candidate; return (origin, tunnel).
 
@@ -303,14 +334,24 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
     read = read or read_json; stop = stop or stop_child
     failures = []
     reason = None
+    dns_failures = 0
     for attempt in range(1, TUNNEL_ATTEMPTS + 1):
         if attempt > 1:
             delays = TUNNEL_RATE_LIMIT_BACKOFF_SECONDS if reason == 'provider-rate-limited' else TUNNEL_BACKOFF_SECONDS
             pause(delays[attempt - 2])
-        log_path = output / f'tunnel-{attempt}.log'
+        # Replacing the hostname cannot recover a provider-wide DNS failure.
+        fallback = dns_failures == 2
+        if fallback:
+            print('Using the disposable SSH relay after two unresolved Quick Tunnel names', flush=True)
+            command = ssh_tunnel_command(local, output)
+            log_path = output / 'ssh-relay.log'  # Connection metadata stays on the disposable runner.
+            environment = {'PATH': os.environ['PATH']}
+        else:
+            command = [str(binary), 'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', local]
+            log_path = output / f'tunnel-{attempt}.log'
+            environment = clean_environment()
         with log_path.open('w') as log:
-            tunnel = popen([str(binary), 'tunnel', '--no-autoupdate', '--protocol', 'http2', '--url', local],
-                env=clean_environment(), stdout=log, stderr=subprocess.STDOUT)
+            tunnel = popen(command, env=environment, stdout=log, stderr=subprocess.STDOUT)
         ready = False
         reason = 'no-public-url'
         try:
@@ -319,9 +360,9 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
                 if server.poll() is not None:
                     raise RuntimeError('Owned staging server exited')
                 tunnel_log = log_path.read_text(errors='replace')
-                match = re.search(r'https://[a-z0-9-]+\.trycloudflare\.com', tunnel_log)
+                match = ssh_origin(tunnel_log) if fallback else QUICK_ORIGIN.search(tunnel_log)
                 if match:
-                    if 'Registered tunnel connection' in tunnel_log:
+                    if fallback or 'Registered tunnel connection' in tunnel_log:
                         try:
                             response = read(match[0] + '/game')
                         except urllib.error.HTTPError as error:
@@ -345,6 +386,7 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
                 stop(tunnel)
         if 'provisioning failed with status 429' in log_path.read_text(errors='replace'):
             reason = 'provider-rate-limited'
+        if reason == 'public-dns-unresolved': dns_failures += 1
         failures.append(f'{attempt}:{reason}')
         print(f'Crossplay staging tunnel attempt {attempt} failed ({reason})', flush=True)
     raise RuntimeError(f'Disposable HTTPS staging origin did not become ready after {TUNNEL_ATTEMPTS} tunnels ({", ".join(failures)})')

@@ -11,6 +11,55 @@ public partial class ArenaView
     private Vector3 _freeCameraPivot;
     private float _freeCameraYaw, _freeCameraPitch, _freeCameraDistance;
 
+    private readonly record struct CameraMark(Vector3 Pivot, float Yaw, float Pitch, float Distance, string? TargetId);
+    private CameraMark? _shotStart, _shotEnd;
+    private float? _shotProgress;
+
+    public const float ShotSeconds = 4;
+    public bool HasShotStart => _shotStart.HasValue;
+    public bool HasShotEnd => _shotEnd.HasValue;
+    public bool PlayingShot => _shotProgress.HasValue;
+
+    public void MarkFreeCamera(bool start)
+    {
+        _shotProgress = null;
+        var targetId = _freeCameraTarget is null ? null : _entities.FirstOrDefault(pair => pair.Value == _freeCameraTarget).Key;
+        var mark = new CameraMark(_freeCameraPivot, _freeCameraYaw, _freeCameraPitch, _freeCameraDistance, targetId);
+        if (start) _shotStart = mark;
+        else _shotEnd = mark;
+    }
+
+    public void ToggleFreeCameraShot()
+    {
+        if (PlayingShot)
+        {
+            _shotProgress = null;
+            return;
+        }
+        if (_shotStart is not { } start || _shotEnd is not { } end) return;
+        _freeCameraTarget = start.TargetId is { } id && id == end.TargetId &&
+            _entities.GetValueOrDefault(id) is BomberModel actor && _livingBombers.Contains(actor) ? actor : null;
+        _shotProgress = 0;
+        AdvanceFreeCameraShot(0);
+    }
+
+    public void AdvanceFreeCameraShot(float seconds)
+    {
+        if (_shotProgress is not { } progress || _shotStart is not { } start || _shotEnd is not { } end) return;
+        progress = Mathf.Min(1, progress + seconds / ShotSeconds);
+        _shotProgress = progress < 1 ? progress : null;
+        float t = Mathf.SmoothStep(0, 1, progress);
+        _freeCameraYaw = Mathf.LerpAngle(start.Yaw, end.Yaw, t);
+        _freeCameraPitch = Mathf.Lerp(start.Pitch, end.Pitch, t);
+        _freeCameraDistance = Mathf.Lerp(start.Distance, end.Distance, t);
+        if (_freeCameraTarget is null)
+        {
+            _freeCameraPivot = start.Pivot.Lerp(end.Pivot, t);
+            PlaceFreeCamera();
+        }
+        else UpdateFreeCamera();
+    }
+
     public string? FreeCameraSubject => _freeCameraTarget?.DisplayName;
 
     public void OpenFreeCamera()
@@ -32,13 +81,21 @@ public partial class ArenaView
     public void CloseFreeCamera()
     {
         _freeCameraTarget = null;
+        ClearCameraShot();
         _terrain?.SetFreeCameraActive(false);
         _camera.MakeCurrent();
         UpdateNameplateVisibility();
     }
 
+    private void ClearCameraShot()
+    {
+        _shotProgress = null;
+        _shotStart = _shotEnd = null;
+    }
+
     public void ResetFreeCamera()
     {
+        _shotProgress = null;
         _freeCameraTarget = null;
         _terrain!.SetFreeCameraActive(true);
         _freeCamera.Far = _camera.Far;
@@ -53,6 +110,7 @@ public partial class ArenaView
 
     public void CycleFreeCameraSubject(int direction)
     {
+        _shotProgress = null;
         int previous = _freeCameraTarget is null ? 0 : _livingBombers.IndexOf(_freeCameraTarget) + 1;
         int next = (previous + direction + _livingBombers.Count + 1) % (_livingBombers.Count + 1);
         if (next == 0)
@@ -68,6 +126,7 @@ public partial class ArenaView
     public void MoveFreeCamera(Vector2 orbit, Vector2 pan, float zoom)
     {
         if (orbit == Vector2.Zero && pan == Vector2.Zero && zoom == 0) return;
+        _shotProgress = null;
         _freeCameraYaw = Mathf.Wrap(_freeCameraYaw + orbit.X, -Mathf.Pi, Mathf.Pi);
         _freeCameraPitch = Mathf.Clamp(_freeCameraPitch + orbit.Y, Mathf.DegToRad(16), Mathf.DegToRad(82));
         _freeCameraDistance = Mathf.Clamp(_freeCameraDistance * Mathf.Exp(zoom), 2.8f,
@@ -90,6 +149,7 @@ public partial class ArenaView
         if (_freeCameraTarget is null) return;
         if (!_livingBombers.Contains(_freeCameraTarget))
         {
+            _shotProgress = null;
             _freeCameraTarget = null;
             return;
         }
