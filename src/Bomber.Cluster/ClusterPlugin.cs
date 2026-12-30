@@ -1,3 +1,4 @@
+using Burbuja.Cluster.Abstractions;
 using Burbuja.Core.Abstractions.Plugin;
 using Burbuja.Realtime.Abstractions;
 using Microsoft.Extensions.Configuration;
@@ -9,16 +10,23 @@ namespace Bomber.Cluster;
 public sealed class ClusterPlugin : IBurbujaPlugin
 {
     public PluginManifest Manifest { get; } = new(
-        "Blast.Cluster", "Blast Cluster Placement", "1.2.0", PluginContracts.Version,
+        "Blast.Cluster", "Blast Cluster Placement", "1.3.0", PluginContracts.Version,
         "Bomber.Cluster.dll", typeof(ClusterPlugin).FullName!, PluginLoadKind.Dynamic,
         ["blast.cluster.placement"], [], [], ["all", "worker"], "BlastCluster", false, [], 210);
 
     public void ConfigureServices(IServiceCollection services)
     {
+        services.AddSingleton(sp =>
+        {
+            var config = sp.GetRequiredService<IConfiguration>();
+            var kernel = config.GetValue<bool>("BlastCluster:UseKernelPressure")
+                ? sp.GetRequiredService<INodePressure>() : null;
+            return new PressureSnapshot(config, kernel);
+        });
         services.AddSingleton<ILobbyPlacementStrategy>(sp => new PreferredServerPlacement(
             sp.GetRequiredService<IConfiguration>().GetSection("BlastCluster:ServerOrder")
                 .GetChildren().Select(c => c.Value ?? "").ToArray(),
-            new PressureSnapshot(sp.GetRequiredService<IConfiguration>()["BlastCluster:AdmissionFile"])));
+            sp.GetRequiredService<PressureSnapshot>()));
         services.AddSingleton<PressureAdmission>();
         services.AddSingleton<ISessionResourceAdmission>(sp => sp.GetRequiredService<PressureAdmission>());
         services.AddHostedService(sp => sp.GetRequiredService<PressureAdmission>());

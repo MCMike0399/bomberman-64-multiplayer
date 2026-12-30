@@ -1,6 +1,9 @@
 using Bomber.Cluster;
+using Burbuja.Cluster.Abstractions;
 using Burbuja.Realtime.Abstractions;
 using Burbuja.Realtime.Fleet;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 if(args.FirstOrDefault()=="--fleet"){await AdaptiveFleetChecks.Run(args.Skip(1).ToArray());return;}
 
@@ -80,4 +83,86 @@ try
     Check(aware.Choose([Node("primary"), Node("fallback",1)], request) == "primary", "recovery restores primary preference without moving existing rooms");
 }
 finally { File.Delete(file); }
+
+ServiceProvider Plugin(bool? useKernel, INodePressure? monitor, bool explicitIdentity = true)
+{
+    var services = new ServiceCollection();
+    var settings = new Dictionary<string, string?>
+    {
+        ["BlastCluster:ServerOrder:0"] = "primary",
+        ["BlastCluster:ServerOrder:1"] = "fallback",
+        ["BlastCluster:AdmissionFile"] = file,
+        ["BlastCluster:UseKernelPressure"] = useKernel?.ToString(),
+    };
+    if (explicitIdentity)
+    {
+        settings["Kernel:NodeId"] = "host-a";
+        settings["Realtime:Servers:0:Id"] = "primary";
+    }
+    services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(settings).Build());
+    new ClusterPlugin().ConfigureServices(services);
+    if (monitor is not null) services.AddSingleton(monitor);
+    return services.BuildServiceProvider();
+}
+
+void RejectConfiguration(ServiceProvider plugin, string diagnostic)
+{
+    using var provider = plugin;
+    try
+    {
+        _ = provider.GetRequiredService<ILobbyPlacementStrategy>();
+        throw new Exception("Accepted kernel pressure without " + diagnostic);
+    }
+    catch (InvalidOperationException error) when (error.Message.Contains(diagnostic))
+    {
+        Check(true, "kernel pressure requires " + diagnostic);
+    }
+}
+
+var kernel = new FakePressure();
+RejectConfiguration(Plugin(true, null), nameof(INodePressure));
+RejectConfiguration(Plugin(true, kernel, explicitIdentity: false), "Kernel:NodeId");
+try
+{
+    Snapshot(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds() / 1000.0, "primary");
+    using var enabled = Plugin(true, kernel);
+    var placement = enabled.GetRequiredService<ILobbyPlacementStrategy>();
+    var admission = enabled.GetRequiredService<PressureAdmission>();
+    string? ChooseRoom() => placement.Choose([Node("primary"), Node("fallback")], quickPlay);
+    bool AllowsClaims(bool expected)
+    {
+        admission.Refresh();
+        return admission.CanIncrease("simulation") == expected && admission.CanIncrease("peer-relay") == expected;
+    }
+
+    Check(ChooseRoom() == "primary" && AllowsClaims(true), "unknown kernel advice ignores a conflicting file");
+    kernel.Local = new NodePressure(Pressured: true, Known: true, PressureLevel.Critical, [], now);
+    Check(ChooseRoom() == "fallback" && AllowsClaims(false), "local pressure covers the worker's realtime server even with a different node ID");
+    kernel.Local = kernel.Local with { Level = PressureLevel.Unknown };
+    Check(ChooseRoom() == "fallback" && AllowsClaims(false), "a fresh pressured verdict counts even when sensors report no level");
+    kernel.PressuredNodes = new HashSet<string> { "fallback" };
+    Check(ChooseRoom() is null, "local and controller exclusions apply together");
+    kernel.Local = NodePressure.Unknown;
+    Check(ChooseRoom() == "primary" && AllowsClaims(true), "peer pressure alone permits local rooms and claims");
+    Check(placement.Choose([Node("primary", 2), Node("fallback")], adaptive) is null, "a pressured peer receives no overflow");
+    kernel.PressuredNodes = new HashSet<string> { "primary" };
+    Check(ChooseRoom() == "fallback" && AllowsClaims(false), "a controller exclusion also defers local claims");
+    kernel.PressuredNodes = new HashSet<string>();
+    Check(ChooseRoom() == "primary" && AllowsClaims(true), "cleared advice restores placement and both claim types");
+    Check(placement.Choose([Node("primary", 0, LobbyServerState.Draining), Node("fallback")], adaptive) == "fallback",
+        "expired kernel advice cannot override a drain");
+
+    using var disabled = Plugin(null, kernel);
+    var fileAdmission = disabled.GetRequiredService<PressureAdmission>();
+    fileAdmission.Refresh();
+    Check(disabled.GetRequiredService<ILobbyPlacementStrategy>().Choose([Node("primary"), Node("fallback")], adaptive) == "fallback"
+        && !fileAdmission.CanIncrease("simulation"), "the file remains authoritative until explicitly switched");
+}
+finally { File.Delete(file); }
 Console.WriteLine($"ALL CLUSTER PLACEMENT CHECKS PASSED ({checks})");
+
+sealed class FakePressure : INodePressure
+{
+    public NodePressure Local { get; set; } = NodePressure.Unknown;
+    public IReadOnlySet<string> PressuredNodes { get; set; } = new HashSet<string>();
+}
