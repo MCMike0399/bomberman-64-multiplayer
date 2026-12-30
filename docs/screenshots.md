@@ -185,3 +185,11 @@ inspection camera. A custom Godot 4.7.2 arm64 simulator build used Metal
 Mobile with emulated cube arrays and a reduced baked lightmap limit. All
 148 assertions passed. The image shows the ghost's transparency and the
 opaque host. It does not measure physical device performance.
+
+## v0.64.0 Free camera
+
+[Vertical framing](images/release-0640/free-camera-follow.png) and the
+[clean shot](images/release-0640/free-camera-clean.png) are unedited 1280×800
+game viewports from the windowed Linux Vulkan `free-camera` journey started
+on 2026-12-30 at 01:33 UTC on commit `6a15c134`. The run followed P2 in
+Sunken Temple and played the saved camera move at 2×. All 64 checks passed.
