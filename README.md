@@ -133,7 +133,9 @@ drag to orbit, WASD to pan and scroll to zoom. Adjust speed with **− / +**
 or the controller shoulders. For a trailer shot, press **1** to save the
 start, reframe and press **2** to save the end. Press **H** to hide the guide
 and cursor, then **Space** to play the move. At 1× it takes four seconds.
-Local action stays paused. Online matches keep moving.
+Press **G** for a thirds grid or 9:16 crop preview. Local matches open frozen.
+Press **P** or the controller confirm button to run the action or freeze it
+again without leaving the camera. Online matches keep moving.
 [Camera controls and gamepad shortcuts](docs/agents/input-and-ui.md#free-camera).
 
 Menus accept WASD/arrows, Enter to confirm and Esc to return. Tab / Shift+Tab moves focus; shoulder buttons switch columns. Start / Menu / + / Options focuses the primary action without activating it. Switch uses printed **A to confirm, B to go back**. **F11** or **Alt+Enter** toggles fullscreen. Local play pauses in the game menu; online rounds continue.

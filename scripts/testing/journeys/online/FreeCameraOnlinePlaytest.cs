@@ -37,11 +37,14 @@ public partial class PlaytestDriver
             Check(_root.ScreenName == "FreeCamera" && camera != battle && FrameSubject(camera, subject),
                 "an online guest can follow the host from the in-match menu");
 
+            Check(VisibleText(_root).Contains("Online match live") && !VisibleText(_root).Contains("Freeze match"),
+                "online camera explains live play without offering a freeze control");
+            await KeyPress(Key.P);
             int snapshots = _root.SnapshotCount;
             var position = camera.GlobalPosition;
             float shipClock = LightingArena.ShipMotionClock;
             await WaitState(_ => _root.SnapshotCount > snapshots + 4 && LightingArena.ShipMotionClock > shipClock + .25f,
-                "online simulation and ship motion continue during camera use", 180);
+                "P cannot freeze online simulation or ship motion", 180);
             Check(!camera.GlobalPosition.IsEqualApprox(position) && FrameSubject(camera, subject),
                 "follow tracks the rendered player as the deck rocks");
             await KeyPress(Key.Key1);

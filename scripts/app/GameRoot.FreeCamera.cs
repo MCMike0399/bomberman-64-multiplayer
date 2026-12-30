@@ -9,48 +9,194 @@ namespace BlastCircuit.App;
 public partial class GameRoot
 {
     private const string FreeCameraScreen = "FreeCamera";
-    private Button? _cameraBack;
-    private PanelContainer _freeCameraGuide = null!;
-    private Label _freeCameraTitle = null!;
+    private static readonly Color FrameLine = new(StudioTheme.Cream, .7f), FrameShade = new(StudioTheme.Night, .5f);
+    private HBoxContainer? _cameraTouchBar;
+    private Button? _cameraTouchLive;
+    private PanelContainer _freeCameraGuide = null!, _cameraMatchBadge = null!;
+    private Label _freeCameraTitle = null!, _cameraMatchState = null!, _cameraSpeedText = null!, _cameraShotText = null!;
+    private HBoxContainer _cameraControls = null!;
+    private Control _cameraFrame = null!;
+    private CameraFrame _cameraFrameMode;
     private int _cameraSpeedStep;
     private float CameraSpeed => Mathf.Pow(2, _cameraSpeedStep);
-    private (string? Subject, int Speed, bool Start, bool End, bool Playing)? _shownCameraStatus;
+    private CameraStatus? _shownCameraStatus;
+    private ControllerFamily _cameraFamily;
+
+    private enum CameraFrame { Off, Thirds, Vertical }
+    private readonly record struct CameraStatus(string? Subject, int Speed, bool Start, bool End, bool Playing,
+        bool Live, bool CanToggle, CameraFrame Frame, ControllerFamily Family, bool Touch);
+    private readonly record struct CameraControl(string Verb, params string[] Keys);
 
     private bool CanOpenFreeCamera => _session is not null && _router.Session == "Match" && LatestStage.HasValue && LatestState.HasValue;
 
     private void BuildFreeCameraGuide(CanvasLayer layer)
     {
+        _cameraFrame = new Control { Name = "FreeCameraFrame", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _cameraFrame.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        _cameraFrame.Draw += DrawCameraFrame;
+        layer.AddChild(_cameraFrame);
         _freeCameraGuide = new PanelContainer
         {
             Name = "FreeCameraGuide", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore,
             AnchorLeft = .5f, AnchorRight = .5f, AnchorTop = 1, AnchorBottom = 1,
             GrowHorizontal = Control.GrowDirection.Both, GrowVertical = Control.GrowDirection.Begin,
-            OffsetLeft = -555, OffsetRight = 555, OffsetTop = -147, OffsetBottom = -20
+            OffsetTop = -20, OffsetBottom = -20, CustomMinimumSize = new(1120, 0)
         };
-        _freeCameraGuide.AddThemeStyleboxOverride("panel", StudioTheme.Card(margin: 10, opacity: .9f));
+        _freeCameraGuide.AddThemeStyleboxOverride("panel", StudioTheme.Card(margin: 14, opacity: .92f));
         layer.AddChild(_freeCameraGuide);
-        if(OS.HasFeature("ios"))
+        if (OS.HasFeature("ios"))
         {
-            _cameraBack=StudioTheme.Button(layer,"Back",Back);
-            _cameraBack.Visible=false;
-            _cameraBack.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
-            _cameraBack.OffsetTop=18;_cameraBack.OffsetBottom=80;
-            _cameraBack.OffsetLeft=-90;_cameraBack.OffsetRight=90;
+            _cameraTouchBar = StudioTheme.Row(layer, 14);
+            _cameraTouchBar.Visible = false;
+            _cameraTouchBar.MouseFilter = Control.MouseFilterEnum.Ignore;
+            _cameraTouchBar.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.CenterTop);
+            _cameraTouchBar.GrowHorizontal = Control.GrowDirection.Both;
+            _cameraTouchBar.OffsetTop = 18; _cameraTouchBar.OffsetBottom = 80;
+            StudioTheme.Button(_cameraTouchBar, "Back", Back).CustomMinimumSize = new(180, 62);
+            _cameraTouchLive = StudioTheme.Button(_cameraTouchBar, "Play match", ToggleCameraLive);
+            _cameraTouchLive.CustomMinimumSize = new(220, 62);
         }
-        var column = StudioTheme.Column(_freeCameraGuide, 3);
+        var column = StudioTheme.Column(_freeCameraGuide, 10);
         column.MouseFilter = Control.MouseFilterEnum.Ignore;
-        _freeCameraTitle = Line("Free camera · Arena", 20, StudioTheme.Butter);
-        Line("Drag / Arrows  Orbit    •    WASD  Pan    •    Scroll / Q E  Zoom    •    Tab  Subject    •    − / +  Speed    •    R  Reset    •    H  Hide    •    Esc  Back", 16, StudioTheme.Cream);
-        Line("Right stick  Orbit    •    Left stick  Pan    •    Triggers  Zoom    •    Shoulders  Speed    •    D-pad ← →  Subject    ↓  Reset    ↑  Hide    •    Start  Back", 16, StudioTheme.CreamSoft);
-        Line("1 / 2  Set start / end    •    Space  Play / stop    •    Gamepad  Left / top face to set, click right stick to play", 16, StudioTheme.Butter);
+        var status = StudioTheme.Row(column, 22);
+        status.Alignment = BoxContainer.AlignmentMode.Center;
+        status.MouseFilter = Control.MouseFilterEnum.Ignore;
+        _freeCameraTitle = StudioTheme.Text(status, "Free camera · Arena", 22, StudioTheme.Butter);
+        _cameraMatchBadge = new PanelContainer { MouseFilter = Control.MouseFilterEnum.Ignore, SizeFlagsVertical = Control.SizeFlags.ShrinkCenter };
+        status.AddChild(_cameraMatchBadge);
+        _cameraMatchState = StudioTheme.Text(_cameraMatchBadge, "", 17, StudioTheme.Ink);
+        _cameraSpeedText = StudioTheme.Text(status, "", 18);
+        _cameraShotText = StudioTheme.Text(status, "", 18);
+        _cameraControls = StudioTheme.Row(column, 44);
+        _cameraControls.Alignment = BoxContainer.AlignmentMode.Center;
+        _cameraControls.MouseFilter = Control.MouseFilterEnum.Ignore;
+    }
 
-        Label Line(string text, int size, Color color)
+    private void RefreshFreeCameraGuide()
+    {
+        var family = _cameraFamily;
+        var status = new CameraStatus(_arena.FreeCameraSubject, _cameraSpeedStep, _arena.HasShotStart, _arena.HasShotEnd,
+            _arena.PlayingShot, FreeCameraLive, CanToggleCameraLive, _cameraFrameMode, family,
+            family == ControllerFamily.Keyboard && ControllerHub.Current.TouchMode);
+        if (_shownCameraStatus == status) return;
+        var previous = _shownCameraStatus;
+        _shownCameraStatus = status;
+        _freeCameraTitle.Text = status.Subject is null ? "Free camera · Arena" : $"Free camera · Following {status.Subject}";
+        _cameraMatchState.Text = !status.Live ? "Match frozen" : status.CanToggle ? "Match live" : "Online match live";
+        var badge = StudioTheme.Panel(status.Live ? StudioTheme.Sage : StudioTheme.Sand, border: 0, radius: 10, margin: 12);
+        badge.ContentMarginTop = badge.ContentMarginBottom = 2;
+        _cameraMatchBadge.AddThemeStyleboxOverride("panel", badge);
+        _cameraSpeedText.Text = $"Speed {CameraSpeed:0.###}×";
+        _cameraShotText.Text = (status.Start, status.End) switch
         {
-            var label = StudioTheme.Text(column, text, size, color);
-            label.HorizontalAlignment = HorizontalAlignment.Center;
-            label.MouseFilter = Control.MouseFilterEnum.Ignore;
-            return label;
+            (true, true) => $"{(status.Playing ? "Playing" : "Shot ready")} · {ArenaView.ShotSeconds / CameraSpeed:0.#} s",
+            (true, false) => "Start saved · Set end",
+            (false, true) => "End saved · Set start",
+            _ => "Set start and end"
+        };
+        if (previous is { } last && last.Family == status.Family && last.Touch == status.Touch &&
+            last.Playing == status.Playing && last.Live == status.Live && last.CanToggle == status.CanToggle &&
+            last.Frame == status.Frame) return;
+
+        string live = status.Live ? "Freeze match" : "Play match";
+        if (_cameraTouchLive != null)
+        {
+            _cameraTouchLive.Text = live;
+            _cameraTouchLive.Visible = status.Touch && status.CanToggle;
         }
+        foreach (var child in _cameraControls.GetChildren())
+        {
+            _cameraControls.RemoveChild(child);
+            child.QueueFree();
+        }
+        if (status.Touch)
+        {
+            CameraControls("Camera", 1, new CameraControl("Orbit", "Drag"));
+            StudioTheme.Text(_cameraControls, "Connect a keyboard or controller to pan, zoom and save shots.", 17, StudioTheme.CreamSoft);
+            return;
+        }
+        string play = status.Playing ? "Stop shot" : "Play shot";
+        string frame = "Guides: " + status.Frame switch { CameraFrame.Thirds => "Thirds", CameraFrame.Vertical => "9:16", _ => "Off" };
+        // Grids fill row by row.
+        if (family == ControllerFamily.Keyboard)
+        {
+            CameraControls("Camera", 2, new("Orbit", "Drag", "Arrows"), new("Next player", "Tab"),
+                new("Pan", "WASD"), new("Speed", "−", "+"), new("Zoom", "Scroll", "Q", "E"), new("Reset view", "R"));
+            CameraControls("Shot", 1, new("Start angle", "1"), new("End angle", "2"), new(play, "Space"));
+            CameraControl[] view = [new(frame, "G"), new("Hide guide", "H"), new("Back", "Esc")];
+            CameraControls("View", 2, status.CanToggle ? [new(live, "P"), .. view] : view);
+        }
+        else
+        {
+            string Pad(JoyButton button) => ControllerProfile.ButtonName(family, button);
+            CameraControls("Camera", 2, new("Orbit", "R stick"), new("Player", "D-pad left", "right"),
+                new("Pan", "L stick"), new("Speed", Pad(JoyButton.LeftShoulder), Pad(JoyButton.RightShoulder)),
+                new("Zoom", ControllerProfile.TriggerName(family, JoyAxis.TriggerLeft), ControllerProfile.TriggerName(family, JoyAxis.TriggerRight)),
+                new("Reset view", "D-pad down"));
+            CameraControls("Shot", 1, new("Start angle", Pad(JoyButton.X)), new("End angle", Pad(JoyButton.Y)),
+                new(play, family == ControllerFamily.PlayStation ? "R3" : "Click R stick"));
+            CameraControl[] view = [new(frame, Pad(JoyButton.Back)), new("Hide guide", "D-pad up"), new("Back", Pad(JoyButton.Start))];
+            CameraControls("View", 2, status.CanToggle ? [new(live, Pad(ControllerProfile.ConfirmButton(family))), .. view] : view);
+        }
+    }
+
+    private void CameraControls(string title, int columns, params CameraControl[] controls)
+    {
+        var group = StudioTheme.Column(_cameraControls, 5);
+        group.MouseFilter = Control.MouseFilterEnum.Ignore;
+        StudioTheme.Text(group, title, 16, StudioTheme.Butter).HorizontalAlignment = HorizontalAlignment.Center;
+        var grid = new GridContainer { Columns = columns * 2, MouseFilter = Control.MouseFilterEnum.Ignore };
+        grid.AddThemeConstantOverride("h_separation", 10);
+        grid.AddThemeConstantOverride("v_separation", 6);
+        group.AddChild(grid);
+        foreach (var control in controls)
+        {
+            var keys = StudioTheme.Row(grid, 5);
+            keys.Alignment = BoxContainer.AlignmentMode.End;
+            keys.MouseFilter = Control.MouseFilterEnum.Ignore;
+            foreach (string key in control.Keys)
+            {
+                if (keys.GetChildCount() > 0) StudioTheme.Text(keys, "/", 15, StudioTheme.Muted);
+                keys.AddChild(PromptBar.Keycap(key, 15, paper: true));
+            }
+            StudioTheme.Text(grid, control.Verb, 17).CustomMinimumSize = new(64, 0);
+        }
+    }
+
+    private void DrawCameraFrame()
+    {
+        var size = _cameraFrame.Size;
+        if (_cameraFrameMode == CameraFrame.Thirds)
+        {
+            for (int i = 1; i < 3; i++)
+            {
+                Line(new(size.X * i / 3, 0), new(size.X * i / 3, size.Y));
+                Line(new(0, size.Y * i / 3), new(size.X, size.Y * i / 3));
+            }
+        }
+        else if (_cameraFrameMode == CameraFrame.Vertical)
+        {
+            float width = Mathf.Min(size.X, size.Y * 9 / 16), left = (size.X - width) / 2, right = left + width;
+            _cameraFrame.DrawRect(new Rect2(0, 0, left, size.Y), FrameShade);
+            _cameraFrame.DrawRect(new Rect2(right, 0, size.X - right, size.Y), FrameShade);
+            Line(new(left, 0), new(left, size.Y));
+            Line(new(right, 0), new(right, size.Y));
+        }
+
+        void Line(Vector2 from, Vector2 to)
+        {
+            _cameraFrame.DrawLine(from, to, FrameShade, 4);
+            _cameraFrame.DrawLine(from, to, FrameLine, 1.5f);
+        }
+    }
+
+    private void SetFreeCameraGuideVisible(bool visible)
+    {
+        _freeCameraGuide.Visible = visible;
+        if (_cameraTouchBar != null) _cameraTouchBar.Visible = visible;
+        // Framing marks always leave with the panel so hidden playback records a clean image.
+        _cameraFrame.Visible = visible && _cameraFrameMode != CameraFrame.Off;
+        _cameraFrame.QueueRedraw();
     }
 
     private void OpenFreeCamera()
@@ -62,23 +208,28 @@ public partial class GameRoot
         _menu.Visible = false;
         GetViewport().GuiReleaseFocus();
         _arena.OpenFreeCamera();
-        _freeCameraGuide.Visible = true;
-        if(_cameraBack!=null)_cameraBack.Visible=true;
+        _cameraFamily = ControllerHub.Current.ActiveFamily;
+        RefreshFreeCameraGuide();
+        SetFreeCameraGuideVisible(true);
     }
 
     private void CloseFreeCamera()
     {
         _arena.CloseFreeCamera();
-        _freeCameraGuide.Visible = false;
-        if(_cameraBack!=null)_cameraBack.Visible=false;
+        SetFreeCameraGuideVisible(false);
         if (Input.MouseMode == Input.MouseModeEnum.Hidden) Input.MouseMode = Input.MouseModeEnum.Visible;
-        _shownCameraStatus = null;
-        _freeCameraTitle.Text = "Free camera · Arena";
     }
 
     private void FreeCameraInput(InputEvent input)
     {
         if (!ControllerHub.Current.HasApplicationFocus) return;
+        // Handled camera events stop here before the controller hub can update its prompts.
+        if (input is InputEventJoypadButton { Pressed: true } or InputEventJoypadMotion { AxisValue: > .35f or < -.35f })
+            _cameraFamily = ControllerHub.Current.Devices.FirstOrDefault(d => d.Device.RuntimeId == input.Device)?.Family
+                ?? ControllerFamily.Generic;
+        else if (input is InputEventKey { Pressed: true } or InputEventMouseButton { Pressed: true })
+            _cameraFamily = ControllerFamily.Keyboard;
+
         var action = input switch
         {
             InputEventKey { Pressed: true, Echo: false, AltPressed: false, CtrlPressed: false, MetaPressed: false } key => key.Keycode switch
@@ -92,6 +243,8 @@ public partial class GameRoot
                 Key.Key2 => CameraAction.MarkEnd,
                 Key.Space => CameraAction.Play,
                 Key.H => CameraAction.Guide,
+                Key.P => CameraAction.Live,
+                Key.G => CameraAction.Frame,
                 _ => CameraAction.None
             },
             InputEventJoypadButton { Pressed: true } button => button.ButtonIndex switch
@@ -102,11 +255,13 @@ public partial class GameRoot
                 JoyButton.Y => CameraAction.MarkEnd,
                 JoyButton.RightStick => CameraAction.Play,
                 JoyButton.Start => CameraAction.Back,
+                JoyButton.Back => CameraAction.Frame,
                 JoyButton.DpadLeft => CameraAction.Previous,
                 JoyButton.DpadRight => CameraAction.Next,
                 JoyButton.DpadUp => CameraAction.Guide,
                 JoyButton.DpadDown => CameraAction.Reset,
                 _ when button.IsActionPressed("ui_cancel") => CameraAction.Back,
+                _ when button.IsActionPressed("ui_accept") => CameraAction.Live,
                 _ => CameraAction.None
             },
             _ => CameraAction.None
@@ -122,7 +277,13 @@ public partial class GameRoot
             case CameraAction.Previous: _arena.CycleFreeCameraSubject(-1); break;
             case CameraAction.Next: _arena.CycleFreeCameraSubject(1); break;
             case CameraAction.Reset: _arena.ResetFreeCamera(); break;
-            case CameraAction.Guide: _freeCameraGuide.Visible = !_freeCameraGuide.Visible; break;
+            case CameraAction.Guide: SetFreeCameraGuideVisible(!_freeCameraGuide.Visible); break;
+            case CameraAction.Live: ToggleCameraLive(); break;
+            case CameraAction.Frame when _freeCameraGuide.Visible:
+                _cameraFrameMode = (CameraFrame)(((int)_cameraFrameMode + 1) % 3);
+                SetFreeCameraGuideVisible(true);
+                break;
+            case CameraAction.Frame: break;
             default:
                 if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
                     _arena.MoveFreeCamera(-motion.ScreenRelative * (.006f * CameraSpeed), Vector2.Zero, 0);
@@ -135,25 +296,11 @@ public partial class GameRoot
         GetViewport().SetInputAsHandled();
     }
 
-    private enum CameraAction { None, Back, Previous, Next, Reset, Guide, Slower, Faster, MarkStart, MarkEnd, Play }
+    private enum CameraAction { None, Back, Previous, Next, Reset, Guide, Slower, Faster, MarkStart, MarkEnd, Play, Live, Frame }
 
     private void UpdateFreeCamera(float delta)
     {
-        var subject = _arena.FreeCameraSubject;
-        var status = (subject, _cameraSpeedStep, _arena.HasShotStart, _arena.HasShotEnd, _arena.PlayingShot);
-        if (_shownCameraStatus != status)
-        {
-            _shownCameraStatus = status;
-            var framing = subject is null ? "Arena" : $"Following {subject}";
-            string shot = (_arena.HasShotStart, _arena.HasShotEnd) switch
-            {
-                (true, true) => $"{(_arena.PlayingShot ? "Playing" : "Shot ready")} · {ArenaView.ShotSeconds / CameraSpeed:0.#} s",
-                (true, false) => "Start saved · Set end",
-                (false, true) => "End saved · Set start",
-                _ => "Set start and end"
-            };
-            _freeCameraTitle.Text = $"Free camera · {framing}    •    Speed {CameraSpeed:0.###}×    •    {shot}";
-        }
+        RefreshFreeCameraGuide();
         if (!ControllerHub.Current.HasApplicationFocus) return;
         var orbit = new Vector2(Keys(Key.Right, Key.Left), Keys(Key.Down, Key.Up));
         var pan = new Vector2(Keys(Key.D, Key.A), Keys(Key.S, Key.W));

@@ -340,11 +340,12 @@ run also drives a mouse paint and captures the editor, battle and Results.
 Inspect `summary.json`, `trace.jsonl`, and the render captures separately.
 
 The windowed `free-camera` journey opens the view through Pause, checks the
-fixed battle camera, input, follow, and HUD removal, then resumes the same
-local match. `free-camera-online` uses an independent loopback server and a
-second client. It checks live deck motion, input isolation, and teardown when
+fixed battle camera, input, follow, speed, saved shots and HUD removal.
+It runs and freezes local action, checks neutral player input, resumes the same
+match and lets a bomb end it during live viewing.
+`free-camera-online` uses an independent loopback server and a second client. It checks live deck motion, input isolation, and teardown when
 the server sends Results. Read `summary.json` and inspect the captures of the
-control guide, follow shot, clean shot, and restored battle view. Synthetic
+controls, framing guides, live view, follow shot, clean shot and restored battle view. Synthetic
 input exercises the controller publication path. Physical-device checks
 require a connected controller.
 

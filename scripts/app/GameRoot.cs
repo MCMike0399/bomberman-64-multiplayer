@@ -75,12 +75,16 @@ public partial class GameRoot : Node3D
         get=>_screenName;
         private set
         {
-            if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)CloseFreeCamera();
+            if(_screenName==FreeCameraScreen&&value!=FreeCameraScreen)
+            {
+                _localCameraLive=false;
+                CloseFreeCamera();
+            }
             _screenName=value;_touchTarget=null;
             GraphicsQuality.SetGameplayActive(value=="Match");
             if (EditingChat && !ChatAvailable) CloseChat(restore: false);
             if(_tutorialHud!=null)_tutorialHud.Visible=_tutorialLessonId is not null && value=="Match";
-            _arena?.SetBattleActive(value=="Match",value==FreeCameraScreen&&_session is NetworkSession);
+            _arena?.SetBattleActive(value=="Match",FreeCameraLive);
             if(_performanceBar!=null)_performanceBar.Visible=_preferences.PerformanceMetrics&&value!=FreeCameraScreen;
             // Input role follows the visible screen; lobby/results retain match bindings.
             if(ControllerHub.Current is {} hub)hub.MenuNavigationEnabled=!_preparingGraphics&&value is not ("Match" or "Controls" or FreeCameraScreen);
@@ -450,6 +454,17 @@ public partial class GameRoot : Node3D
         _session.ReleaseInputs();_injected.Clear();ControllerHub.Current.RearmControls();ControllerHub.Current.StopVibration();
         _router.ShowOverlay("Pause");ShowPauseMenu(restoreFocus:false);
     }
+    private bool _localCameraLive;
+    private bool CanToggleCameraLive => ScreenName == FreeCameraScreen && _session is LocalSession { IsEnded: false };
+    private bool FreeCameraLive => ScreenName == FreeCameraScreen && (_session is NetworkSession || _localCameraLive);
+
+    private void ToggleCameraLive()
+    {
+        if (!CanToggleCameraLive) return;
+        _localCameraLive = !_localCameraLive;
+        _arena.SetBattleActive(active: false, watchingLive: FreeCameraLive);
+    }
+
     private void ShowPauseMenu(bool restoreFocus)
     {
         ScreenName="Pause";_hud.Visible=false;_menu.SetOverlay(LatestState!=null);_menu.Visible=true;
@@ -593,7 +608,7 @@ public partial class GameRoot : Node3D
             if (previewSession is not null)
                 _arena.ObserveMovementPreview(playerId, previewSession.ConnectionGeneration, input, previewSession.LatestInputSend);
         }
-        if(session is not LocalSession || ScreenName=="Match")session.Advance(delta);
+        if(session is not LocalSession || ScreenName=="Match" || FreeCameraLive)session.Advance(delta);
         foreach(var envelope in session.DrainMessages())
         {
             if(!envelope.TryGetProperty("d",out var data))continue;

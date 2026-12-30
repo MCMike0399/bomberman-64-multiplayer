@@ -222,7 +222,7 @@ A deliberate primary kick commits through its wind-up.
   before its input acquires a new target.
 - **Free camera** is available in the in-match menu. The right stick orbits
   with finer control near center. The left stick pans and the triggers zoom.
-  Local sessions pause and online authority keeps running.
+  Local sessions start frozen and can run with P or the confirm button. Online authority keeps running.
 - **Keyboard diagonals** use a short authority-side heading grace when a
   diagonal loses one axis. Movement responds immediately.
 
@@ -419,8 +419,16 @@ at 1×, eight at 0.5× and two at 2×. Manual movement, subject changes and rese
 stop playback. Save either angle again to replace it. Leaving Free camera
 or changing arenas clears both angles.
 
-Camera controls apply only in this view. Local authority stays paused.
-Online play continues while the viewer's bomber receives neutral input.
+**G** or the controller's View / Create / − button cycles through a thirds grid,
+a centered 9:16 preview and no marks. The preview shades the sides without
+changing the recording resolution. H or D-pad up hides the marks with the
+guide and restores the last selection.
+
+Local matches open frozen. **P** or the controller's confirm button (Xbox A,
+Switch A, PlayStation Cross) runs or freezes the simulation independently
+of shot playback, even with the guide hidden. Human seats stay neutral while
+bots, timers and bombs advance. Back returns to Pause and ends live viewing.
+Online play always continues while the viewer's bomber receives neutral input.
 Results or a room transition return the client to its standard view and
 navigation.
 
@@ -537,7 +545,7 @@ uses the shared throw projection and can stop short of the cursor at cover.
 Touch reserves one local seat. In a multiplayer roster, each additional
 human needs a gamepad unless a keyboard is attached at setup. Tap a point
 outside the stick and buttons while carrying to aim. Guided lessons have
-their own touch layer and Free Camera keeps a Back button on screen.
+their own touch layer and Free Camera provides Back and a local Play / Freeze button for touch input.
 The system controls window size. Use Settings to change quality or the 60 FPS cap.
 
 **Graphics** selects Low, Medium (desktop default) or High (iOS default) and saves `video/graphicsPreset`.
