@@ -264,7 +264,11 @@ public partial class ArenaView : Node3D
         long cameraStart=System.Diagnostics.Stopwatch.GetTimestamp();
         _cameraRig.SetStage(data);
         ApplyDepthCues();
-        if(_freeCamera?.Current==true)ResetFreeCamera();
+        if(_freeCamera?.Current==true)
+        {
+            ClearCameraShot();
+            ResetFreeCamera();
+        }
         StageCameraMilliseconds=System.Diagnostics.Stopwatch.GetElapsedTime(cameraStart).TotalMilliseconds;
     }
 

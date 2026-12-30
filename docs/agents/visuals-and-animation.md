@@ -166,6 +166,13 @@ last composition until the viewer chooses another subject. The free view
 excludes the battle HUD, throw previews, performance metrics, and floating
 player and pickup labels. Hide its control guide to frame a clean shot. The right stick orbits with
 slower movement near center. The left stick pans and the triggers zoom.
+
+Saved shots ease between orbit angles by the shorter arc, interpolating the
+pivot, pitch and distance before applying the terrain floor limit. Two marks
+on the same living player track that player throughout the move. Other pairs
+use the world positions saved at each mark. Losing a followed player stops
+playback at the last frame. [Controls](input-and-ui.md#free-camera).
+
 Pause-menu entry, orbit, zoom, and selection draw on
 [Nintendo's Photo and Spectator modes](../history/mario-kart-world-camera-research.md).
 

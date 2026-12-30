@@ -44,6 +44,16 @@ public partial class PlaytestDriver
                 "online simulation and ship motion continue during camera use", 180);
             Check(!camera.GlobalPosition.IsEqualApprox(position) && FrameSubject(camera, subject),
                 "follow tracks the rendered player as the deck rocks");
+            await KeyPress(Key.Key1);
+            CtlKey(Key.Right, true);
+            await ControllerFrames(9);
+            CtlKey(Key.Right, false);
+            await KeyPress(Key.Key2);
+            await KeyPress(Key.Space);
+            var heading = camera.GlobalBasis.X;
+            await ControllerFrames(24);
+            Check(VisibleText(_root).Contains("Playing") && heading.AngleTo(camera.GlobalBasis.X) > .03f
+                && FrameSubject(camera, subject), "a saved orbit keeps the live host centered as the deck moves");
             await Capture("free-camera-online-follow");
 
             var guestStart = Position();

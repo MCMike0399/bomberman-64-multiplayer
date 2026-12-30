@@ -407,6 +407,18 @@ WASD or the left stick pans and releases player follow. Scroll, Q/E, or the
 triggers zoom. R or D-pad down resets to the arena. H or D-pad up hides or
 restores the controls. Esc or Start returns to Pause with Free Camera focused.
 
+Use **− / +** (also the unshifted = key) or the left / right shoulder to
+halve or double orbit, pan, zoom and shot playback speed. The guide shows the
+rate, from 0.125× to 2×. It starts at 1× and lasts until the app closes.
+
+For a repeatable camera move, press **1** at the starting angle and **2** at
+the ending angle. On a controller use the left and top face buttons. Press
+**Space** or click the right stick to play from the start or stop in place.
+Hide the guide before playback for a clean take. The move takes four seconds
+at 1×, eight at 0.5× and two at 2×. Manual movement, subject changes and reset
+stop playback. Save either angle again to replace it. Leaving Free camera
+or changing arenas clears both angles.
+
 Camera controls apply only in this view. Local authority stays paused.
 Online play continues while the viewer's bomber receives neutral input.
 Results or a room transition return the client to its standard view and

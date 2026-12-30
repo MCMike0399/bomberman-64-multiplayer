@@ -126,7 +126,15 @@ Bomb and flame counters start at **0 upgrades**: two active bombs and base blast
 | Stop kicked bombs | O | Period or Numpad 3 | RB | R | R1 |
 | Game menu | Esc | Esc | Menu | + | Options |
 
-Press Carry to ready a bomb or pick one up. Press Carry again to pump. Press Bomb to throw the held bomb. While carrying, use the mouse or trackpad to place the landing ring under the cursor. On a gamepad, right-stick direction and tilt set direction and distance. Releasing the stick keeps the chosen shot. You can keep moving while aiming. In **Game menu → Free camera**, use the right stick to orbit, the left stick to pan and the triggers to zoom. Staggered diagonal key releases keep the diagonal heading, so diagonal throws work from the keyboard. Keyboard 2 additionally supports numpad 0 / 1 / 2 / 3 for bomb / carry / remote / stop.
+Press Carry to ready a bomb or pick one up. Press Carry again to pump. Press Bomb to throw the held bomb. While carrying, use the mouse or trackpad to place the landing ring under the cursor. On a gamepad, right-stick direction and tilt set direction and distance. Releasing the stick keeps the chosen shot. You can keep moving while aiming. Staggered diagonal key releases keep the diagonal heading, so diagonal throws work from the keyboard. Keyboard 2 additionally supports numpad 0 / 1 / 2 / 3 for bomb / carry / remote / stop.
+
+**Game menu → Free camera** opens on the arena. Use Tab to follow a player,
+drag to orbit, WASD to pan and scroll to zoom. Adjust speed with **− / +**
+or the controller shoulders. For a trailer shot, press **1** to save the
+start, reframe and press **2** to save the end. Press **H** to hide the guide
+and cursor, then **Space** to play the move. At 1× it takes four seconds.
+Local action stays paused. Online matches keep moving.
+[Camera controls and gamepad shortcuts](docs/agents/input-and-ui.md#free-camera).
 
 Menus accept WASD/arrows, Enter to confirm and Esc to return. Tab / Shift+Tab moves focus; shoulder buttons switch columns. Start / Menu / + / Options focuses the primary action without activating it. Switch uses printed **A to confirm, B to go back**. **F11** or **Alt+Enter** toggles fullscreen. Local play pauses in the game menu; online rounds continue.
 
