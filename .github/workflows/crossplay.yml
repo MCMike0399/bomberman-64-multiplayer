@@ -28,7 +28,7 @@ jobs:
     name: Staged crossplay server
     runs-on: ubuntu-24.04
     # Covers clients waiting for a queued peer runner (up to 30 min) plus the match.
-    timeout-minutes: 85
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -62,7 +62,7 @@ jobs:
       - name: Keep staging alive until every native client finishes
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 tools/ci/crossplay.py wait --names crossplay-windows-x64-a${{ github.run_attempt }} crossplay-linux-x64-a${{ github.run_attempt }} crossplay-macos-arm64-a${{ github.run_attempt }} --timeout 1000 --jobs "Client windows-x64" "Client linux-x64" "Client macos-arm64" --cap 4500
+        run: python3 tools/ci/crossplay.py wait --names crossplay-windows-x64-a${{ github.run_attempt }} crossplay-linux-x64-a${{ github.run_attempt }} crossplay-macos-arm64-a${{ github.run_attempt }} --timeout 1000 --jobs "Client windows-x64" "Client linux-x64" "Client macos-arm64" --cap 6000
       - name: Stop only this job's server and tunnel
         if: always()
         run: python3 tools/ci/crossplay.py server-stop
@@ -106,7 +106,7 @@ jobs:
           - target: macos-arm64
             runner: macos-15
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 70
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -142,7 +142,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
-          python tools/ci/crossplay.py wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600 --jobs "Staged crossplay server"
+          python tools/ci/crossplay.py wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 2100 --jobs "Staged crossplay server"
           python tools/ci/crossplay.py download --names crossplay-origin-a${{ github.run_attempt }} --directory artifacts/origin
       - name: Record that the client finished runner setup
         # In run 46955026980, all clients reached the hold while job-step polling timed out.

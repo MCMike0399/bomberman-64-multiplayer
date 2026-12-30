@@ -341,9 +341,11 @@ class CrossplayRendezvousTests(unittest.TestCase):
             def __init__(self, exits=False): self.exits = exits; self.stopped = False
             def poll(self): return 1 if self.exits or self.stopped else None
         server = Process()
+        elapsed = [0]
         def run(behaviours, read):
             started, stopped = [], []
-            clock = iter(range(0, 100000, 5))
+            elapsed[0] = 0
+            def pause(seconds): elapsed[0] += seconds
             with tempfile.TemporaryDirectory() as directory:
                 output = Path(directory)
                 def popen(command, **kwargs):
@@ -360,7 +362,7 @@ class CrossplayRendezvousTests(unittest.TestCase):
                 def stop(process): process.stopped = True; stopped.append(process)
                 try:
                     result = crossplay.open_tunnel('cloudflared', 'http://127.0.0.1:1', output, expected, server, popen=popen,
-                                                   read=read, now=lambda: next(clock), pause=lambda _: None, stop=stop)
+                                                   read=read, now=lambda: elapsed[0], pause=pause, stop=stop)
                 except RuntimeError as error: result = error
                 logs = sorted(path.name for path in output.glob('tunnel-*.log'))
             return result, started, stopped, logs
@@ -372,6 +374,16 @@ class CrossplayRendezvousTests(unittest.TestCase):
         # DNS failures must never switch clients to a relay that stalls the gameplay stream.
         import socket
         import urllib.error
+        first_seen = {}
+        def slow_publication(url):
+            if elapsed[0] - first_seen.setdefault(url, elapsed[0]) < 22 * 60:
+                raise urllib.error.URLError(socket.gaierror('DNS publication pending'))
+            return good(url)
+        result, started, stopped, _ = run(['serves'] * 4, slow_publication)
+        self.assertEqual(result, ('https://try-0.trycloudflare.com', started[0]))
+        self.assertEqual(len(started), 1)
+        self.assertFalse(stopped)
+
         def delayed_dns(url):
             if 'try-3.' not in url:
                 raise urllib.error.URLError(socket.gaierror('DNS unavailable'))
@@ -381,6 +393,7 @@ class CrossplayRendezvousTests(unittest.TestCase):
         self.assertEqual(stopped, started[:3])
         error, started, stopped, _ = run(['serves'] * 4, lambda url: delayed_dns('unresolved'))
         self.assertIn('after 4 tunnels', str(error))
+        self.assertLess(elapsed[0], crossplay.SERVER_START_SECONDS)
         self.assertEqual(stopped, started)
         # An origin answering with another build fails at once, without trying more tunnels.
         error, started, stopped, _ = run(['serves', 'serves', 'serves'], lambda url: {'release': dict(expected, build='57')})
@@ -401,8 +414,9 @@ class CrossplayRendezvousTests(unittest.TestCase):
         # The coordinator, clients' origin wait and retained logs cover every attempt.
         self.assertGreaterEqual(crossplay.SERVER_START_SECONDS, crossplay.TUNNEL_ATTEMPTS * crossplay.TUNNEL_ATTEMPT_SECONDS + 30)
         text = (crossplay.ROOT / '.github/workflows/crossplay.yml').read_text()
-        self.assertIn('wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600 --jobs "Staged crossplay server"', text)
-        self.assertGreater(600, crossplay.SERVER_START_SECONDS)
+        self.assertIn('wait --names crossplay-origin-a${{ github.run_attempt }} --timeout ' +
+                      str(crossplay.CLIENT_SETUP_SECONDS) + ' --jobs "Staged crossplay server"', text)
+        self.assertGreater(crossplay.CLIENT_SETUP_SECONDS, crossplay.SERVER_START_SECONDS)
         self.assertIn('artifacts/crossplay-server/tunnel-*.log', text)
 
     def test_artifact_wait_tracks_only_missing_artifacts_producers(self):

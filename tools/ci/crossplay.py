@@ -48,7 +48,10 @@ def publish_json(path, value):
 # One nested lifetime contract (seconds). crossplay.yml and its contract test
 # must keep every wait inside its enclosing bound.
 PEER_START_SECONDS = 1800      # clients wait for every peer to finish runner setup
-SERVER_LIFETIME_SECONDS = 4800 # staging server/tunnel self-stop
+# A registered Quick Tunnel can wait 22 minutes for DNS (cloudflare/cloudflared#1835).
+# Spend this allowance once across all attempts, before the gameplay barriers.
+DNS_PUBLICATION_SECONDS = 25 * 60
+SERVER_LIFETIME_SECONDS = 4800 + DNS_PUBLICATION_SECONDS # staging server/tunnel self-stop
 TUNNEL_ATTEMPTS = 3
 # trycloudflare rate-limits bursts (HTTP 429): three immediate attempts all failed within one second
 # (PR #163, run 46358953103). Wait before each replacement tunnel instead.
@@ -56,14 +59,13 @@ TUNNEL_BACKOFF_SECONDS = (15, 45)
 TUNNEL_RATE_LIMIT_BACKOFF_SECONDS = (60, 120)
 TUNNEL_ATTEMPT_SECONDS = 90
 # server-start waits for the owned server (<= 30 s), cloudflared download and every tunnel attempt.
-# Three DNS misses leave enough time for one more registered name inside the clients' 600 s wait.
 DNS_BACKOFF_SECONDS = (*TUNNEL_BACKOFF_SECONDS, 30)
-SERVER_START_SECONDS = 60 + max(
+SERVER_START_SECONDS = 60 + DNS_PUBLICATION_SECONDS + max(
     TUNNEL_ATTEMPTS * TUNNEL_ATTEMPT_SECONDS + sum(TUNNEL_RATE_LIMIT_BACKOFF_SECONDS),
     (TUNNEL_ATTEMPTS + 1) * TUNNEL_ATTEMPT_SECONDS + sum(DNS_BACKOFF_SECONDS),
 ) + 60
 ARTIFACT_CAP_SECONDS = SERVER_LIFETIME_SECONDS - 300  # server-side wait ends before the server
-CLIENT_SETUP_SECONDS = 600     # checkout, downloads, display/audio fixture, origin
+CLIENT_SETUP_SECONDS = 600 + DNS_PUBLICATION_SECONDS     # checkout, downloads, display/audio fixture, origin
 CLIENT_READINESS_SECONDS = 300
 CLIENT_READY_BARRIER_SECONDS = 300
 CLIENT_ACTIONS_SECONDS = 300
@@ -308,6 +310,7 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
     read = read or read_json; stop = stop or stop_child
     failures = []
     reason = None
+    dns_allowance = DNS_PUBLICATION_SECONDS
     for attempt in range(1, TUNNEL_ATTEMPTS + 2):
         if attempt > TUNNEL_ATTEMPTS:
             if any(failure != 'public-dns-unresolved' for failure in failures):
@@ -337,6 +340,13 @@ def open_tunnel(binary, local, output, expected, server, popen=subprocess.Popen,
                             reason = f'public-url-http-{error.code}'
                         except urllib.error.URLError as error:
                             reason = 'public-dns-unresolved' if isinstance(error.reason, socket.gaierror) else 'public-url-unreachable'
+                            if reason == 'public-dns-unresolved' and dns_allowance:
+                                # Keep this registration alive instead of resetting the DNS publication clock.
+                                delay = min(5, dns_allowance)
+                                pause(delay)
+                                deadline += delay
+                                dns_allowance -= delay
+                                continue
                         except (OSError, ValueError):
                             reason = 'public-url-unreachable'
                         else:
