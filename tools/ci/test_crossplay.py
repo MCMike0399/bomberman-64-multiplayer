@@ -78,6 +78,21 @@ class CrossplayTests(unittest.TestCase):
             for contents in observed:
                 self.assertEqual(json.loads(contents), {'exitCode': 0, 'error': None})
 
+    def test_client_rejects_non_staging_relay_urls_before_install(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            metadata = {'revision': SHA, 'release': RELEASE}
+            (root / 'build-metadata.json').write_text(json.dumps(metadata))
+            path = root / 'origin.json'
+            for url in ('https://admin.localhost.run', 'http://1234567890abcd.app.lhr.life',
+                        'https://1234567890abcd.app.lhr.life.example.com', 'https://1234567890abcd.app.lhr.life/path'):
+                with self.subTest(url=url), patch.object(crossplay_runtime.signal, 'signal'), \
+                     patch.object(crossplay_runtime, 'install') as install:
+                    path.write_text(json.dumps(dict(metadata, origin=url)))
+                    with self.assertRaisesRegex(RuntimeError, 'disposable staging origin'):
+                        crossplay_runtime.serve(root, 'macos-arm64', root, path)
+                    install.assert_not_called()
+
     def test_interrupted_crossplay_write_does_not_signal_readiness(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -375,6 +390,42 @@ class CrossplayRendezvousTests(unittest.TestCase):
         self.assertIn('wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600 --jobs "Staged crossplay server"', text)
         self.assertGreater(600, crossplay.SERVER_START_SECONDS)
         self.assertIn('artifacts/crossplay-server/tunnel-*.log', text)
+
+    def test_repeated_dns_failure_restages_the_same_candidate_over_pinned_ssh(self):
+        import socket
+        import urllib.error
+        expected = {'revision': SHA}
+        class Process:
+            def poll(self): return None
+        attempts, stopped = [], []
+        def launch(command, **kwargs):
+            process = Process()
+            attempts.append(process)
+            if command[0] == 'ssh':
+                self.assertIn('StrictHostKeyChecking=yes', command)
+                self.assertIn('PreferredAuthentications=none', command)
+                self.assertIn('80:127.0.0.1:5123', command)
+                kwargs['stdout'].write('See https://admin.localhost.run/\n' + json.dumps({
+                    'type': 'run.localhost.tunnel.registered', 'data': {'address': '1234567890abcd.app.lhr.life'}}) + '\n')
+            else:
+                kwargs['stdout'].write('https://test.trycloudflare.com\nRegistered tunnel connection\n')
+            kwargs['stdout'].flush()
+            return process
+
+        def read(url):
+            if url == 'https://test.trycloudflare.com/game':
+                raise urllib.error.URLError(socket.gaierror('DNS unavailable'))
+            self.assertEqual(url, 'https://1234567890abcd.app.lhr.life/game')
+            return {'release': expected}
+
+        clock = iter(range(0, 2000, 15))
+        with tempfile.TemporaryDirectory() as folder:
+            origin, tunnel = crossplay.open_tunnel('cloudflared', 'http://127.0.0.1:5123', Path(folder),
+                expected, Process(), popen=launch, read=read, now=lambda: next(clock), pause=lambda _: None,
+                stop=stopped.append)
+        self.assertEqual(origin, 'https://1234567890abcd.app.lhr.life')
+        self.assertIs(tunnel, attempts[2])
+        self.assertEqual(stopped, attempts[:2])
 
     def test_artifact_wait_tracks_only_missing_artifacts_producers(self):
         environment = {'GITHUB_REPOSITORY': 'o/r', 'GITHUB_RUN_ID': '1'}
