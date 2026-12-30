@@ -84,7 +84,7 @@ class CrossplayTests(unittest.TestCase):
             metadata = {'revision': SHA, 'release': RELEASE}
             (root / 'build-metadata.json').write_text(json.dumps(metadata))
             path = root / 'origin.json'
-            for url in ('https://admin.localhost.run', 'http://1234567890abcd.app.lhr.life',
+            for url in ('https://1234567890abcd.app.lhr.life', 'https://admin.localhost.run', 'http://1234567890abcd.app.lhr.life',
                         'https://1234567890abcd.app.lhr.life.example.com', 'https://1234567890abcd.app.lhr.life/path'):
                 with self.subTest(url=url), patch.object(crossplay_runtime.signal, 'signal'), \
                      patch.object(crossplay_runtime, 'install') as install:
@@ -347,6 +347,7 @@ class CrossplayRendezvousTests(unittest.TestCase):
             with tempfile.TemporaryDirectory() as directory:
                 output = Path(directory)
                 def popen(command, **kwargs):
+                    self.assertEqual(command[0], "cloudflared")
                     kind = behaviours[len(started)]
                     if kind == 'limited':
                         kwargs['stdout'].write('quick tunnel provisioning failed with status 429\n')
@@ -368,6 +369,19 @@ class CrossplayRendezvousTests(unittest.TestCase):
         (origin, tunnel), started, stopped, logs = run(['exits', 'silent', 'serves'], good)
         self.assertEqual(origin, 'https://try-2.trycloudflare.com'); self.assertIs(tunnel, started[2])
         self.assertEqual(stopped, started[:2]); self.assertEqual(logs, ['tunnel-1.log', 'tunnel-2.log', 'tunnel-3.log'])
+        # DNS failures must never switch clients to a relay that stalls the gameplay stream.
+        import socket
+        import urllib.error
+        def delayed_dns(url):
+            if 'try-3.' not in url:
+                raise urllib.error.URLError(socket.gaierror('DNS unavailable'))
+            return good(url)
+        result, started, stopped, _ = run(['serves'] * 4, delayed_dns)
+        self.assertEqual(result, ('https://try-3.trycloudflare.com', started[-1]))
+        self.assertEqual(stopped, started[:3])
+        error, started, stopped, _ = run(['serves'] * 4, lambda url: delayed_dns('unresolved'))
+        self.assertIn('after 4 tunnels', str(error))
+        self.assertEqual(stopped, started)
         # An origin answering with another build fails at once, without trying more tunnels.
         error, started, stopped, _ = run(['serves', 'serves', 'serves'], lambda url: {'release': dict(expected, build='57')})
         self.assertIn('identity differs', str(error)); self.assertEqual(len(started), 1); self.assertEqual(stopped, started)
@@ -390,42 +404,6 @@ class CrossplayRendezvousTests(unittest.TestCase):
         self.assertIn('wait --names crossplay-origin-a${{ github.run_attempt }} --timeout 600 --jobs "Staged crossplay server"', text)
         self.assertGreater(600, crossplay.SERVER_START_SECONDS)
         self.assertIn('artifacts/crossplay-server/tunnel-*.log', text)
-
-    def test_repeated_dns_failure_restages_the_same_candidate_over_pinned_ssh(self):
-        import socket
-        import urllib.error
-        expected = {'revision': SHA}
-        class Process:
-            def poll(self): return None
-        attempts, stopped = [], []
-        def launch(command, **kwargs):
-            process = Process()
-            attempts.append(process)
-            if command[0] == 'ssh':
-                self.assertIn('StrictHostKeyChecking=yes', command)
-                self.assertIn('PreferredAuthentications=none', command)
-                self.assertIn('80:127.0.0.1:5123', command)
-                kwargs['stdout'].write('See https://admin.localhost.run/\n' + json.dumps({
-                    'type': 'run.localhost.tunnel.registered', 'data': {'address': '1234567890abcd.app.lhr.life'}}) + '\n')
-            else:
-                kwargs['stdout'].write('https://test.trycloudflare.com\nRegistered tunnel connection\n')
-            kwargs['stdout'].flush()
-            return process
-
-        def read(url):
-            if url == 'https://test.trycloudflare.com/game':
-                raise urllib.error.URLError(socket.gaierror('DNS unavailable'))
-            self.assertEqual(url, 'https://1234567890abcd.app.lhr.life/game')
-            return {'release': expected}
-
-        clock = iter(range(0, 2000, 15))
-        with tempfile.TemporaryDirectory() as folder:
-            origin, tunnel = crossplay.open_tunnel('cloudflared', 'http://127.0.0.1:5123', Path(folder),
-                expected, Process(), popen=launch, read=read, now=lambda: next(clock), pause=lambda _: None,
-                stop=stopped.append)
-        self.assertEqual(origin, 'https://1234567890abcd.app.lhr.life')
-        self.assertIs(tunnel, attempts[2])
-        self.assertEqual(stopped, attempts[:2])
 
     def test_artifact_wait_tracks_only_missing_artifacts_producers(self):
         environment = {'GITHUB_REPOSITORY': 'o/r', 'GITHUB_RUN_ID': '1'}
