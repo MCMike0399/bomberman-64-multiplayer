@@ -267,12 +267,13 @@ The private kernel build boundary remains trusted main. Newer updater fixture
 identities are explicitly test-only and are not publication assets.
 
 `crossplay.yml` is shared by candidate and trusted verification. It starts an
-owned temporary server and hash-pinned Quick Tunnel. If two registered tunnel
-names fail DNS resolution, the third attempt uses a disposable localhost.run
-HTTPS relay. OpenSSH pins the [relay's Ed25519 host key](https://localhost.run/docs/security)
-and forwards only the staged loopback port without user credentials. The client
-accepts only the expected temporary hostname formats. Both routes must serve the
-exact candidate identity over HTTPS before the origin is published.
+owned temporary server and hash-pinned Quick Tunnel. [DNS publication](https://github.com/cloudflare/cloudflared/issues/1835)
+can take over 20 minutes. Keep the registered hostname during DNS misses,
+with 25 minutes of extra wait shared across attempts. The client waits up
+to 35 minutes for the origin. Gameplay timeouts remain unchanged. Keep the exact HTTPS identity check. In release PR
+#248, attempts 5 and 7 reached the lobby through a free SSH relay but all
+three clients lost updates when gameplay started. A successful HTTP probe
+alone did not establish that the relay could carry the match.
 Each client publishes an
 attempt-scoped setup artifact once its platform setup and origin download finish.
 All three setup artifacts are required before any game starts warming its renderer.
