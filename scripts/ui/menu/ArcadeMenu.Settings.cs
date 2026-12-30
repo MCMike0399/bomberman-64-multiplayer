@@ -208,7 +208,7 @@ public partial class ArcadeMenu
         Control[] column=[resume,_pauseFreeCamera,_retryLesson,settings];
         RegisterNavigation("Pause",[],[_pauseLeave,quit],column);
         Explain(help,resume,"Return to the arena.");
-        Explain(help,_pauseFreeCamera,()=>_pauseOnline?"Look around while your bomber stands still.":"Look around the paused arena.");
+        Explain(help,_pauseFreeCamera,()=>_pauseOnline?"Look around while your bomber stands still.":"Look around the arena. Play or freeze the match.");
         Explain(help,_retryLesson,"Restart this lesson.");
         Explain(help,settings,"Sound, display and controls.");
         Explain(help,_pauseLeave,()=>_pauseLeaveHelp);

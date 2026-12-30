@@ -422,12 +422,15 @@ or changing arenas clears both angles.
 **G** or the controller's View / Create / − button cycles through a thirds grid,
 a centered 9:16 preview and no marks. The preview shades the sides without
 changing the recording resolution. H or D-pad up hides the marks with the
-guide and restores the last selection.
+guide and restores the last selection. With the controls hidden, use G to
+cycle the marks alone and select Off before recording. On touchscreens a tap
+brings back the guide and Back button.
 
 Local matches open frozen. **P** or the controller's confirm button (Xbox A,
 Switch A, PlayStation Cross) runs or freezes the simulation independently
 of shot playback, even with the guide hidden. Human seats stay neutral while
-bots, timers and bombs advance. Back returns to Pause and ends live viewing.
+bots, timers and bombs advance. Freezing stops match time. Idle poses,
+bomb pulses and cosmetic effects can still animate. Back returns to Pause and ends live viewing.
 Online play always continues while the viewer's bomber receives neutral input.
 Results or a room transition return the client to its standard view and
 navigation.

@@ -18,6 +18,7 @@ public partial class GameRoot
     private Control _cameraFrame = null!;
     private CameraFrame _cameraFrameMode;
     private int _cameraSpeedStep;
+    private bool _waitForCameraNeutral;
     private float CameraSpeed => Mathf.Pow(2, _cameraSpeedStep);
     private CameraStatus? _shownCameraStatus;
     private ControllerFamily _cameraFamily;
@@ -194,7 +195,11 @@ public partial class GameRoot
     {
         _freeCameraGuide.Visible = visible;
         if (_cameraTouchBar != null) _cameraTouchBar.Visible = visible;
-        // Framing marks always leave with the panel so hidden playback records a clean image.
+        ShowCameraMarks(visible);
+    }
+
+    private void ShowCameraMarks(bool visible)
+    {
         _cameraFrame.Visible = visible && _cameraFrameMode != CameraFrame.Off;
         _cameraFrame.QueueRedraw();
     }
@@ -232,6 +237,7 @@ public partial class GameRoot
 
         var action = input switch
         {
+            InputEventScreenTouch { Pressed: true, Canceled: false } when !_freeCameraGuide.Visible => CameraAction.Guide,
             InputEventKey { Pressed: true, Echo: false, AltPressed: false, CtrlPressed: false, MetaPressed: false } key => key.Keycode switch
             {
                 Key.Escape => CameraAction.Back,
@@ -272,18 +278,20 @@ public partial class GameRoot
             case CameraAction.Faster: _cameraSpeedStep = Math.Min(1, _cameraSpeedStep + 1); break;
             case CameraAction.MarkStart: _arena.MarkFreeCamera(start: true); break;
             case CameraAction.MarkEnd: _arena.MarkFreeCamera(start: false); break;
-            case CameraAction.Play: _arena.ToggleFreeCameraShot(); break;
+            case CameraAction.Play:
+                _arena.ToggleFreeCameraShot();
+                _waitForCameraNeutral = _arena.PlayingShot;
+                break;
             case CameraAction.Back: Back(); break;
             case CameraAction.Previous: _arena.CycleFreeCameraSubject(-1); break;
             case CameraAction.Next: _arena.CycleFreeCameraSubject(1); break;
             case CameraAction.Reset: _arena.ResetFreeCamera(); break;
             case CameraAction.Guide: SetFreeCameraGuideVisible(!_freeCameraGuide.Visible); break;
             case CameraAction.Live: ToggleCameraLive(); break;
-            case CameraAction.Frame when _freeCameraGuide.Visible:
+            case CameraAction.Frame:
                 _cameraFrameMode = (CameraFrame)(((int)_cameraFrameMode + 1) % 3);
-                SetFreeCameraGuideVisible(true);
+                ShowCameraMarks(true);
                 break;
-            case CameraAction.Frame: break;
             default:
                 if (input is InputEventMouseMotion motion && motion.ButtonMask.HasFlag(MouseButtonMask.Left))
                     _arena.MoveFreeCamera(-motion.ScreenRelative * (.006f * CameraSpeed), Vector2.Zero, 0);
@@ -322,7 +330,11 @@ public partial class GameRoot
             break;
         }
         delta *= CameraSpeed;
+        // A stick click can tilt the stick. Only fresh movement should take over the shot.
+        _waitForCameraNeutral = _waitForCameraNeutral && _arena.PlayingShot &&
+            (orbit != Vector2.Zero || pan != Vector2.Zero || zoom != 0);
         _arena.AdvanceFreeCameraShot(delta);
+        if (_waitForCameraNeutral) return;
         _arena.MoveFreeCamera(orbit * (1.9f * delta), pan * (.65f * delta), zoom * (1.8f * delta));
     }
 

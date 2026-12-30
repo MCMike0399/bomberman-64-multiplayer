@@ -11,7 +11,7 @@ public partial class ArenaView
     private Vector3 _freeCameraPivot;
     private float _freeCameraYaw, _freeCameraPitch, _freeCameraDistance;
 
-    private readonly record struct CameraMark(Vector3 Pivot, float Yaw, float Pitch, float Distance, BomberModel? Target);
+    private readonly record struct CameraMark(Vector3 Pivot, float Yaw, float Pitch, float Distance, string? TargetId);
     private CameraMark? _shotStart, _shotEnd;
     private float? _shotProgress;
 
@@ -23,7 +23,8 @@ public partial class ArenaView
     public void MarkFreeCamera(bool start)
     {
         _shotProgress = null;
-        var mark = new CameraMark(_freeCameraPivot, _freeCameraYaw, _freeCameraPitch, _freeCameraDistance, _freeCameraTarget);
+        var targetId = _freeCameraTarget is null ? null : _entities.FirstOrDefault(pair => pair.Value == _freeCameraTarget).Key;
+        var mark = new CameraMark(_freeCameraPivot, _freeCameraYaw, _freeCameraPitch, _freeCameraDistance, targetId);
         if (start) _shotStart = mark;
         else _shotEnd = mark;
     }
@@ -36,8 +37,8 @@ public partial class ArenaView
             return;
         }
         if (_shotStart is not { } start || _shotEnd is not { } end) return;
-        _freeCameraTarget = start.Target is { } actor && actor == end.Target && _livingBombers.Contains(actor)
-            ? actor : null;
+        _freeCameraTarget = start.TargetId is { } id && id == end.TargetId &&
+            _entities.GetValueOrDefault(id) is BomberModel actor && _livingBombers.Contains(actor) ? actor : null;
         _shotProgress = 0;
         AdvanceFreeCameraShot(0);
     }
