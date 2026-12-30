@@ -19,6 +19,7 @@ public partial class GameRoot
     private CameraFrame _cameraFrameMode;
     private int _cameraSpeedStep;
     private bool _waitForCameraNeutral;
+    private int? _clickedStick, _shotInterruptedByStick;
     private float CameraSpeed => Mathf.Pow(2, _cameraSpeedStep);
     private CameraStatus? _shownCameraStatus;
     private ControllerFamily _cameraFamily;
@@ -220,6 +221,8 @@ public partial class GameRoot
 
     private void CloseFreeCamera()
     {
+        _clickedStick = _shotInterruptedByStick = null;
+        _waitForCameraNeutral = false;
         _arena.CloseFreeCamera();
         SetFreeCameraGuideVisible(false);
         if (Input.MouseMode == Input.MouseModeEnum.Hidden) Input.MouseMode = Input.MouseModeEnum.Visible;
@@ -279,6 +282,13 @@ public partial class GameRoot
             case CameraAction.MarkStart: _arena.MarkFreeCamera(start: true); break;
             case CameraAction.MarkEnd: _arena.MarkFreeCamera(start: false); break;
             case CameraAction.Play:
+                if (input is InputEventJoypadButton click)
+                {
+                    _clickedStick = click.Device;
+                    // The tilt just before a stop click may already have stopped playback.
+                    if (_shotInterruptedByStick == click.Device) break;
+                }
+                _shotInterruptedByStick = null;
                 _arena.ToggleFreeCameraShot();
                 _waitForCameraNeutral = _arena.PlayingShot;
                 break;
@@ -313,11 +323,20 @@ public partial class GameRoot
         var orbit = new Vector2(Keys(Key.Right, Key.Left), Keys(Key.Down, Key.Up));
         var pan = new Vector2(Keys(Key.D, Key.A), Keys(Key.S, Key.W));
         float zoom = Keys(Key.Q, Key.E);
+        int? turningStick = null;
         foreach (var device in ControllerHub.Current.Devices)
         {
             if (!device.Mapped) continue;
             int id = device.Device.RuntimeId;
             var turn = Stick(id, JoyAxis.RightX, JoyAxis.RightY);
+            if (_clickedStick == id)
+            {
+                // Ignore thumb movement through the whole click, including release off center.
+                if (!Input.IsJoyButtonPressed(id, JoyButton.RightStick) && turn == Vector2.Zero)
+                    _clickedStick = null;
+                turn = Vector2.Zero;
+            }
+            if (turn != Vector2.Zero) turningStick = id;
             turn.X = -turn.X;
             // Give fine framing more travel near center while preserving full-speed orbit.
             turn *= .35f + .65f * turn.Length();
@@ -330,11 +349,13 @@ public partial class GameRoot
             break;
         }
         delta *= CameraSpeed;
-        // A stick click can tilt the stick. Only fresh movement should take over the shot.
+        if (_shotInterruptedByStick != turningStick) _shotInterruptedByStick = null;
+        // A shot can start while a pan key or zoom trigger is still down.
         _waitForCameraNeutral = _waitForCameraNeutral && _arena.PlayingShot &&
             (orbit != Vector2.Zero || pan != Vector2.Zero || zoom != 0);
         _arena.AdvanceFreeCameraShot(delta);
         if (_waitForCameraNeutral) return;
+        if (_arena.PlayingShot && orbit != Vector2.Zero) _shotInterruptedByStick = turningStick;
         _arena.MoveFreeCamera(orbit * (1.9f * delta), pan * (.65f * delta), zoom * (1.8f * delta));
     }
 

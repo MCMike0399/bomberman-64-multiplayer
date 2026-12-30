@@ -16,6 +16,7 @@ The repository root is the Godot project root (`res://`). Folders that contain a
 | `project.godot`, `export_presets.cfg`, `icon.svg` | Engine settings, autoloads, Mac Metal, iOS/iPadOS Metal, Windows Vulkan with Direct3D 12 fallback and Linux Vulkan export presets (identity synchronized from `Release.props`) | Root |
 | `Bomberman64Multiplayer.csproj`, `.sln` | Godot C# project; compiles `scripts/**/*.cs` and references `Bomber.Client` | Root |
 | `Directory.Build.props` | Shared `net10.0`, nullable and implicit-using defaults for every project here | — |
+| `Directory.Build.targets` | Updates the pinned kernel’s `Burbuja.Agents` YamlDotNet reference from 16.3.0 to 18.1.2 during restore. Remove when the kernel pin includes the fix. | — |
 | `scenes/` | `main.tscn`, the only scene; menus, arenas and models are built in code | Imported |
 | `scripts/` | Godot presentation and input code, by feature (below) | Imported |
 | `assets/` | Fonts with OFL notices; `testing/scenarios.json`, the shared playtest catalog | Imported |

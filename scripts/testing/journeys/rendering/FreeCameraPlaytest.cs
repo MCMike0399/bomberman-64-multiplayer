@@ -172,6 +172,28 @@ public partial class PlaytestDriver
             var interrupted = camera.GlobalTransform;
             await ControllerFrames(5);
             Check(camera.GlobalTransform.IsEqualApprox(interrupted), "manual orbit takes over without residual movement");
+            CtlButton(pad, JoyButton.RightStick, true);
+            await ControllerFrames(3);
+            CtlAxis(pad, JoyAxis.RightX, .32f);
+            await ControllerFrames(3);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(2);
+            CtlAxis(pad, JoyAxis.RightX, -.32f);
+            CtlButton(pad, JoyButton.RightStick, false);
+            await ControllerFrames(3);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(18);
+            Check(camera.GlobalPosition.DistanceTo(start.Origin) > .4f,
+                "a centered click followed by a wobble during press and release keeps playing");
+            CtlAxis(pad, JoyAxis.RightX, .32f);
+            await ControllerFrames(2);
+            var stop = camera.GlobalTransform;
+            CtlButton(pad, JoyButton.RightStick, true);
+            await ControllerFrames(3);
+            CtlButton(pad, JoyButton.RightStick, false);
+            CtlAxis(pad, JoyAxis.RightX, 0);
+            await ControllerFrames(6);
+            Check(camera.GlobalTransform.IsEqualApprox(stop), "a tilt just before the stop click cannot restart the shot");
             await KeyPress(Key.Minus);
             await KeyPress(Key.G);
             Check(!frame.IsVisibleInTree(), "G cycles vertical marks off with the controls hidden");
